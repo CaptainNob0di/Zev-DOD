@@ -74,6 +74,26 @@ footer{text-align:center;color:#6f6788;font-size:12px;padding:0 20px 36px}
    <a class="btn off" id="pBtn" href="#perci-shorti" aria-disabled="true">LOCKED UNTIL DEC 31, 2026</a>
   </div>
  </article>
+ <article class="card" id="perci-bubble">
+  <div class="art ps"><img class="title" src="../perci-game/assets/title.png" alt="Perci Shorti"><div class="crew" id="crewC"></div></div>
+  <div class="body">
+   <span class="badge live">PLAY NOW &bull; 18+</span>
+   <h2>PERCI SHORTI: BUBBLE BLAST</h2>
+   <p>Pop the crew, push the laser line and beat BROKE-pilot across game modes and challenges. Mature content.</p>
+   <div class="tags"><span>Bubble shooter</span><span>4 modes</span><span>Challenges</span><span>Leaderboard</span></div>
+   <a class="btn" href="../perci-bubble/">PLAY BUBBLE BLAST</a>
+  </div>
+ </article>
+ <article class="card" id="perci-solitaire">
+  <div class="art ps"><img class="title" src="../perci-game/assets/title.png" alt="Perci Shorti"><div class="crew" id="crewD"></div></div>
+  <div class="body">
+   <span class="badge live">PLAY NOW &bull; 18+</span>
+   <h2>PERCI SHORTI: SOLITAIRE</h2>
+   <p>Classic Klondike with Perci as King, Miracle as Queen, Jessica as Jack and Mixi as 10. Mature content.</p>
+   <div class="tags"><span>Card game</span><span>Draw 1 or 3</span><span>Leaderboard</span></div>
+   <a class="btn" href="../perci-solitaire/">PLAY SOLITAIRE</a>
+  </div>
+ </article>
 </main>
 <footer>&copy; 2026 Zev DOD. All rights reserved. Games are original works by Zev Development Operations &amp; Graphic Design.</footer>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Zev DOD Games","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"VideoGame","name":"Shadow Protocol","url":"https://zevsocialconnect.com/games/shadow-protocol/","genre":"First-person shooter","gamePlatform":"Web browser","playMode":["SinglePlayer","CoOp"],"publisher":{"@type":"Organization","name":"Zev DOD"}}},{"@type":"ListItem","position":2,"item":{"@type":"VideoGame","name":"Perci Shorti vs BROKE-pilot: Dream Laser Tag","genre":"Arena action","gamePlatform":"Web browser","publisher":{"@type":"Organization","name":"Zev DOD"}}}]}</script>
@@ -81,7 +101,7 @@ footer{text-align:center;color:#6f6788;font-size:12px;padding:0 20px 36px}
 (function(){
  var CREW=[['perci','#ffd60a'],['miracle','#3fe0d8'],['chatgpt','#00e6ff'],['jessica','#7cff6b'],['mixi','#ff78c8']];
  function row(id){var el=document.getElementById(id);CREW.forEach(function(c){var i=new Image();i.src='../perci-game/assets/'+c[0]+'.png';i.alt='';i.style.setProperty('--c',c[1]);el.appendChild(i);});}
- row('crewB');
+ row('crewB');row('crewC');row('crewD');
  // Same launch moment as the game itself (perci-game/index.html LAUNCH_AT)
  var LAUNCH=new Date('2026-12-31T18:00:00-06:00').getTime();
  function pad(n){return String(n).padStart(2,'0');}
