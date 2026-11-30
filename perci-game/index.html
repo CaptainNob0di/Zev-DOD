@@ -278,6 +278,26 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
 @media (max-height:460px){#fireBtn{bottom:166px;width:62px;height:62px;font-size:14px;left:calc(66px + env(safe-area-inset-left))}}
 #hud .ab{right:auto;left:calc(50% - 39px);bottom:71px;width:78px;height:78px}
 @media (max-width:380px){#hud .ab{width:70px;height:70px;left:calc(50% - 35px);bottom:75px}}
+/* ===== animated menu background ===== */
+.fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#sTitle>:not(.fx),#sLocked>:not(.fx){position:relative}
+#sTitle>*,#sLocked>*{flex-shrink:0}
+.fx img{position:absolute;top:-80px;border-radius:50%;opacity:.4;animation:fall linear infinite}
+.fx .grid{position:absolute;left:-50%;right:-50%;bottom:0;height:42%;background:linear-gradient(#00e6ff55 2px,transparent 2px) 0 0/48px 48px,linear-gradient(90deg,#8232dc88 2px,transparent 2px) 0 0/48px 48px;transform:perspective(260px) rotateX(55deg);transform-origin:bottom;animation:run 1s linear infinite;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
+@keyframes run{to{background-position:0 48px,0 48px}}
+@keyframes fall{to{transform:translateY(calc(100vh + 160px)) rotate(360deg)}}
+#sTitle .title-img,#sLocked .title-img{animation:bob 2.4s ease-in-out infinite,glow 3s linear infinite}
+@keyframes bob{50%{transform:translateY(-8px) scale(1.04) rotate(1.5deg)}}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 8px #8232dc)}33%{filter:drop-shadow(0 0 22px #ffd60a)}66%{filter:drop-shadow(0 0 22px #00e6ff)}}
+#sTitle .tag{animation:wig 1.8s ease-in-out infinite}
+@keyframes wig{50%{transform:skew(-10deg) rotate(-3deg) scale(1.08)}}
+.cast{display:flex;gap:7px;margin:12px 0 4px}.cast img{width:48px;height:48px;border-radius:50%;border:2px solid var(--gold);animation:hop 1.4s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-9px)}}
+#sTitle .btn{animation:slide .5s backwards,shine 2.6s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(-110vw)}}
+@keyframes shine{50%{box-shadow:5px 5px 0 var(--ink),0 0 22px var(--gold)}}
+@media (prefers-reduced-motion:reduce){.fx{display:none}#sTitle *,#sLocked *{animation:none!important}}
+@media (max-height:520px){.cast{display:none}}
 </style>
 </head>
 <body>
@@ -537,6 +557,61 @@ const LEADERBOARD = { url: 'https://gfxtobocpqagikouxqmp.supabase.co', anonKey: 
    Change LAUNCH_AT to move the date. Set it to '' to unlock for everyone now. */
 const LAUNCH_AT = '2026-12-31T18:00:00-06:00';
 const PREVIEW_KEY = 'zev-c313ea06';
+</script>
+<script>
+/* animated menu background */
+(() => {
+  const cast = ['perci','miracle','chatgpt','jessica','mixi','brokepilot'];
+  const beams = ['#ffd60a','#3fe0d8','#00e6ff','#7cff6b','#ff78c8','#ff8c28'];
+  // lasers that ricochet off the screen edges, with a spark at every bounce
+  function bounce(screen, fx, colors) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    fx.appendChild(c);
+    let W = 0, H = 0, last = 0, shots = [], sparks = [];
+    const make = col => { const a = Math.random()*6.283, v = 260 + Math.random()*220; return { col, x: Math.random()*innerWidth, y: Math.random()*innerHeight, vx: Math.cos(a)*v, vy: Math.sin(a)*v, trail: [] }; };
+    function frame(t) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(.033, (t - last)/1000); last = t;
+      if (!screen.classList.contains('on')) return;
+      if (W !== innerWidth || H !== innerHeight) { W = c.width = innerWidth; H = c.height = innerHeight; shots = colors.concat(colors).map(make); sparks = []; }
+      g.clearRect(0, 0, W, H); g.lineCap = 'round';
+      for (const s of shots) {
+        s.x += s.vx*dt; s.y += s.vy*dt;
+        let hit = false;
+        if (s.x < 0 || s.x > W) { s.x = Math.max(0, Math.min(W, s.x)); s.vx *= -1; hit = true; }
+        if (s.y < 0 || s.y > H) { s.y = Math.max(0, Math.min(H, s.y)); s.vy *= -1; hit = true; }
+        if (hit) for (let i = 0; i < 7; i++) sparks.push({ x: s.x, y: s.y, vx: (Math.random()-.5)*260, vy: (Math.random()-.5)*260, t: .4, col: s.col });
+        s.trail.push([s.x, s.y]); if (s.trail.length > 18) s.trail.shift();
+        const path = () => { g.beginPath(); s.trail.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+        g.strokeStyle = s.col;
+        g.globalAlpha = .22; g.lineWidth = 13; path();
+        g.globalAlpha = .85; g.lineWidth = 5; path();
+        g.strokeStyle = '#fff'; g.lineWidth = 1.5; path();
+      }
+      sparks = sparks.filter(k => (k.t -= dt) > 0);
+      for (const k of sparks) { k.x += k.vx*dt; k.y += k.vy*dt; g.globalAlpha = k.t/.4; g.fillStyle = k.col; g.fillRect(k.x-2, k.y-2, 4, 4); }
+      g.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  }
+  for (const id of ['sTitle','sLocked']) {
+    const screen = document.getElementById(id), fx = document.createElement('div');
+    fx.className = 'fx'; fx.setAttribute('aria-hidden','true');
+    fx.innerHTML = '<div class="grid"></div>';
+    bounce(screen, fx, beams);
+    for (let i=0;i<14;i++) {
+      const t = new Image(), d = 7 + Math.random()*9;
+      t.src = `assets/${cast[i%6]}_tok.png`; t.alt = '';
+      t.style.cssText = `left:${Math.random()*92}%;width:${26+Math.random()*34}px;animation-duration:${d}s;animation-delay:-${Math.random()*d}s`;
+      fx.appendChild(t);
+    }
+    screen.prepend(fx);
+    const row = document.createElement('div'); row.className = 'cast';
+    cast.forEach((k,i) => { const m = new Image(); m.src = `assets/${k}_tok.png`; m.alt = k; m.style.animationDelay = i*.15+'s'; row.appendChild(m); });
+    screen.querySelector('.tag').after(row);
+  }
+})();
 </script>
 <script src="arenas.js?v=14h"></script>
 <script src="game.js?v=14h"></script>
