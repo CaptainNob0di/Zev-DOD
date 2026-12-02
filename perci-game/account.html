@@ -51,12 +51,21 @@ a{color:var(--gold)}
     <p><small>Passwords are handled by our secure login provider and are never visible to us. Never share your password with anyone, including in chat.</small></p>
   </section>
 
+  <section id="vPw" class="card hide">
+    <h3 style="font-family:Anton;font-weight:400;color:var(--gold);margin:0 0 8px">SET A NEW PASSWORD</h3>
+    <form id="fPw"><label for="pw2">New password <small>(8 characters or more)</small></label>
+      <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+      <button id="goPw" type="submit">SAVE NEW PASSWORD</button></form>
+    <div id="msgPw" class="msg"></div>
+  </section>
+
   <section id="vIn" class="card hide">
     <small id="who"></small>
     <div class="coins" id="bal">0</div><small>ZEV COINS</small>
     <h3 style="font-family:Anton;font-weight:400;color:var(--gold);margin:18px 0 6px">PURCHASES</h3>
     <table id="buys"><tr><td><small>Loading...</small></td></tr></table>
     <a href="../games/" style="display:block;margin-top:14px"><button type="button">PLAY GAMES</button></a>
+    <button id="chg" class="alt" type="button">CHANGE PASSWORD</button>
     <button id="out" class="alt" type="button">LOG OUT</button>
   </section>
 </main>
@@ -124,6 +133,20 @@ a{color:var(--gold)}
     api('/auth/v1/recover?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email }).then(function () { msg('If that email has an account, a reset link is on its way.', true); });
   };
   $('out').onclick = function () { localStorage.removeItem('ps_auth'); render(); };
+  function showPw(on) { $('vPw').className = on ? 'card' : 'card hide'; if (on) { $('vIn').className = 'card hide'; $('vOut').className = 'card hide'; $('pw2').focus(); } }
+  $('chg').onclick = function () { showPw(true); };
+  $('fPw').onsubmit = function (e) {
+    e.preventDefault(); var m = $('msgPw'); $('goPw').disabled = true;
+    session().then(function (s) {
+      if (!s) { $('goPw').disabled = false; m.className = 'msg err'; m.textContent = 'That link expired. Tap FORGOT PASSWORD again.'; return; }
+      return api('/auth/v1/user', 'PUT', { password: $('pw2').value }, s.access_token).then(function (r) {
+        $('goPw').disabled = false;
+        if (!r.ok) { m.className = 'msg err'; m.textContent = friendly(r.j); return; }
+        m.className = 'msg ok'; m.textContent = 'Password saved. You are signed in.';
+        setTimeout(function () { showPw(false); render(); }, 1400);
+      });
+    });
+  };
   function render() {
     session().then(function (s) {
       var signed = s && s.access_token;
@@ -143,7 +166,11 @@ a{color:var(--gold)}
   if (location.hash.indexOf('access_token=') > -1) {
     var q = new URLSearchParams(location.hash.slice(1));
     var tok = { access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in') || 3600 };
-    api('/auth/v1/user', 'GET', null, tok.access_token).then(function (r) { if (r.ok) { tok.user = r.j; save(tok); } history.replaceState(null, '', location.pathname); render(); });
+    var recovery = q.get('type') === 'recovery';
+    api('/auth/v1/user', 'GET', null, tok.access_token).then(function (r) { if (r.ok) { tok.user = r.j; save(tok); } history.replaceState(null, '', location.pathname); if (recovery && r.ok) showPw(true); else render(); });
+  } else if (location.hash.indexOf('error') > -1) {
+    var qe = new URLSearchParams(location.hash.slice(1)); history.replaceState(null, '', location.pathname); render();
+    msg(/expired/i.test(qe.get('error_description') || '') ? 'That email link expired. Request a new one below.' : 'That email link did not work. Request a new one below.');
   } else render();
 })();
 </script>
