@@ -33,3 +33,9 @@ ZevStore.open(); ZevStore.has('bb_sight'); ZevStore.count('bb_bomb'); ZevStore.u
 ```
 To add an item: add a row to `zev_items` (with `game` and `consumable`) in `store-games.sql`, run it, and add the same
 id to the game's `items` list. Bump `?v=` on the script tag when this file changes.
+
+## Account sign-in
+Each store has an account bar ("Playing as guest · SIGN IN" / "Signed in as … · ACCOUNT"), and each game's menu has an **ACCOUNT / SIGN IN** button that calls `ZevStore.account()`.
+- LOG IN / SIGN UP use email and password with the same Supabase account as `perci-game/account.html`, stored in the shared `ps_auth` key, so one sign-in covers every Perci game.
+- When a guest signs up, their quiet guest account is upgraded, so coins they bought as a guest stay theirs. Confirmation and password-reset emails link back to `perci-game/account.html`.
+- `ZevStore.email` returns the signed-in email, or '' for a guest.

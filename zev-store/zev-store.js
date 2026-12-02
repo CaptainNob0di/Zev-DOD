@@ -47,7 +47,7 @@
     const r = await fetch(url, { method: 'POST', headers: { apikey: CFG.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (!r || !r.ok) { session = null; return null; }
     const j = await r.json();
-    session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || now + (j.expires_in || 3600), user: j.user && j.user.id };
+    session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || now + (j.expires_in || 3600), user: j.user && j.user.id, email: (j.user && j.user.email) || (session && session.email) || '' };
     localStorage.setItem('ps_auth', JSON.stringify(session)); return session;
   }
   async function rpc(fn, args) {
@@ -100,25 +100,43 @@
 .zs-way{display:block;width:100%;text-align:left;background:#0006;border:2px solid #ffffff33;border-radius:12px;padding:10px;margin:6px 0;color:#fff;cursor:pointer}
 .zs-way b{font:16px Anton,Impact,sans-serif;letter-spacing:.4px}.zs-way span{float:right;font:18px Anton,Impact,sans-serif;color:#ffd60a}.zs-way small{display:block;opacity:.75;margin-top:2px}
 .zs-way.sel{border-color:#ffd60a;background:#ffd60a22}.zs-way.off{opacity:.45}
+.zs-acb{text-align:center;font-size:13px;opacity:.9;margin:-2px 0 8px;word-break:break-all}.zs-link{background:none;border:0;color:#ffd60a;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px 6px}
+.zs-tabs{display:flex;gap:6px;margin:4px 0 10px}.zs-tabs button{flex:1;padding:9px;border-radius:10px;border:2px solid #ffffff33;background:#0006;color:#fff;font:15px Anton,Impact,sans-serif;letter-spacing:.5px;cursor:pointer}.zs-tabs button.on{border-color:#ffd60a;color:#ffd60a}
+#zsAF label{display:block;font:13px Anton,Impact,sans-serif;letter-spacing:.5px;margin:6px 0;opacity:.9}#zsAF input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border-radius:10px;border:2px solid #ffffff33;background:#0008;color:#fff;font-size:16px}#zsAF .zs-btn{width:100%;margin-top:8px}#zsForgot{display:block;margin:6px auto 0}
 .zs-what{text-align:center;font:20px Anton,Impact,sans-serif;margin:4px 0 8px}.zs-el{margin:8px 0}`;
     document.head.appendChild(s);
   }
   function build() {
     if ($('zsM')) return;
     const d = document.createElement('div'); d.className = 'zs'; d.id = 'zsM';
-    d.innerHTML = `<div class="zs-box" id="zsShop"><h2 id="zsTitle"></h2><div class="zs-bal" id="zsBal"></div><div id="zsItems"></div>
+    d.innerHTML = `<div class="zs-box" id="zsShop"><h2 id="zsTitle"></h2><div class="zs-bal" id="zsBal"></div><div class="zs-acb" id="zsAcb"></div><div id="zsItems"></div>
       <h3>ZEV COIN PACKS</h3><div class="zs-packs" id="zsPacks"></div>
       <p class="zs-note">Zev Coins and chips are play money with no cash value and can't be cashed out. Your Zev Coins work in every Perci Shorti game. <a href="../terms/" style="color:#ffd60a">Terms &amp; refunds</a></p>
       <div class="zs-msg" id="zsMsg"></div><div class="zs-row"><button class="zs-btn alt" id="zsClose">CLOSE</button></div></div>
       <div class="zs-box" id="zsPay" style="display:none"><h2>CHECKOUT</h2><div class="zs-what" id="zsWhat"></div><div id="zsWays"></div><div class="zs-el" id="zsEl"></div>
-      <div class="zs-msg" id="zsPayMsg"></div><div class="zs-row"><button class="zs-btn" id="zsPayNow">PAY</button><button class="zs-btn alt" id="zsBack">BACK</button></div></div>`;
+      <div class="zs-msg" id="zsPayMsg"></div><div class="zs-row"><button class="zs-btn" id="zsPayNow">PAY</button><button class="zs-btn alt" id="zsBack">BACK</button></div></div>
+      <div class="zs-box" id="zsAcct" style="display:none"><h2>ACCOUNT</h2>
+        <div id="zsAIn"><div class="zs-tabs"><button type="button" id="zsTLog" class="on">LOG IN</button><button type="button" id="zsTSign">SIGN UP</button></div>
+        <form id="zsAF" autocomplete="on"><label>EMAIL<input id="zsEm" type="email" autocomplete="email" inputmode="email" required></label>
+        <label>PASSWORD<input id="zsPw" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="zs-btn" id="zsAGo" type="submit">LOG IN</button></form><button type="button" class="zs-link" id="zsForgot">Forgot password?</button>
+        <p class="zs-note">Sign in to keep your Zev Coins and items on every device and in every Perci game.</p></div>
+        <div id="zsAOut" style="display:none"><div class="zs-what">SIGNED IN</div><div class="zs-bal" id="zsAWho"></div><div class="zs-bal" id="zsACoins"></div>
+        <p class="zs-note">Your Zev Coins and items follow this account into every Perci Shorti game.</p><div class="zs-row"><button class="zs-btn alt" id="zsLogout">LOG OUT</button></div></div>
+        <div class="zs-msg" id="zsAMsg"></div><div class="zs-row"><button class="zs-btn alt" id="zsABack">BACK</button></div></div>`;
     document.body.appendChild(d);
     $('zsClose').onclick = close; $('zsBack').onclick = shop; $('zsPayNow').onclick = payNow;
+    $('zsTLog').onclick = () => amode('log'); $('zsTSign').onclick = () => amode('sign'); $('zsAF').onsubmit = asubmit;
+    $('zsForgot').onclick = forgot; $('zsLogout').onclick = logout; $('zsABack').onclick = () => (opt.acctOnly ? close() : shop());
   }
   function paint() {
     if (!$('zsM') || !$('zsM').classList.contains('on')) return;
     $('zsTitle').textContent = opt.title || 'ZEV STORE';
     $('zsBal').innerHTML = coins === null ? 'ZEV COINS: <b>...</b>' : 'ZEV COINS: <b>' + fmt(coins) + '</b>';
+    const em = who();
+    $('zsAcb').innerHTML = em ? 'Signed in as <b></b> <button type="button" class="zs-link">ACCOUNT</button>' : 'Playing as guest <button type="button" class="zs-link">SIGN IN</button>';
+    if (em) $('zsAcb').querySelector('b').textContent = em;
+    $('zsAcb').querySelector('button').onclick = account;
     $('zsItems').innerHTML = opt.items.map((it) => {
       const own = it.once && state.owned[it.id], n = state.stock[it.id] | 0;
       const tag = own ? 'OWNED' : !it.once && !it.chips && n ? n + ' LEFT' : '';
@@ -131,7 +149,7 @@
   }
   const msg = (t) => { $('zsMsg').textContent = t || ''; };
   const pmsg = (t) => { $('zsPayMsg').textContent = t || ''; };
-  function shop() { ELEMENTS = null; $('zsPay').style.display = 'none'; $('zsShop').style.display = ''; paint(); }
+  function shop() { ELEMENTS = null; opt.acctOnly = false; $('zsPay').style.display = 'none'; $('zsAcct').style.display = 'none'; $('zsShop').style.display = ''; paint(); }
   function close() { ELEMENTS = null; $('zsM').classList.remove('on'); if (opt.onClose) opt.onClose(); }
 
   /* ---------- checkout: pick how to pay ---------- */
@@ -193,6 +211,54 @@
     if (done) setTimeout(shop, 1400);
   }
 
+  /* ---------- account: email sign-in (same account as perci-game/account.html) ---------- */
+  const BACK = 'https://zevsocialconnect.com/perci-game/account.html';
+  let aMode = 'log';
+  function who() { try { const s = JSON.parse(localStorage.getItem('ps_auth') || 'null'); return (s && s.email) || ''; } catch (e) { return ''; } }
+  const amsg = (t, ok) => { $('zsAMsg').textContent = t || ''; $('zsAMsg').style.color = ok ? '#7dff6a' : ''; };
+  async function aapi(path, body, token) {
+    const r = await fetch(CFG.url + '/auth/v1/' + path, { method: path.startsWith('user') ? 'PUT' : 'POST', headers: { apikey: CFG.anonKey, Authorization: 'Bearer ' + (token || CFG.anonKey), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    if (!r) return { ok: false, j: { msg: "Couldn't connect. Check your internet." } };
+    return { ok: r.ok, j: await r.json().catch(() => ({})) };
+  }
+  function keep(j) {
+    session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Date.now() / 1000 + (j.expires_in || 3600), user: j.user && j.user.id, email: (j.user && j.user.email) || '' };
+    localStorage.setItem('ps_auth', JSON.stringify(session));
+  }
+  function amode(m) {
+    aMode = m; $('zsTLog').className = m === 'log' ? 'on' : ''; $('zsTSign').className = m === 'sign' ? 'on' : '';
+    $('zsAGo').textContent = m === 'log' ? 'LOG IN' : 'CREATE ACCOUNT'; $('zsPw').autocomplete = m === 'log' ? 'current-password' : 'new-password';
+    $('zsForgot').style.display = m === 'log' ? '' : 'none'; amsg('');
+  }
+  function apaint() {
+    const em = who(); $('zsAIn').style.display = em ? 'none' : ''; $('zsAOut').style.display = em ? '' : 'none';
+    if (em) { $('zsAWho').textContent = em; $('zsACoins').innerHTML = 'ZEV COINS: <b>' + (coins === null ? '...' : fmt(coins)) + '</b>'; }
+  }
+  function account() { build(); $('zsM').classList.add('on'); $('zsShop').style.display = 'none'; $('zsPay').style.display = 'none'; $('zsAcct').style.display = ''; amode(aMode); apaint(); if (who()) sync().then(apaint); }
+  async function asubmit(e) {
+    e.preventDefault(); const email = $('zsEm').value.trim(), pw = $('zsPw').value; if (busy) return; busy = true; $('zsAGo').disabled = true; amsg('');
+    try {
+      if (aMode === 'log') {
+        const r = await aapi('token?grant_type=password', { email, password: pw });
+        if (!r.ok) return amsg(/confirm/i.test(r.j.msg || r.j.error_description || '') ? 'Tap the confirmation link in your email first.' : 'Email or password is not right.');
+        keep(r.j); state.seen = []; coins = null; await sync(); amsg('Signed in. Welcome back!', true); apaint(); paint();
+      } else {
+        // a guest on this device gets upgraded, so coins bought as a guest stay theirs
+        const s = await auth(); const guest = s && !who();
+        const r = guest ? await aapi('user?redirect_to=' + encodeURIComponent(BACK), { email, password: pw }, s.access_token)
+                        : await aapi('signup?redirect_to=' + encodeURIComponent(BACK), { email, password: pw });
+        if (!r.ok) return amsg((r.j && (r.j.msg || r.j.message || r.j.error_description)) || 'Something went wrong. Try again.');
+        if (r.j.access_token) { keep(r.j); await sync(); apaint(); paint(); return amsg('Account created!', true); }
+        amsg('Almost done: check your email and tap the confirmation link, then LOG IN here.', true); amode('log'); $('zsAMsg').style.color = '#7dff6a';
+      }
+    } finally { busy = false; $('zsAGo').disabled = false; }
+  }
+  async function forgot() {
+    const email = $('zsEm').value.trim(); if (!email) return amsg('Type your email first.');
+    await aapi('recover?redirect_to=' + encodeURIComponent(BACK), { email }); amsg('If that email has an account, a reset link is on its way.', true);
+  }
+  function logout() { localStorage.removeItem('ps_auth'); session = null; coins = null; state.seen = []; save(); amsg('Signed out.', true); apaint(); paint(); }
+
   /* ---------- public ---------- */
   window.ZevStore = {
     init(o) {
@@ -202,6 +268,8 @@
       if (/[?&]paid=1/.test(location.search)) setTimeout(() => { sync(); history.replaceState(null, '', location.pathname); }, 1500);
     },
     open() { build(); $('zsM').classList.add('on'); shop(); msg(''); sync().then((ok) => { if (!ok && coins === null) msg("Couldn't reach the store right now. You can still look around."); }); },
+    account() { account(); opt.acctOnly = true; },
+    get email() { return who(); },
     has: (id) => !!state.owned[id],
     count: (id) => state.stock[id] | 0,
     use(id) { if (!(state.stock[id] > 0)) return false; state.stock[id]--; save(); return true; },

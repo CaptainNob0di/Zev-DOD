@@ -68,11 +68,11 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #cd{position:fixed;left:0;right:0;top:40%;text-align:center;font:150px Anton,Impact,sans-serif;color:#ffd60a;text-shadow:0 0 30px #000,0 6px 0 #c4122f;pointer-events:none;z-index:6;display:none}
 #cd.on{display:block;animation:cdpop .9s ease-out}
 @keyframes cdpop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
-</style></head><body><script src="../zev-store/zev-store.js?v=1"></script>
+</style></head><body><script src="../zev-store/zev-store.js?v=2"></script>
 <div class="bar hud" style="top:0"><span id="sc"></span><span id="gr" style="color:#ff8c28"></span></div>
 <div id="board"></div>
 <div class="bar" style="bottom:4px"><button class="btn small alt" id="undo">UNDO</button><button class="btn small alt" id="hint">HINT</button><button class="btn small" id="auto">AUTO</button><button class="btn small" id="spark">SPARK UP</button><button class="btn small" id="xray">X-RAY 0</button><button class="btn small alt" id="menu">MENU</button></div>
-<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button>
+<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button><button class="btn alt" id="bAcct">ACCOUNT / SIGN IN</button>
 <div class="panel">Classic Klondike. Build the four A+ piles from Ace to King by suit. Stack columns downward, alternating red and black. Only a King (Perci) fills an empty column.<br>Tap a card to move it to the best spot, or drag it.<br><b>K</b> Perci &bull; <b>Q</b> Miracle &bull; <b>J</b> Jessica &bull; <b>10</b> Mixi &bull; <b>A</b> A+<br>Mature mode: <b>SPARK UP</b> lets Perci see face-down cards for 5 seconds.</div><button class="btn small alt mat"></button></section>
 <section class="screen" id="sEnd"><h2>YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
 <style>#board{position:fixed;left:0;right:0;top:36px;bottom:52px}
@@ -258,7 +258,7 @@ function boardModes(){return [['draw1','DRAW 1'],['draw3','DRAW 3']]}
 function xrayBtn(){$('xray').textContent='X-RAY '+ZevStore.count('sol_xray')}
 $('xray').onclick=()=>{if(!S||peek)return;if(!ZevStore.use('sol_xray')){popup('jessica','NO X-RAY LEFT','Get X-Ray peeks in the STORE on the main menu.');return}
  peek=true;popup('jessica','X-RAY ON','Every hidden card, 5 seconds.');sfx('win',[60,60]);render();clearTimeout(peekT);peekT=setTimeout(()=>{peek=false;render()},5000)};
-$('bStore').onclick=()=>ZevStore.open();
+$('bStore').onclick=()=>ZevStore.open();$('bAcct').onclick=()=>ZevStore.account();
 ZevStore.init({game:'solitaire',title:'SOLITAIRE STORE',onChange:xrayBtn,items:[
  {id:'sol_double',icon:'💯',name:'DOUBLE POINTS',desc:'Every card you put up scores 20 instead of 10. Yours forever.',coins:1500,usd:'2.99',once:true},
  {id:'sol_recycle',icon:'♻️',name:'FREE RECYCLE',desc:'Flipping the deck over never costs points. Yours forever.',coins:800,usd:'1.99',once:true},
