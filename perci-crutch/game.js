@@ -23,7 +23,7 @@ const MODES = {
   endless: { name: 'ENDLESS', ic: '🏃🏾', lb: 'endless', unit: 'm', desc: 'The classic. Nebraska by day, the 1987 Chicago dream every 600m. One revive per run.' },
   time:    { name: '60-SECOND RUSH', ic: '⏱️', lb: 'time', unit: 'm', desc: 'How far in 60 seconds? Starts fast. Crashing costs you 3 seconds instead of ending the run.' },
   dark:    { name: 'DREAM RUN', ic: '🌃', lb: 'dark', unit: 'm', desc: 'Chicago 1987, all night. Faster, BROKE-pilot planes everywhere, one hit and you wake up.' },
-  daddy:   { name: 'DADDY TIME', ic: '🧸', lb: 'twist', unit: 'm', desc: "Perci's house. Jump and slide over his two youngest boys and every toy they left out. 3 hearts of patience." },
+  daddy:   { name: 'DADDY TIME', ic: '🧸', lb: 'twist', unit: 'm', desc: "Perci's house. Jump and slide over Revi, Tunka and every toy they left out. 3 hearts of patience." },
   high:    { name: 'CASH DASH', ic: '💵', lb: 'high', unit: '$', desc: 'Bills everywhere. Three hearts. Score is the cash you grab. Bonus cash goes to your bank.' }
 };
 const UPG = [
@@ -402,7 +402,8 @@ function cyberHalf(cx, cy, r, t) {
 }
 function glowLine(x0, y0, x1, y1, w) { line(x0, y0, x1, y1, w + 3, 'rgba(255,40,40,0.35)'); line(x0, y0, x1, y1, w, '#ff4a3a'); }
 function sneaker(x, y, s) { ctx.fillStyle = '#120a10'; ctx.beginPath(); ctx.ellipse(x, y, 13 * s, 7 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#f4f0e8'; ctx.beginPath(); ctx.ellipse(x, y - 1, 11 * s, 5.5 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c81e32'; ctx.fillRect(x - 9 * s, y - 5 * s, 9 * s, 4 * s); ctx.fillStyle = '#111'; ctx.fillRect(x - 2 * s, y - 3 * s, 8 * s, 2 * s); ctx.fillStyle = '#ff5030'; ctx.fillRect(x - 11 * s, y + 3 * s, 22 * s, 2 * s); }
-function drawKidA(o) {   // big brother: red tee, cargo joggers, robot arms, pointing up ("you've got this")
+function nameTag(n, y, c) { if (G.state === 'title') return; ctx.font = '12px Anton, Impact'; const w = ctx.measureText(n).width + 12; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(-w / 2, y - 12, w, 16, 8); ctx.fill(); ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(n, 0, y + 1); ctx.textAlign = 'left'; }
+function drawKidA(o) {   // Revi: red tee, cargo joggers, robot arms, pointing up ("you've got this")
   const cx = PX + (o.x - G.dist) + o.w / 2, by = GY, t = G.t + o.x * 0.01, runK = o.vx ? Math.sin(t * 12) : 0, bob = o.vx ? Math.abs(runK) * 3 : Math.sin(t * 3) * 1.5;
   ctx.save(); ctx.translate(cx, by - bob);
   for (const s of [-1, 1]) { const sw = runK * s * 8; line(s * 7, -60, s * 7 + sw, -10, 13, '#120a10'); line(s * 7, -60, s * 7 + sw, -10, 10, '#3a3640'); glowLine(s * 7 - 2, -54, s * 7 + sw - 2, -18, 1.6); ctx.fillStyle = '#8e939c'; ctx.beginPath(); ctx.arc(s * 7 + sw * 0.5, -34, 6, 0, 7); ctx.fill(); sneaker(s * 7 + sw + 3, -6, 0.9); }
@@ -419,10 +420,11 @@ function drawKidA(o) {   // big brother: red tee, cargo joggers, robot arms, poi
   ctx.fillStyle = '#1e140e'; ctx.beginPath(); ctx.arc(-15, hy + 4, 4, 0, 7); ctx.fill();
   kidEye(-7, hy + 1, 5); cyberHalf(0, hy, 18, t);
   ctx.strokeStyle = '#5a2a14'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-4, hy + 8, 5, 0.3, Math.PI - 0.5); ctx.stroke();
+  nameTag('REVI', hy - 26, '#c81e28');
   if (o.giggle > 0) { ctx.fillStyle = '#ffd60a'; ctx.font = '16px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillText('HAHA!', 0, hy - 30 - (1.2 - o.giggle) * 20); ctx.textAlign = 'left'; }
   ctx.restore();
 }
-function drawKidB(o) {   // the baby: puffer jacket, dino shorts, robot legs, glowing kicks, little arms hugging the jacket
+function drawKidB(o) {   // Tunka: puffer jacket, dino shorts, robot legs, glowing kicks, little arms hugging the jacket
   const cx = PX + (o.x - G.dist) + o.w / 2, by = GY, t = G.t + o.x * 0.01, wad = Math.sin(t * 8) * (o.vx ? 1 : 0.2);
   ctx.save(); ctx.translate(cx, by); ctx.rotate(wad * 0.06);
   for (const s of [-1, 1]) { line(s * 7, -36, s * 7 + wad * s * 3, -8, 11, '#120a10'); line(s * 7, -36, s * 7 + wad * s * 3, -8, 8.5, '#7a7e88'); glowLine(s * 7 - 2, -32, s * 7 + wad * s * 3 - 2, -12, 1.4); sneaker(s * 7 + wad * s * 3 + 2, -5, 0.78); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('rgba(255,60,40,0.7)'), s * 7 - 14, -10, 28, 14); ctx.restore(); }
@@ -438,6 +440,7 @@ function drawKidB(o) {   // the baby: puffer jacket, dino shorts, robot legs, gl
   ctx.strokeStyle = '#1e140e'; ctx.lineWidth = 3.5; for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(s * 10, hy - 12); ctx.quadraticCurveTo(s * (22 + k * 4), hy - 22 + k * 6 + Math.sin(t * 5 + k) * 2, s * (26 + k * 3), hy - 8 + k * 8); ctx.stroke(); ctx.fillStyle = '#d62a28'; ctx.beginPath(); ctx.arc(s * (26 + k * 3), hy - 8 + k * 8, 2.4, 0, 7); ctx.fill(); }
   kidEye(-6, hy + 2, 4.6); cyberHalf(0, hy, 17, t);
   ctx.fillStyle = '#7a3a24'; ctx.beginPath(); ctx.ellipse(-3, hy + 10, 3.5, 2, 0, 0, 7); ctx.fill();
+  nameTag('TUNKA', hy - 30, '#b0782e');
   if (o.giggle > 0) { ctx.fillStyle = '#ffd60a'; ctx.font = '15px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillText('AGAIN!', 0, hy - 30 - (1.2 - o.giggle) * 20); ctx.textAlign = 'left'; }
   ctx.restore();
 }
@@ -720,7 +723,9 @@ function dust(n, ring) { for (let i = 0; i < n; i++) G.parts.push({ x: G.dist - 
 function burst(x, y, c, n) { for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rnd(-300, 300), vy: rnd(-100, 400), g: 900, life: rnd(0.4, 0.9), c, r: rnd(3, 7) }); }
 function floatTx(x, y, t, c) { G.parts.push({ x, y, vx: 0, vy: 90, life: 0.8, tx: t, c }); }
 let talkT = null;
-function talk(who, txt) { $('talkImg').src = who === 'gpt' ? IMG.gpt.src : who === 'bp' ? IMG.bp.src : who === 'k1' ? IMG.k1.src : who === 'k2' ? IMG.k2.src : '../perci-game/assets/perci_tok.png'; $('talkTx').textContent = txt; $('talk').classList.add('on'); clearTimeout(talkT); talkT = setTimeout(() => $('talk').classList.remove('on'), 2600); }
+const KID_NAME = { k1: 'REVI', k2: 'TUNKA' };
+function talk(who, txt) {
+  if (KID_NAME[who]) txt = KID_NAME[who] + ': ' + txt; $('talkImg').src = who === 'gpt' ? IMG.gpt.src : who === 'bp' ? IMG.bp.src : who === 'k1' ? IMG.k1.src : who === 'k2' ? IMG.k2.src : '../perci-game/assets/perci_tok.png'; $('talkTx').textContent = txt; $('talk').classList.add('on'); clearTimeout(talkT); talkT = setTimeout(() => $('talk').classList.remove('on'), 2600); }
 let banT = null;
 function banner(html) { $('banner').innerHTML = html; $('banner').classList.add('on'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('on'), 1800); }
 let hintT = null;
