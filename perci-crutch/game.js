@@ -761,8 +761,10 @@ function figure(x, feetY, ghost) {
   const ca = run ? Math.sin(t + Math.PI) * 0.5 : G.air ? 0.65 : sliding ? -0.2 : 0.3;
   const denim = '#2f3b5c', denimL = '#4a5a84';
   // back crutch + back arm
-  const g0 = crutch(sh[0] - 3, sh[1] + 8, ca + 0.08, 104, true);
-  seg(sh[0] - 2, sh[1] + 4, g0[0], g0[1], 10, shade(J.c, -0.35));
+  const bs = [sh[0] - 6, sh[1] + 18], fs = [sh[0] + 13, sh[1] + 18];   // shoulders sit at the sides of the torso, not the neck
+  const elbow = (s0, g) => [(s0[0] + g[0]) / 2 + 9, (s0[1] + g[1]) / 2 + 3];
+  const g0 = crutch(bs[0], bs[1] + 6, ca + 0.08, 98, true), e0 = elbow(bs, g0);
+  seg(bs[0], bs[1], e0[0], e0[1], 10, shade(J.c, -0.35)); seg(e0[0], e0[1], g0[0], g0[1], 9, shade(J.c, -0.35));
   ctx.fillStyle = '#5a3620'; ctx.beginPath(); ctx.arc(g0[0], g0[1], 5.5, 0, 7); ctx.fill();
   // cast leg (left, broken): bent back, held up off the ground
   const kc = limb(hip[0] - 4, hip[1], 0.55, 30), fc = limb(kc[0], kc[1], 1.75, 30);
@@ -794,8 +796,10 @@ function figure(x, feetY, ghost) {
   ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(2, -38.5, 3, 0, 7); ctx.fill();
   ctx.restore();
   // front crutch + front arm (sleeve stripe)
-  const grip = crutch(sh[0] + 4, sh[1] + 8, ca - 0.06, 104, false);
-  seg(sh[0] + 2, sh[1] + 4, grip[0], grip[1], 12, J.c, shade(J.c, 0.25)); line(sh[0] + 5, sh[1] + 3, grip[0] + 2, grip[1] - 3, 2.6, J.s);
+  const grip = crutch(fs[0], fs[1] + 6, ca - 0.06, 98, false), e1 = elbow(fs, grip);
+  seg(fs[0], fs[1], e1[0], e1[1], 12, J.c, shade(J.c, 0.25)); seg(e1[0], e1[1], grip[0], grip[1], 11, J.c, shade(J.c, 0.25));
+  line(fs[0] + 4, fs[1] - 1, e1[0] + 4, e1[1] - 2, 2.6, J.s); line(e1[0] + 4, e1[1] - 2, grip[0] + 3, grip[1] - 3, 2.6, J.s);
+  ctx.fillStyle = J.c; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fs[0], fs[1], 7.5, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#6b4226'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(grip[0], grip[1], 6.5, 0, 7); ctx.fill(); ctx.stroke();
   // head (the show art)
   const hd = IMG.head; if (hd.complete && hd.naturalWidth) { const hw = 66, hh = hw * hd.naturalHeight / hd.naturalWidth; ctx.drawImage(hd, sh[0] - hw / 2 + 6, sh[1] - hh + 11, hw, hh); }
