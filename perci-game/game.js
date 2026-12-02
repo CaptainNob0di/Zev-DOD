@@ -23,8 +23,9 @@ const CHARS = {
   chatgpt: { name: 'CHATGPT', role: 'Calm. Knows too much. Long-range beam.',     speed: 195, rate: 0.55, dmg: 2, range: 820, spread: 0.0,  shot: '#00e6ff', body: '#0d2a3a', hp: 3, ability: 'LOG OUT',     abilityDesc: 'Teleport-dash forward', cd: 7, stats: [2, 2, 5, 3] },
   jessica: { name: 'JESSICA', role: 'Coder. Shots bounce off walls.',             speed: 225, rate: 0.24, dmg: 1, range: 600, spread: 0.04, shot: '#7cff6b', body: '#26262e', hp: 3, ability: 'SUDO HACK',   abilityDesc: 'Freezes the nearest bot 3s', cd: 10, stats: [3, 3, 3, 5], bounce: true },
   mixi:    { name: 'MIXI',    role: 'Smallest, fastest, level 99.',               speed: 270, rate: 0.21, dmg: 1, range: 480, spread: 0.08, shot: '#ff78c8', body: '#b48ce6', hp: 3, ability: 'LEVEL 99',    abilityDesc: 'Shield blocks all hits 3s', cd: 13, stats: [5, 3, 2, 4], small: true },
+  trex:    { name: 'TREX',    role: 'Cyborg kid. Red-line lasers. Built different.', speed: 240, rate: 0.2, dmg: 1, range: 540, spread: 0.05, shot: '#ff2a3a', body: '#16161c', hp: 3, ability: 'OVERDRIVE',   abilityDesc: '360° laser burst', cd: 12, stats: [4, 4, 3, 4], small: true },
 };
-const ORDER = ['perci', 'miracle', 'chatgpt', 'jessica', 'mixi'];
+const ORDER = ['perci', 'miracle', 'chatgpt', 'jessica', 'mixi', 'trex'];
 const BOT_NAMES = ['BROKE-pilot', 'A+ Bot', 'The Grader', 'Show-Your-Work', 'Vacuum-Tron'];
 const ALLY = { lead: 0.6, dodge: 1.5 };
 const DIFF = { easy: { acc: 0.17, react: 0.42, mult: 0.75, speed: 0.98, mate: 0.2, lead: 0.0, dodge: 99, rate: 1.2, hp: 3, focus: 0.85 }, normal: { acc: 0.12, react: 0.33, mult: 1, speed: 1.02, mate: 0.22, lead: 0.35, dodge: 2.4, rate: 1.08, hp: 3, focus: 0.75 }, hard: { acc: 0.065, react: 0.2, mult: 1.5, speed: 1.1, mate: 0.26, lead: 0.7, dodge: 1.4, rate: 0.9, hp: 4, focus: 0.6 } };
@@ -39,7 +40,7 @@ PICKUPS.top = { col: '#c8a2ff', label: 'SPINNING TOP: WORLD FLIP!' };   // flips
 
 /* ---------------- assets ---------------- */
 const IMG = {};
-['perci', 'miracle', 'chatgpt', 'jessica', 'mixi', 'brokepilot'].forEach((k) => { const i = new Image(); i.src = 'assets/' + k + '_tok.png'; IMG[k] = i; });
+['perci', 'miracle', 'chatgpt', 'jessica', 'mixi', 'trex', 'brokepilot'].forEach((k) => { const i = new Image(); i.src = 'assets/' + k + '_tok.png'; IMG[k] = i; });
 IMG.aplus = new Image(); IMG.aplus.src = 'assets/aplus.png';
 IMG.title = new Image(); IMG.title.src = 'assets/title.png';
 IMG.title.onload = () => { STATIC = null; };
@@ -349,6 +350,7 @@ function useAbility(e) {
   if (e.kind === 'perci') e.rapid = 4;
   if (e.kind === 'miracle') { G.slow = 4; G.slowTeam = e.team === 'P' ? 'B' : 'P'; spark(e.x, e.y, '#ff8c28', 30); }
   if (e.kind === 'mixi') e.shield = 3;
+  if (e.kind === 'trex') { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + (e.a || 0); G.bullets.push({ x: e.x + Math.cos(a) * (e.r + 14), y: e.y + Math.sin(a) * (e.r + 14), vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, life: 460 / 950, owner: e, team: e.team, dmg: 1, col: '#ff2a3a', bounce: 0, beam: false, age: 0, pad: 4 }); } spark(e.x, e.y, '#ff2a3a', 30); G.shake = Math.max(G.shake || 0, e.isPlayer ? 0.15 : 0); }
   if (e.kind === 'jessica') { const t = G.ents.filter((o) => o.team !== e.team && o.dead <= 0).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (t) { t.frozen = 3; spark(t.x, t.y, '#7cff6b', 24); } }
   if (e.kind === 'chatgpt' && (!e.human || e === G.player)) { const ox = e.x, oy = e.y, dd = e === G.player && e.moveAngle !== undefined ? e.moveAngle : e.a; moveEnt(e, Math.cos(dd) * 240, Math.sin(dd) * 240); spark(ox, oy, '#00e6ff', 20); spark(e.x, e.y, '#00e6ff', 20); }
 }
@@ -947,6 +949,7 @@ const OUTFIT = {
   chatgpt: { top: '#16161c', trim: '#ffffff', legs: '#16161c', shoe: '#0a0a0e', skin: '#22222c', gun: '#16323e', tall: 1.1 },
   jessica: { top: '#26262e', trim: '#7cff6b', legs: '#34405e', shoe: '#e8e8e8', skin: '#f0c8a8', gun: '#1e2a1e' },
   mixi:    { top: '#b48ce6', trim: '#ffd60a', legs: '#ff78c8', shoe: '#ffffff', skin: '#6b3e24', gun: '#3a1e34' },
+  trex:    { top: '#141418', trim: '#ff2a3a', legs: '#141418', shoe: '#2a2a32', skin: '#8a909c', gun: '#2a2a34' },
 };
 function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
 function wallSprite(w) {
@@ -1087,6 +1090,7 @@ function drawEnt(e, t) {
       else if (e.kind === 'chatgpt') { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-6 * s, shY); ctx.lineTo(6 * s, shY); ctx.lineTo(0, shY + 12 * s); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#00e6ff'; ctx.beginPath(); ctx.moveTo(-2 * s, shY + 2 * s); ctx.lineTo(2 * s, shY + 2 * s); ctx.lineTo(3 * s, shY + 20 * s); ctx.lineTo(0, shY + 24 * s); ctx.lineTo(-3 * s, shY + 20 * s); ctx.closePath(); ctx.fill(); }
       else if (e.kind === 'jessica') { ctx.strokeStyle = o.trim; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(0, shY + 4 * s); ctx.lineTo(0, hip + 2 * s); ctx.stroke(); ctx.fillStyle = o.trim; ctx.fillRect(-13 * s, hip - 1 * s, 26 * s, 3 * s); }
       else if (e.kind === 'miracle') { ctx.fillStyle = o.trim; ctx.fillRect(-13 * s, hip - 1 * s, 26 * s, 3.5 * s); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.5 * s; rr(ctx, -7 * s, hip - 12 * s, 14 * s, 8 * s, 3 * s); ctx.stroke(); }
+      else if (e.kind === 'trex') { ctx.fillStyle = '#4a4a56'; ctx.fillRect(-10 * s, shY, 3 * s, hip - shY); ctx.fillRect(7 * s, shY, 3 * s, hip - shY); ctx.strokeStyle = '#ff2a3a'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(-3 * s, shY + 5 * s); ctx.lineTo(3 * s, shY + 11 * s); ctx.lineTo(-1 * s, hip - 2 * s); ctx.stroke(); ctx.fillStyle = '#ff2a3a'; ctx.fillRect(-13 * s, hip - 1 * s, 26 * s, 2.5 * s); }
       else if (e.kind === 'mixi') { ctx.fillStyle = o.trim; ctx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.5 * s : 6 * s, a = (i / 10) * Math.PI * 2 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, shY + 13 * s + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); }
     }
     drawHead(IMG[e.kind], hy, hr, face, F, flash);

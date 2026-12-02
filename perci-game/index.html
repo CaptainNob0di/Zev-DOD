@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '15b';
+  var BUILD = '15c';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -347,7 +347,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
   <img class="title-img" src="assets/title.png" alt="Perci Shorti">
   <div class="vs">VS <b>BROKE-PILOT</b></div>
   <div class="tag">DREAM LASER TAG &bull; 5v5</div>
-  <div class="muted" id="buildTag" style="font-size:11px;opacity:.7;margin-top:2px">BUILD 15b</div>
+  <div class="muted" id="buildTag" style="font-size:11px;opacity:.7;margin-top:2px">BUILD 15c</div>
   <p class="muted" style="max-width:520px;text-align:center">BROKE-pilot took over the dream. Pick your fighter, team up with the crew, and tag out the A+ bots before the clock runs out.</p>
   <button class="btn story" id="bStory">STORY MODE</button>
   <button class="btn" id="bPlay">QUICK MATCH <small style="font-size:.6em;opacity:.85">&bull; 5 MODES</small></button>
@@ -577,8 +577,8 @@ const PREVIEW_KEY = 'zev-c313ea06';
 <script>
 /* animated menu background */
 (() => {
-  const cast = ['perci','miracle','chatgpt','jessica','mixi','brokepilot'];
-  const beams = ['#ffd60a','#3fe0d8','#00e6ff','#7cff6b','#ff78c8','#ff8c28'];
+  const cast = ['perci','miracle','chatgpt','jessica','mixi','trex','brokepilot'];
+  const beams = ['#ffd60a','#3fe0d8','#00e6ff','#7cff6b','#ff78c8','#ff2a3a','#ff8c28'];
   // lasers that ricochet off the screen edges, with a spark at every bounce
   function bounce(screen, fx, colors) {
     const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -630,6 +630,6 @@ const PREVIEW_KEY = 'zev-c313ea06';
 })();
 </script>
 <script src="arenas.js?v=14j"></script>
-<script src="game.js?v=15b"></script>
+<script src="game.js?v=15c"></script>
 </body>
 </html>
