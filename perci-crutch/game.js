@@ -39,6 +39,12 @@ const JACKETS = [
   { id: 'gold', name: 'Gold Drip', c: '#e0a800', s: '#1d1b26', cost: 3500 }
 ];
 const lvl = id => SAVE.upg[id] | 0;
+// ZEV Store (Zev Coins or money): pay-to-win perks shared with the other Perci games' wallet
+const ZS = () => window.ZevStore;
+const owns = id => !!(ZS() && ZS().has(id));
+const stock = id => (ZS() ? ZS().count(id) : 0);
+const powMul = () => owns('cd_power') ? 1.5 : 1;
+let headOn = false;
 const jacket = () => JACKETS.find(j => j.id === SAVE.jacket) || JACKETS[0];
 
 /* ---------------- images ---------------- */
@@ -189,6 +195,9 @@ function startRun(mode) {
   Object.assign(G, { mode, dist: 0, cash: 0, bank: 0, t: 0, time: 60, hearts: 3, revives: 0, py: 0, vy: 0, air: false, dbl: false, slideT: 0, slamSlide: false, flipT: 0, inv: 1.2,
     shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 700, deadT: 0, shake: 0, firstPlane: false });
   G.night = mode === 'dark'; G.zone = G.night ? 1 : 0; G.zoneT = 1;
+  if (owns('cd_shield')) G.shield = true;
+  if (headOn && (mode === 'endless' || mode === 'dark') && ZS() && ZS().use('cd_boost')) { G.dist = 500 * 50; G.nextAt = G.dist + 700; G.mile = 1; G.kicksT = 4; if (mode === 'endless') { G.zone = 0; } setTimeout(() => banner('HEAD START<small>500m + FRESH KICKS</small>'), 2000); }
+  headOn = headOn && stock('cd_boost') > 0; headBtn();
   G.speed = mode === 'time' ? 560 : mode === 'dark' ? 600 : 430;
   SAVE.mode = mode; persist(); showOv(null); hud(true); countdown(() => { G.state = 'run'; talk('gpt', mode === 'dark' ? "You're dreaming again, Perci. Run anyway." : mode === 'high' ? 'Cash Dash. Grab everything. Three hearts.' : mode === 'time' ? 'Sixty seconds. Statistically, you should not be running.' : 'Statistically, you should not be running.'); });
   if (!musicOn && AC) { musicOn = true; nextBeat = AC.currentTime + 0.05; }
@@ -315,7 +324,7 @@ function update(dt) {
     if (b.pull) { const d = Math.hypot(dx, dy) || 1, s = 900 * dt; b.x -= dx / d * Math.min(d, s) - G.speed * dt * 0; b.y -= dy / d * Math.min(d, s); }
     const ph = (G.slideT > 0 && !G.air) ? SLIDE_H : RUN_H;
     if (Math.abs(b.x - G.dist) < 30 && b.y > G.py - 10 && b.y < G.py + ph + 10) {
-      b.got = true; G.cash += b.v; b.v > 1 ? SFX.big() : SFX.cash(); floatTx(b.x, b.y + 20, '+$' + b.v, '#7dff6a');
+      b.got = true; const val = b.v * (owns('cd_double') ? 2 : 1); G.cash += val; b.v > 1 ? SFX.big() : SFX.cash(); floatTx(b.x, b.y + 20, '+$' + val, '#7dff6a');
     }
   }
   G.bills = G.bills.filter(b => !b.got && b.x > G.dist - PX - 100);
@@ -324,8 +333,8 @@ function update(dt) {
     if (Math.abs(p.x - G.dist) < 40 && Math.abs(p.y - (G.py + 70)) < 90) {
       p.got = true; SFX.power();
       if (p.k === 'shield') { G.shield = true; talk('gpt', "I've got you. One time."); }
-      if (p.k === 'magnet') { G.magnetT = UPG[0].base + lvl('algo') * UPG[0].per; talk('gpt', 'The Algorithm is on your side. For now.'); }
-      if (p.k === 'kicks') { G.kicksT = UPG[1].base + lvl('kicks') * UPG[1].per; talk('perci', 'FRESH KICKS. Watch this.'); G.shake = 0.1; }
+      if (p.k === 'magnet') { G.magnetT = (UPG[0].base + lvl('algo') * UPG[0].per) * powMul(); talk('gpt', 'The Algorithm is on your side. For now.'); }
+      if (p.k === 'kicks') { G.kicksT = (UPG[1].base + lvl('kicks') * UPG[1].per) * powMul(); talk('perci', 'FRESH KICKS. Watch this.'); G.shake = 0.1; }
     }
   }
   G.pows = G.pows.filter(p => !p.got && p.x > G.dist - PX - 100);
@@ -345,7 +354,7 @@ function crash(o) {
   if (G.mode === 'high') { G.hearts--; o.fly = 1; if (G.hearts > 0) { G.inv = 1.4; floatTx(G.dist, G.py + 160, '-1 ♥', '#ff5a6a'); talk('perci', G.hearts === 1 ? 'Last heart. Lock in.' : 'Ow. My other leg.'); return; } }
   G.state = 'dead'; G.deadT = 0; G.vy = 600; G.air = true; hud(true);
   talk('bp', ['F. See me after class.', 'Grounded. Literally.', 'That was a fail.'][Math.random() * 3 | 0]);
-  setTimeout(() => { if (G.state !== 'dead') return; if (G.mode === 'endless' && G.revives < 1) offerRevive(); else endRun('WIPED OUT'); }, 900);
+  setTimeout(() => { if (G.state !== 'dead') return; if ((G.mode === 'endless' && G.revives < 1) || ((G.mode === 'endless' || G.mode === 'dark') && stock('cd_revive') > 0)) offerRevive(); else endRun('WIPED OUT'); }, 900);
 }
 
 /* ---------------- revive / end ---------------- */
@@ -355,13 +364,18 @@ const freeRevive = () => store.get('zev_cd_free', '') !== today();
 const reviveCost = () => freeRevive() ? 0 : 150;
 function offerRevive() {
   const cost = reviveCost(), can = SAVE.cash + G.cash >= cost;
+  const cashOk = G.mode === 'endless' && G.revives < 1;
+  $('bRevive').style.display = cashOk ? '' : 'none';
   $('bRevive').textContent = cost === 0 ? 'REVIVE: FREE TODAY' : can ? 'REVIVE: $' + cost : 'NEED $' + cost; $('bRevive').disabled = !can;
+  const tk = stock('cd_revive'); $('bToken').style.display = tk > 0 ? '' : 'none'; $('bToken').textContent = 'USE REVIVE TOKEN (' + tk + ' LEFT)';
   showOv('sRevive'); let n = 5; $('revT').textContent = n;
   clearInterval(revIv); revIv = setInterval(() => { n--; $('revT').textContent = n; if (n <= 0) { clearInterval(revIv); endRun('WIPED OUT'); } }, 1000);
 }
-function revive() {
-  clearInterval(revIv); const cost = reviveCost(); if (cost === 0) store.set('zev_cd_free', today());
-  if (G.cash >= cost) G.cash -= cost; else { SAVE.cash -= cost - G.cash; G.cash = 0; persist(); }
+function revive(token) {
+  clearInterval(revIv);
+  if (token) { if (!(ZS() && ZS().use('cd_revive'))) return; }
+  else { const cost = reviveCost(); if (cost === 0) store.set('zev_cd_free', today());
+  if (G.cash >= cost) G.cash -= cost; else { SAVE.cash -= cost - G.cash; G.cash = 0; persist(); } }
   G.revives++; G.obs = G.obs.filter(o => o.x > G.dist + 700); G.py = 0; G.vy = 0; G.air = false; G.inv = 2; G.shield = true;
   showOv(null); talk('gpt', 'Rebooted. Shield on the house.'); countdown(() => { G.state = 'run'; });
 }
@@ -569,7 +583,7 @@ function hudTick() {
   const best = SAVE.best[G.mode] | 0;
   const h = d + '|' + sub + '|' + G.cash + '|' + best;
   if (h !== lastH) { lastH = h; $('distH').firstChild.nodeValue = d; $('modeH').textContent = sub; $('cashH').firstChild.nodeValue = '$' + fmt(G.cash); $('bestH').textContent = 'BEST ' + (md.unit === '$' ? '$' + fmt(best) : fmt(best) + 'm'); }
-  const pw = []; if (G.shield) pw.push(['🛡️ SHIELD', 1]); if (G.magnetT > 0) pw.push(['🧲 ALGORITHM', G.magnetT / (UPG[0].base + lvl('algo') * UPG[0].per)]); if (G.kicksT > 0) pw.push(['👟 KICKS', G.kicksT / (UPG[1].base + lvl('kicks') * UPG[1].per)]);
+  const pw = []; if (G.shield) pw.push(['🛡️ SHIELD', 1]); if (G.magnetT > 0) pw.push(['🧲 ALGORITHM', Math.min(1, G.magnetT / ((UPG[0].base + lvl('algo') * UPG[0].per) * powMul()))]); if (G.kicksT > 0) pw.push(['👟 KICKS', Math.min(1, G.kicksT / ((UPG[1].base + lvl('kicks') * UPG[1].per) * powMul()))]);
   const ph = pw.map(p => '<div>' + p[0] + '<i><b style="width:' + Math.round(p[1] * 100) + '%"></b></i></div>').join('');
   if ($('powers').innerHTML !== ph) $('powers').innerHTML = ph;
 }
@@ -663,6 +677,19 @@ async function share() {
 $('bPlay').onclick = () => startRun(SAVE.mode in MODES ? SAVE.mode : 'endless');
 $('bModes').onclick = modesScreen;
 $('bShop').onclick = () => shopScreen('sTitle');
+$('bStore').onclick = () => ZS() && ZS().open();
+$('bAcct').onclick = () => ZS() && ZS().account();
+function headBtn() { const n = stock('cd_boost'), b = $('bHead'); b.style.display = n > 0 ? '' : 'none'; b.textContent = 'HEAD START: ' + (headOn ? 'ON' : 'OFF') + ' (' + n + ' LEFT)'; b.className = 'btn' + (headOn ? '' : ' alt'); }
+$('bHead').onclick = () => { headOn = !headOn; headBtn(); };
+if (ZS()) ZS().init({ game: 'crutch', title: 'CRUTCH DASH STORE', onChange: () => { headBtn(); menuStats(); }, onGrant: (id, qty) => { if (id === 'cd_cash') { SAVE.cash += qty; persist(); menuStats(); } }, items: [
+  { id: 'cd_shield', icon: '🛡️', name: 'GPT SHIELD START', desc: 'Every run starts with a ChatGPT shield already on. Yours forever.', coins: 1500, usd: '2.99', once: true },
+  { id: 'cd_double', icon: '💵', name: 'DOUBLE CASH', desc: 'Every bill you grab is worth double, in every mode. Yours forever.', coins: 2500, usd: '4.99', once: true },
+  { id: 'cd_power', icon: '⚡', name: 'POWER UP+', desc: 'The Algorithm and Fresh Kicks last 50% longer. Yours forever.', coins: 1800, usd: '3.49', once: true },
+  { id: 'cd_revive', icon: '💖', name: 'REVIVE TOKENS x3', desc: 'Keep a run going after a crash, as many times as you have tokens (Endless and Dream Run).', coins: 400, usd: '0.99', qty: 3 },
+  { id: 'cd_boost', icon: '🚀', name: 'HEAD START x3', desc: 'Start a run at 500m with Fresh Kicks on. Turn it on from the main menu.', coins: 500, usd: '0.99', qty: 3 },
+  { id: 'cd_cash', icon: '💰', name: '10,000 RUN CASH', desc: 'Cash for upgrades and jackets right now. Stays in Crutch Dash.', coins: 600, usd: '1.49', qty: 10000, chips: true }
+] });
+headBtn();
 $('bBoard').onclick = () => openBoard();
 $('bHow').onclick = () => showOv('sHow');
 $('bBack').onclick = () => { location.href = '../games/'; };
@@ -671,7 +698,8 @@ document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { showOv
 $('pauseB').onclick = e => { e.stopPropagation(); pause(); };
 $('bResume').onclick = resume;
 $('bQuit').onclick = quitRun;
-$('bRevive').onclick = revive;
+$('bRevive').onclick = () => revive(false);
+$('bToken').onclick = () => revive(true);
 $('bGiveUp').onclick = () => endRun('WIPED OUT');
 $('bAgain').onclick = () => startRun(G.mode);
 $('bShare').onclick = share;

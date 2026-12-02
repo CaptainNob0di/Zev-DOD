@@ -10,3 +10,6 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
 - **Leaderboard:** posts to `perci_arcade_scores` with `game='crutch'`. The table's `game` check must allow `'crutch'`. Until it does, scores save on the device.
 - **Shipping:** bump `BUILD` in index.html, `build` in version.json and `game.js?v=` together.
 - Cover art: `games/crutch-art.jpg` from `games/art/make_crutch_art.py`.
+- **ZEV Store (pay-to-win):** STORE on the main menu, shared Zev Coin wallet + Stripe checkout (`zev-store/zev-store.js`, game `crutch`).
+  Forever: GPT Shield Start (`cd_shield`), Double Cash (`cd_double`), Power Up+ (`cd_power`). Consumables: Revive Tokens x3 (`cd_revive`),
+  Head Start x3 (`cd_boost`, toggle on the menu), 10,000 Run Cash (`cd_cash`). Prices live in `zev_items` (see perci-game/payments/store-games.sql).

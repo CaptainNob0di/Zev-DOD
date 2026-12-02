@@ -101,3 +101,14 @@ revoke all on function public.zev_spend(text, text) from public, anon;
 grant execute on function public.zev_wallet() to authenticated;
 grant execute on function public.zev_claim() to authenticated;
 grant execute on function public.zev_spend(text, text) to authenticated;
+
+-- Crutch Dash (added 2026-12-02)
+insert into public.zev_items (id, coins, usd_cents, once, per_char, max_qty, game, consumable) values
+  ('cd_shield', 1500, 299, true,  false, 1,    'crutch', false),   -- start every run with a ChatGPT shield
+  ('cd_double', 2500, 499, true,  false, 1,    'crutch', false),   -- every bill is worth double
+  ('cd_power',  1800, 349, true,  false, 1,    'crutch', false),   -- power-ups last 50% longer
+  ('cd_revive',  400,  99, false, false, null, 'crutch', true),    -- 3 revive tokens
+  ('cd_boost',   500,  99, false, false, null, 'crutch', true),    -- 3 head starts (start at 500m with Fresh Kicks)
+  ('cd_cash',    600, 149, false, false, null, 'crutch', true)     -- 10,000 run cash
+on conflict (id) do update set coins = excluded.coins, usd_cents = excluded.usd_cents, once = excluded.once,
+  per_char = excluded.per_char, max_qty = excluded.max_qty, game = excluded.game, consumable = excluded.consumable;
