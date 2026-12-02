@@ -1,3 +1,5 @@
+/* payments need HTTPS: if a page was opened over http, move to https */
+(function(){try{if(location.protocol==='http:'&&/(^|\.)zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}})();
 /* ZEV Store: one shop for the Perci Shorti arcade games (Bubble Blast, Solitaire, Blackjack).
    - One Zev Coin balance per player, shared with laser tag (same quiet sign-in, same Supabase wallet).
    - Pay with Zev Coins, or with money through Stripe (card, Apple Pay, Google Pay, Cash App, PayPal, Link).
