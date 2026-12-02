@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141217">
+<title>Zev Coin Store: Perci Shorti Games</title>
+<meta name="description" content="Buy Zev Coins for every Perci Shorti game: Blackjack, Bubble Blast, Solitaire and Laser Tag. One balance, every game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141217;--panel:#1f1b29;--ink:#100814;--gold:#ffd60a;--text:#f1eefa;--muted:#a79fc0}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#3a1660 0,var(--bg) 60%);color:var(--text);font-family:Poppins,system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+main{width:100%;max-width:480px;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:10px}.top a{color:var(--muted);text-decoration:none;font-weight:600}
+.coin{width:120px;height:120px;margin:16px auto 6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b0,#ffd60a 40%,#c99400 75%,#8a6200);box-shadow:0 0 0 6px #ffd60a33,0 10px 30px #ffd60a44,inset 0 -6px 0 #0003;display:grid;place-items:center;font:44px Anton,Impact,sans-serif;color:#7a4a00;text-shadow:0 2px 0 #fff8;animation:spin 4s ease-in-out infinite}
+@keyframes spin{0%,60%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+h1{font:400 44px/1 Anton,Impact,sans-serif;color:var(--gold);text-shadow:3px 3px 0 var(--ink);margin:10px 0 6px;letter-spacing:.5px}
+p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
+.bal{background:var(--panel);border:2px solid #3a3150;border-radius:16px;padding:14px;margin:14px 0}.bal b{display:block;font:400 38px Anton,Impact,sans-serif;color:var(--gold)}.bal small{color:var(--muted)}
+.btn{display:block;width:100%;padding:16px;margin:10px 0;border-radius:14px;border:3px solid #000;background:var(--gold);color:#120a1c;font:400 22px Anton,Impact,sans-serif;letter-spacing:.6px;cursor:pointer;box-shadow:4px 4px 0 #8232dc;text-decoration:none}
+.btn.alt{background:#fff}
+.games{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.games a{background:var(--panel);border:2px solid #3a3150;border-radius:12px;padding:12px 8px;color:var(--text);text-decoration:none;font:400 17px Anton,Impact,sans-serif;letter-spacing:.4px}.games a small{display:block;font:600 11px Poppins,sans-serif;color:var(--muted);letter-spacing:0}
+.fine{font-size:12px;opacity:.8}.fine a{color:var(--gold)}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="../">&larr; Home</a><a href="../games/">Games</a><a href="../perci-game/account.html">Account</a></div>
+  <div class="coin" aria-hidden="true">Z</div>
+  <h1>ZEV COIN STORE</h1>
+  <p>One balance for every Perci Shorti game. Buy chips, power-ups and upgrades with your Zev Coins.</p>
+  <div class="bal"><small id="who">Checking your account...</small><b id="bal">...</b><small>ZEV COINS</small></div>
+  <button class="btn" id="buy" type="button">BUY ZEV COINS</button>
+  <button class="btn alt" id="acct" type="button">SIGN IN</button>
+  <div class="games">
+    <a href="../perci-blackjack/">BLACKJACK<small>Chip packs</small></a>
+    <a href="../perci-bubble/">BUBBLE BLAST<small>Power-ups</small></a>
+    <a href="../perci-solitaire/">SOLITAIRE<small>Power-ups</small></a>
+    <a href="../perci-game/">LASER TAG<small>Store opens Jan 7</small></a>
+  </div>
+  <p class="fine">Pay with card, Apple Pay, Google Pay, Cash App or PayPal, by Stripe. Zev Coins are play money with no cash value. Sign in so your coins follow you to every device. <a href="../terms/">Terms &amp; refunds</a></p>
+</main>
+<script src="../zev-store/zev-store.js?v=3"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function show() {
+    var em = ZevStore.email, c = ZevStore.coins;
+    $('who').textContent = em ? 'Signed in as ' + em : 'Playing as guest';
+    $('bal').textContent = c === null || c === undefined ? '...' : c.toLocaleString();
+    $('acct').textContent = em ? 'MY ACCOUNT' : 'SIGN IN';
+  }
+  ZevStore.init({ game: 'coins', title: 'ZEV COIN STORE', items: [], onChange: show, onClose: show });
+  $('buy').onclick = function () { ZevStore.open(); };
+  $('acct').onclick = function () { ZevStore.account(); };
+  show();
+  if (/[?&]buy=1/.test(location.search)) ZevStore.open();
+})();
+</script>
+</body>
+</html>
