@@ -27,3 +27,11 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
   Cash Dash), Dodging (Toy Dodging in Daddy Time), Cash Hustle, Style, Staying Up (Patience in Daddy Time), plus an overall
   grade, GPA and a joke. Run stats live in `G.st` and survive the 5-minute resume. SAVE REPORT CARD shares or downloads a
   1080x1350 PNG (`cardPNG`). Grade targets are in `DIST_A` and `reportCard()`.
+- **Worlds (build 7):** each mode travels through scenes (`PLAY` in game.js). Endless: Nebraska, the 1987 Chicago dream,
+  Tornado Alley (live tornado, flying cows, lightning), Chicago rooftops at sunset, a Nebraska whiteout with northern lights,
+  and the glitching dream (giant ChatGPT face, neon grid). 60-Second Rush flips worlds every 220m, Dream Run goes
+  dream → rooftops → glitch, Daddy Time goes house → backyard, Cash Dash goes Nebraska → rooftops → whiteout → tornado.
+  Each scene has its own obstacles (`SC_OBS`), weather (`ATM`) and foreground (`FG`). Only the current and previous
+  scene's tiles are kept in memory (`evict`), and the next one is painted just before you reach it (`warm`).
+  The menu background cycles through all of them.
+- **Touch buttons:** JUMP (left) and SLIDE (right). Tapping anywhere else still jumps.
