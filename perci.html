@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Perci Shorti Episode 1 &quot;WTF&quot; Teasers | Adult Animated Comedy</title>
-<meta name="description" content="Watch the Perci Shorti Episode 1 teasers. An original adult animated comedy by ZEV: Chicago, 1987, Building 8. Episode 1 premieres Thursday 11.26 on YouTube.">
+<title>Watch Perci Shorti Full Episodes | Adult Animated Comedy</title>
+<meta name="description" content="Watch Perci Shorti full episodes free. An original adult animated comedy by ZEV: Chicago, 1987, Building 8. New episodes every Thursday at 6 PM CT.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://zevsocialconnect.com/perci.html">
 <meta property="og:type" content="video.other">
 <meta property="og:site_name" content="Zev DOD">
-<meta property="og:title" content="PERCI SHORTI: Episode 1 &quot;WTF&quot;">
-<meta property="og:description" content="Chicago. 1987. Building 8, 14th floor. Somebody's knocking. Episode 1 premieres Thursday 11.26.">
+<meta property="og:title" content="PERCI SHORTI: Watch Full Episodes">
+<meta property="og:description" content="Chicago. 1987. Building 8, 14th floor. Somebody's knocking. New episodes every Thursday at 6 PM CT.">
 <meta property="og:url" content="https://zevsocialconnect.com/perci.html">
 <meta property="og:image" content="https://zevsocialconnect.com/og-perci.jpg">
 <meta property="og:image:width" content="1200">
@@ -118,6 +118,29 @@ h2.anton{font-size:clamp(40px,6vw,64px);margin:0;color:#fff;text-shadow:4px 4px 
 footer{padding:28px max(5vw,16px);color:var(--soft);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 footer img{height:54px}
+/* episodes */
+.eps{background:linear-gradient(180deg,#120a1c,var(--bg))}
+.epsgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);margin-top:24px;align-items:start}
+@media(max-width:900px){.epsgrid{grid-template-columns:1fr}}
+.tv{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 3px #000,0 0 0 6px #2f1f45,0 0 60px rgba(56,232,255,.25),0 0 120px rgba(224,33,154,.22)}
+.tv video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.gate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:rgba(10,5,16,.84) center/cover;background-blend-mode:multiply}
+.gate .anton{font-size:clamp(26px,4vw,40px);color:var(--yel);text-shadow:3px 3px 0 #000}
+.gate p{margin:0;color:#e9def5;font-size:15px;max-width:40ch}
+.gate .btn{min-height:54px}
+.now{margin-top:14px}
+.now h3{font:400 clamp(26px,3.4vw,36px)/1.05 Anton,Impact,sans-serif;margin:0;color:#fff}
+.now .meta{color:var(--yel);font-weight:800;font-size:15px;margin-top:4px}
+.now p{color:var(--soft);margin:8px 0 0;max-width:62ch}
+.list{display:grid;gap:12px}
+.ep{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;background:var(--deep);border:2px solid #2f1f45;border-radius:16px;padding:8px;color:var(--ink);font:inherit;cursor:pointer}
+.ep:hover{border-color:var(--mag)}.ep[aria-current=true]{border-color:var(--yel);box-shadow:4px 4px 0 var(--mag)}
+.ep img{width:150px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;background:#000}
+.ep .t{font:400 22px/1 Anton,Impact,sans-serif;color:#fff}.ep .d{font-size:14px;color:var(--soft);margin-top:4px}
+.ep .s{display:inline-block;margin-top:6px;font-size:13px;font-weight:800;padding:2px 9px;border-radius:20px;background:var(--yel);color:#120a1c}
+.ep.locked{cursor:default;opacity:.85}.ep.locked .s{background:#2f1f45;color:var(--yel)}.ep.locked:hover{border-color:#2f1f45}
+.ep.next .s{background:var(--red);color:#fff}
+@media(max-width:420px){.ep{grid-template-columns:118px minmax(0,1fr)}.ep img{width:118px}.ep .t{font-size:19px}}
 .skip{position:absolute;left:-999px;top:8px;background:var(--yel);color:#120a1c;padding:10px 14px;border-radius:8px;z-index:99;font-weight:800}.skip:focus{left:8px}
 </style>
 <script src="/site.js" defer></script>
@@ -141,11 +164,12 @@ footer img{height:54px}
   <div>
    <span class="kicker">A ZEV ORIGINAL ANIMATED SERIES</span>
    <h1 class="anton title">PERCI<br>SHORTI</h1>
-   <div class="anton slash">EPISODE 1: <b>"WTF"</b></div>
-   <div class="prem"><span class="anton">PREMIERES THURSDAY 11.26</span><b id="countdown"></b></div>
+   <div class="anton slash">NEW EPISODES <b>THURSDAYS 6 PM CT</b></div>
+   <div class="prem"><span class="anton" id="premLabel">FULL EPISODES FREE</span><b id="countdown"></b></div>
    <p class="hook"><strong>Chicago. 1987. Building 8, 14th floor.</strong> Perci's got a PS5, a plaid couch and one bright idea. Then somebody knocks.</p>
    <div class="ctas">
-    <a class="btn" href="#teasers">Watch the teaser</a>
+    <a class="btn" href="#episodes">Watch full episodes</a>
+    <a class="btn ghost" href="#teasers">Teasers</a>
     <a class="btn ghost" href="https://www.youtube.com/@ZevDOD" target="_blank" rel="noopener">YouTube @ZevDOD</a>
     <a class="btn ghost" href="https://www.tiktok.com/@perci.shorti" target="_blank" rel="noopener">TikTok @perci.shorti</a>
    </div>
@@ -154,6 +178,20 @@ footer img{height:54px}
   <div id="teasers">
    <div class="screen" id="screen"><div class="glass" id="glass"></div></div>
    <div class="tabs" id="tabs" role="group" aria-label="Choose a teaser"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band eps" id="episodes">
+ <div class="wrap">
+  <h2 class="anton">WATCH FULL EPISODES</h2>
+  <p class="sub">Every episode, free, right here. A new one drops every Thursday at 6 PM CT, the same time it premieres on YouTube.</p>
+  <div class="epsgrid">
+   <div>
+    <div class="tv" id="tv"></div>
+    <div class="now" id="now" aria-live="polite"></div>
+   </div>
+   <div class="list" id="epList" role="list" aria-label="Episodes"></div>
   </div>
  </div>
 </section>
@@ -197,8 +235,8 @@ footer img{height:54px}
 
 <section class="band follow">
  <div class="wrap">
-  <h2 class="anton">EP.01 PREMIERES THURSDAY 11.26</h2>
-  <p class="sub">Thanksgiving Day on YouTube, TikTok and Instagram. Follow and turn on notifications so you catch Episode 1 the minute it lands.</p>
+  <h2 class="anton">NEW EPISODES EVERY THURSDAY</h2>
+  <p class="sub">6 PM CT on YouTube and right here on this page. Subscribe and turn on notifications so you catch each one the minute it lands.</p>
   <div class="ctas"><a class="btn" href="https://www.youtube.com/@ZevDOD" target="_blank" rel="noopener">Subscribe on YouTube</a><a class="btn" href="https://www.tiktok.com/@perci.shorti" target="_blank" rel="noopener">Follow on TikTok</a></div>
  </div>
 </section>
@@ -239,10 +277,62 @@ footer img{height:54px}
   play(ready[0]);
  }
 
- const cd = document.getElementById("countdown");
- const prem = new Date(2026, 10, 26), today = new Date(); today.setHours(0,0,0,0);
- const days = Math.round((prem - today) / 864e5);
- cd.textContent = days > 1 ? `in ${days} days` : days === 1 ? "TOMORROW" : days === 0 ? "TODAY" : "OUT NOW";
+
+ /* ===== FULL EPISODES: each one unlocks on this page at its premiere time (6 PM Central).
+    To release an episode: upload its .mp4, put the file name in src and its poster in poster. Leave src "" until then. ===== */
+ const EPISODES = [
+  { n: 1, title: "WTF", at: "2026-11-26T18:00:00-06:00", src: "perci-ep1-wtf-full.mp4", poster: "perci-episodes/ep1.jpg", len: "2:16",
+    about: "Chicago, 1987. A chill Saturday on the 14th floor: PS5, HBO and one bright idea. Perci asks ChatGPT how he has a PS5 in 1987. Then somebody knocks." },
+  { n: 2, title: "LOG OUT", at: "2026-12-03T18:00:00-06:00", src: "perci-ep2-log-out-full.mp4", poster: "perci-episodes/ep2.jpg", len: "3:02",
+    about: "ChatGPT is at the door, and he has news: Perci's dreaming. The money talk turns into a shootout through Building 8." },
+  { n: 3, title: "WAKE UP", at: "2026-12-10T18:00:00-06:00", src: "", poster: "perci-episodes/ep3-locked.jpg", len: "", about: "Perci wakes up." },
+  { n: 4, title: "5150", at: "2026-12-17T18:00:00-06:00", src: "", poster: "perci-episodes/ep4-locked.jpg", len: "", about: "A party, a marquee and a number." },
+  { n: 5, title: "PICK UP", at: "2026-12-24T18:00:00-06:00", src: "", poster: "perci-episodes/ep5-locked.jpg", len: "", about: "A night drive. The phone won't stop." },
+  { n: 6, title: "DEEPER", at: "2026-12-31T18:00:00-06:00", src: "", poster: "perci-episodes/ep6-locked.jpg", len: "", about: "Going deeper." }
+ ];
+ /* ============================================================================================== */
+ const tv = document.getElementById("tv"), now = document.getElementById("now"), epList = document.getElementById("epList");
+ const cd = document.getElementById("countdown"), premLabel = document.getElementById("premLabel");
+ const when = d => new Date(d).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " CT";
+ const out = e => !!e.src && Date.now() >= new Date(e.at).getTime();
+ const left = ms => { const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60; return d ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s}s`; };
+ let cur = null, okMature = false;
+ try { okMature = localStorage.getItem("ps_ep_ok") === "1"; } catch (e) {}
+ function nextUp() { return EPISODES.find(e => Date.now() < new Date(e.at).getTime()); }
+ function showEp(e, autoplay) {
+  cur = e; tv.innerHTML = "";
+  if (out(e)) {
+   const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.poster = e.poster; v.src = e.src;
+   v.setAttribute("aria-label", `Perci Shorti Episode ${e.n}: ${e.title}`); tv.appendChild(v);
+   const gate = document.createElement("div"); gate.className = "gate"; gate.style.backgroundImage = `url(${e.poster})`;
+   gate.innerHTML = `<div class="anton">EPISODE ${e.n}: "${e.title}"</div><p>${okMature ? "Ready when you are." : "Mature content: language, smoking and cartoon violence. Viewer discretion is advised."}</p><button type="button" class="btn">${okMature ? "PLAY" : "I UNDERSTAND, PLAY"}</button>`;
+   gate.querySelector("button").addEventListener("click", () => { okMature = true; try { localStorage.setItem("ps_ep_ok", "1"); } catch (er) {} gate.remove(); v.play().catch(() => {}); });
+   tv.appendChild(gate);
+   if (autoplay && okMature) { gate.remove(); v.play().catch(() => {}); }
+  } else {
+   const ms = new Date(e.at).getTime() - Date.now();
+   tv.innerHTML = `<div class="gate" style="background-image:url(${e.poster})"><div class="anton">EPISODE ${e.n}: "${e.title}"</div><p>${ms > 0 ? "Premieres " + when(e.at) : "Coming soon"}</p><p class="anton" style="font-size:28px;color:#fff" id="tvcd">${ms > 0 ? left(ms) : ""}</p></div>`;
+  }
+  now.innerHTML = `<h3>EPISODE ${e.n}: "${e.title}"</h3><div class="meta">${out(e) ? "Out now" + (e.len ? " \u2022 " + e.len : "") : "Premieres " + when(e.at)}</div><p>${e.about}</p>`;
+  [...epList.children].forEach(b => b.setAttribute("aria-current", String(+b.dataset.n === e.n)));
+ }
+ function renderList() {
+  const nx = nextUp();
+  epList.innerHTML = EPISODES.map(e => { const o = out(e), isNext = nx && nx.n === e.n;
+   return `<button type="button" role="listitem" class="ep ${o ? "" : "locked"} ${isNext ? "next" : ""}" data-n="${e.n}"><img src="${e.poster}" alt="" loading="lazy"><span><span class="t">EP ${e.n}: ${e.title}</span><span class="d" style="display:block">${o ? (e.len ? e.len + " \u2022 " : "") + "Out now" : when(e.at)}</span><span class="s">${o ? "\u25B6 WATCH" : isNext ? "NEXT" : "\uD83D\uDD12 LOCKED"}</span></span></button>`; }).join("");
+  epList.querySelectorAll(".ep").forEach(b => b.addEventListener("click", () => { const e = EPISODES.find(x => x.n === +b.dataset.n); showEp(e, out(e)); if (matchMedia("(max-width:900px)").matches) tv.scrollIntoView({ behavior: "smooth", block: "center" }); }));
+ }
+ function tick() {
+  const nx = nextUp();
+  if (nx) { premLabel.textContent = `EP ${nx.n} "${nx.title}": ${new Date(nx.at).toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric" }).toUpperCase()}, 6 PM CT`; cd.textContent = "in " + left(new Date(nx.at).getTime() - Date.now()); }
+  else { premLabel.textContent = "ALL 6 EPISODES OUT NOW"; cd.textContent = ""; }
+  const t = document.getElementById("tvcd"); if (t && cur) { const ms = new Date(cur.at).getTime() - Date.now(); if (ms <= 0) { renderList(); showEp(cur); } else t.textContent = left(ms); }
+  if (EPISODES.some(e => out(e) !== (epList.querySelector(`[data-n="${e.n}"]`)?.classList.contains("locked") === false))) renderList();
+ }
+ renderList();
+ const latest = [...EPISODES].reverse().find(out) || EPISODES[0];
+ showEp(/#ep(\d)/.test(location.hash) ? (EPISODES.find(e => e.n === +location.hash.slice(3)) || latest) : latest);
+ tick(); setInterval(tick, 1000);
  document.getElementById("playchal").addEventListener("click", () => {
   const t = ready.find(x => x.label === "The Challenge"); if (t) play(t);
   document.getElementById("teasers").scrollIntoView({behavior: "smooth", block: "center"});
