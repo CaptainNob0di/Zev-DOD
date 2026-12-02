@@ -18,3 +18,8 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
   (pollen and sun bloom by day; rain, splashes, streetlight cones and lightning in the dream), a blurred foreground,
   speed streaks, soft shadows, a vignette, and a shaded Perci (jacket gradient, metal crutches, signed cast, landing squash,
   rocket afterimages). Big screens render at 1.5x pixel density to keep the frame rate up.
+- **Daddy Time (build 4, leaderboard mode `twist`):** Perci's house (kids' room: bunk bed, toy shelf, crayon drawings, foam ABC mat).
+  Obstacles are his two youngest boys (drawn from the creator's art: big brother in the red "you've got this" tee with robot arms,
+  the baby in the puffer jacket and dino shorts, both with the cyborg eye) and their stuff: blocks, toy dino, laundry, a bouncing ball,
+  a toy truck rolling at you, Legos, a cushion fort (double jump), thrown teddy bears and a blanket fort (slide). 3 hearts of patience.
+  The boys never get knocked over: hit one and he laughs ("AGAIN!"). Face crops for their speech bubbles: kid1.png, kid2.png.
