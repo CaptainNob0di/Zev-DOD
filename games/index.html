@@ -19,7 +19,7 @@
 body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a1b4a 0,#141217 62%) fixed;color:var(--text);font:16px/1.6 Poppins,system-ui,sans-serif;min-height:100vh}
 a{color:inherit}
 .top{display:flex;align-items:center;gap:14px;max-width:1100px;margin:0 auto;padding:12px 20px}
-.top img{height:42px;width:auto}.top a.home{margin-left:auto;text-decoration:none;font-weight:600;color:var(--muted)}
+.top img{height:42px;width:auto}.top a.home{margin-left:auto;white-space:nowrap;text-decoration:none;font-weight:600;color:var(--muted)}
 h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.04em;margin:0}
 .hero{text-align:center;padding:28px 20px 8px}
 .hero h1{font-size:clamp(40px,9vw,76px);color:var(--gold);text-shadow:4px 4px 0 #100814}
@@ -48,10 +48,10 @@ h2{font-size:30px}
 footer{text-align:center;color:#6f6788;font-size:12px;padding:0 20px 36px}
 .art.cover{height:auto;aspect-ratio:8/5}.art.cover>img{width:100%;height:100%;object-fit:cover;display:block}
 #perci-shorti>.veil{position:static;padding:12px 10px;background:#140822}#perci-shorti>.veil .pad{font-size:26px}
-</style>
+.zacct{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border-radius:999px;border:2px solid currentColor;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}.zacct::before{content:'';width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4.5'/%3E%3Cpath d='M3 22c0-5 4-8 9-8s9 3 9 8z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4.5'/%3E%3Cpath d='M3 22c0-5 4-8 9-8s9 3 9 8z'/%3E%3C/svg%3E") center/contain no-repeat}</style>
 </head>
 <body>
-<div class="top"><a href="../"><img src="../logo.png" alt="Zev DOD"></a><a class="home" href="../">&larr; zevsocialconnect.com</a></div>
+<div class="top"><a href="../"><img src="../logo.png" alt="Zev DOD"></a><a class="home" href="../">&larr; Home</a><a class="zacct" href="../perci-game/account.html" style="color:#ffd60a">Sign in</a></div>
 <header class="hero"><h1>GAMES</h1><p>Original games from Zev DOD. Free, in your browser, on your phone or desktop.</p></header>
 <main class="grid">
  <article class="card" id="shadow-protocol">
@@ -126,5 +126,6 @@ footer{text-align:center;color:#6f6788;font-size:12px;padding:0 20px 36px}
  tick();setInterval(tick,1000);
 })();
 </script>
+<script src="../account-chip.js?v=1"></script>
 </body>
 </html>
