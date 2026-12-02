@@ -2,7 +2,7 @@
 // Starts a Stripe payment for a ZEV Coin pack or a store item and returns the client secret the game's checkout needs.
 // Prices come from the database (zev_packs / zev_items), never from the game.
 // Secrets needed (Edge Functions > Secrets): STRIPE_SECRET_KEY. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
-// Deploy with "Verify JWT" ON (the game sends the player's sign-in token).
+// Deploy with "Verify JWT" OFF: this function checks the sign-in token itself (sb.auth.getUser), and the gateway check rejects some valid tokens, which shows up in browsers as 'Load failed'.
 import Stripe from 'npm:stripe@17';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
