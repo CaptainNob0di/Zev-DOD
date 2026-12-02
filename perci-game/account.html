@@ -64,7 +64,8 @@ a{color:var(--gold)}
   var URL_ = 'https://gfxtobocpqagikouxqmp.supabase.co';
   var KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev';   // publishable key (public by design)
   var $ = function (id) { return document.getElementById(id); };
-  var mode = 'sign';
+  var BACK = 'https://zevsocialconnect.com/perci-game/account.html';   // where email links should return
+    var mode = 'sign';
   function msg(t, ok) { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); }
   function load() { try { return JSON.parse(localStorage.getItem('ps_auth') || 'null'); } catch (e) { return null; } }
   function save(j) {   // same shape the game reads from localStorage 'ps_auth'
@@ -106,12 +107,12 @@ a{color:var(--gold)}
     // sign up: if this device already has a quiet game account, upgrade it so its coins stay yours
     session().then(function (s) {
       if (s && s.access_token) {
-        return api('/auth/v1/user', 'PUT', { email: email, password: pw }, s.access_token).then(function (r) {
+        return api('/auth/v1/user?redirect_to=' + encodeURIComponent(BACK), 'PUT', { email: email, password: pw }, s.access_token).then(function (r) {
           done(); if (!r.ok) return msg(friendly(r.j));
           msg('Almost done: check your email and tap the confirmation link.', true); render();
         });
       }
-      return api('/auth/v1/signup', 'POST', { email: email, password: pw }).then(function (r) {
+      return api('/auth/v1/signup?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email, password: pw }).then(function (r) {
         done(); if (!r.ok) return msg(friendly(r.j));
         if (r.j.access_token) { save(r.j); render(); } else msg('Check your email and tap the confirmation link, then log in.', true);
       });
@@ -119,7 +120,7 @@ a{color:var(--gold)}
   };
   $('forgot').onclick = function () {
     var email = $('em').value.trim(); if (!email) return msg('Type your email first.');
-    api('/auth/v1/recover', 'POST', { email: email }).then(function () { msg('If that email has an account, a reset link is on its way.', true); });
+    api('/auth/v1/recover?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email }).then(function () { msg('If that email has an account, a reset link is on its way.', true); });
   };
   $('out').onclick = function () { localStorage.removeItem('ps_auth'); render(); };
   function render() {
