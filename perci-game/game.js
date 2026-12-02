@@ -1502,7 +1502,7 @@ $('bPlay').onclick = () => { ac(); buildCards(); weaponRow($('weapons')); showSc
 $('bPlay2').onclick = $('bPlay').onclick;
 $('bHow').onclick = () => showScreen('sHow'); $('bBack2').onclick = () => showScreen('sTitle');
 $('bBoard').onclick = openBoard; $('bBoard2').onclick = openBoard; $('bBack3').onclick = () => showScreen('sTitle'); $('bBack1').onclick = () => showScreen('sTitle');
-$('bStart').onclick = startMatch; $('bAgain').onclick = () => { if (MP.on) { showScreen('sLobby'); renderLobby(); return; } buildCards(); showScreen('sSelect'); };
+$('bStart').onclick = startMatch; $('bStartTop').onclick = () => $('bStart').click(); $('bAgain').onclick = () => { if (MP.on) { showScreen('sLobby'); renderLobby(); return; } buildCards(); showScreen('sSelect'); };
 $('bSubmit').onclick = submitScore; $('bShare').onclick = share;
 $('muteBtn').onclick = () => { muted = !muted; localStorage.setItem('ps_muted', muted ? '1' : '0'); $('muteBtn').textContent = muted ? '🔇' : '🔊'; };
 $('muteBtn').textContent = muted ? '🔇' : '🔊';
@@ -4092,7 +4092,8 @@ function qmDrawTop(t) {
 /* ---------------- mode picker on the fighter screen ---------------- */
 function qmRow() {
   const row = $('qmRow'); if (!row) return; row.innerHTML = '';
-  for (const [id, q] of Object.entries(QM)) { const b = document.createElement('button'); b.textContent = q.name; if (id === qmPick) b.className = 'sel'; b.onclick = () => { qmPick = id; localStorage.setItem('ps_qm', id); qmRow(); }; row.appendChild(b); }
+  const SUB = { tag: '5v5 · push the line', waves: 'endless waves · bosses', ctf: 'steal the remote', koth: 'hold the zone', boss: '4 bosses back to back' };
+  for (const [id, q] of Object.entries(QM)) { const b = document.createElement('button'); b.textContent = q.name; const sm = document.createElement('small'); sm.textContent = SUB[id] || ''; b.appendChild(sm); if (id === qmPick) b.className = 'sel'; b.onclick = () => { qmPick = id; localStorage.setItem('ps_qm', id); qmRow(); }; row.appendChild(b); }
   $('qmDesc').textContent = QM[qmPick].desc;
 }
 qmRow();
