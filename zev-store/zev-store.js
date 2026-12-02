@@ -115,7 +115,7 @@
       <h3>ZEV COIN PACKS</h3><div class="zs-packs" id="zsPacks"></div>
       <p class="zs-note">Zev Coins and chips are play money with no cash value and can't be cashed out. Your Zev Coins work in every Perci Shorti game. <a href="../terms/" style="color:#ffd60a">Terms &amp; refunds</a></p>
       <div class="zs-msg" id="zsMsg"></div><div class="zs-row"><button class="zs-btn alt" id="zsClose">CLOSE</button></div></div>
-      <div class="zs-box" id="zsPay" style="display:none"><h2>CHECKOUT</h2><div class="zs-what" id="zsWhat"></div><div id="zsWays"></div><div class="zs-el" id="zsEl"></div>
+      <div class="zs-box" id="zsPay" style="display:none"><h2>CHECKOUT</h2><div class="zs-what" id="zsWhat"></div><div id="zsWays"></div><div id="zsExp" style="margin-bottom:10px"></div><div class="zs-el" id="zsEl"></div>
       <div class="zs-msg" id="zsPayMsg"></div><div class="zs-row"><button class="zs-btn" id="zsPayNow">PAY</button><button class="zs-btn alt" id="zsBack">BACK</button></div></div>
       <div class="zs-box" id="zsAcct" style="display:none"><h2>ACCOUNT</h2>
         <div id="zsAIn"><div class="zs-tabs"><button type="button" id="zsTLog" class="on">LOG IN</button><button type="button" id="zsTSign">SIGN UP</button></div>
@@ -170,7 +170,7 @@
   function loadStripe() { return new Promise((ok, no) => { if (window.Stripe) return ok(); const s = document.createElement('script'); s.src = 'https://js.stripe.com/v3/'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   async function payWay() {
     const it = what.type === 'item' ? item(what.id) : null, b = $('zsPayNow');
-    $('zsEl').innerHTML = ''; ELEMENTS = null; pmsg('');
+    $('zsEl').innerHTML = ''; if ($('zsExp')) $('zsExp').innerHTML = ''; ELEMENTS = null; pmsg('');
     if (way === 'coins') {
       b.textContent = 'PAY ' + fmt(it.coins) + ' COINS'; b.disabled = coins !== null && coins < it.coins;
       if (coins !== null && coins < it.coins) pmsg('You need ' + fmt(it.coins - coins) + ' more Zev Coins. Pay with money, or grab a coin pack.');
@@ -187,10 +187,17 @@
       STRIPE = STRIPE || window.Stripe(CFG.stripeKey);
       ELEMENTS = STRIPE.elements({ clientSecret: j.clientSecret, appearance: { theme: 'night', variables: { colorPrimary: '#ffd60a', colorBackground: '#1c1729', fontFamily: 'system-ui, sans-serif', borderRadius: '10px' } } });
       ELEMENTS.create('payment', { layout: { type: 'accordion', defaultCollapsed: false, radios: true, spacedAccordionItems: true }, wallets: { applePay: 'auto', googlePay: 'auto' } }).mount('#zsEl');
+      try {
+        $('zsExp').innerHTML = '';
+        const ex = ELEMENTS.create('expressCheckout', { buttonHeight: 46, layout: { maxColumns: 1, maxRows: 3, overflow: 'auto' } });
+        ex.on('ready', (e) => { $('zsExp').style.display = e && e.availablePaymentMethods ? '' : 'none'; });
+        ex.on('confirm', () => payNow(true));
+        ex.mount('#zsExp');
+      } catch (e) {}
       pmsg(''); b.disabled = false;
     } catch (e) { pmsg(e && e.message && e.message !== 'checkout' && e.message !== 'sign-in' ? e.message : "Couldn't open checkout. Check your connection and try again."); }
   }
-  async function payNow() {
+  async function payNow(fromExpress) {
     if (busy) return; const b = $('zsPayNow');
     if (way === 'coins') {
       busy = true; b.disabled = true; pmsg('Paying...');
