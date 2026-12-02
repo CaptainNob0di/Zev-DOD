@@ -31,6 +31,14 @@ h2{margin:26px 0 10px;font-size:13px;letter-spacing:1.6px;text-transform:upperca
 .hot span{color:#3a2e0a}.hot .ic{background:#17121f22}
 .soc{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}
 .soc a{padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;text-decoration:none;font-size:14px}
+a.lock{display:block;margin:0 0 10px;border-radius:16px;overflow:hidden;background:#1d1a22;border:1px solid rgba(255,255,255,.14);color:inherit;text-decoration:none}
+.lock img{display:block;width:100%;height:auto}
+.veil{padding:12px 14px 16px;text-align:center;background:#150d22}
+.veil .pad{font-size:24px}.veil>b{display:block;color:#ffd21f;font-size:18px;letter-spacing:.5px;margin:2px 0 10px}
+.cd{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cd div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 0}
+.cd b{display:block;font-size:24px}.cd small{display:block;color:#bdb2cc;font-size:11px;letter-spacing:1px}
+.go{display:block;margin-top:10px;color:#bdb2cc;font-size:13px}
 footer{text-align:center;margin-top:26px;color:#9f94b0;font-size:12px}footer a{color:#c9a7ff}
 </style>
 </head>
@@ -44,7 +52,12 @@ footer{text-align:center;margin-top:26px;color:#9f94b0;font-size:12px}footer a{c
 
 <h2>Play free</h2>
 <a class="l hot" href="../games/"><div class="ic">🎮</div><div><b>All Games</b><span>Every Perci Shorti game, free in your browser</span></div></a>
-<a class="l" href="../perci-game/"><img src="../games/lasertag-art.jpg" alt=""><div><b>Perci Shorti Laser Tag</b><span id="lt">Launches Dec 31, 6 PM CT. Tap for the countdown</span></div></a>
+<a class="lock" href="../games/#perci-shorti">
+ <img src="../games/lasertag-art.jpg" alt="Perci Shorti Dream Laser Tag: the crew versus BROKE-pilot">
+ <div class="veil"><div class="pad" aria-hidden="true">&#128274;</div><b>LASER TAG UNLOCKS DEC 31, 2026</b>
+  <div class="cd"><div><b id="cdD">--</b><small>DAYS</small></div><div><b id="cdH">--</b><small>HRS</small></div><div><b id="cdM">--</b><small>MIN</small></div><div><b id="cdS">--</b><small>SEC</small></div></div>
+  <span class="go">Tap for the countdown</span></div>
+</a>
 <a class="l" href="../perci-blackjack/"><img src="../games/blackjack-art.jpg" alt=""><div><b>Blackjack</b><span>ChatGPT deals, you bet Zev Coins. 18+, play money</span></div></a>
 <a class="l" href="../perci-bubble/"><img src="../games/bubble-art.jpg" alt=""><div><b>Bubble Blast</b><span>Pop bubbles, chain streaks, 1v1 online</span></div></a>
 <a class="l" href="../perci-solitaire/"><img src="../games/solitaire-art.jpg" alt=""><div><b>Solitaire</b><span>Classic cards with Perci twists</span></div></a>
@@ -73,10 +86,10 @@ footer{text-align:center;margin-top:26px;color:#9f94b0;font-size:12px}footer a{c
 <footer>&copy; 2026 Zev DOD &bull; <a href="../terms/">Terms, Refunds &amp; Age Rules</a> &bull; <a href="../privacy.html">Privacy</a></footer>
 </main>
 <script>
-(function(){var T=new Date('2026-12-31T18:00:00-06:00').getTime(),el=document.getElementById('lt');
-function tick(){var ms=T-Date.now();if(ms<=0){el.textContent='Out now. Tap to play';return}
-var d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,sec=Math.floor(ms/1e3)%60;
-el.textContent='Launches Dec 31 in '+d+'d '+h+'h '+m+'m '+sec+'s'}
+(function(){var T=new Date('2026-12-31T18:00:00-06:00').getTime(),pad=function(n){return String(n).padStart(2,'0')};
+function tick(){var ms=T-Date.now(),a=document.querySelector('a.lock');
+if(ms<=0){a.href='../perci-game/';a.querySelector('.veil').innerHTML='<b>LASER TAG IS OUT NOW</b><span class="go">Tap to play</span>';return}
+var s=Math.floor(ms/1000);document.getElementById('cdD').textContent=Math.floor(s/86400);document.getElementById('cdH').textContent=pad(Math.floor(s%86400/3600));document.getElementById('cdM').textContent=pad(Math.floor(s%3600/60));document.getElementById('cdS').textContent=pad(s%60)}
 tick();setInterval(tick,1000)})();
 </script>
 </body>
