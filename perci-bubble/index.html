@@ -47,6 +47,15 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 .field{user-select:text;-webkit-user-select:text;font-size:18px;padding:8px;border-radius:10px;border:3px solid #100814;width:210px;text-transform:uppercase;text-align:center;margin:5px;flex-shrink:0}.field.code{font:26px Anton,Impact;letter-spacing:8px}
 #netJoin,#netRoom,#netModes{flex-shrink:0;display:flex;flex-direction:column;align-items:center}#netJoin br{display:none}#code{font:52px Anton,Impact;letter-spacing:10px;color:#ffd60a;user-select:text;-webkit-user-select:text}
 #netMsg:empty{display:none}#sNet .mode small{display:block;font:12px system-ui;letter-spacing:0}#sNet .mode{width:min(340px,94vw)}
+
+/* compact top strip so popups never cover the play area */
+#pop{top:4px!important;left:50%!important;width:min(300px,80vw)!important;padding:3px 8px!important;border-width:2px!important;border-radius:12px!important;display:grid!important;grid-template-columns:34px 1fr;column-gap:8px;align-items:center;text-align:left!important;background:#100814cc!important}
+#pop.on{animation:popstrip 1.5s forwards!important}
+#pop img{width:34px!important;height:34px!important;flex:none}
+#pop b{font-size:17px!important;line-height:1.1!important}
+#pop span{font-size:11px!important;display:block}
+@keyframes popstrip{0%{opacity:0;transform:translate(-50%,-120%)}12%,80%{opacity:.95;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-120%)}}
+#pop img{grid-row:1/3}
 </style></head><body>
 <div class="bar hud" style="top:0"><span id="lv"></span> <span id="sc"></span> <span id="gr" style="color:#ff8c28"></span></div>
 <div class="bar hud" style="top:24px;color:#ffd60a;font-size:14px" id="st"></div>
@@ -111,9 +120,18 @@ function wireOptions(){
  $('oVib').onclick=()=>{vibeOn=!vibeOn;store.set('ps_vib',vibeOn?'1':'0');options(true);buzz(200)};
  $('oTest').onclick=()=>{$('oNote').textContent=vibeNote(buzz([200,100,200]))};
  $('oQuit').onclick=()=>{options(false);netLeave();quit()};
- const leave=()=>{if(!inGames)return;if(Net.room&&!inMatch())return;options(false);netLeave();quit()};
- document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
- addEventListener('pagehide',()=>{if(inGames){netLeave();quit()}});
+ const GRACE=300000;let hideAt=0,gt=0;
+ const hardLeave=()=>{clearTimeout(gt);hideAt=0;if(!inGames)return;options(false);netLeave();quit()};
+ document.addEventListener('visibilitychange',()=>{
+  if(!inGames)return;
+  if(document.hidden){
+   if(Net.room&&inMatch()){hardLeave();return}
+   if(Net.room)return;
+   hideAt=Date.now();paused=true;clearTimeout(gt);gt=setTimeout(hardLeave,GRACE)}
+  else if(hideAt){
+   const away=Date.now()-hideAt;clearTimeout(gt);hideAt=0;
+   if(away>=GRACE)hardLeave();else options(true)}});
+ addEventListener('pagehide',()=>{if(inGames&&Net.room&&inMatch()){netLeave();quit()}});
 }
 
 function popup(who,title,sub,bad){const p=$('pop');if(who==='miracle'||who==='mixi'||who==='jessica')clearFx();p.innerHTML='<img src="'+A[who]+'"><b></b><span></span>';p.children[1].textContent=title;p.children[2].textContent=sub||'';
