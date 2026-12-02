@@ -248,6 +248,7 @@
         const r = guest ? await aapi('user?redirect_to=' + encodeURIComponent(BACK), { email, password: pw }, s.access_token)
                         : await aapi('signup?redirect_to=' + encodeURIComponent(BACK), { email, password: pw });
         if (!r.ok) return amsg((r.j && (r.j.msg || r.j.message || r.j.error_description)) || 'Something went wrong. Try again.');
+        if (r.j && Array.isArray(r.j.identities) && r.j.identities.length === 0) { amode('log'); return amsg("This email already has an account. Tap LOG IN and use your password (or Forgot password)."); }
         if (r.j.access_token) { keep(r.j); await sync(); apaint(); paint(); return amsg('Account created!', true); }
         amsg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true); amode('log'); $('zsAMsg').style.color = '#7dff6a';
       }

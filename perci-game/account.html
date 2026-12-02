@@ -125,6 +125,7 @@ a{color:var(--gold)}
       }
       return api('/auth/v1/signup?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email, password: pw }).then(function (r) {
         done(); if (!r.ok) return msg(friendly(r.j));
+        if (r.j && Array.isArray(r.j.identities) && r.j.identities.length === 0) return msg("This email already has an account. Tap LOG IN and use your password (or Forgot password).");
         if (r.j.access_token) { save(r.j); render(); } else msg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true);
       });
     });
