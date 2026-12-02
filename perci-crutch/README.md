@@ -13,3 +13,8 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
 - **ZEV Store (pay-to-win):** STORE on the main menu, shared Zev Coin wallet + Stripe checkout (`zev-store/zev-store.js`, game `crutch`).
   Forever: GPT Shield Start (`cd_shield`), Double Cash (`cd_double`), Power Up+ (`cd_power`). Consumables: Revive Tokens x3 (`cd_revive`),
   Head Start x3 (`cd_boost`, toggle on the menu), 10,000 Run Cash (`cd_cash`). Prices live in `zev_items` (see perci-game/payments/store-games.sql).
+- **Graphics (build 3):** four parallax layers painted once per screen size (far hills/skyline, farm or Building 8 + the L,
+  cornfield or brick wall, road), a painted sky (sunset god rays and lit clouds / moon and storm clouds), live atmosphere
+  (pollen and sun bloom by day; rain, splashes, streetlight cones and lightning in the dream), a blurred foreground,
+  speed streaks, soft shadows, a vignette, and a shaded Perci (jacket gradient, metal crutches, signed cast, landing squash,
+  rocket afterimages). Big screens render at 1.5x pixel density to keep the frame rate up.
