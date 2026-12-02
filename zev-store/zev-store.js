@@ -249,7 +249,7 @@
                         : await aapi('signup?redirect_to=' + encodeURIComponent(BACK), { email, password: pw });
         if (!r.ok) return amsg((r.j && (r.j.msg || r.j.message || r.j.error_description)) || 'Something went wrong. Try again.');
         if (r.j.access_token) { keep(r.j); await sync(); apaint(); paint(); return amsg('Account created!', true); }
-        amsg('Almost done: check your email and tap the confirmation link, then LOG IN here.', true); amode('log'); $('zsAMsg').style.color = '#7dff6a';
+        amsg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true); amode('log'); $('zsAMsg').style.color = '#7dff6a';
       }
     } finally { busy = false; $('zsAGo').disabled = false; }
   }
