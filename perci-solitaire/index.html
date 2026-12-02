@@ -56,6 +56,18 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #pop span{font-size:11px!important;display:block}
 @keyframes popstrip{0%{opacity:0;transform:translate(-50%,-120%)}12%,80%{opacity:.95;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-120%)}}
 #pop img{grid-row:1/3}
+
+/* phone-notification look */
+#pop{top:8px!important;width:min(360px,94vw)!important;padding:9px 12px!important;border:0!important;border-radius:20px!important;background:rgba(40,36,52,.82)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 22px #000a;grid-template-columns:40px 1fr!important;column-gap:10px!important;row-gap:0}
+#pop img{width:40px!important;height:40px!important;border-radius:10px!important;grid-row:1/4!important}
+#pop u{text-decoration:none;font-size:10px;letter-spacing:.8px;opacity:.65;text-transform:uppercase}
+#pop b{font:600 14px/1.2 system-ui,sans-serif!important;color:#fff!important}
+#pop span{font-size:13px!important;opacity:.85}
+#pop.bad{border-left:4px solid #ff4a4a!important}#pop.kid{background:rgba(20,70,110,.85)!important}
+#pop.on{animation:popstrip 1.9s forwards!important}
+#cd{position:fixed;left:0;right:0;top:40%;text-align:center;font:150px Anton,Impact,sans-serif;color:#ffd60a;text-shadow:0 0 30px #000,0 6px 0 #c4122f;pointer-events:none;z-index:6;display:none}
+#cd.on{display:block;animation:cdpop .9s ease-out}
+@keyframes cdpop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
 </style></head><body>
 <div class="bar hud" style="top:0"><span id="sc"></span><span id="gr" style="color:#ff8c28"></span></div>
 <div id="board"></div>
@@ -141,7 +153,7 @@ function wireOptions(){
  addEventListener('pagehide',()=>{if(inGames&&Net.room&&inMatch()){netLeave();quit()}});
 }
 
-function popup(who,title,sub,bad){const p=$('pop');if(who==='miracle'||who==='mixi'||who==='jessica')clearFx();p.innerHTML='<img src="'+A[who]+'"><b></b><span></span>';p.children[1].textContent=title;p.children[2].textContent=sub||'';
+function popup(who,title,sub,bad){const p=$('pop');if(who==='miracle'||who==='mixi'||who==='jessica')clearFx();p.innerHTML='<img src="'+A[who]+'"><u>PERCI SHORTI &bull; now</u><b></b><span></span>';p.children[2].textContent=title;p.children[3].textContent=sub||'';
  p.className='';void p.offsetWidth;p.className=(bad?'on bad':'on')+(who==='miracle'||who==='mixi'||who==='jessica'?' kid':'');clearTimeout(popup.t);popup.t=setTimeout(()=>p.className='',1700)}
 const HOT=[['chatgpt','OPTIMAL STREAK','Statistically ridiculous.'],['perci',"LET'S GOOO!","I'm cookin'!"]];
 const HIGH=[['perci','HIGH AND LOCKED IN',"This that good dream pack."],['perci','ROLLIN\'!',"Can't miss. Too damn smooth."],['perci','BLAZIN\' HOT',"Smoke and cook, baby."],['perci','CHIEF STATUS','Pass that. I mean, pass the win.']];
