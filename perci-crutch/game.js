@@ -460,13 +460,13 @@ function drawToy(o, sx, by) {
 /* ---------------- game state ---------------- */
 const G = { state: 'title', mode: 'endless', dist: 0, speed: 0, cash: 0, bank: 0, t: 0, time: 60, hearts: 3, revives: 0,
   night: false, zone: 0, zoneT: 1, py: 0, vy: 0, air: false, dbl: false, slideT: 0, slamSlide: false, flipT: 0, inv: 0,
-  shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 0, phase: 0, deadT: 0, shake: 0, firstPlane: false };
+  shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 0, phase: 0, st: { dodged: 0, hits: 0, got: 0, missed: 0, pows: 0, smashed: 0, dbl: 0, slides: 0 },  deadT: 0, shake: 0, firstPlane: false };
 const RUN_H = 140, SLIDE_H = 62;
 
 function startRun(mode) {
   audio(); if (AC && AC.state === 'suspended') AC.resume();
   Object.assign(G, { mode, dist: 0, cash: 0, bank: 0, t: 0, time: 60, hearts: 3, revives: 0, py: 0, vy: 0, air: false, dbl: false, slideT: 0, slamSlide: false, flipT: 0, inv: 1.2,
-    shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 700, deadT: 0, shake: 0, firstPlane: false });
+    shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 700, st: { dodged: 0, hits: 0, got: 0, missed: 0, pows: 0, smashed: 0, dbl: 0, slides: 0 }, deadT: 0, shake: 0, firstPlane: false });
   G.night = mode === 'dark'; G.zone = G.night ? 1 : 0; G.zoneT = 1;
   if (owns('cd_shield')) G.shield = true;
   if (headOn && (mode === 'endless' || mode === 'dark') && ZS() && ZS().use('cd_boost')) { G.dist = 500 * 50; G.nextAt = G.dist + 700; G.mile = 1; G.kicksT = 4; if (mode === 'endless') { G.zone = 0; } setTimeout(() => banner('HEAD START<small>500m + FRESH KICKS</small>'), 2000); }
@@ -555,12 +555,12 @@ function spawnDaddy() {
 function jump() {
   if (G.state !== 'run') return;
   if (!G.air) { G.vy = 1020; G.air = true; G.dbl = false; G.slideT = 0; SFX.jump(); dust(4); }
-  else if (!G.dbl) { G.vy = 900; G.dbl = true; G.flipT = 0.42; SFX.dbl(); dust(6, true); }
+  else if (!G.dbl) { G.vy = 900; G.dbl = true; G.st.dbl++; G.flipT = 0.42; SFX.dbl(); dust(6, true); }
 }
 function slide() {
   if (G.state !== 'run') return;
-  if (G.air) { G.vy = -1700; G.slamSlide = true; }
-  else { if (G.slideT <= 0) SFX.slide(); G.slideT = 0.72; }
+  if (G.air) { if (!G.slamSlide) G.st.slides++; G.vy = -1700; G.slamSlide = true; }
+  else { if (G.slideT <= 0) { SFX.slide(); G.st.slides++; } G.slideT = 0.72; }
 }
 let ty0 = 0, tx0 = 0, swiped = false;
 cv.addEventListener('touchstart', e => { e.preventDefault(); audio(); const t = e.changedTouches[0]; ty0 = t.clientY; tx0 = t.clientX; swiped = false; jump(); }, { passive: false });
@@ -607,8 +607,9 @@ function update(dt) {
     if (o.kidTalk && !o.talked && o.x - G.dist < VW * 0.75) { o.talked = 1; const L = KID_LINES[o.k]; talk(o.k === 'kidA' ? 'k1' : 'k2', L[Math.random() * L.length | 0]); }
     if (o.k === 'legos' && !o.said && o.x - G.dist < VW * 0.6 && Math.random() < 0.3) { o.said = 1; talk('perci', 'Who left the LEGOS out?!'); }
     if (o.warn && !o.warned && o.x - G.dist < VW * 0.8) { o.warned = true; talk('bp', 'BROKE-pilot incoming! SLIDE under it.'); hint('SWIPE DOWN or hit SLIDE'); }
+    if (!o.hit && !o.passed && o.x + o.w < G.dist - 17) { o.passed = 1; G.st.dodged++; }
     if (!o.hit && collide(o)) {
-      if (G.kicksT > 0 || G.inv > 0) { if (G.kicksT > 0) { o.hit = true; if (isKid(o)) { o.giggle = 1.2; floatTx(o.x + o.w / 2, o.h + 40, 'WHEE!', '#ffd60a'); } else { o.fly = 1; SFX.smash(); burst(o.x + o.w / 2, o.y0 + o.h / 2, '#ffd60a', 10); G.shake = 0.15; } } }
+      if (G.kicksT > 0 || G.inv > 0) { if (G.kicksT > 0) { o.hit = true; if (isKid(o)) { o.giggle = 1.2; floatTx(o.x + o.w / 2, o.h + 40, 'WHEE!', '#ffd60a'); } else { o.fly = 1; G.st.smashed++; SFX.smash(); burst(o.x + o.w / 2, o.y0 + o.h / 2, '#ffd60a', 10); G.shake = 0.15; } } }
       else if (G.shield) { G.shield = false; o.hit = true; if (isKid(o)) o.giggle = 1.2; else o.fly = 1; G.inv = 0.9; SFX.shield(); burst(o.x + o.w / 2, o.y0 + o.h / 2, '#00e6ff', 16); talk('gpt', 'Shield used. You owe me.'); }
       else { o.hit = true; return crash(o); }
     }
@@ -624,14 +625,15 @@ function update(dt) {
     if (b.pull) { const d = Math.hypot(dx, dy) || 1, s = 900 * dt; b.x -= dx / d * Math.min(d, s) - G.speed * dt * 0; b.y -= dy / d * Math.min(d, s); }
     const ph = (G.slideT > 0 && !G.air) ? SLIDE_H : RUN_H;
     if (Math.abs(b.x - G.dist) < 30 && b.y > G.py - 10 && b.y < G.py + ph + 10) {
-      b.got = true; const val = b.v * (owns('cd_double') ? 2 : 1); G.cash += val; b.v > 1 ? SFX.big() : SFX.cash(); floatTx(b.x, b.y + 20, '+$' + val, '#7dff6a');
+      b.got = true; G.st.got++; const val = b.v * (owns('cd_double') ? 2 : 1); G.cash += val; b.v > 1 ? SFX.big() : SFX.cash(); floatTx(b.x, b.y + 20, '+$' + val, '#7dff6a');
     }
   }
+  for (const b of G.bills) if (!b.got && b.x <= G.dist - PX - 100) G.st.missed++;
   G.bills = G.bills.filter(b => !b.got && b.x > G.dist - PX - 100);
   // power-ups
   for (const p of G.pows) {
     if (Math.abs(p.x - G.dist) < 40 && Math.abs(p.y - (G.py + 70)) < 90) {
-      p.got = true; SFX.power();
+      p.got = true; G.st.pows++; SFX.power();
       if (p.k === 'shield') { G.shield = true; talk('gpt', "I've got you. One time."); }
       if (p.k === 'magnet') { G.magnetT = (UPG[0].base + lvl('algo') * UPG[0].per) * powMul(); talk('gpt', 'The Algorithm is on your side. For now.'); }
       if (p.k === 'kicks') { G.kicksT = (UPG[1].base + lvl('kicks') * UPG[1].per) * powMul(); talk('perci', 'FRESH KICKS. Watch this.'); G.shake = 0.1; }
@@ -649,7 +651,7 @@ function update(dt) {
   G.shake = Math.max(0, G.shake - dt);
 }
 function crash(o) {
-  SFX.hit(); G.shake = 0.35; burst(G.dist, G.py + 60, '#ffffff', 14);
+  G.st.hits++; SFX.hit(); G.shake = 0.35; burst(G.dist, G.py + 60, '#ffffff', 14);
   if (G.mode === 'time') { G.time = Math.max(0, G.time - 3); G.inv = 1.4; floatTx(G.dist, G.py + 160, '-3s', '#ff5a6a'); talk('bp', 'F. Three seconds off.'); o.fly = 1; return; }
   if (G.mode === 'daddy') { G.hearts--; if (isKid(o)) o.giggle = 1.4; else o.fly = 1; if (G.hearts > 0) { G.inv = 1.5; floatTx(G.dist, G.py + 160, '-1 ♥', '#ff5a6a'); if (isKid(o)) talk(o.k === 'kidA' ? 'k1' : 'k2', o.k === 'kidA' ? 'HAHA! Daddy fell!' : 'AGAIN!'); else talk('perci', G.hearts === 1 ? 'Last bit of patience. Lock in.' : 'Who leaves a ' + o.k + ' in the hallway?!'); return; } }
   if (G.mode === 'high') { G.hearts--; o.fly = 1; if (G.hearts > 0) { G.inv = 1.4; floatTx(G.dist, G.py + 160, '-1 ♥', '#ff5a6a'); talk('perci', G.hearts === 1 ? 'Last heart. Lock in.' : 'Ow. My other leg.'); return; } }
@@ -690,7 +692,59 @@ function endRun(title) {
   $('oDist').textContent = md.unit === '$' ? '$' + fmt(sc) : fmt(sc) + 'm';
   $('oScore').textContent = md.name; $('oCash').textContent = '+$' + fmt(G.cash);
   $('oBest').textContent = md.unit === '$' ? '$' + fmt(SAVE.best[G.mode] | 0) : fmt(SAVE.best[G.mode] | 0) + 'm';
+  lastCard = reportCard(); renderCard($('oCard'), lastCard);
   offerPost(sc); showOv('sOver'); menuStats();
+}
+/* ---------------- BROKE-pilot report card ---------------- */
+const LETTERS = ['F', 'D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
+const letterFor = x => LETTERS[Math.max(0, Math.min(10, Math.round((isFinite(x) ? x : 0) * 10)))];
+const DIST_A = { endless: 3000, time: 1300, dark: 2000, daddy: 1500, high: 1500 };
+let lastCard = null;
+function reportCard() {
+  const st = G.st, min = Math.max(0.5, G.t / 60), m = Math.floor(meters()), daddy = G.mode === 'daddy';
+  const seen = st.dodged + st.hits, grabs = st.got + st.missed;
+  const subjects = [
+    [G.mode === 'high' ? 'CASH GRABBED' : 'DISTANCE', G.mode === 'high' ? letterFor(G.cash / 600) : letterFor(m / DIST_A[G.mode])],
+    [daddy ? 'TOY DODGING' : 'DODGING', seen ? letterFor((st.dodged / seen - 0.7) / 0.3) : 'C'],
+    ['CASH HUSTLE', grabs ? letterFor(st.got / grabs / 0.85) : 'C'],
+    ['STYLE', letterFor((st.dbl + st.slides + st.pows * 3 + st.smashed * 2) / min / 30)],
+    [daddy ? 'PATIENCE' : 'STAYING UP', letterFor((G.mode === 'endless' || G.mode === 'dark' ? G.t / 240 : 1 - st.hits * 0.18) - G.revives * 0.1)],
+  ];
+  const gpa = subjects.reduce((a, s) => a + LETTERS.indexOf(s[1]), 0) / subjects.length / 10, overall = letterFor(gpa);
+  const NOTE = { 'A+': 'Suspiciously professional. On CRUTCHES. Did you use AI?', A: "Solid run. Doctor still says rest.", 'A-': 'So close to perfect. So close.', 'B+': 'Not bad for one working leg.',
+    B: 'Respectable. The couch misses you.', 'B-': 'Showed up. Dodged some. Okay.', 'C+': 'Average. Like a gas station burrito.', C: 'Mid. Extremely mid.', 'C-': 'You were there. Technically.', D: 'See me after class.', F: 'F. Even your cast got a higher grade.' };
+  if (daddy) Object.assign(NOTE, { 'A+': 'Father of the year. Not one Lego stepped on.', F: 'F. Revi and Tunka graded you too. Also F.' });
+  const stats = (G.mode === 'high' ? '$' + fmt(G.cash) : fmt(m) + 'm') + ' • dodged ' + st.dodged + ' • hit ' + st.hits + 'x • $' + fmt(G.cash) + ' cash';
+  return { mode: MODES[G.mode].name, subjects, overall, note: NOTE[overall], gpa: (gpa * 4).toFixed(1), stats };
+}
+const gradeCol = v => v[0] === 'A' ? '#1aa88a' : v[0] === 'B' ? '#2a7ad0' : v[0] === 'C' ? '#e08a1a' : '#e0283a';
+function renderCard(el, rc) {
+  el.innerHTML = '<div class="rc"><div class="rc-head"><img src="../perci-game/assets/brokepilot_tok.png" alt=""><div><b>REPORT CARD</b><small>Graded by BROKE-pilot</small></div><div class="rc-grade" style="color:' + gradeCol(rc.overall) + '">' + rc.overall + '</div></div>'
+    + '<div class="rc-rows">' + rc.subjects.map(([k, v]) => '<span>' + k + '</span><b style="color:' + gradeCol(v) + '">' + v + '</b>').join('') + '</div>'
+    + '<div class="rc-note">"' + rc.note + '"</div><div class="rc-foot">CRUTCH DASH • ' + rc.mode + ' • GPA ' + rc.gpa + '<br>' + rc.stats + '</div></div>';
+}
+function wrapTx(g, text, x, y, w, lh) { let ln = ''; for (const wd of text.split(' ')) { const t = ln ? ln + ' ' + wd : wd; if (g.measureText(t).width > w && ln) { g.fillText(ln, x, y); ln = wd; y += lh; } else ln = t; } if (ln) g.fillText(ln, x, y); }
+function cardPNG(rc) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, 1350); bg.addColorStop(0, '#3a1d5c'); bg.addColorStop(1, '#141217'); g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
+  g.font = '64px Anton, Impact'; g.fillStyle = '#ffd60a'; g.textAlign = 'center'; g.fillText('PERCI SHORTI: CRUTCH DASH', 540, 100);
+  g.fillStyle = '#fffaf0'; g.fillRect(90, 150, 900, 1040); g.strokeStyle = '#6e24c8'; g.lineWidth = 10; g.strokeRect(90, 150, 900, 1040);
+  g.strokeStyle = 'rgba(80,120,220,0.25)'; g.lineWidth = 2; for (let y = 330; y < 1180; y += 56) { g.beginPath(); g.moveTo(110, y); g.lineTo(970, y); g.stroke(); }
+  g.textAlign = 'left'; g.fillStyle = '#1c0f33'; g.font = '72px Anton, Impact'; g.fillText('REPORT CARD', 140, 270);
+  g.font = 'bold 30px Poppins, sans-serif'; g.fillStyle = '#6a5a80'; g.fillText('Graded by BROKE-pilot  •  ' + rc.mode, 140, 316);
+  const oc = gradeCol(rc.overall); g.save(); g.translate(830, 300); g.rotate(-0.12); g.font = '190px Anton, Impact'; g.textAlign = 'center'; g.fillStyle = oc; g.fillText(rc.overall, 0, 60); g.strokeStyle = oc; g.lineWidth = 8; g.strokeRect(-110, -110, 220, 210); g.restore();
+  rc.subjects.forEach(([k, v], i) => { const y = 470 + i * 112; g.font = '52px Anton, Impact'; g.textAlign = 'left'; g.fillStyle = '#1c0f33'; g.fillText(k, 150, y); g.textAlign = 'right'; g.fillStyle = gradeCol(v); g.fillText(v, 930, y); });
+  g.textAlign = 'left'; g.font = 'italic bold 38px Poppins, sans-serif'; g.fillStyle = '#6e24c8'; wrapTx(g, '"' + rc.note + '"', 150, 1030, 780, 48);
+  g.font = 'bold 28px Poppins, sans-serif'; g.fillStyle = '#1c0f33'; g.fillText('GPA ' + rc.gpa + '  •  ' + rc.stats, 150, 1150);
+  g.font = 'bold 28px Poppins, sans-serif'; g.fillStyle = '#ffd60a'; g.textAlign = 'center'; g.fillText('zevsocialconnect.com/perci-crutch', 540, 1270);
+  return c;
+}
+async function shareCard() {
+  if (!lastCard) return; const rc = lastCard;
+  const blob = await new Promise(res => cardPNG(rc).toBlob(res, 'image/png'));
+  const file = new File([blob], 'crutch-dash-report-card.png', { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My Crutch Dash report card', text: 'BROKE-pilot gave me a ' + rc.overall + ' in Crutch Dash. #PerciShorti' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
 }
 function quitRun() { clearInterval(revIv); SAVE.cash += G.cash; G.cash = 0; persist(); clearSnap(); G.state = 'title'; hud(false); showOv('sTitle'); menuStats(); }
 
@@ -700,7 +754,7 @@ function pause() { if (G.state !== 'run' && G.state !== 'count') return; G.state
 function resume() { showOv(null); countdown(() => { G.state = 'run'; }); }
 function snap() {
   if (!['run', 'paused', 'count'].includes(G.state)) return;
-  store.set('zev_cd_run', JSON.stringify({ t: Date.now(), mode: G.mode, dist: G.dist, cash: G.cash, time: G.time, hearts: G.hearts, revives: G.revives, night: G.night, zone: G.zone, mile: G.mile | 0, shield: G.shield, tt: G.t }));
+  store.set('zev_cd_run', JSON.stringify({ t: Date.now(), mode: G.mode, dist: G.dist, cash: G.cash, time: G.time, hearts: G.hearts, revives: G.revives, night: G.night, zone: G.zone, mile: G.mile | 0, shield: G.shield, tt: G.t, st: G.st }));
 }
 function clearSnap() { store.set('zev_cd_run', ''); }
 document.addEventListener('visibilitychange', () => {
@@ -713,7 +767,7 @@ function restoreSnap() {
   let s = null; try { s = JSON.parse(store.get('zev_cd_run', '') || 'null'); } catch (e) {}
   if (!s || !MODES[s.mode]) return false;
   if (Date.now() - s.t >= AWAY_MS) { SAVE.cash += s.cash | 0; persist(); clearSnap(); return false; }
-  Object.assign(G, { mode: s.mode, dist: s.dist, cash: s.cash, time: s.time, hearts: s.hearts, revives: s.revives, night: s.night, zone: s.zone, mile: s.mile, shield: s.shield, t: s.tt,
+  Object.assign(G, { mode: s.mode, dist: s.dist, cash: s.cash, time: s.time, hearts: s.hearts, revives: s.revives, night: s.night, zone: s.zone, mile: s.mile, shield: s.shield, t: s.tt, st: s.st || { dodged: 0, hits: 0, got: 0, missed: 0, pows: 0, smashed: 0, dbl: 0, slides: 0 },
     py: 0, vy: 0, air: false, slideT: 0, inv: 1.5, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: s.dist + 600, zoneT: 1 });
   G.state = 'run'; pause(); talk('gpt', 'Welcome back. Your run is right where you left it.'); return true;
 }
@@ -1050,6 +1104,7 @@ $('bToken').onclick = () => revive(true);
 $('bGiveUp').onclick = () => endRun('WIPED OUT');
 $('bAgain').onclick = () => startRun(G.mode);
 $('bShare').onclick = share;
+$('bCard').onclick = shareCard;
 $('bPost').onclick = postScore;
 $('bOverShop').onclick = () => shopScreen('sOver');
 $('bOverMenu').onclick = () => { showOv('sTitle'); menuStats(); };

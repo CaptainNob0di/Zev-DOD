@@ -23,3 +23,7 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
   Tunka in the puffer jacket and dino shorts, both with the cyborg eye) and their stuff: blocks, toy dino, laundry, a bouncing ball,
   a toy truck rolling at you, Legos, a cushion fort (double jump), thrown teddy bears and a blanket fort (slide). 3 hearts of patience.
   The boys never get knocked over: hit one and he laughs ("AGAIN!"). Face crops for their speech bubbles: kid1.png, kid2.png.
+- **Report card (build 6):** every run ends with a BROKE-pilot report card (same look as laser tag): Distance (Cash Grabbed in
+  Cash Dash), Dodging (Toy Dodging in Daddy Time), Cash Hustle, Style, Staying Up (Patience in Daddy Time), plus an overall
+  grade, GPA and a joke. Run stats live in `G.st` and survive the 5-minute resume. SAVE REPORT CARD shares or downloads a
+  1080x1350 PNG (`cardPNG`). Grade targets are in `DIST_A` and `reportCard()`.
