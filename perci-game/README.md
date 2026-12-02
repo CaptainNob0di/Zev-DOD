@@ -6,6 +6,24 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
 (WASD + mouse). No build step and no frameworks: just upload the folder.
 
 ## What's in it (current version)
+- **Quick-match modes (V15, web edition):** pick a MODE on the fighter screen. **Team Tag** (the classic: push the line, 2:00),
+  **Survival Waves** (endless waves from 5 gates, a boss every 5 waves, 3 lives, power-ups and a heal between waves),
+  **Capture the Remote** (grab BROKE-pilot's remote from his base and bring it to your couch while yours is home; first to 3, 4:00;
+  dropped remotes go home after 12s or when a teammate touches them), **Hold the Couch** (stand in the couch zone to score, contested
+  = nobody scores, first to 100, the couch moves every 40s) and **Boss Rush** (4 bosses back to back with their crews, 3 lives, timed).
+  The new modes have no center line and no dream/real flips. Bots and AI teammates play the objective (attack/defend roles,
+  escorting carriers, holding the zone). Leaderboard posts stay Team Tag only for now. Code: the `QUICK-MATCH MODES` section near the end of `game.js`.
+- **BROKE-pilot's new bots (V15):** every quick match brings a mixed squad, each with its own look and trick:
+  The Grader (classic), Hall Monitor (fast rusher), Detention Bot (riot shield blocks shots from the front: flank it),
+  Pop Quiz (sniper: red warning line, then a 2-damage beam), Extra Credit (heals nearby bots), Fire Drill (throws alarm-clock mines),
+  Group Project (splits into two Group Members). Bosses: The Grader Prime (9-laser fans), Detention Warden (shield, ground slams,
+  calls Hall Monitors), Pop Quiz Queen (3-shot snipes, teleports), BROKE-pilot Prime (fans, mines, minis, bullet spiral in phase 3).
+  Bosses have phases and a health bar at the top.
+- **Themed arenas (V15):** each map style has its own floor and props: Corn Maze (dirt, corn rows, hay bales, corn hedges),
+  Building 8 Halls (orange shag, plaid couches, wood paneling), Might Be Castle Lot (asphalt, parking lines, cars, striped barriers),
+  The Barn (planks, straw, wooden crates), Dream Grid (neon grid, glowing glass blocks), School Gym (court lines, mats, lockers).
+  Every mode reshapes the map: Capture the Remote clears both bases, Hold the Couch clears the three couch spots,
+  Waves/Boss Rush clear a center fighting area and the spawn gates. Every map is still checked so all of it can be reached.
 - **2.5D look:** tilted camera, full-body characters in their show outfits (faces from the show art),
   hovering BROKE-pilot robots, hay bales and crates with real height. A box fades if it hides you.
 - **New map every match:** six styles (Corn Maze, Building 8 Halls, Might Be Castle Lot, The Barn,

@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '14k';
+  var BUILD = '15';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -298,6 +298,12 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
 @keyframes shine{50%{box-shadow:5px 5px 0 var(--ink),0 0 22px var(--gold)}}
 @media (prefers-reduced-motion:reduce){.fx{display:none}#sTitle *,#sLocked *{animation:none!important}}
 @media (max-height:520px){.cast{display:none}}
+.qmrow{flex-wrap:wrap;justify-content:center;gap:6px}.qmrow button{font-size:15px;padding:6px 11px}
+#qmBoss{position:absolute;top:calc(86px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(460px,72vw);text-align:center;pointer-events:none}
+#qmBoss b{display:block;font:16px Anton,Impact;color:#ffd60a;text-shadow:2px 2px 0 #100814;letter-spacing:.5px}
+#qmBoss i{display:block;height:12px;background:rgba(10,6,20,.8);border:2px solid #100814;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #ff3030}
+#qmBoss s{display:block;height:100%;background:linear-gradient(90deg,#ff3030,#ff8c28);transition:width .15s}
+@media (max-width:720px){#qmBoss{top:calc(116px + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
@@ -353,6 +359,9 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
 <section class="screen" id="sSelect">
   <h2>PICK YOUR FIGHTER</h2>
   <div class="cards" id="cards"></div>
+  <div class="lab" style="text-align:center">MODE</div>
+  <div class="row diff qmrow" id="qmRow"></div>
+  <p class="muted" id="qmDesc" style="text-align:center;max-width:520px;margin:2px auto 6px;min-height:2.6em"></p>
   <div class="lab" style="text-align:center">WEAPON</div>
   <div class="wpnrow" id="weapons"></div>
   <div class="row diff" id="diff"><span class="muted">Difficulty:</span><button data-d="easy">EASY x0.75</button><button data-d="normal" class="sel">NORMAL x1</button><button data-d="hard">HARD x1.5</button></div>
@@ -614,6 +623,6 @@ const PREVIEW_KEY = 'zev-c313ea06';
 })();
 </script>
 <script src="arenas.js?v=14j"></script>
-<script src="game.js?v=14k"></script>
+<script src="game.js?v=15"></script>
 </body>
 </html>
