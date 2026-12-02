@@ -289,7 +289,8 @@ let last=0;function frame(t){const dt=cdown?0:Math.min(.033,(t-last)/1000);last=
  const lit=!M.dark||over||performance.now()%6000<800;
  for(const [r,c,k] of all()){const p=pos(r,c);if(lit)ball(p.x,p.y,k,R);else{g.fillStyle='#352c4d';g.beginPath();g.arc(p.x,p.y,R-1,0,7);g.fill()}}
  const p=gun();
- if(aim!==null&&!shot){let x=p.x,y=p.y,vx=Math.cos(aim)*9,vy=Math.sin(aim)*9;g.fillStyle='#fff9';for(let i=0;i<36&&y>TOP+off;i++){x+=vx;y+=vy;if(x<OX+R||x>OX+COLS*2*R-R)vx=-vx;if(all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-x,q.y-y)<R*1.7}))break;if(i%3===2){g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}}}
+ if(cancelZ&&aim!==null&&!shot){g.fillStyle='rgba(255,74,74,.28)';g.fillRect(0,p.y+38,W,H-p.y-38);g.fillStyle='#ff6a6a';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText('RELEASE TO CANCEL SHOT',W/2,p.y-70)}
+ else if(aim!==null&&!shot){let x=p.x,y=p.y,vx=Math.cos(aim)*9,vy=Math.sin(aim)*9;g.fillStyle='#fff9';for(let i=0;i<36&&y>TOP+off;i++){x+=vx;y+=vy;if(x<OX+R||x>OX+COLS*2*R-R)vx=-vx;if(all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-x,q.y-y)<R*1.7}))break;if(i%3===2){g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}}}
  if(shot){for(let i=0;i<4&&shot;i++){const s=shot;s.x+=s.vx*dt/4;s.y+=s.vy*dt/4;if(s.x<OX+R){s.x=OX+R;s.vx=Math.abs(s.vx)}if(s.x>OX+COLS*2*R-R){s.x=OX+COLS*2*R-R;s.vx=-Math.abs(s.vx)}
    if(s.y<=TOP+off+R||all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-s.x,q.y-s.y)<R*1.75}))land()}}
  if(shot)ball(shot.x,shot.y,shot.k,R);
@@ -299,10 +300,13 @@ let last=0;function frame(t){const dt=cdown?0:Math.min(.033,(t-last)/1000);last=
  if(M.high&&!over){const t_=performance.now()/1000;for(let i=0;i<6;i++){g.fillStyle='rgba(190,255,200,.07)';g.beginPath();g.arc((i*97+t_*22)%(W+160)-80,H*.45+Math.sin(t_+i)*H*.2,70,0,7);g.fill()}}
  if(haze>0){haze-=dt;g.fillStyle='rgba(93,255,122,.12)';g.fillRect(0,0,W,H);if(haze<=0)slow=1}}
 requestAnimationFrame(frame);
-function point(e){const p=gun();let a=Math.atan2(e.clientY-p.y,e.clientX-p.x);if(a>0)a=a<Math.PI/2?-.15:-Math.PI+.15;aim=Math.max(-Math.PI+.15,Math.min(-.15,a))}
+let cancelZ=false;
+function inCancel(e){const r=C.getBoundingClientRect();return e.clientY-r.top>gun().y+38}
+function point(e){cancelZ=inCancel(e);const p=gun();let a=Math.atan2(e.clientY-p.y,e.clientX-p.x);if(a>0)a=a<Math.PI/2?-.15:-Math.PI+.15;aim=Math.max(-Math.PI+.15,Math.min(-.15,a))}
 C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);point(e)};
 C.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')point(e)};
-C.onpointerup=e=>{point(e);fire()};
+C.onpointerup=e=>{const c=inCancel(e);cancelZ=false;if(c){aim=null;sfx('bad');return}point(e);cancelZ=false;fire()};
+C.onpointercancel=()=>{aim=null;cancelZ=false};
 $('swap').onclick=()=>{if(!shot)[cur,nxt]=[nxt,cur]};
 $('power').onclick=()=>{if(!over&&charge>=20){charge=0;cur='gold';hud();line('big',3)}};
 function levels(){clearTimeout(endT);clearFx();lively();over=true;shot=null;show('sTitle');for(const [id,list] of [['modes',MODES],['challenges',CHALLENGES]]){$(id).innerHTML='';list.filter(m=>mature||!m.adult).forEach(m=>{const b=document.createElement('button');b.className='btn mode';const done=store.get('ps_bub2_'+m.id+'_done',''),best=+store.get('ps_bub2_'+m.id,0);b.innerHTML=(done?'✓ ':'')+m.name+'<small>'+m.desc+(best&&id==='modes'?' Best '+best:'')+'</small>';b.onclick=()=>start(m);$(id).appendChild(b)})}$('adultHelp').textContent=mature?' Mature items: 🌿 Dream Kush slows shots and clears around it. 💨 Dream Blunt clears a whole row. 🍔 Munchies clears the top row.':''}
