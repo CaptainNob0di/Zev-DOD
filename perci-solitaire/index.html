@@ -68,11 +68,11 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #cd{position:fixed;left:0;right:0;top:40%;text-align:center;font:150px Anton,Impact,sans-serif;color:#ffd60a;text-shadow:0 0 30px #000,0 6px 0 #c4122f;pointer-events:none;z-index:6;display:none}
 #cd.on{display:block;animation:cdpop .9s ease-out}
 @keyframes cdpop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
-</style></head><body>
+</style></head><body><script src="../zev-store/zev-store.js?v=1"></script>
 <div class="bar hud" style="top:0"><span id="sc"></span><span id="gr" style="color:#ff8c28"></span></div>
 <div id="board"></div>
-<div class="bar" style="bottom:4px"><button class="btn small alt" id="undo">UNDO</button><button class="btn small alt" id="hint">HINT</button><button class="btn small" id="auto">AUTO</button><button class="btn small" id="spark">SPARK UP</button><button class="btn small alt" id="menu">MENU</button></div>
-<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button>
+<div class="bar" style="bottom:4px"><button class="btn small alt" id="undo">UNDO</button><button class="btn small alt" id="hint">HINT</button><button class="btn small" id="auto">AUTO</button><button class="btn small" id="spark">SPARK UP</button><button class="btn small" id="xray">X-RAY 0</button><button class="btn small alt" id="menu">MENU</button></div>
+<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button>
 <div class="panel">Classic Klondike. Build the four A+ piles from Ace to King by suit. Stack columns downward, alternating red and black. Only a King (Perci) fills an empty column.<br>Tap a card to move it to the best spot, or drag it.<br><b>K</b> Perci &bull; <b>Q</b> Miracle &bull; <b>J</b> Jessica &bull; <b>10</b> Mixi &bull; <b>A</b> A+<br>Mature mode: <b>SPARK UP</b> lets Perci see face-down cards for 5 seconds.</div><button class="btn small alt mat"></button></section>
 <section class="screen" id="sEnd"><h2>YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
 <style>#board{position:fixed;left:0;right:0;top:36px;bottom:52px}
@@ -209,12 +209,12 @@ const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>200)hist.shift()};
 const pile=n=>n[0]==='t'?S.t[+n[1]]:n[0]==='f'?S.f[+n[1]]:S.waste;
 function fits(c,to,count){const p=pile(to),top=p[p.length-1];if(to[0]==='f')return count===1&&c.s===+to[1]&&c.r===p.length;if(to[0]==='t')return top?top.up&&red(top)!==red(c)&&top.r===c.r+1:c.r===12;return false}
 function move(from,i,to){sfx('card',20);snap();const p=pile(from),cards=p.splice(i);pile(to).push(...cards);S.moves++;
- if(to[0]==='f'){S.score+=10;if(Math.random()<.35)line('up')}else if(from==='w')S.score+=5;if(from[0]==='f')S.score=Math.max(0,S.score-10);
+ if(to[0]==='f'){S.score+=ZevStore.has('sol_double')?20:10;if(Math.random()<.35)line('up')}else if(from==='w')S.score+=5;if(from[0]==='f')S.score=Math.max(0,S.score-10);
  const last=p[p.length-1],flip=from[0]==='t'&&last&&!last.up;if(flip){last.up=true;S.score+=5}
  fails=0;undos=0;if(to[0]==='f'||flip){run++;if(run>=3&&run%2===1)hot(run);if(to[0]==='f'&&S.f.reduce((a,q)=>a+q.length,0)%10===0)sparks++}after()}
 function after(){save();render();if(inMatch()&&S.f.every(p=>p.length===13)){knockout(true);return}if(S.f.every(p=>p.length===13)){sfx('win',[80,60,160]);const best=Math.max(S.score,+store.get('ps_solbest',0));store.set('ps_solbest',best);offer('draw'+S.draw,S.score);$('endM').innerHTML='REPORT CARD: A+<br>Score '+S.score+' &bull; Moves '+S.moves+' &bull; Best '+best+'<br>'+(mature?'Perci: "LET\'S GOOO! Pay me, broke-ass robot."':'Perci: "LET\'S GOOO!"');S=null;winT=setTimeout(()=>show('sEnd'),600)}}
 function targets(from,i){const c=pile(from)[i],n=pile(from).length-i,out=[];for(const to of ['f0','f1','f2','f3','t0','t1','t2','t3','t4','t5','t6'])if(to!==from&&fits(c,to,n)){if(from[0]==='t'&&to[0]==='t'&&i===0&&!pile(to).length)continue;out.push(to)}return out}
-function stockTap(){if(!S.stock.length&&!S.waste.length)return;sfx('card',15);snap();if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];S.score=Math.max(0,S.score-20);run=0;cold()}S.moves++;after()}
+function stockTap(){if(!S.stock.length&&!S.waste.length)return;sfx('card',15);snap();if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];if(!ZevStore.has('sol_recycle'))S.score=Math.max(0,S.score-20);run=0;cold()}S.moves++;after()}
 function layout(){W=B.clientWidth;H=B.clientHeight;CW=Math.min((Math.min(W,900)-4)/7-1,H/4.6);CH=CW*1.7}
 const X=i=>(W-(CW*7+6))/2+i*(CW+1);
 function el(cls,x,y,html){const d=document.createElement('div');d.className=cls;d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+CW+'px;height:'+CH+'px;--w:'+CW+'px';d.innerHTML=html||'';B.appendChild(d);return d}
@@ -254,6 +254,16 @@ function entered(){menu()}
 $('spark').onclick=()=>{if(!S||!sparks||peek||!mature||inMatch())return;sparks--;peek=true;smoke();popup('perci','THIRD EYE OPEN','Perci sparks up and sees the hidden cards.');sfx('win',[60,60,60]);render();peekT=setTimeout(()=>{peek=false;render()},5000)};
 function quit(){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);peek=false;clearFx();S=null;hist=[];drag=null;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';menu()}
 function boardModes(){return [['draw1','DRAW 1'],['draw3','DRAW 3']]}
+/* ===== ZEV Store: perks bought with Zev Coins (shared with every Perci Shorti game) or money ===== */
+function xrayBtn(){$('xray').textContent='X-RAY '+ZevStore.count('sol_xray')}
+$('xray').onclick=()=>{if(!S||peek)return;if(!ZevStore.use('sol_xray')){popup('jessica','NO X-RAY LEFT','Get X-Ray peeks in the STORE on the main menu.');return}
+ peek=true;popup('jessica','X-RAY ON','Every hidden card, 5 seconds.');sfx('win',[60,60]);render();clearTimeout(peekT);peekT=setTimeout(()=>{peek=false;render()},5000)};
+$('bStore').onclick=()=>ZevStore.open();
+ZevStore.init({game:'solitaire',title:'SOLITAIRE STORE',onChange:xrayBtn,items:[
+ {id:'sol_double',icon:'💯',name:'DOUBLE POINTS',desc:'Every card you put up scores 20 instead of 10. Yours forever.',coins:1500,usd:'2.99',once:true},
+ {id:'sol_recycle',icon:'♻️',name:'FREE RECYCLE',desc:'Flipping the deck over never costs points. Yours forever.',coins:800,usd:'1.99',once:true},
+ {id:'sol_xray',icon:'🔍',name:'X-RAY x5',desc:'See every face-down card for 5 seconds. Tap X-RAY during a game.',coins:400,usd:'0.99',qty:5}]});
+xrayBtn();
 const NET_MODES=[['race','DEAL RACE','Same cards. First to finish wins, or most cards up after 5 minutes.'],['blitz','BLITZ','Same cards. 3 minutes, highest score wins.']];
 const onPiles=()=>S?S.f.reduce((a,p)=>a+p.length,0):0;
 function netStart(mode,seed){paused=false;left=mode==='blitz'?180:300;const end_=Date.now()+left*1000;newGame(1,seed);render();

@@ -20,6 +20,8 @@ an email or the game files.** Only the *publishable* key (`pk_...`) goes in the 
 
 ## 2. Supabase database (project `gfxtobocpqagikouxqmp`)
 1. **SQL Editor > New query**: paste all of `payments/payments.sql`, then tap **Run**. It's safe to run again later.
+   Then do the same with `payments/store-games.sql` (adds the Bubble Blast, Solitaire and Blackjack store items and
+   keeps each game's purchases separate). Also safe to run again.
 2. **Authentication > Sign In / Providers**: turn on **Allow anonymous sign-ins**. Each player gets a quiet account,
    so coins they buy stay theirs.
 
@@ -61,6 +63,10 @@ Or send Claude the **publishable** key (`pk_test_...`, then `pk_live_...` later)
 - **`zev-stripe-webhook`** runs when Stripe says the money arrived. It records the payment once (`zev_purchases`) and
   delivers the coins or the item.
 - **Paying with ZEV Coins** goes through `zev_spend`, which checks the price and balance on the server.
+- **Arcade stores** (Bubble Blast, Solitaire, Blackjack) all use `zev-store/zev-store.js`: same sign-in, same wallet,
+  same `zev-pay` checkout. Their items are rows in `zev_items` with a `game` column; the display prices are in each
+  game's `ZevStore.init({ items })` list. `consumable` items (bombs, x-rays, chip packs) bought with money wait in
+  `zev_pending` until that game picks them up (`zev_claim_game`); laser tag's `zev_claim` only takes laser tag items.
 - **Coins earned by playing** are added through `zev_earn`: at most 300 per match, one match every 20 seconds and
   4,000 a day, which limits cheating.
 

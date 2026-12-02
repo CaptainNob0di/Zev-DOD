@@ -2401,8 +2401,9 @@ async function walletSync() {              // server is the source of truth for 
   const w = await PAY.wallet(); if (!w || w.error) return;
   PROG.coins = w.coins;
   for (const row of w.owned || []) { if (row.item === 'armor' && PROG.chars[row.char]) PROG.chars[row.char].armor = Math.max(PROG.chars[row.char].armor, row.qty); else if (STORE_ITEMS[row.item] && STORE_ITEMS[row.item].once) PROG.owned[row.item] = true; }
-  for (const g of w.pending || []) grantItem(g.item, g.char || pick);   // xp boosts and level skips bought with money
-  if ((w.pending || []).length) PAY.rpc('zev_claim', {});
+  const mine = (w.pending || []).filter((g) => STORE_ITEMS[g.item] && (!g.game || g.game === 'lasertag'));   // other games' purchases stay for them
+  for (const g of mine) grantItem(g.item, g.char || pick);   // xp boosts and level skips bought with money
+  if (mine.length) PAY.rpc('zev_claim', {});
   saveProg();
 }
 async function walletEarn(coins) { if (PAY.ready() && coins > 0) { const r = await PAY.rpc('zev_earn', { p_amount: coins }); if (r && !r.error && typeof r.coins === 'number') { PROG.coins = r.coins; saveProg(); } } }

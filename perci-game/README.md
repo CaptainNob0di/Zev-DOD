@@ -13,9 +13,8 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
   are fair, checked so every spawn and area can be reached.
 - **Bots that fight back:** they lead their shots, sidestep lasers, flank, and focus weak targets.
   Your AI teammates have the same smarts; Easy / Normal / Hard only changes BROKE-pilot's side.
-- **Power-ups + item slots (from handheld V10):** run over a power-up to store it in one of 4 item slots
-  (A+ shield, rapid fire, speed, power recharge), then tap the slot (phones) or press 1-4 (keyboard) to use it.
-  Full slots leave power-ups on the floor. Online matches still use power-ups instantly. +10 points each.
+- **Power-ups:** run over one (A+ shield, rapid fire, speed, power recharge) and it works the moment you pick it up
+  (the old item slots are gone). +10 points each.
 - **Weed + munchies items (Perci only):** when you play Perci, Dream Kush and Munchies Burger power-ups also show up in Quick Match and Online (MATURE CONTENT ON): smoke cloud, PUFF PUFF stamp, lingering haze, slow-mo on the other team. Other fighters never see them. Power-ups spawn every ~3 seconds now.
 - **Aim assist (V10):** Off / Light / Strong in SETTINGS (Strong by default on phones, Light on desktop);
   green brackets show the bot it's helping you hit. Phone auto-fire is off by default (toggle in SETTINGS).
@@ -89,8 +88,9 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
 - **Store:** opens **Jan 7, 2027, 6 PM CT** (a week after release; the preview link opens it early). Gold Blaster,
   Armor Plating (+1 shield, 2 per fighter), Power Core, Overclock Shoes, Spawn Shield+, Double XP and Level Skip.
   Upgrades work in every mode, online team-vs-team too. The checkout window offers **ZEV Coins** or **card / Apple Pay /
-  Google Pay / Cash App / PayPal** (Stripe). Money payments stay off until `window.ZEV_PAY` in index.html is filled in:
-  see `payments/PAYMENTS_SETUP.md`. Server code is in `payments/` (SQL plus two Supabase Edge Functions).
+  Google Pay / Cash App / PayPal** (Stripe, live: the publishable key is in `window.ZEV_PAY` in index.html):
+  see `payments/PAYMENTS_SETUP.md`. The same Zev Coin wallet is shared with the arcade games' stores
+  (`../zev-store/`); laser tag only picks up its own purchases. Server code is in `payments/` (SQL plus two Supabase Edge Functions).
   Progress is saved on the device (`ps_prog_v1`); once payments are on, coins and owned items also live in Supabase.
 - **Online play:** PLAY ONLINE, create a room, share the 4-letter code. Co-op vs bots or team vs team,
   up to 10 players, bots fill empty spots. Uses Supabase Realtime (same project as the leaderboard).

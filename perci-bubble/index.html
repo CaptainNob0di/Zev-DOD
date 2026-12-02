@@ -68,12 +68,12 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #cd{position:fixed;left:0;right:0;top:40%;text-align:center;font:150px Anton,Impact,sans-serif;color:#ffd60a;text-shadow:0 0 30px #000,0 6px 0 #c4122f;pointer-events:none;z-index:6;display:none}
 #cd.on{display:block;animation:cdpop .9s ease-out}
 @keyframes cdpop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
-</style></head><body>
+</style></head><body><script src="../zev-store/zev-store.js?v=1"></script>
 <div class="bar hud" style="top:0"><span id="lv"></span> <span id="sc"></span> <span id="gr" style="color:#ff8c28"></span></div>
 <div class="bar hud" style="top:24px;color:#ffd60a;font-size:14px" id="st"></div>
 <canvas id="c" style="position:fixed;left:0;top:0"></canvas>
-<div class="bar" style="bottom:4px"><button class="btn small alt" id="swap">SWAP</button><button class="btn small" id="power">LET'S GOOO!</button><button class="btn small alt" id="menu">MENU</button></div>
-<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>BUBBLE BLAST</h2><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><h2>GAME MODES</h2><div id="modes"></div><h2>CHALLENGES</h2><div id="challenges"></div>
+<div class="bar" style="bottom:4px"><button class="btn small alt" id="swap">SWAP</button><button class="btn small alt" id="bomb">A+ 0</button><button class="btn small alt" id="star">★ 0</button><button class="btn small" id="power">LET'S GOOO!</button><button class="btn small alt" id="menu">MENU</button></div>
+<section class="screen" id="sTitle"><img class="title" data-img="title"><h2>BUBBLE BLAST</h2><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button><h2>GAME MODES</h2><div id="modes"></div><h2>CHALLENGES</h2><div id="challenges"></div>
 <div class="panel">Drag to aim, let go to shoot. Match 3+ to pop; cut bubbles loose for bonus points. Bounce off the walls. Every few misses a new row drops.<br><b>A+</b> blows up an area. <b>Spinning top</b> clears one color. <b>LET'S GOOO!</b> (charge by popping) loads Perci's gold blast.<span id="adultHelp"></span></div><button class="btn small alt mat"></button></section>
 <section class="screen" id="sEnd"><h2 id="endT"></h2><img data-img="brokepilot" width="110"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="next"></button><button class="btn alt" id="back">MENU</button></section>
 <style>#talk{bottom:195px}</style><style>.mode{width:min(340px,94vw);flex:none}.mode small{display:block;font:12px system-ui;letter-spacing:0}.screen>*{flex-shrink:0}</style><div id="cd"></div>
@@ -229,7 +229,7 @@ function start(m){M=m;score=0;misses=0;charge=0;shots=0;hits=0;tags=0;streak=0;d
 let cdown=false,cdT=0;
 function countdown(){clearTimeout(cdT);cdown=true;let n=3;const el=$('cd'),step=()=>{if(n<0){cdown=false;el.className='';last=performance.now();return}el.textContent=n?n:'GO!';el.className='';void el.offsetWidth;el.className='on';sfx(n?'pop':'win');n--;cdT=setTimeout(step,n<0?600:900)};step()}
 function status(){const t=[];if(M.net&&Net.match){if(Net.match.opp)t.push('RIVAL '+Net.match.opp);if(junk)t.push('INCOMING '+junk+'/3')}if(M.line)t.push('PUSH '+Math.max(0,Math.ceil(off/ROWH*10)/10)+' ROWS TO WIN');if(M.time)t.push(Math.ceil(time)+'s');if(M.every)t.push('ROW IN '+Math.ceil(time)+'s');if(M.limit)t.push((M.limit-shots)+' SHOTS');if(M.goal){const [k,n]=M.goal;t.push((k==='tags'?tags:k==='streak'?streak:score)+'/'+n)}return t.join(' • ')}
-function hud(){const a=shots?hits/shots:1;$('lv').textContent=M.name;$('sc').textContent=M.goal&&M.goal[0]==='score'?'':'SCORE '+score;$('gr').textContent='GRADE '+(a>.7?'A+':a>.55?'B':a>.4?'C':a>.25?'D':'F');$('st').textContent=status();$('power').disabled=charge<20;$('power').style.opacity=charge<20?.5:1;$('power').textContent=charge<20?'POWER '+charge+'/20':"LET'S GOOO!"}
+function hud(){const a=shots?hits/shots:1;$('lv').textContent=M.name;$('sc').textContent=M.goal&&M.goal[0]==='score'?'':'SCORE '+score;$('gr').textContent='GRADE '+(a>.7?'A+':a>.55?'B':a>.4?'C':a>.25?'D':'F');$('st').textContent=status();const pw=PW();$('power').disabled=charge<pw;$('power').style.opacity=charge<pw?.5:1;$('power').textContent=charge<pw?'POWER '+charge+'/'+pw:"LET'S GOOO!";storeBtns()}
 const gun=()=>({x:W/2,y:H-112});
 function fire(){if(over||cdown||shot||aim===null)return;const p=gun(),v=R*48*slow;sfx('shoot',15);shot={x:p.x,y:p.y,vx:Math.cos(aim)*v,vy:Math.sin(aim)*v,k:cur};cur=nxt;nxt=deal();shots++;aim=null}
 function pop(list){if(list.some(([r,c])=>get(r,c)))sfx('pop',30);for(const [r,c] of list){const k=get(r,c);if(!k)continue;if(k==='brokepilot')tags++;const p=pos(r,c);for(let i=0;i<6;i++)parts.push({x:p.x,y:p.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.8)*300,t:.7,col:COL[k]||'#ffd60a'});grid[r][c]=null}}
@@ -244,7 +244,7 @@ function land(){const s=shot;shot=null;let best,bd=1e9;
  else if(s.k==='burger'){gone=[[r,c]];misses=0;say('perci',mature?'MUNCHIES! Damn that burger good.':'MUNCHIES! That burger good.')}
  else{const seen=new Set([r+','+c]),q=[[r,c]];gone=[[r,c]];while(q.length){const [a,b]=q.pop();for(const [x,y] of near(a,b))if(get(x,y)===s.k&&!seen.has(x+','+y)){seen.add(x+','+y);q.push([x,y]);gone.push([x,y])}}if(gone.length<3)gone=[]}
  if(s.k==='burger'){pop(gone);gone=[];hits++;streak++;dry=0;(grid[0]||[]).forEach((k,c)=>k&&gone.push([0,c]));pop(gone);grid.shift();par^=1;pop(floating());gone=[]}
- else if(gone.length){hits++;streak++;const n=gone.filter(([a,b])=>get(a,b)).length;pop(gone);const f=floating();pop(f);score+=n*10+f.length*25;if(M.line)off-=(n+f.length)*ROWH*.18;if(M.net==='battle'){let k=Math.min(6,Math.floor((n+f.length-1)/3));const c=Math.min(k,junk);junk-=c;k-=c;if(k)attack(k)}charge=Math.min(20,charge+(s.k==='gold'?0:n+f.length));if(streak>=3&&(streak%2===1))hot(streak);else if(n+f.length>=7&&s.k!=='kush'&&s.k!=='blunt')line('big')}
+ else if(gone.length){hits++;streak++;const n=gone.filter(([a,b])=>get(a,b)).length;pop(gone);const f=floating();pop(f);score+=n*10+f.length*25;if(M.line)off-=(n+f.length)*ROWH*.18;if(M.net==='battle'){let k=Math.min(6,Math.floor((n+f.length-1)/3));const c=Math.min(k,junk);junk-=c;k-=c;if(k)attack(k)}charge=Math.min(PW(),charge+(s.k==='gold'?0:n+f.length));if(streak>=3&&(streak%2===1))hot(streak);else if(n+f.length>=7&&s.k!=='kush'&&s.k!=='blunt')line('big')}
  else if(s.k!=='burger'){misses++;streak=0;dry++;if(dry%3===0)cold();
    if(!M.every&&misses>=4){misses=0;addRow();line('drop')}else if(Math.random()<.3)line('miss')}
  if(M.twist&&shots%4===0){const p=[...M.pal],q=[...p.slice(1),p[0]];grid.forEach(row=>row.forEach((k,c)=>{if(k)row[c]=q[p.indexOf(k)]||k}));say('jessica','Twister! Colors moved.')}
@@ -290,7 +290,7 @@ let last=0;function frame(t){const dt=cdown?0:Math.min(.033,(t-last)/1000);last=
  for(const [r,c,k] of all()){const p=pos(r,c);if(lit)ball(p.x,p.y,k,R);else{g.fillStyle='#352c4d';g.beginPath();g.arc(p.x,p.y,R-1,0,7);g.fill()}}
  const p=gun();
  if(cancelZ&&aim!==null&&!shot){g.fillStyle='rgba(255,74,74,.28)';g.fillRect(0,p.y+38,W,H-p.y-38);g.fillStyle='#ff6a6a';g.font='bold 16px sans-serif';g.textAlign='center';g.fillText('RELEASE TO CANCEL SHOT',W/2,p.y-70)}
- else if(aim!==null&&!shot){let x=p.x,y=p.y,vx=Math.cos(aim)*9,vy=Math.sin(aim)*9;g.fillStyle='#fff9';for(let i=0;i<36&&y>TOP+off;i++){x+=vx;y+=vy;if(x<OX+R||x>OX+COLS*2*R-R)vx=-vx;if(all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-x,q.y-y)<R*1.7}))break;if(i%3===2){g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}}}
+ else if(aim!==null&&!shot){let x=p.x,y=p.y,vx=Math.cos(aim)*9,vy=Math.sin(aim)*9;g.fillStyle='#fff9';for(let i=0,n=ZevStore.has('bb_sight')?110:36;i<n&&y>TOP+off;i++){x+=vx;y+=vy;if(x<OX+R||x>OX+COLS*2*R-R)vx=-vx;if(all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-x,q.y-y)<R*1.7}))break;if(i%3===2){g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}}}
  if(shot){for(let i=0;i<4&&shot;i++){const s=shot;s.x+=s.vx*dt/4;s.y+=s.vy*dt/4;if(s.x<OX+R){s.x=OX+R;s.vx=Math.abs(s.vx)}if(s.x>OX+COLS*2*R-R){s.x=OX+COLS*2*R-R;s.vx=-Math.abs(s.vx)}
    if(s.y<=TOP+off+R||all().some(([a,b])=>{const q=pos(a,b);return Math.hypot(q.x-s.x,q.y-s.y)<R*1.75}))land()}}
  if(shot)ball(shot.x,shot.y,shot.k,R);
@@ -308,7 +308,20 @@ C.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')point(e)};
 C.onpointerup=e=>{const c=inCancel(e);cancelZ=false;if(c){aim=null;sfx('bad');return}point(e);cancelZ=false;fire()};
 C.onpointercancel=()=>{aim=null;cancelZ=false};
 $('swap').onclick=()=>{if(!shot)[cur,nxt]=[nxt,cur]};
-$('power').onclick=()=>{if(!over&&charge>=20){charge=0;cur='gold';hud();line('big',3)}};
+$('power').onclick=()=>{if(!over&&charge>=PW()){charge=0;cur='gold';hud();line('big',3)}};
+/* ===== ZEV Store: power-ups bought with Zev Coins (shared with every Perci Shorti game) or money ===== */
+const PW=()=>window.ZevStore&&ZevStore.has('bb_charge')?12:20;
+function storeBtns(){if(!window.ZevStore)return;$('bomb').textContent='A+ '+ZevStore.count('bb_bomb');$('star').textContent='★ '+ZevStore.count('bb_gold')}
+function loadPower(id,k,label){if(over||shot||cdown)return;if(!ZevStore.use(id)){popup('perci','GET MORE IN THE STORE',label+' are in the STORE on the main menu.');return}cur=k;sfx('win',[40]);hud()}
+$('bomb').onclick=()=>loadPower('bb_bomb','aplus','A+ bombs');
+$('star').onclick=()=>loadPower('bb_gold','gold','Gold stars');
+$('bStore').onclick=()=>ZevStore.open();
+ZevStore.init({game:'bubble',title:'BUBBLE BLAST STORE',onChange:()=>{storeBtns()},items:[
+ {id:'bb_sight',icon:'🎯',name:'LASER SIGHT',desc:'A long aim line that shows every wall bounce. Yours forever.',coins:1500,usd:'2.99',once:true},
+ {id:'bb_charge',icon:'⚡',name:'FAST CHARGE',desc:"LET'S GOOO! is ready after 12 pops instead of 20. Yours forever.",coins:1200,usd:'2.49',once:true},
+ {id:'bb_bomb',icon:'💥',name:'A+ BOMBS x5',desc:'Load an A+ bomb any time: it blows up a whole area. Tap A+ during a game.',coins:400,usd:'0.99',qty:5},
+ {id:'bb_gold',icon:'⭐',name:'GOLD STARS x3',desc:"Load Perci's gold blast any time, no charging. Tap ★ during a game.",coins:600,usd:'1.49',qty:3}]});
+storeBtns();
 function levels(){clearTimeout(endT);clearFx();lively();over=true;shot=null;show('sTitle');for(const [id,list] of [['modes',MODES],['challenges',CHALLENGES]]){$(id).innerHTML='';list.filter(m=>mature||!m.adult).forEach(m=>{const b=document.createElement('button');b.className='btn mode';const done=store.get('ps_bub2_'+m.id+'_done',''),best=+store.get('ps_bub2_'+m.id,0);b.innerHTML=(done?'✓ ':'')+m.name+'<small>'+m.desc+(best&&id==='modes'?' Best '+best:'')+'</small>';b.onclick=()=>start(m);$(id).appendChild(b)})}$('adultHelp').textContent=mature?' Mature items: 🌿 Dream Kush slows shots and clears around it. 💨 Dream Blunt clears a whole row. 🍔 Munchies clears the top row.':''}
 $('back').onclick=levels;
 function entered(){levels()}
