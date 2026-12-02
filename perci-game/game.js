@@ -1451,7 +1451,7 @@ async function submitScore() {
   const name = cleanName($('nameIn').value);
   if (!name) { $('submitMsg').textContent = 'Pick a name: 2-14 letters or numbers, keep it clean.'; return; }
   localStorage.setItem('ps_name', name); $('bSubmit').disabled = true;
-  const row = { name, character: lastResult.character, score: lastResult.score, tags: lastResult.tags, tagged: lastResult.tagged, accuracy: lastResult.acc, won: lastResult.won, difficulty: lastResult.difficulty };
+  const row = { name, character: lastResult.character, score: Math.min(60000, lastResult.score), tags: Math.min(400, lastResult.tags), tagged: Math.min(400, lastResult.tagged), accuracy: lastResult.acc, won: lastResult.won, difficulty: lastResult.difficulty, mode: lastResult.mode || 'tag' };
   const loc = JSON.parse(localStorage.getItem('ps_local') || '[]'); const i = loc.findIndex((x) => x.score === row.score && x.name === 'YOU'); if (i >= 0) { loc[i].name = name; localStorage.setItem('ps_local', JSON.stringify(loc)); }
   if (!online()) { $('submitMsg').textContent = 'Saved! (The public board goes live once the site owner connects it.)'; return; }
   try {
@@ -1463,14 +1463,14 @@ async function submitScore() {
 async function loadBoard(mode) {
   const body = $('boardBody'); body.innerHTML = '<tr><td colspan="5" class="muted">Loading...</td></tr>';
   let rows = [], note = '';
-  const me = localStorage.getItem('ps_name');
+  const me = localStorage.getItem('ps_name'), bm = boardQm;
   if (mode === 'mine' || !online()) {
-    rows = JSON.parse(localStorage.getItem('ps_local') || '[]');
+    rows = JSON.parse(localStorage.getItem('ps_local') || '[]').filter((r) => (r.mode || 'tag') === bm);
     if (mode === 'today') { const d0 = new Date(); d0.setHours(0, 0, 0, 0); rows = rows.filter((r) => new Date(r.created_at) >= d0); }
     note = online() ? 'Your best runs on this device.' : 'Showing scores saved on this device. The public board goes live once it is connected (see README).';
   } else {
     try {
-      let q = `${LEADERBOARD.url}/rest/v1/${LEADERBOARD.table}?select=name,character,score,tags,difficulty,won,created_at&order=score.desc&limit=50`;
+      let q = `${LEADERBOARD.url}/rest/v1/${LEADERBOARD.table}?select=name,character,score,tags,difficulty,won,created_at&mode=eq.${bm}&order=score.desc&limit=50`;
       if (mode === 'today') { const d0 = new Date(); d0.setHours(0, 0, 0, 0); q += '&created_at=gte.' + d0.toISOString(); }
       const r = await fetch(q, { headers: sbHead() });
       if (!r.ok) throw new Error(r.status); rows = await r.json(); note = 'Public leaderboard • top 50';
@@ -1495,7 +1495,9 @@ function buildCards() {
 }
 document.querySelectorAll('#diff button').forEach((b) => { b.classList.toggle('sel', b.dataset.d === diff); b.onclick = () => { diff = b.dataset.d; localStorage.setItem('ps_diff', diff); document.querySelectorAll('#diff button').forEach((x) => x.classList.toggle('sel', x === b)); }; });
 document.querySelectorAll('#boardTabs button').forEach((b) => b.onclick = () => { document.querySelectorAll('#boardTabs button').forEach((x) => x.classList.toggle('sel', x === b)); loadBoard(b.dataset.b); });
-const openBoard = () => { showScreen('sBoard'); document.querySelectorAll('#boardTabs button').forEach((x, i) => x.classList.toggle('sel', i === 0)); loadBoard('all'); };
+let boardQm = 'tag';
+function boardModeRow() { const row = $('boardModes'); if (!row) return; row.innerHTML = ''; for (const [id, q] of Object.entries({ tag: 'TEAM TAG', waves: 'WAVES', ctf: 'REMOTE', koth: 'COUCH', boss: 'BOSS RUSH' })) { const b = document.createElement('button'); b.textContent = q; if (id === boardQm) b.className = 'sel'; b.onclick = () => { boardQm = id; boardModeRow(); const t = document.querySelector('#boardTabs button.sel'); loadBoard(t ? t.dataset.b : 'all'); }; row.appendChild(b); } }
+const openBoard = () => { boardModeRow(); showScreen('sBoard'); document.querySelectorAll('#boardTabs button').forEach((x, i) => x.classList.toggle('sel', i === 0)); loadBoard('all'); };
 $('bPlay').onclick = () => { ac(); buildCards(); weaponRow($('weapons')); showScreen('sSelect'); };
 $('bPlay2').onclick = $('bPlay').onclick;
 $('bHow').onclick = () => showScreen('sHow'); $('bBack2').onclick = () => showScreen('sTitle');
@@ -3854,7 +3856,17 @@ function qmEnd(r) {
   G.time = MATCH_TIME - G.el;
   endMatch();
   $('endTitle').textContent = title; $('endTitle').className = 'big ' + (won ? 'win' : 'lose'); $('endSub').textContent = QM[m].name + ' • ' + sub;
-  $('bSubmit').disabled = true; $('submitMsg').textContent = 'Leaderboard posts are for Team Tag for now.';
+  // leaderboard score for this mode (each mode has its own board)
+  const acc = p.shots ? Math.round(p.hits / p.shots * 100) : 0, mul = DIFF[diff].mult;
+  let sc = 0;
+  if (m === 'waves') sc = (G.cleared || 0) * 1000 + p.tags * 10;
+  if (m === 'boss') sc = (G.beaten || 0) * 2500 + (won ? Math.max(0, 900 - Math.round(G.el)) * 5 : 0) + p.tags * 10;
+  if (m === 'ctf') sc = G.obj.P * 1000 + (won ? 500 : 0) + p.tags * 50 + (p.caps || 0) * 300;
+  if (m === 'koth') sc = Math.floor(G.obj.P) * 40 + (won ? 500 : 0) + p.tags * 30;
+  sc = Math.max(0, Math.min(60000, Math.round(sc * mul)));
+  lastResult.score = sc; lastResult.mode = m; lastResult.won = won;
+  const loc = JSON.parse(localStorage.getItem('ps_local') || '[]'); if (loc.length) { const last = loc.reduce((x, y) => (y.created_at > x.created_at ? y : x)); last.score = sc; last.mode = m; last.won = won; loc.sort((x, y) => y.score - x.score); localStorage.setItem('ps_local', JSON.stringify(loc)); }
+  const kv = $('endKV').querySelectorAll('b'); if (kv.length) kv[kv.length - 1].textContent = sc;
 }
 
 /* ---------------- HUD ---------------- */

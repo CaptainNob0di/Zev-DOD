@@ -12,7 +12,7 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
   dropped remotes go home after 12s or when a teammate touches them), **Hold the Couch** (stand in the couch zone to score, contested
   = nobody scores, first to 100, the couch moves every 40s) and **Boss Rush** (4 bosses back to back with their crews, 3 lives, timed).
   The new modes have no center line and no dream/real flips. Bots and AI teammates play the objective (attack/defend roles,
-  escorting carriers, holding the zone). Leaderboard posts stay Team Tag only for now. Code: the `QUICK-MATCH MODES` section near the end of `game.js`.
+  escorting carriers, holding the zone). Each mode has its own leaderboard (tabs on the LEADERBOARD screen; `perci_scores.mode`): Waves = 1000 per wave + 10 per tag, Boss Rush = 2500 per boss + a time bonus for clearing all 4, Capture = 1000 per capture + tag/win bonuses, Couch = 40 per couch point + bonuses, all times the difficulty multiplier. Code: the `QUICK-MATCH MODES` section near the end of `game.js`.
 - **BROKE-pilot's new bots (V15):** every quick match brings a mixed squad, each with its own look and trick:
   The Grader (classic), Hall Monitor (fast rusher), Detention Bot (riot shield blocks shots from the front: flank it),
   Pop Quiz (sniper: red warning line, then a 2-damage beam), Extra Credit (heals nearby bots), Fire Drill (throws alarm-clock mines),

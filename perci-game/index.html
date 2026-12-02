@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '15';
+  var BUILD = '15a';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -539,8 +539,9 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
 <!-- BOARD -->
 <section class="screen" id="sBoard">
   <h2>LEADERBOARD</h2>
+  <div class="row diff qmrow" id="boardModes"></div>
   <div class="row diff" id="boardTabs"><button data-b="all" class="sel">ALL-TIME</button><button data-b="today">TODAY</button><button data-b="mine">MY BEST</button></div>
-  <div class="panel"><table><thead><tr><th>#</th><th>PLAYER</th><th>SCORE</th><th>TAGS</th><th>MODE</th></tr></thead><tbody id="boardBody"></tbody></table>
+  <div class="panel"><table><thead><tr><th>#</th><th>PLAYER</th><th>SCORE</th><th>TAGS</th><th>LEVEL</th></tr></thead><tbody id="boardBody"></tbody></table>
   <div id="boardNote" class="muted" style="margin-top:8px"></div></div>
   <div class="row"><button class="btn" id="bPlay2">PLAY</button><button class="btn alt small" id="bBack3">BACK</button></div>
 </section>
@@ -623,6 +624,6 @@ const PREVIEW_KEY = 'zev-c313ea06';
 })();
 </script>
 <script src="arenas.js?v=14j"></script>
-<script src="game.js?v=15"></script>
+<script src="game.js?v=15a"></script>
 </body>
 </html>
