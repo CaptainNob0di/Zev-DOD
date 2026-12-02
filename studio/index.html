@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Growth Studio</title>
+<meta name="apple-mobile-web-app-title" content="Growth Studio">
+<meta name="application-name" content="Growth Studio">
+<meta name="theme-color" content="#120a1a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#4a1240,#120a1a 60%);color:#f6f1ff;font:16px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;text-align:center}
+.box{max-width:380px}img{width:120px;height:120px;border-radius:28px;box-shadow:0 10px 30px #000a}
+h1{font:34px Impact,Anton,sans-serif;color:#ffd60a;margin:14px 0 4px;letter-spacing:.5px}
+a.go{display:block;background:#ffd60a;color:#1a0d00;font:22px Impact,Anton,sans-serif;letter-spacing:.5px;text-decoration:none;padding:14px;border-radius:14px;margin:16px 0 10px}
+ol{text-align:left;background:#1d1329;border:1px solid #3a2a4d;border-radius:14px;padding:12px 12px 12px 34px;font-size:15px}li{margin:6px 0}
+label{font-size:14px;color:#b6a8c9;display:flex;gap:8px;justify-content:center;align-items:center}small{color:#b6a8c9}
+</style>
+</head>
+<body>
+<div class="box">
+ <img src="apple-touch-icon.png" alt="">
+ <h1>Perci Growth Studio</h1>
+ <small id="say">Opening…</small>
+ <a class="go" id="go" href="https://claude.ai/artifact/CgQhiAS5acGDyPntSj5Y8o">OPEN GROWTH STUDIO</a>
+ <label><input type="checkbox" id="auto" checked> Open it automatically next time</label>
+ <ol>
+  <li>Open this page (zevsocialconnect.com/studio) in Chrome or Safari.</li>
+  <li>Tap <b>Share</b> (the square with the arrow; in Chrome it's at the top right or under <b>⋯</b>).</li>
+  <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+  <li>Tap the new Growth Studio icon any time. Stay signed in to Claude so your Buffer numbers load.</li>
+ </ol>
+ <small>Only you can open your Growth Studio: it's private to your Claude account.</small>
+</div>
+<script>
+{
+const URL_='https://claude.ai/artifact/CgQhiAS5acGDyPntSj5Y8o',stay=/[?&]stay=1/.test(location.search);
+let auto=false;try{auto=localStorage.getItem('gs_auto')==='1'}catch(e){}
+document.getElementById('go').onclick=()=>{try{localStorage.setItem('gs_auto',document.getElementById('auto').checked?'1':'0')}catch(e){}};
+if(auto&&!stay){setTimeout(()=>location.replace(URL_),350)}
+else document.getElementById('say').textContent='Your planner, writer and stats for Perci Shorti and Zev DOD.';
+}
+</script>
+</body>
+</html>
