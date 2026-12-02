@@ -7,7 +7,7 @@
 /* auto-update: phones keep old saved copies. On every open, check version.json (never cached) and reload once if a
    newer build is out. When you ship: bump BUILD here, "build" in version.json, and the ?v= on game.js (same value). */
 (function () {
-  var BUILD = '13';
+  var BUILD = '14';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -216,6 +216,6 @@ body.touch #note{bottom:34%}
  <div class="row" id="lHostBtns"><button class="btn alt" style="min-width:0" id="lPrev">&lt; MISSION</button><button class="btn alt" style="min-width:0" id="lNext">MISSION &gt;</button></div>
  <button class="btn" id="lStart">START MISSION</button><div class="msg" id="lMsg"></div><button class="btn alt" id="lLeave">LEAVE SQUAD</button></div>
 
-<script src="game.js?v=13"></script>
+<script src="game.js?v=14"></script>
 </body>
 </html>

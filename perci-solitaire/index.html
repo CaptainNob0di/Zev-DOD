@@ -204,7 +204,14 @@ const line=k=>{const l=pick(LINES[k]);say(l[0],l[mature?2:1])};
 function seeded(a){return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function newGame(d,seed){draw=d;const rand=seed===undefined?Math.random:seeded(seed);clearInterval(clock);const deck=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)deck.push({s,r,up:false,id:s*13+r});for(let i=51;i;i--){const j=rand()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
  S={t:[],f:[[],[],[],[]],stock:[],waste:[],score:0,moves:0,draw:d,buff:0};for(let i=0;i<7;i++){S.t[i]=deck.splice(0,i+1);S.t[i][i].up=true}S.stock=deck;hist=[];run=0;fails=0;undos=0;sparks=1;peek=false;clearTimeout(winT);clearTimeout(peekT);clearFx();show('');save();render();say('perci',mature?"Saturday. Crib to myself. Deal them damn cards.":"Saturday. Crib to myself. Deal 'em.")}
-const save=()=>{};
+// leaving the browser: a solo game waits 5 minutes, even if the phone reloads the page. After that it resets.
+const RES_KEY='ps_sol_resume',RES_MS=300000;
+const save=()=>{try{if(S&&!inMatch()&&!S.f.every(p=>p.length===13))localStorage.setItem(RES_KEY,JSON.stringify({t:Date.now(),S,draw,run,fails,undos,sparks}));else localStorage.removeItem(RES_KEY)}catch(e){}};
+function resume(){let r=null;try{r=JSON.parse(localStorage.getItem(RES_KEY)||'null')}catch(e){}
+ if(!r||!r.S||!Array.isArray(r.S.t)||Date.now()-r.t>=RES_MS){try{localStorage.removeItem(RES_KEY)}catch(e){}return false}
+ S=r.S;draw=r.draw||S.draw||1;run=r.run|0;fails=r.fails|0;undos=r.undos|0;sparks=r.sparks===undefined?1:r.sparks;hist=[];peek=false;show('');render();
+ say('perci',mature?"Welcome back. Cards right where you left 'em, no bullshit.":"Welcome back. Cards right where you left 'em.");return true}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>200)hist.shift()};
 const pile=n=>n[0]==='t'?S.t[+n[1]]:n[0]==='f'?S.f[+n[1]]:S.waste;
 function fits(c,to,count){const p=pile(to),top=p[p.length-1];if(to[0]==='f')return count===1&&c.s===+to[1]&&c.r===p.length;if(to[0]==='t')return top?top.up&&red(top)!==red(c)&&top.r===c.r+1:c.r===12;return false}
@@ -250,9 +257,9 @@ function menu(){lively();show('sTitle');}
 $('again').onclick=menu;$('d1').onclick=()=>newGame(1);$('d3').onclick=()=>newGame(3);
 
 addEventListener('resize',render);
-function entered(){menu()}
+function entered(){if(!resume())menu()}
 $('spark').onclick=()=>{if(!S||!sparks||peek||!mature||inMatch())return;sparks--;peek=true;smoke();popup('perci','THIRD EYE OPEN','Perci sparks up and sees the hidden cards.');sfx('win',[60,60,60]);render();peekT=setTimeout(()=>{peek=false;render()},5000)};
-function quit(){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);peek=false;clearFx();S=null;hist=[];drag=null;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';menu()}
+function quit(){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);peek=false;clearFx();S=null;save();hist=[];drag=null;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';menu()}
 function boardModes(){return [['draw1','DRAW 1'],['draw3','DRAW 3']]}
 /* ===== ZEV Store: perks bought with Zev Coins (shared with every Perci Shorti game) or money ===== */
 function xrayBtn(){$('xray').textContent='X-RAY '+ZevStore.count('sol_xray')}

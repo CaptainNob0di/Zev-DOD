@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '14j';
+  var BUILD = '14k';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -614,6 +614,6 @@ const PREVIEW_KEY = 'zev-c313ea06';
 })();
 </script>
 <script src="arenas.js?v=14j"></script>
-<script src="game.js?v=14j"></script>
+<script src="game.js?v=14k"></script>
 </body>
 </html>

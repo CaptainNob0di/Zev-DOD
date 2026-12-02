@@ -1385,7 +1385,13 @@ function syncAutoBtn() { const b = $('autoBtn'); if (!b) return; b.textContent =
 if ($('autoBtn')) $('autoBtn').onclick = () => setFireMode(fireMode === 'auto' ? 'manual' : 'auto');
 function togglePause() { if (MP.on) { if (state === 'play') mpQuitTap(); return; } if (state === 'play') { state = 'paused'; if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } else if (state === 'paused') { state = 'play'; } }
 $('pauseBtn').onclick = togglePause;
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !MP.on) state = 'paused'; });
+// leaving the browser: the match pauses and waits 5 minutes. Come back in time and keep playing; after that it resets to the menu.
+let awayAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (state === 'play' && !MP.on) state = 'paused'; if (state === 'paused') awayAt = Date.now(); return; }
+  if (!awayAt) return; const away = Date.now() - awayAt; awayAt = 0;
+  if (away >= 300000 && state === 'paused' && !MP.on && window.ltQuitNow) window.ltQuitNow();
+});
 
 /* ---------------- input ---------------- */
 addEventListener('keydown', (e) => { input.keys[e.code] = true; if (e.code === 'Space' && (state === 'play' || state === 'paused')) { input.ability = true; e.preventDefault(); } if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); });
@@ -3372,6 +3378,7 @@ const COIN = (() => {
     state = 'menu'; $('hud').classList.remove('on'); document.body.classList.remove('playing', 'story');
     if (story) { renderChapters(); showScreen('sStory'); } else { showScreen('sTitle'); }
   }
+  window.ltQuitNow = () => { quitArm = 1; quit(); };   // used by the 5-minute away reset
   function hide() { if (pm) pm.style.display = 'none'; }
   function show() { build(); quitArm = 0; sync(); pm.style.display = 'flex'; }
   setInterval(() => {

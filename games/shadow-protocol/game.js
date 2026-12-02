@@ -1105,6 +1105,13 @@ view.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => { if (G.state === 'play' && document.pointerLockElement === view) lookX += e.movementX * .0026; });
 document.addEventListener('pointerlockchange', () => { lockedPtr = document.pointerLockElement === view; if (!lockedPtr && G.state === 'play' && !G.over && !touchMode) pause(true); });
 function pause(on) { if (on && G.state === 'play') { setState('pause'); $('hud').classList.add('on'); $('pauseSub').textContent = MISSIONS[G.mission].name + (G.mode !== 'solo' ? '  •  squad match keeps running' : ''); $('pRestart').style.display = G.mode === 'solo' ? '' : 'none'; document.exitPointerLock && document.exitPointerLock(); keys.clear(); mouseDown = false; } else if (!on && G.state === 'pause') { setState('play'); } }
+// leaving the browser: the mission pauses and waits 5 minutes. Come back in time and pick up where you left off; after that it resets to the menu.
+const AWAY_MS = 300000; let awayAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (G.state === 'play' || G.state === 'pause') { awayAt = Date.now(); if (G.state === 'play') pause(true); } return; }
+  if (!awayAt) return; const away = Date.now() - awayAt; awayAt = 0;
+  if (away >= AWAY_MS && (G.state === 'pause' || G.state === 'play')) { toMenu(); }
+});
 let touchMode = false;
 function enableTouch() { if (touchMode) return; touchMode = true; document.body.classList.add('touch'); }
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) enableTouch();

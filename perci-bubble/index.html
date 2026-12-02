@@ -324,8 +324,18 @@ ZevStore.init({game:'bubble',title:'BUBBLE BLAST STORE',onChange:()=>{storeBtns(
 storeBtns();
 function levels(){clearTimeout(endT);clearFx();lively();over=true;shot=null;show('sTitle');for(const [id,list] of [['modes',MODES],['challenges',CHALLENGES]]){$(id).innerHTML='';list.filter(m=>mature||!m.adult).forEach(m=>{const b=document.createElement('button');b.className='btn mode';const done=store.get('ps_bub2_'+m.id+'_done',''),best=+store.get('ps_bub2_'+m.id,0);b.innerHTML=(done?'✓ ':'')+m.name+'<small>'+m.desc+(best&&id==='modes'?' Best '+best:'')+'</small>';b.onclick=()=>start(m);$(id).appendChild(b)})}$('adultHelp').textContent=mature?' Mature items: 🌿 Dream Kush slows shots and clears around it. 💨 Dream Blunt clears a whole row. 🍔 Munchies clears the top row.':''}
 $('back').onclick=levels;
-function entered(){levels()}
-function quit(){junk=0;grid=null;parts=[];haze=0;slow=1;levels()}
+// leaving the browser: a solo game waits 5 minutes, even if the phone reloads the page. After that it resets.
+const RES_KEY='ps_bb_resume',RES_MS=300000;
+function saveRun(){try{if(grid&&!over&&!M.net)localStorage.setItem(RES_KEY,JSON.stringify({t:Date.now(),id:M.id,grid,par,cur,nxt,score,misses,charge,shots,hits,tags,streak,dry,warned,time,off,age,junk}));else localStorage.removeItem(RES_KEY)}catch(e){}}
+function resume(){let r=null;try{r=JSON.parse(localStorage.getItem(RES_KEY)||'null');localStorage.removeItem(RES_KEY)}catch(e){}
+ const m=r&&[...MODES,...CHALLENGES].find(x=>x.id===r.id);
+ if(!m||!Array.isArray(r.grid)||Date.now()-r.t>=RES_MS)return false;
+ M=m;({grid,par,cur,nxt,score,misses,charge,shots,hits,tags,streak,dry,warned,time,off,age,junk}=r);
+ clearTimeout(endT);clearFx();shot=null;aim=null;parts=[];haze=0;slow=1;over=false;show('');hud();options(true);
+ say('chatgpt',"Welcome back. Your board is exactly where you left it. Tap RESUME.");return true}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun()});addEventListener('pagehide',saveRun);
+function entered(){if(!resume())levels()}
+function quit(){junk=0;grid=null;parts=[];haze=0;slow=1;saveRun();levels()}
 function boardModes(){return [...MODES,...CHALLENGES.filter(m=>mature||!m.adult)].map(m=>[m.id,m.name])}
 const NET_MODES=[['battle','BUBBLE BATTLE','Clear 4+ to dump rows on your rival. Last one standing wins.'],['score','SCORE RACE','2 minutes. Highest score wins.']];
 function netStart(mode,seed){junk=0;paused=false;start(mode==='score'?{id:'vs',net:'score',name:'RACE VS '+Net.opp.name,pal:K(5),rows:5,refill:1,time:120}:{id:'vs',net:'battle',name:'BATTLE VS '+Net.opp.name,pal:K(5),rows:5,refill:1})}

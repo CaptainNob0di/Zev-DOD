@@ -161,10 +161,18 @@ function show(hideHole){const both=P.length>seenP&&D.length>seenD,flipHole=holeD
  $('pc').innerHTML='';P.forEach((c,i)=>{const e=cardEl(c);$('pc').appendChild(e);if(i>=seenP)fly(e,(i-seenP)*.36)});
  if(D.length<seenD||P.length<seenP){}seenD=D.length;seenP=P.length;holeDown=!!hideHole&&D.length>1;chipStack(bet);
  $('dv').textContent=D.length?(hideHole?val([D[0]]):val(D)):'';$('pv').textContent=P.length?val(P):'';
- $('bal').textContent='CHIPS '+fmt(coins);if($('hbal'))$('hbal').textContent='CHIPS '+fmt(coins);$('betv').textContent='BET: '+fmt(bet)}
-function save(){set('zev_bj_coins',String(coins));set('zev_bj_bet',state==='bet'||state==='play'?String(bet):'0')}
-// refund a bet that was in play if the page was closed mid-hand
-{const pb=parseInt(get('zev_bj_bet','0'),10);if(pb>0){coins+=pb;set('zev_bj_coins',String(coins));set('zev_bj_bet','0')}}
+ $('bal').textContent='CHIPS '+fmt(coins);if($('hbal'))$('hbal').textContent='CHIPS '+fmt(coins);$('betv').textContent='BET: '+fmt(bet);if(typeof saveHand==='function')saveHand()}
+function save(){set('zev_bj_coins',String(coins));set('zev_bj_bet',state==='bet'||state==='play'?String(bet):'0');saveHand()}
+// leaving the browser: a hand in play waits 5 minutes. Come back in time and it's right where you left it; after that the bet is refunded and the table resets.
+const GRACE=300000;let resumed=false,hideAt=0;
+function saveHand(){set('zev_bj_hand',state==='play'?JSON.stringify({t:Date.now(),P,D,bet}):'')}
+{let h=null;try{h=JSON.parse(get('zev_bj_hand','')||'null')}catch(e){}
+ const pb=parseInt(get('zev_bj_bet','0'),10);
+ if(h&&Array.isArray(h.P)&&Array.isArray(h.D)&&h.bet>0&&h.bet===pb&&Date.now()-h.t<GRACE){P=h.P;D=h.D;bet=h.bet;state='play';resumed=true}
+ else{if(pb>0){coins+=pb;set('zev_bj_coins',String(coins));set('zev_bj_bet','0')}set('zev_bj_hand','')}}
+function resetHand(){if(state==='play'){coins+=bet;bet=0;P=[];D=[];state='bet';seenD=seenP=0;holeDown=false;$('msg').textContent='';save();show(false);acts();home();say('You were gone a while, so I refunded your bet and reset the table.')}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hideAt=Date.now();saveHand()}else if(hideAt){const away=Date.now()-hideAt;hideAt=0;if(away>=GRACE)resetHand();else if(state==='play')say('Welcome back. Your hand is right where you left it.')}});
+addEventListener('pagehide',saveHand);
 function tone(f,d){if(!snd)return;try{window.ac=window.ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 function popup(title,sub,bad){const p=$('pop');p.innerHTML='<img src="'+A.chatgpt+'"><u>PERCI SHORTI &bull; now</u><b></b><span></span>';p.children[2].textContent=title;p.children[3].textContent=sub;p.className='';void p.offsetWidth;p.className=bad?'on bad':'on';clearTimeout(popup.t);popup.t=setTimeout(()=>p.className='',2000)}
 $('mat').onclick=()=>{if(state==='play')return;mature=!mature;set('ps_arc_mature',mature?'1':'0');$('mat').textContent='MATURE: '+(mature?'ON':'OFF');say(mature?'Mature table on. Language gets loose.':'Mature table off. Clean mode.')};
@@ -270,5 +278,7 @@ $('hMini').onclick=miniHub;
 
 $('yes').onclick=()=>{set('zev_bj_18','1');$('gate').classList.remove('on');home()};$('no').onclick=()=>{location.href='../games/'};
 if(get('zev_bj_18','')==='1'){$('gate').classList.remove('on');home()}
-newShoe();chips();show(false);acts();
+newShoe();chips();
+if(resumed&&get('zev_bj_18','')==='1'){$('home').classList.remove('on');seenD=D.length;seenP=P.length;holeDown=true;show(true);acts();say('Welcome back. Your hand is right where you left it.')}
+else{show(false);acts()}
 </script></body></html>
