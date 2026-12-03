@@ -22,3 +22,11 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - **Loading screen:** poster with the kids' art (`trex-full.jpg`, `revi-full.jpg`, `tunka-full.jpg`, `load-bg.jpg`) + tips.
 - **Speed:** mini 45 mph up to Neon Cyber-X 80 mph; each ENGINE level adds 10% top speed. HUD shows MPH.
 - Debug handle for tests: `window.__moto`.
+
+## Realistic graphics (v5)
+- Natural blue sky with painted clouds, soft daylight, haze.
+- Procedural world-space asphalt (cracks, patches), concrete sidewalks with joints, grassy hills with rocks, rutted MX dirt.
+- Office towers with reflective glass, mullions, blinds and a few lit windows.
+- Round leafy trees, real palm fronds, soft 3D clouds.
+- Smooth bikes/ATVs (extruded tanks, fenders, tube frames, exhaust, silencer) and capsule riders with full-face helmets and goggles.
+- GRAPHICS toggle still switches to a lighter mode for older phones.
