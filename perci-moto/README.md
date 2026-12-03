@@ -63,3 +63,10 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Spawn points: both gas stations, ZEV MOTORS and both ZEV SPORTS shops. You come in parked in a painted MOTORCYCLE stall. Pick one from PAUSE > SPAWN POINTS or inside the store; it is saved (S.spawn, default GAS N GO).
 - In-game HUD and touch controls restyled to look like a real racing game: dark glass buttons with thin edges, pedal-style GAS and BRAKE, metal thumbstick, digital gear display.
 - index.html: `BUILD` var + ver.txt auto-update (only jumps to a HIGHER build, so no reload loops).
+
+## v14: walk-in stores
+- Every store and both ZEV SPORTS shops are real hollow buildings (shell() in game.js): tiled floor, ceiling lights, see-through glass storefront, open doorway (bikes are stopped at the door, people walk in). Camera moves closer and stays inside the walls indoors.
+- Inside: shelves and coolers stocked with items, counters with registers, tables, a grill/fryer/fridge kitchen at BURGER BLAST, an ice cream case at SUNNY SCOOPS, bikes on display at ZEV MOTORS, a lift, tool wall, tire rack and bikes on stands at ZEV SPORTS. Shoppers walk the aisles.
+- Employees in store colors with name tags turn to face you. Walk up and press ENTER to talk: pick a shift, order food (food places), set your spawn, upgrades, free fix + tune (ZEV SPORTS).
+- Shopping: pick an item off a shelf, carry it to the register and pay (saved in S.bag). Leaving without paying puts it back. ENERGY DRINK / NITRO CANISTER refill nitro. Food you order is handed to you: press ENTER to eat.
+- Indoor shifts: SHELF STOCKER, STOCK THE COOLERS, MOVE PARTS BOXES, MOVE TIRES (carry), MOP / SWEEP spills, CLEAN THE TABLES, MECHANIC (hold), GRILL COOK (fridge > grill, take it off when brown, not burnt > prep > pickup window). Outdoor shifts are still there (pumps, truck, car hop, cone runner, bike detailer).
