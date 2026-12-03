@@ -94,7 +94,25 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 #toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-family:Anton;font-size:clamp(30px,6vw,58px);color:var(--gold);text-shadow:4px 4px 0 #000;opacity:0;transition:opacity .2s;white-space:nowrap;text-align:center}
 #hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);font:700 13px Poppins;background:rgba(20,9,42,.8);border-radius:10px;padding:5px 10px;max-width:60vw;text-align:center}
 #hint:empty{display:none}
-@media (max-height:440px){#gearbox{bottom:calc(env(safe-area-inset-bottom) + 150px)}#pTrick{bottom:calc(env(safe-area-inset-bottom) + 100px);width:60px;height:60px}#stick{width:124px;height:124px}#knob{width:54px;height:54px;margin:-27px 0 0 -27px}#pGas{width:92px;height:92px;bottom:calc(env(safe-area-inset-bottom) + 56px)}#pHop{bottom:calc(env(safe-area-inset-bottom) + 158px);width:60px;height:60px}#mini{width:96px;height:96px}}
+/* v8 layout: one tidy row at the top, thumbs-only controls at the bottom, nothing overlapping */
+.hl{flex-direction:row;gap:4px}
+.hbox{font-size:17px;padding:2px 9px;border-width:2px;border-radius:10px;background:rgba(20,9,42,.7)}
+.hbox small{font-size:9px}
+.hr{gap:5px}.hr .ib{width:38px;height:38px;font-size:14px;border-width:2px;opacity:.9}
+#mini{width:92px;height:92px;border-width:2px;opacity:.9}
+#hint{top:calc(env(safe-area-inset-top) + 106px);left:10px;transform:none;font-size:12px;max-width:52vw;text-align:left}
+#stick{width:130px;height:130px;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 26px);border-width:3px;background:rgba(20,9,42,.28)}
+#knob{width:56px;height:56px;margin:-28px 0 0 -28px}
+#gearbox{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 166px);width:130px}
+.gb{min-width:38px;height:38px;font-size:16px}.gb.gn{min-width:50px}.gb.gn b{font-size:20px}.gb.gn small{font-size:9px}
+#pGas{right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 40px);width:98px;height:98px}
+#pBrake{right:calc(env(safe-area-inset-right) + 120px);bottom:calc(env(safe-area-inset-bottom) + 26px);width:74px;height:74px;font-size:15px}
+#pHop{right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 152px);width:66px;height:66px;font-size:15px}
+#pTrick{right:calc(env(safe-area-inset-right) + 98px);bottom:calc(env(safe-area-inset-bottom) + 128px);width:66px;height:66px;font-size:13px}
+#pNitro{right:calc(env(safe-area-inset-right) + 40px);bottom:calc(env(safe-area-inset-bottom) + 226px);width:62px;height:62px;font-size:12px}
+.pad{border-width:3px;box-shadow:3px 3px 0 #000}
+#act{bottom:calc(env(safe-area-inset-bottom) + 236px);font-size:16px}
+@media (max-height:440px){#hud .pad,#stick,#gearbox{zoom:.82}#vc{top:calc(env(safe-area-inset-top) + 52px)}#hint{top:calc(env(safe-area-inset-top) + 96px)}#mini{width:78px;height:78px}}
 #vc{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;display:none;pointer-events:none}
 #vc.on{display:flex}
 #vc .vbar{pointer-events:auto;display:flex;gap:6px;align-items:center;background:rgba(20,9,42,.92);border:3px solid #000;border-radius:999px;padding:3px 4px 3px 12px;font:700 13px Poppins}
@@ -102,6 +120,8 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 #vc .who span{font:12px Anton;letter-spacing:.5px;background:#3c2a62;border-radius:999px;padding:3px 8px;border:2px solid transparent;white-space:nowrap}
 #vc .who span.talk{border-color:#7cff6b;box-shadow:0 0 10px #7cff6b}
 #vc .ib{width:38px;height:38px;font-size:13px}
+#vc{bottom:auto !important;top:calc(env(safe-area-inset-top) + 58px);left:10px;transform:none}
+#vc .vbar{font-size:11px;padding:2px 3px 2px 9px;border-width:2px}#vc .ib{width:30px;height:30px;font-size:11px}#vc .who{max-width:30vw}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 .modal.on{display:flex}
 .mbox{background:var(--card);border:4px solid #000;border-radius:18px;padding:18px;width:min(460px,96vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;box-shadow:6px 6px 0 #000}
@@ -225,7 +245,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=7"></script>
-<script src="crew.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
+<script src="crew.js?v=8"></script>
 </body>
 </html>

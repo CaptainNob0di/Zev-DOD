@@ -570,14 +570,19 @@ function physics(dt) {
     P.speed = Math.max(P.speed, -5);
     P.speed -= P.speed * 0.25 * dt + Math.sign(P.speed) * 0.6 * dt * (thr === 0 ? 1 : 0);
     P.speed -= GR * Math.sin(P.pitch) * dt * 0.55 / st.climb;
-    const grip = clamp(Math.abs(P.speed) / 5, 0, 1) / (1 + Math.abs(P.speed) * 0.025);
-    P.yaw -= steer * st.turn * grip * Math.sign(P.speed || 1) * dt;
-    P.lean = lerp(P.lean, steer * 0.4 * clamp(Math.abs(P.speed) / 10, 0, 1), dt * 6);
+    // handling v8: smoothed, curved steering; bites at low speed, stays sharp at high speed; brake + turn = power-slide
+    P.st = lerp(P.st || 0, steer, Math.min(1, dt * 12));
+    const sIn = Math.sign(P.st) * Math.pow(Math.abs(P.st), 1.25), sp0 = Math.abs(P.speed);
+    const slide = inp.brake && sp0 > 9 && Math.abs(sIn) > 0.3 && thr <= 0.2;
+    const grip = clamp(sp0 / 2.2, 0, 1) / (1 + sp0 * 0.012);
+    P.yaw -= sIn * st.turn * 1.25 * grip * (slide ? 1.45 : 1) * Math.sign(P.speed || 1) * dt;
+    if (slide) { P.speed -= P.speed * 0.35 * dt; P.slideT = (P.slideT || 0) + dt; if (P.slideT > 0.5) { P.slideT = 0; popTxt('SLIDE!'); } } else P.slideT = 0;
+    P.lean = lerp(P.lean, sIn * (slide ? 0.65 : 0.45) * clamp(sp0 / 10, 0, 1), dt * 8);
     if (inp.hop && freeze <= 0) { P.charge = Math.max(P.charge, 0.001); inp.hop = 0; }
     if (P.charge > 0) { if (inp.hopHeld && freeze <= 0) P.charge = Math.min(0.4, P.charge + dt); else { P.vy = 7.5 + P.charge * 9; P.ground = false; P.charge = 0; SFX.hop(); } }
   } else {
     P.pitchV += (-thr) * st.flip * dt * 1.6; P.pitchV *= 1 - 0.9 * dt; P.pitch += P.pitchV * dt; P.spin += P.pitchV * dt;
-    P.yaw -= steer * 1.6 * dt; P.lean = lerp(P.lean, 0, dt * 3);
+    P.yaw -= steer * 2.0 * dt; P.lean = lerp(P.lean, steer * 0.25, dt * 3);
     P.charge = 0; gearUpdate(dt, thr, top);
     if (inp.trick) { startTrick(steer, thr); inp.trick = 0; }
     if (P.trick) { P.trick.t += dt; if (P.trick.t >= P.trick.dur) finishTrick(); }
