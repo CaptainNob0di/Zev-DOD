@@ -112,17 +112,30 @@ body:not(.playing) #phone,body:not(.playing) #phNote,body:not(.playing) #hPhone{
 <div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div class="tbtn" id="tCar">CAR</div><div class="tbtn" id="tDash">DASH</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
-<div class="scr on" id="title"><div class="box">
- <h1>DREAM CITY<br>TAKEOVER</h1>
- <p class="sub">An open city you share with everyone online. Make a crew, style your character, buy cars and take over districts in citywide challenges.</p>
- <span class="tag">OPEN WORLD</span><span class="tag" style="background:#e23a5a">MULTIPLAYER</span><span class="tag" style="background:#2a9d8f">WEBSITE GAME</span>
- <button class="btn" id="bStart">PLAY</button>
-</div></div>
+<div class="lb on" id="title" style="--a:#ffd60a;--a2:#ff4fd8;--a3:#ff8a1a;--glow:rgba(255,214,10,.45)">
+ <div class="lb-l">
+  <div class="lb-kick lbin">OPEN WORLD · ONLINE · MATURE</div>
+  <div class="lb-logo lbin" style="animation-delay:.05s"><i>DREAM CITY</i><i>TAKEOVER</i></div>
+  <div class="lb-tag lbin" style="animation-delay:.1s">Make a crew, buy cars, take over districts, and stay one step ahead of Dream City PD.</div>
+  <div class="lb-menu">
+   <button class="lbb main lbin" style="animation-delay:.15s" id="bStart"><span class="ic">▶</span><span>ENTER THE CITY<small id="lbWho">Pick a name and a crew</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.2s" id="lbStyle"><span class="ic">🧍</span><span>CHARACTER<small>Male or female, hair, fits, colors</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.25s" id="lbCrew"><span class="ic">🏴</span><span>NAME + CREW<small>Same crew name = same crew</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.3s" id="lbHelp"><span class="ic">❔</span><span>HOW TO PLAY<small>Controls, crime, phone</small></span></button>
+  </div>
+ </div>
+ <div class="lb-top"><button id="lbSound">🔊 SOUND</button></div>
+ <div class="lb-r">
+  <div class="lb-live off" id="lbLive"><i></i><span>CONNECTING…</span></div>
+  <div class="lb-card" id="lbCard"></div>
+ </div>
+ <div class="lb-tick"><b>CITY NEWS</b><span id="lbTick"></span></div>
+</div>
 <div class="scr" id="setup"><div class="box"><h2>WHO'S RUNNING THE CITY?</h2>
  <input class="field" id="inName" maxlength="16" placeholder="Your name" autocomplete="off">
  <input class="field" id="inCrew" maxlength="18" placeholder="Crew name (make one or join a friend's)" autocomplete="off">
  <p class="dim">Crew color</p><div><button class="crewCol" data-c="#ffd60a"></button><button class="crewCol" data-c="#ff78c8"></button><button class="crewCol" data-c="#22e6ff"></button><button class="crewCol" data-c="#7dff6a"></button><button class="crewCol" data-c="#ff5a3a"></button><button class="crewCol" data-c="#9b59ff"></button></div>
- <button class="btn" id="bGo">ENTER THE CITY</button><p class="dim">Same crew name = same crew. Share it with your friends.</p></div></div>
+ <button class="btn" id="bGo">ENTER THE CITY</button><button class="btn dim" id="bSetupBack">BACK</button><p class="dim">Same crew name = same crew. Share it with your friends.</p></div></div>
 <div class="scr" id="menu"><div class="box"><h2>MENU</h2>
  <button class="btn" id="mResume">BACK TO THE CITY</button>
  <button class="btn alt" id="mCh">CHALLENGES</button>
@@ -149,6 +162,6 @@ body:not(.playing) #phone,body:not(.playing) #phNote,body:not(.playing) #hPhone{
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=11"></script>
+<script type="module" src="game.js?v=12"></script>
 </body>
 </html>

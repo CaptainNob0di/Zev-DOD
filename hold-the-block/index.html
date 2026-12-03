@@ -153,17 +153,27 @@ body.playing .wm{display:none}
 </div>
 <div class="tbtn" id="tAct"></div><div class="hud" id="actK"></div><div class="hud glass" id="task"></div><div class="tbtn" id="tPow">POWER</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div>
 
-<div class="scr on" id="title"><div class="box">
- <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
- <p class="sub">BROKE-pilot sent his BROKE-bots to take over the block. You and your partner hold it down for 3 minutes. Zap bots, grab drops, keep the civilians safe.</p>
- <span class="tag">TEEN · CARTOON BLASTERS</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
- <input id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:4px 0;user-select:text">
- <button class="btn" id="bOnline">PLAY ONLINE (SQUAD MATCH)</button>
- <button class="btn alt" id="bPlay">PLAY: THE BLOCK (SOLO)</button>
- <button class="btn dim" id="bChars">CHOOSE OR CREATE CHARACTER</button>
- <button class="btn dim" id="bHelp">HOW TO PLAY</button>
- <p style="opacity:.7;font-size:13px">Best score: <b id="best">0</b></p>
-</div></div>
+<div class="lb on" id="title" style="--a:#ffd60a;--a2:#e23a5a;--a3:#ff6a1a;--glow:rgba(226,58,90,.45)">
+ <div class="lb-l">
+  <div class="lb-kick lbin">PERCI SHORTI PRESENTS</div>
+  <div class="lb-logo lbin" style="animation-delay:.05s"><i>HOLD THE</i><i>BLOCK</i></div>
+  <div class="lb-tag lbin" style="animation-delay:.1s">BROKE-pilot's bots want the block. Rival crews run the corners. Hold it down.</div>
+  <input class="lbin" style="animation-delay:.12s" id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off">
+  <div class="lb-menu">
+   <button class="lbb main lbin" style="animation-delay:.15s" id="bPlay"><span class="ic">▶</span><span>THE BLOCK<small>Solo free roam: jobs, missions, crews, turf</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.2s" id="bOnline"><span class="ic">🌐</span><span>ONLINE SQUAD<small>Squad match vs. waves of bots</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.25s" id="bChars"><span class="ic">🧍</span><span>FIGHTER<small>Perci, ChatGPT or make your own</small></span></button>
+   <button class="lbb lbin" style="animation-delay:.3s" id="bHelp"><span class="ic">❔</span><span>HOW TO PLAY<small>Controls, guns, phone</small></span></button>
+  </div>
+ </div>
+ <div class="lb-top"><button id="lbSound">🔊 SOUND</button></div>
+ <div class="lb-r">
+  <div class="lb-live off" id="lbLive"><i></i><span>CONNECTING…</span></div>
+  <div class="lb-card" id="lbCard"></div>
+ </div>
+ <div class="lb-tick"><b>ON THE BLOCK</b><span id="lbTick"></span></div>
+ <span id="best" hidden>0</span>
+</div>
 <div class="creator" id="creator"><div class="cpanel"><h2>CREATE YOUR FIGHTER</h2><input id="crName" maxlength="14" placeholder="Fighter name" autocomplete="off"><div class="srow"><span>Power</span><div class="seg" id="crPower" style="margin:0;flex:1"><button data-v="rapid">LET'S GOOO! (rapid fire)</button><button data-v="dash">LOG OUT (dash)</button></div></div><div id="crRows"></div><button class="cbtn" id="crDone">SAVE FIGHTER</button></div></div>
 <div class="shop" id="shop"><div class="sbox"><div class="shd"><div><h2 id="shopTitle">SHOP</h2><p id="shopHi"></p></div><div class="scash" id="shopCash">$0</div></div><div id="shopRows"></div><button class="btn" id="shopX">DONE</button></div></div>
 <div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">Solo: the other one fights next to you. Online: your squad does.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
@@ -181,6 +191,6 @@ body.playing .wm{display:none}
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=18"></script>
+<script type="module" src="game.js?v=19"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
    Third-person blaster match on the boardwalk side of the city. BROKE-pilot sent his BROKE-bots to take the block.
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
 import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS, Traffic, CityAudio, Chatter, Police } from '../games/citykit/citykit.js';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
@@ -180,7 +181,7 @@ function endMatch(won) {
   $('rGrade').textContent = pl.kills >= 30 ? 'A+' : pl.kills >= 20 ? 'A' : pl.kills >= 12 ? 'B' : pl.kills >= 6 ? 'C' : pl.kills >= 2 ? 'D' : 'F';
   show('over');
 }
-function show(id) { for (const s of ['title', 'chars', 'over', 'pause', 'help']) $(s).classList.toggle('on', s === id); document.body.classList.toggle('playing', id === 'game'); }
+function show(id) { if (id === 'title' && typeof lobbyCast === 'function') { lobbyCast(); lobbyPeek(); } for (const s of ['title', 'chars', 'over', 'pause', 'help']) $(s).classList.toggle('on', s === id); document.body.classList.toggle('playing', id === 'game'); }
 
 /* ---------- shooting ---------- */
 const ray = new THREE.Raycaster();
@@ -426,12 +427,11 @@ function update(dt) {
 }
 
 /* ---------- title screen camera orbit ---------- */
-function titleCam(t) { const a = t * 0.06; camera.position.set(Math.cos(a) * 120, 55, Math.sin(a) * 120); camera.lookAt(0, 0, 0); follow(0, 0); }
 
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  try { if (state === 'create') stage.update(Math.min(0.05, dt)); else if (state === 'title' || state === 'chars') titleCam(now / 1000); update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); }
+  try { if (state === 'create') stage.update(Math.min(0.05, dt)); else if (state === 'title' || state === 'chars') { lobby.show(); lobby.update(dt); follow(lobby.g.position.x - 60, lobby.g.position.z); } else if (lobby.on) lobby.hide(); update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); }
 }
 
 /* ---------- menus + touch buttons ---------- */
@@ -1082,6 +1082,34 @@ function crewTick(dt) {
   return goal;
 }
 
+/* ---------- MAIN MENU LOBBY: rooftop stage on the east edge of the block, your fighter + partner + Block HQ crew + your ride ---------- */
+injectCss(LOBBY_CSS);
+const lobby = new MenuLobby(scene, camera, { at: { x: city.SIZE / 2 + 22, z: 6 }, y: 15, yaw: Math.PI / 2, title: 'HOLD THE BLOCK', kicker: 'PERCI SHORTI', accent: '#ffd60a', accent2: '#e23a5a' });
+function lobbyCast() {
+  syncCustom(); const L = LOOKS[SAVE.char] || LOOKS.perci, other = SAVE.char === 'chatgpt' ? 'perci' : 'chatgpt', LA = LOOKS[other];
+  const gi = WEAPONS.map((w, i) => i).filter((i) => WEAPONS[i].gun && owned(i)).pop(), item = gi !== undefined ? makeGun(WEAPONS[gi].id) : makeBlaster(WEAPONS[0].col);
+  const hq = (k) => ({ body: k % 2 ? 'female' : 'male', skin: (k * 2) % 6, hair: k % 2 ? 'ponytail' : 'fade', hairCol: '#1d1410', top: 'jacket', topCol: '#ffd60a', topCol2: '#111111', pants: '#111111', shoes: '#111111', cap: !(k % 2), capCol: '#e23a5a', chain: true });
+  const carM = SAVE.car && SAVE.cars.includes(SAVE.car) ? SAVE.car : 'muscle';
+  lobby.setCast({ look: L.look, opts: { screenHead: L.screen }, item }, [{ look: LA.look, opts: { screenHead: LA.screen }, item: makeBlaster('#22e6ff'), aim: true }, { look: hq(1) }, { look: hq(2), item: makeBlaster('#ffd60a'), aim: true }, { look: hq(3) }], makeCar(carM, SAVE.carCol[carM] || '#e23a5a'));
+  const turf = TERR.filter((t) => t.owner === 'you').length, guns = WEAPONS.filter((w, i) => w.gun && owned(i)).length;
+  $('lbCard').innerHTML = `<div class="nm">${(SAVE.char === 'custom' ? (SAVE.name || 'YOU') : L.name).toUpperCase()}</div><div class="sb" style="color:#ffd60a">${SAVE.name ? 'Player · ' + SAVE.name : 'Block HQ'}</div>
+    <div class="st"><div><b>${SAVE.best}</b>Best score</div><div><b>${money(SAVE.cash)}</b>Block Cash</div><div><b>${turf}/${TERR.length}</b>Blocks run</div><div><b>${guns}</b>Guns</div></div>`;
+  $('lbSound').textContent = audio.on ? '🔊 SOUND' : '🔇 SOUND';
+}
+lobbyTicker($('lbTick'), ['🤖 BROKE-pilot sent more bots. Squad up online.', '🔫 BLOCK ARMS restocked: minigun, rocket launcher, paintball gun.', '🏴 Corner Kings, Neon Vipers and Violet Ghosts run the corners. Take their blocks.', '💰 Every block you run pays $40 a minute.', '🍔 Two Maybe Castles on the block. Sliders heal.', '📱 Jobs buzz in on your phone. Y to accept.', '🚗 Smooth Rick has a full lot at Block Motors.']);
+let PEEK = null;
+async function lobbyPeek() {
+  try { if (PEEK || NET.ch) return; if (!window.supabase) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    sbc = sbc || window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 30 } } });
+    PEEK = sbc.channel(SQUAD, { config: { presence: { key: 'peek-' + NET.me } } });
+    const paint = () => { const n = Object.keys(PEEK.presenceState()).length; $('lbLive').classList.remove('off'); $('lbLive').querySelector('span').textContent = n ? `${n}/${SQUAD_MAX} IN THE SQUAD LOBBY` : 'SQUAD LOBBY OPEN · BE FIRST'; };
+    PEEK.on('presence', { event: 'sync' }, paint); PEEK.subscribe((st) => { if (st === 'SUBSCRIBED') paint(); });
+  } catch (e) { $('lbLive').querySelector('span').textContent = 'OFFLINE'; }
+}
+function lobbyUnpeek() { if (PEEK && sbc) { try { sbc.removeChannel(PEEK); } catch (e) {} } PEEK = null; }
+setTimeout(() => { const sp = $('lbLive').querySelector('span'); if (sp.textContent === 'CONNECTING…') sp.textContent = 'LOBBY OFFLINE'; }, 9000);
+$('lbSound').onclick = () => { audio.start(); audio.toggle(); lobbyCast(); };
+
 /* ---------- online squad (Supabase Realtime: presence + broadcast, channel htb-squad-1, max 8) ----------
    The oldest player in the lobby is the host: it runs the clock, waves and bots and sends their state 10x a second.
    Everyone else sends hits to the host. If the host leaves, the next oldest player takes over the bots it already has. */
@@ -1092,7 +1120,7 @@ let sbc = null;
 async function netJoin() {
   if (!window.supabase) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
   sbc = sbc || window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 30 } } });
-  NET.at = Date.now();
+  NET.at = Date.now(); lobbyUnpeek();
   const ch = sbc.channel(SQUAD, { config: { broadcast: { self: false, ack: false }, presence: { key: NET.me } } }); NET.ch = ch;
   ch.on('presence', { event: 'sync' }, netSync);
   ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
@@ -1139,11 +1167,12 @@ function netTick(dt) {
 async function playOnline() {
   audio.start();
   const n = $('inName').value.trim().slice(0, 14); if (n) { SAVE.name = n; save(); }
-  $('bOnline').textContent = 'CONNECTING…';
-  try { if (!NET.on) await netJoin(); } catch (e) { $('bOnline').textContent = 'PLAY ONLINE (SQUAD)'; toast('Could not reach the lobby. Try again.'); return; }
-  $('bOnline').textContent = 'PLAY ONLINE (SQUAD)';
+  $('bOnline').querySelector('small').textContent = 'Connecting…';
+  try { if (!NET.on) await netJoin(); } catch (e) { $('bOnline').querySelector('small').textContent = 'Squad match vs. waves of bots'; toast('Could not reach the lobby. Try again.'); return; }
+  $('bOnline').querySelector('small').textContent = 'Squad match vs. waves of bots';
   startMatch(); toast(NET.peers.size ? `Joined ${NET.peers.size} player${NET.peers.size > 1 ? 's' : ''}. Hold the block together!` : 'You are first in the squad. Friends join your match.', 2800);
 }
+lobbyCast(); lobbyPeek();
 $('bOnline').onclick = playOnline; $('inName').value = SAVE.name || '';
 $('bPlay').onclick = () => { audio.start(); if (NET.on) netLeave(); enterRoam(false); };
 $('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); if (DRV.car) carToggle(); endJob(); if (MISSION) endMission(false); mode = 'match'; document.body.classList.remove('roam'); state = 'title'; show('title'); };

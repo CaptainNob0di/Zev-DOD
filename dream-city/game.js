@@ -5,13 +5,14 @@
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
 const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, cars: ['hatch'], car: 'hatch', carCol: {}, look: Object.assign({}, LOOK0, { top: 'jacket', topCol: '#2a6fd6', cap: true }), turf: {}, best: {}, coins: 0, done: 0 }, JSON.parse(localStorage.getItem(SK) || '{}'));
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
-injectCss(CREATOR_CSS);
+injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
@@ -150,7 +151,7 @@ async function netJoin() {
   try {
     if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     sb = sb || window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
-    ch = sb.channel(LOBBY, { config: { broadcast: { self: false, ack: false }, presence: { key: meId } } });
+    lobbyUnpeek(); ch = sb.channel(LOBBY, { config: { broadcast: { self: false, ack: false }, presence: { key: meId } } });
     ch.on('presence', { event: 'sync' }, netSync);
     ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
     ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { await ch.track(meta()); $('net').textContent = 'LIVE LOBBY'; netSend({ t: 'hello' }); } });
@@ -223,7 +224,8 @@ function garageView() {
 function update(dt) {
   T += dt;
   if (state === 'create') { stage.update(dt); return; }
-  if (state !== 'play') { if (state === 'title') { const a = T * 0.05; camera.position.set(Math.cos(a) * 200, 90, Math.sin(a) * 200); camera.lookAt(0, 0, 0); follow(0, 0); } return; }
+  if (state !== 'play') { if (state === 'title' || (state === 'menu' && lobby.on)) { lobby.show(); lobby.update(dt); follow(lobby.g.position.x - 60, lobby.g.position.z); } return; }
+  if (lobby.on) lobby.hide();
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn(); const frozen = ck.state !== 'play' || ck.stunned() || ck.K.dead; look.dx += turn * dt / 0.0032; look.dy += st.pitch * dt / 0.0032;
@@ -390,6 +392,38 @@ function phoneTick(dt) {
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
 
+/* ---------- MAIN MENU LOBBY: rooftop stage over the east side of the city, your character + crew + your car ---------- */
+const lobby = new MenuLobby(scene, camera, { at: { x: city.SIZE / 2 + 22, z: 10 }, y: 17, yaw: Math.PI / 2, title: 'DREAM CITY', kicker: 'TAKEOVER', accent: '#ffd60a', accent2: '#ff4fd8' });
+function lobbyCast() {
+  const cc = SAVE.crewCol, mate = (k) => Object.assign({}, PED_LOOKS[k % PED_LOOKS.length], { top: 'jacket', topCol: cc, topCol2: '#111111', cap: true, capCol: cc });
+  const g = ck.WEAPONS.find((w) => SAVE.guns2 && SAVE.guns2[w.id]);
+  lobby.setCast({ look: SAVE.look }, [{ look: mate(1), aim: true, item: g ? ck.makeGun(g.id) : null }, { look: mate(2) }, { look: mate(3) }, { look: mate(0) }], makeCar(SAVE.car, SAVE.carCol[SAVE.car]));
+  const turfN = Object.values(TURF).filter((t) => t.crew === myCrew()).length, guns = ck.WEAPONS.filter((w) => SAVE.guns2 && SAVE.guns2[w.id]).length;
+  $('lbCard').innerHTML = `<div class="nm">${(SAVE.name || 'NEW PLAYER').toUpperCase()}</div><div class="sb" style="color:${SAVE.crewCol}">${SAVE.crew ? 'CREW · ' + SAVE.crew : 'Riding solo'}${SAVE.warrant ? ' · <span style="color:#ff6b6b">WARRANT</span>' : ''}</div>
+    <div class="st"><div><b>$${SAVE.cash.toLocaleString()}</b>Dream Cash</div><div><b>${turfN}</b>Districts</div><div><b>${SAVE.cars.length}</b>Cars</div><div><b>${guns}</b>Guns</div></div>`;
+  $('lbWho').textContent = SAVE.name ? `Back in as ${SAVE.name}${SAVE.crew ? ' · ' + SAVE.crew : ''}` : 'Pick a name and a crew';
+  $('lbSound').textContent = audio.on ? '🔊 SOUND' : '🔇 SOUND';
+}
+lobbyTicker($('lbTick'), ['🏁 Street races pay $400. Hit all 8 checkpoints.', '🚨 Dream City PD: 3 stars and they start shooting.', '🔫 DREAM ARMS has 10 guns, from a 9mm to a rocket launcher.', '🚗 Big Mike has a full lot at Dream Motors.', '⚖️ Skip your court date and you get a warrant.', '📱 Your phone buzzes with jobs. Y to accept.', '🏴 Same crew name = same crew. Take the city together.', '🌴 Dream Rides: faster drive, bigger tip.']);
+// live count: peek at the lobby's presence without joining it
+let PEEK = null;
+async function lobbyPeek() {
+  try { if (PEEK || ch) return; if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    sb = sb || window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
+    PEEK = sb.channel(LOBBY, { config: { presence: { key: 'peek-' + meId } } });
+    const paint = () => { const n = Object.keys(PEEK.presenceState()).length; $('lbLive').classList.remove('off'); $('lbLive').querySelector('span').textContent = `${n} IN THE CITY NOW`; };
+    PEEK.on('presence', { event: 'sync' }, paint); PEEK.subscribe((st) => { if (st === 'SUBSCRIBED') paint(); });
+  } catch (e) { $('lbLive').querySelector('span').textContent = 'OFFLINE'; }
+}
+function lobbyUnpeek() { if (PEEK && sb) { try { sb.removeChannel(PEEK); } catch (e) {} } PEEK = null; }
+setTimeout(() => { if (!PEEK && !ch) { const sp = $('lbLive').querySelector('span'); if (sp.textContent === 'CONNECTING…') sp.textContent = 'CITY OFFLINE'; } }, 9000);
+let BACK = 'menu';
+$('lbStyle').onclick = () => { openCreator(() => { save(); lobbyCast(); panel('title'); }); $('crTitle').textContent = 'YOUR CHARACTER'; $('crDone').textContent = 'SAVE'; };
+$('lbCrew').onclick = () => { $('inName').value = SAVE.name || ''; $('inCrew').value = SAVE.crew || ''; panel('setup'); };
+$('lbHelp').onclick = () => { BACK = 'title'; panel('help'); };
+$('lbSound').onclick = () => { audio.start(); audio.toggle(); lobbyCast(); };
+$('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 16) || SAVE.name; SAVE.crew = $('inCrew').value.trim().toUpperCase().slice(0, 18); save(); lobbyCast(); panel('title'); };
+
 /* ---------- boot ---------- */
 let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; try { update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); } }
@@ -413,7 +447,7 @@ $('mCh').onclick = () => panel('challenges'); $('mHelp').onclick = () => panel('
 $('mSound').onclick = () => { audio.start(); $('mSound').textContent = 'CITY SOUND: ' + (audio.toggle() ? 'ON' : 'OFF'); };
 $('mVoices').onclick = () => { $('mVoices').textContent = 'NPC VOICES: ' + (chatter.toggleVoices() ? 'ON' : 'OFF'); };
 $('mSound').textContent = 'CITY SOUND: ' + (audio.on ? 'ON' : 'OFF'); $('mVoices').textContent = 'NPC VOICES: ' + (chatter.voices ? 'ON' : 'OFF');
-document.querySelectorAll('.back2').forEach((b) => (b.onclick = () => panel('menu')));
+document.querySelectorAll('.back2').forEach((b) => (b.onclick = () => { const to = BACK; BACK = 'menu'; panel(to); }));
 $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCase().slice(0, 18); save(); netLook(); crewView(); toast(SAVE.crew ? 'Crew: ' + SAVE.crew : 'Riding solo'); };
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
 $('tCar').onclick = () => onKey('KeyE');
@@ -421,7 +455,7 @@ inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake'); inp.tap($('tDash'), 
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
-paintCash(); paintTurf(); if (SAVE.name) $('bStart').textContent = 'PLAY AS ' + SAVE.name.toUpperCase();
+paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
