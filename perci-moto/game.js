@@ -916,7 +916,7 @@ function hud() {
   nearPad = null; if (!A) for (const p of PADS) if (p.g.visible && Math.hypot(P.x - p.x, P.z - p.z) < 5) nearPad = p;
   if (P.foot) nearPad = null; const door = nearDoor();
   const act = $('act'); act.classList.toggle('on', !!(nearPad || door || (JOB && JOB.prompt))); const sp = JOB ? '' : storePrompt(); act.classList.toggle('on', !!(nearPad || (JOB && JOB.prompt) || sp)); if (JOB) { if (JOB.prompt) act.textContent = JOB.prompt; } else if (sp) act.textContent = sp; else if (door) act.textContent = 'GO INTO ' + door.store.name + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']'); else if (nearPad) act.textContent = (nearPad.kind === 'garage' ? 'OPEN GARAGE' : 'START ' + nearPad.name) + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']');
-  $('pExit').textContent = P.foot ? 'RIDE' : 'OFF';
+  $('pExit').textContent = P.foot ? 'RIDE' : 'OFF'; document.body.classList.toggle('onfoot', !!P.foot); $('pGas').textContent = P.foot ? 'WALK' : 'GAS'; $('pBrake').textContent = P.foot ? 'BACK' : 'BRAKE'; $('pHop').textContent = P.foot ? 'JUMP' : 'HOP';
   $('hint').textContent = !A && !nearPad && !G.target && hudT < 12 ? (mobile ? 'Ride to a glowing pad to start a race or job. Tap MAP to find places.' : 'Ride to a glowing pad to start a race or job. Press ' + keyName(BIND.map[0]) + ' for the map.') : nearPad && nearPad.def ? nearPad.def.blurb : '';
   if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) $('toast').style.opacity = 0; }
 }
@@ -950,7 +950,7 @@ function riderFx(dt) {
 }
 
 /* ================= CAMERA + FRIENDS + LOOP ================= */
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camRoom = null, cullT = 9;
 let state = 'title';
 function updateCamera(dt) {
   if (window.__shot) return;
@@ -958,9 +958,16 @@ function updateCamera(dt) {
   const fx = Math.cos(P.yaw), fz = -Math.sin(P.yaw), sp = clamp(Math.abs(P.speed) / 30, 0, 1), d = P.foot ? 4.2 : (VEH[S.veh].kind === 'mini' ? 5.4 : 6.4) + sp * 1.6, h = P.foot ? 2.3 : 2.8 + sp * 0.4;
   const fov = (innerWidth < innerHeight ? 78 : 62) + sp * 12; if (Math.abs(camera.fov - fov) > 0.3) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
   const want = new THREE.Vector3(P.x - fx * d, Math.max(P.y + h, groundAt(P.x - fx * d, P.z - fz * d) + 1.5), P.z - fz * d);
-  const room = P.foot && insideOf(P.x, P.z);
-  if (room) { const dd = 3.0; want.set(clamp(P.x - fx * dd, room.x0 + 0.5, room.x1 - 0.5), Math.min(P.y + 2.3, room.H - 0.5), clamp(P.z - fz * dd, room.z0 + 0.5, room.z1 - 0.5)); }
-  camPos.lerp(want, 1 - Math.exp(-dt * 5)); camLook.lerp(new THREE.Vector3(P.x + fx * 3, P.y + 1.3, P.z + fz * 3), 1 - Math.exp(-dt * 8));
+  let room = P.foot && insideOf(P.x, P.z); if (room && Math.abs(P.x - room.fx) < 2.6) room = null;   // at the doorway the camera stays outside and looks in through the glass
+  if (room) {
+    const m = 0.7, lim = (p, f, lo, hi) => (f > 1e-4 ? (p - (lo + m)) / f : f < -1e-4 ? (p - (hi - m)) / f : 99);
+    let dd = Math.max(0.4, Math.min(3.2, lim(P.x, fx, room.x0, room.x1), lim(P.z, fz, room.z0, room.z1)));
+    const hy = dd < 1.8 ? P.y + 2.9 : P.y + 2.2;   // tight spot: lift the camera and look down over the shoulder
+    want.set(P.x - fx * dd, Math.min(hy, room.H - 0.4), P.z - fz * dd);
+    if (camRoom !== room) camPos.copy(want);   // just walked in: jump inside instead of sliding through the wall
+  }
+  camRoom = room || null;
+  camPos.lerp(want, 1 - Math.exp(-dt * 5)); if (room) { camPos.lerp(want, Math.min(1, dt * 8)); camPos.x = clamp(camPos.x, room.x0 + 0.5, room.x1 - 0.5); camPos.z = clamp(camPos.z, room.z0 + 0.5, room.z1 - 0.5); camPos.y = Math.min(camPos.y, room.H - 0.3); } camLook.lerp(new THREE.Vector3(P.x + fx * 3, P.y + 1.3, P.z + fz * 3), 1 - Math.exp(-dt * 8));
   camera.position.copy(camPos); camera.lookAt(camLook); camera.rotateZ(-P.lean * 0.2 * clamp(Math.abs(P.speed) / 12, 0, 1));
 }
 const FRIENDS = new Map();
@@ -993,7 +1000,7 @@ function frame(now) {
       hud(); drawMap();
       if (window.CREW) window.CREW.sendPos({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(3), pitch: +P.pitch.toFixed(3), lean: +P.lean.toFixed(3), sp: +P.speed.toFixed(1) });
     } else arrow.visible = false;
-    updateCoins(t); updateFriends(dt); if (state !== 'garage') { updateTraffic(dt); updatePeds(dt); } updateCamera(dt);
+    updateCoins(t); updateFriends(dt); if (state !== 'garage') { updateTraffic(dt); updatePeds(dt); if ((cullT += dt) > 0.4) { cullT = 0; cullInteriors(); } } updateCamera(dt);
     skyDome.position.copy(camera.position); sunGlow.position.copy(camera.position).addScaledVector(SUN_DIR, 500);
     followSun(state === 'play' ? P.x : camera.position.x * 0.3, 0, state === 'play' ? P.z : camera.position.z * 0.3 + 30); riderFx(dt); updateParts(dt);
     renderer.render(scene, camera);
@@ -1194,10 +1201,11 @@ function walkPhysics(dt) {
   const want = fwd * (run ? 6.5 : 3.6); P.speed = lerp(P.speed, want, Math.min(1, dt * 8));
   const ox = P.x, oz = P.z; P.x += Math.cos(P.yaw) * P.speed * dt; P.z -= Math.sin(P.yaw) * P.speed * dt;
   P.x = clamp(P.x, BOUND.x0, BOUND.x1); P.z = clamp(P.z, BOUND.z0, BOUND.z1);
-  if (collide(P.x, P.z, P.y) || groundAt(P.x, P.z) > P.y + 0.6) { P.x = ox; P.z = oz; }
+  const blocked = (x, z) => collide(x, z, P.y) || groundAt(x, z) > P.y + 0.6;
+  if (blocked(P.x, P.z)) { const nx = P.x, nz = P.z; if (!blocked(nx, oz)) P.z = oz; else if (!blocked(ox, nz)) P.x = ox; else { P.x = ox; P.z = oz; } }
   if (inp.hop && P.ground) { P.vy = 5.5; P.ground = false; } inp.hop = 0; inp.trick = 0;
   const g0 = groundAt(P.x, P.z); P.vy -= GR * dt; P.y += P.vy * dt; if (P.y <= g0) { P.y = g0; P.vy = 0; P.ground = true; }
-  walker.position.set(P.x, P.y + (insideOf(P.x, P.z) ? 0.075 : 0), P.z); walker.rotation.y = P.yaw; animWalker(walker, Math.abs(P.speed), dt);
+  walker.position.set(P.x, P.y + (insideOf(P.x, P.z) ? 0.1 : 0), P.z); walker.rotation.y = P.yaw; animWalker(walker, Math.abs(P.speed), dt);
   model.root.position.set(BIKE.x, BIKE.y, BIKE.z); model.root.rotation.set(0, BIKE.yaw, BIKE.pitch); model.body.rotation.set(0, 0, 0); model.body.position.y = 0;
   model.shadow.position.set(BIKE.x, groundAt(BIKE.x, BIKE.z) + 0.05, BIKE.z);
 }
@@ -1238,7 +1246,7 @@ function shell(s, fx, dir, zc, W, D, H, wallCol, opt = {}) {
     bx(t / 2, sv * mid, 0.45, t, len, 0.9, wallCol, H);                                     // low wall (solid all the way up so you can't walk through the glass)
     bx(t / 2, sv * mid, (3.1 + H) / 2, t, len, H - 3.1, wallCol);                           // header
     const wv0 = v0 + 0.4, wv1 = Math.min(v1 - 0.4, door + win);
-    if (wv1 > wv0) { const [x, z] = L(t / 2, sv * (wv0 + wv1) / 2), gl = new THREE.Mesh(new THREE.PlaneGeometry(wv1 - wv0, 2.2), glassMat); gl.position.set(x, 2.0, z); gl.rotation.y = PI / 2; g.add(gl); if (wv1 < v1 - 0.4) bx(t / 2, sv * (wv1 + v1) / 2, 2.0, t, v1 - wv1, 2.2, wallCol); }
+    if (wv1 > wv0) { const [x, z] = L(t / 2, sv * (wv0 + wv1) / 2), gl = new THREE.Mesh(new THREE.PlaneGeometry(wv1 - wv0, 2.2), glassMat); gl.position.set(x, 2.0, z); gl.rotation.y = PI / 2; g.add(gl); bx(t / 2, sv * (v0 + wv0) / 2, 2.0, t, wv0 - v0, 2.2, wallCol); if (v1 > wv1) bx(t / 2, sv * (wv1 + v1) / 2, 2.0, t, v1 - wv1, 2.2, wallCol); }
     else bx(t / 2, sv * mid, 2.0, t, len, 2.2, wallCol);
     for (const k of [wv0, wv1]) if (wv1 > wv0) bx(t / 2 + 0.02, sv * k, 2.0, t + 0.06, 0.12, 2.3, '#3a3a42');   // window frames
   }
@@ -1248,12 +1256,16 @@ function shell(s, fx, dir, zc, W, D, H, wallCol, opt = {}) {
   bx(W / 2, 0, H + 0.15, W, D, 0.3, '#5a5a60');                                             // roof
   for (let u = 3; u < W - 1; u += 5) for (let v = -D / 2 + 4; v < D / 2 - 2; v += 6) { const [x, z] = L(u, v), p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ color: '#fffaf0' })); p.rotation.x = PI / 2; p.position.set(x, H - 0.02, z); g.add(p); }
   const [fxm, fzm] = L(W / 2, 0), fl = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.3, D - 0.3), HI ? new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.35 }) : new THREE.MeshLambertMaterial({ map: tileTex }));
-  fl.material.map = tileTex.clone(); fl.material.map.needsUpdate = true; fl.material.map.repeat.set(W / 1.2, D / 1.2); fl.rotation.x = -PI / 2; fl.position.set(fxm, 0.075, fzm); fl.receiveShadow = true; g.add(fl);
+  fl.material.map = tileTex.clone(); fl.material.map.needsUpdate = true; fl.material.map.repeat.set(W / 1.2, D / 1.2); fl.rotation.x = -PI / 2; fl.position.set(fxm, 0.1, fzm); fl.receiveShadow = true; g.add(fl);
   const x0 = Math.min(fx, fx - dir * W), x1 = Math.max(fx, fx - dir * W);
   const I = { s, L, bx, B, g, fx, dir, zc, W, D, H, x0, x1, z0: zc - D / 2, z1: zc + D / 2, yawOut: dir > 0 ? 0 : PI, spots: [], tables: [] };
   INTERIORS.push(I); return I;
 }
-function finishShell(I) { const m = instBoxes(I.B, smat2('#ffffff', 0.8)); if (m) { m.castShadow = false; m.receiveShadow = true; } }
+function finishShell(I) { const m = instBoxes(I.B, smat2('#ffffff', 0.8)); if (m) { m.castShadow = false; m.receiveShadow = true; } I.mesh = m; }
+function cullInteriors() {   // detail inside stores is only drawn when you're close
+  for (const I of INTERIORS) { const cx = (I.x0 + I.x1) / 2, cz = I.zc, d = Math.hypot(P.x - cx, P.z - cz), near = d < 70, mid = d < 150;
+    if (I.mesh) I.mesh.visible = mid; I.g.visible = mid; for (const o of I.props || []) o.visible = near; }
+}
 const insideOf = (x, z) => INTERIORS.find((I) => x > I.x0 + 0.1 && x < I.x1 - 0.1 && z > I.z0 + 0.1 && z < I.z1 - 0.1);
 // furniture
 function shelfUnit(I, u, v, len, items, col = '#d8dce4') {   // shelf running along u, stocked on both faces
@@ -1273,7 +1285,7 @@ function cooler(I, u, v, len, items) {   // glass door fridge against a wall
 function counter(I, u, v, len, col = '#c89a5a', top = '#3a3a42') { I.bx(u, v, 0.5, 0.9, len, 1.0, col, true); I.bx(u, v, 1.03, 1.0, len + 0.1, 0.06, top); }
 function employee(I, u, v, role, top, talkU) {
   const name = EMP_NAMES[empN++ % EMP_NAMES.length], d = { skin: SKINS[empN % SKINS.length], hair: 'cap', hairCol: HAIRS[empN % HAIRS.length], top, pants: '#26262e', shoes: '#16161c' };
-  const m = buildWalker(d), [x, z] = I.L(u, v); m.position.set(x, 0.08, z); m.rotation.y = I.yawOut; scene.add(m);
+  const m = buildWalker(d), [x, z] = I.L(u, v); m.position.set(x, 0.1, z); m.rotation.y = I.yawOut; scene.add(m); (I.props = I.props || []).push(m);
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.1), new THREE.MeshBasicMaterial({ map: textTex(name, 128, 64, '#ffffff', '#14092a') })); tag.position.set(0.215, 1.45, 0.08); tag.rotation.y = PI / 2; m.add(tag);
   const [tx, tz] = I.L(talkU, v); TALKS.push({ x: tx, z: tz, s: I.s, I, name, role, m }); return m;
 }
@@ -1318,7 +1330,7 @@ function furnishStores() {
       INSIDE_LOOPS.push([I.L(2, -14), I.L(8.5, -14), I.L(8.5, 14), I.L(2, 14)]);
     } else {   // ZEV MOTORS showroom
       counter(I, 5, 10, 6, '#14092a', '#00e6ff'); register(I, 5, 9); employee(I, 6.2, 11, 'SALES', '#00e6ff', 3.8);
-      for (let i = 0; i < 3; i++) { const vid = ['trail', 'moto', 'neon'][i], m = buildVehicle(vid, { body: ['#2a6fd6', '#d62a35', '#14092a'][i], accent: '#ffffff', design: 'stripes', rims: '#c9ced6', num: 7 + i }, null); const [x, z] = I.L(11, -11 + i * 6); m.root.position.set(x, 0.35, z); m.root.rotation.y = PI / 2 + 0.5; scene.add(m.root); I.bx(11, -11 + i * 6, 0.18, 3.6, 3.6, 0.2, '#c9ced6', 0.6); }
+      for (let i = 0; i < 3; i++) { const vid = ['trail', 'moto', 'neon'][i], m = buildVehicle(vid, { body: ['#2a6fd6', '#d62a35', '#14092a'][i], accent: '#ffffff', design: 'stripes', rims: '#c9ced6', num: 7 + i }, null); const [x, z] = I.L(11, -11 + i * 6); m.root.position.set(x, 0.35, z); m.root.rotation.y = PI / 2 + 0.5; scene.add(m.root); (I.props = I.props || []).push(m.root); I.bx(11, -11 + i * 6, 0.18, 3.6, 3.6, 0.2, '#c9ced6', 0.6); }
       shelfUnit(I, 17, 8, 7, ['nitro', 'lube', 'gloves'], '#3a3a42');
       I.pallet = I.L(20, -13); I.drops = [[15.5, 6.6], [17.5, 6.6], [16, 9.4], [18.5, 9.4]].map(([u, v]) => I.L(u, v));
       I.spots = [[6, -5], [15, 2], [8, 3]].map(([u, v]) => I.L(u, v));
@@ -1332,10 +1344,10 @@ function furnishStores() {
     for (let k = 0; k < 14; k++) I.bx(21.1, -7.5 + k * 0.8, 1.6 + (k % 3) * 0.5, 0.06, 0.08, 0.5, '#c9ced6');
     I.bx(17, 12, 0.5, 4, 1.2, 1.0, '#8a6a44', true);                                                 // workbench
     I.bx(19.5, -12.5, 1.3, 1.4, 5, 2.6, '#3a3a42', true);                                            // tire rack frame
-    const car = buildCar('#2a6fd6', 'sedan'); const [cx, cz] = I.L(11, -9); car.position.set(cx, 1.3, cz); car.rotation.y = 0; scene.add(car);
+    const car = buildCar('#2a6fd6', 'sedan'); const [cx, cz] = I.L(11, -9); car.position.set(cx, 1.3, cz); car.rotation.y = 0; scene.add(car); (I.props = I.props || []).push(car);
     for (const sz of [-1.3, 1.3]) I.bx(11, -9 + sz, 0.65, 0.3, 0.3, 1.3, '#ffd60a', true);
     shelfUnit(I, 14, 8, 6, ['plug', 'grips', 'lube'], '#3a3a42');
-    I.bikes = [[10, 0], [14, 2], [17, -3]].map(([u, v], i) => { const m = buildVehicle(['mini', 'trail', 'moto'][i], { body: ['#ffd60a', '#d62a35', '#2a6fd6'][i], accent: '#16161c', design: 'stripes', rims: '#c9ced6', num: i + 1 }, null); const [x, z] = I.L(u, v); m.root.position.set(x, 0.3, z); m.root.rotation.y = PI / 2; scene.add(m.root); I.bx(u, v, 0.15, 0.6, 1.6, 0.3, '#5a5e68'); const [sx, sz] = I.L(u - 1.3, v); return { x: sx, z: sz, m }; });
+    I.bikes = [[10, 0], [14, 2], [17, -3]].map(([u, v], i) => { const m = buildVehicle(['mini', 'trail', 'moto'][i], { body: ['#ffd60a', '#d62a35', '#2a6fd6'][i], accent: '#16161c', design: 'stripes', rims: '#c9ced6', num: i + 1 }, null); const [x, z] = I.L(u, v); m.root.position.set(x, 0.3, z); m.root.rotation.y = PI / 2; scene.add(m.root); (I.props = I.props || []).push(m.root); I.bx(u, v, 0.15, 0.6, 1.6, 0.3, '#5a5e68'); const [sx, sz] = I.L(u - 1.3, v); return { x: sx, z: sz, m }; });
     I.pile = (() => { const [x, z] = [272, r.z + 10]; for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.17, 8, 18), RUBBER); t.rotation.x = PI / 2; t.position.set(x - 0.4 * (k % 2), 0.18 + Math.floor(k / 2) * 0.34, z); scene.add(t); } return [x - 1.2, z]; })();
     I.drops = [[19.5, -14.2], [19.5, -13.2], [19.5, -12.2], [19.5, -11.2], [19.5, -10.2]].map(([u, v]) => I.L(18.2, v));
     I.spots = [[8, 4], [13, -3], [6, -12], [16, 6]].map(([u, v]) => I.L(u, v));
@@ -1482,7 +1494,7 @@ function startWork(s, id) {
     J.step = 'pick';
   } else if (id === 'mop' || id === 'tables' || id === 'mechanic') {
     J.spots = [];
-    if (id === 'mop') { for (const [x, zz] of I.spots) { const sp = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20), new THREE.MeshBasicMaterial({ color: s.kind === 'repair' ? '#1a1a1e' : s.kind === 'scoops' ? '#ff9ac8' : '#8a6a3a', transparent: true, opacity: 0.75, depthWrite: false })); sp.rotation.x = -PI / 2; sp.position.set(x, 0.09, zz); sp.scale.set(1 + Math.random() * 0.5, 1, 1); scene.add(sp); extras.push(sp); J.spots.push({ x, z: zz, vis: [sp], prog: 0, shrink: true }); } J.tool = 'mop'; J.verb = s.kind === 'repair' ? 'SWEEP' : 'MOP'; J.done = 'CLEAN!'; J.per = 6; J.holdTime = 2.2; }
+    if (id === 'mop') { for (const [x, zz] of I.spots) { const sp = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20), new THREE.MeshBasicMaterial({ color: s.kind === 'repair' ? '#1a1a1e' : s.kind === 'scoops' ? '#ff9ac8' : '#8a6a3a', transparent: true, opacity: 0.75, depthWrite: false })); sp.rotation.x = -PI / 2; sp.position.set(x, 0.12, zz); sp.scale.set(1 + Math.random() * 0.5, 1, 1); scene.add(sp); extras.push(sp); J.spots.push({ x, z: zz, vis: [sp], prog: 0, shrink: true }); } J.tool = 'mop'; J.verb = s.kind === 'repair' ? 'SWEEP' : 'MOP'; J.done = 'CLEAN!'; J.per = 6; J.holdTime = 2.2; }
     else if (id === 'tables') { for (const t of I.tables) { const marks = []; for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.12 + Math.random() * 0.1, 12), new THREE.MeshBasicMaterial({ color: s.kind === 'scoops' ? '#ff6aa8' : '#8a5a2a' })); m.rotation.x = -PI / 2; m.position.set(t.x + (Math.random() - 0.5) * 0.8, 0.79, t.z + (Math.random() - 0.5) * 0.8); scene.add(m); extras.push(m); marks.push(m); } J.spots.push({ x: t.x + 1.4 * (s.kind ? 1 : 1) * I.dir, z: t.z, vis: marks, prog: 0 }); } J.tool = 'rag'; J.verb = 'WIPE'; J.done = 'SHINY!'; J.per = 5; J.holdTime = 1.8; }
     else { for (const b of I.bikes) J.spots.push({ x: b.x, z: b.z, vis: [], prog: 0, bike: b }); J.tool = 'wrench'; J.verb = 'FIX'; J.done = 'FIXED IT!'; J.per = 12; J.holdTime = 3.2; }
     J.goal = J.spots.length; holdProp(J.tool); J.step = 'hold';
