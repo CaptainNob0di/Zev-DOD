@@ -43,3 +43,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - **Jump:** tap HOP for a normal hop, hold it (up to 0.4 s) for a bigger jump. In the air the bike now eases level with the ground below unless you are mid-flip, so landings are more forgiving.
 - **Gears:** 5-speed box. AUTO is the default (shifts for you). Tap the gear box (or press G) for MANUAL: use the up/down arrows (keys X / Z) and watch the rev bar. Shift up in the top part of the bar for a PERFECT SHIFT boost; too early bogs the engine; hitting the red rev limiter cuts power. Stopping always drops to 1st, so you are never stuck in a high gear.
 - **Parent PIN:** hashing now has a built-in SHA-256 fallback, because plain `http://` pages have no `crypto.subtle` and saving the PIN failed there. The stored value is identical either way.
+
+## v9: website controls, realistic handling, detailed rides
+- Computers play with keyboard or a game controller; touch buttons only show on touch screens. Key help bar bottom-left (H hides it).
+- CONTROLS menu (title + pause): every action has 2 remappable keys, saved per browser (moto_keys_v1). BACKSPACE clears; one key = one action.
+- Realistic handling: bikes steer by leaning (you ask for a lean, the bike rolls into it, the lean sets the turn: g*tan(lean)/v); handlebar steering at walking speed. Max lean depends on surface (asphalt > dirt > grass). Grabbing the brake at full lean washes the front. ATVs use real steering geometry, grip-limited, body rolls outward, understeer scrubs speed. Wheelspin on loose ground, aero drag, engine braking. Camera tilts with lean.
+- Glossy clearcoat paint; chains, sprockets, coil shocks, radiators, A-arms, bumpers; riders with chest protector, knee/elbow pads, boot buckles, goggle strap and name on the back. Grass tufts + wildflowers.
