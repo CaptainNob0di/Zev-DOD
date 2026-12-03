@@ -1,7 +1,7 @@
 /* PERCI SHORTI: HOLD THE BLOCK (website game, desktop + phone browsers)
    Third-person blaster match on the boardwalk side of the city. BROKE-pilot sent his BROKE-bots to take the block.
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
-import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS, Traffic, CityAudio, Chatter } from '../games/citykit/citykit.js';
+import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS, Traffic, CityAudio, Chatter, Police } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
@@ -11,7 +11,7 @@ injectCss(CREATOR_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 // blocks (1,2) HQ + Zap Shack, (3,1) Burger Blast + Taco Tower and (2,3) Block Motors are kept clear for the shops
-const SHOP_BLOCKS = ['1,2', '3,1', '2,3', '1,4', '4,2'];   // + two Maybe Castle restaurants
+const SHOP_BLOCKS = ['1,2', '3,1', '2,3', '1,4', '4,2', '2,1'];   // + two Maybe Castle restaurants + BLOCK ARMS gun store (2,1)
 const city = makeCity(scene, { blocks: 5, block: 60, road: 16, seed: 11, special: (i, j) => SHOP_BLOCKS.includes(i + ',' + j) });
 const cam = new ThirdCam(camera, city);
 /* traffic, city sound and talking people (shared city kit) */
@@ -32,6 +32,17 @@ const WEAPONS = [
   { id: 'blaster', name: 'Pocket Blaster', dmg: 22, rate: 0.28, mag: 12, reserve: 60, spread: 0.012, range: 70, col: '#22e6ff', auto: false },
   { id: 'zapper', name: 'Zapper SMG', dmg: 11, rate: 0.08, mag: 32, reserve: 120, spread: 0.03, range: 55, col: '#7dff6a', auto: true },
   { id: 'beam', name: 'Beam Rifle', dmg: 70, rate: 0.9, mag: 4, reserve: 20, spread: 0.002, range: 140, col: '#ff4fd8', auto: false, zoom: true },
+  // BLOCK ARMS (gun store). Fictional guns, bullets with tracers + muzzle flash. price = store price, ammoP = price per refill
+  { id: 'pistol', gun: 1, icon: '🔫', name: '9mm Pistol', desc: 'Light, accurate, 15 rounds.', price: 300, ammoP: 30, dmg: 26, rate: 0.2, mag: 15, reserve: 90, spread: 0.01, range: 80, col: '#ffe08a' },
+  { id: 'revolver', gun: 1, icon: '🤠', name: 'Heavy Revolver', desc: 'Six shots that hit like a truck.', price: 650, ammoP: 40, dmg: 65, rate: 0.55, mag: 6, reserve: 36, spread: 0.006, range: 90, col: '#ffd36a' },
+  { id: 'smg', gun: 1, icon: '💨', name: 'Compact SMG', desc: 'Full-auto, sprays fast.', price: 900, ammoP: 50, dmg: 13, rate: 0.065, mag: 30, reserve: 180, spread: 0.035, range: 60, col: '#ffe08a', auto: true },
+  { id: 'shotgun', gun: 1, icon: '💥', name: 'Pump Shotgun', desc: '8 pellets a blast. Point blank king.', price: 1100, ammoP: 50, dmg: 15, pellets: 8, rate: 0.85, mag: 6, reserve: 36, spread: 0.09, range: 32, col: '#ffb85a' },
+  { id: 'rifle', gun: 1, icon: '🎖️', name: 'Assault Rifle', desc: 'Full-auto, steady, long range.', price: 1800, ammoP: 70, dmg: 21, rate: 0.1, mag: 30, reserve: 180, spread: 0.016, range: 110, col: '#ffe08a', auto: true },
+  { id: 'sniper', gun: 1, icon: '🎯', name: 'Sniper Rifle', desc: 'Scope zoom, one-shot most bots.', price: 2500, ammoP: 80, dmg: 160, rate: 1.3, mag: 5, reserve: 25, spread: 0.001, range: 220, col: '#fff2b0', zoom: true },
+  { id: 'minigun', gun: 1, icon: '🌀', name: 'Minigun', desc: 'Spins up, then shreds. 200 rounds.', price: 6000, ammoP: 200, dmg: 12, rate: 0.045, mag: 200, reserve: 400, spread: 0.05, range: 70, col: '#ffd36a', auto: true, spin: true },
+  { id: 'glauncher', gun: 1, icon: '🥚', name: 'Grenade Launcher', desc: 'Lobs bouncing grenades. Boom.', price: 4000, ammoP: 120, dmg: 130, rate: 0.9, mag: 6, reserve: 18, spread: 0, range: 60, col: '#7dff6a', explosive: 'lob' },
+  { id: 'rpg', gun: 1, icon: '🚀', name: 'Rocket Launcher', desc: 'One rocket, one huge explosion.', price: 7500, ammoP: 250, dmg: 240, rate: 1.6, mag: 1, reserve: 8, spread: 0, range: 120, col: '#ff7a3a', explosive: 'rocket' },
+  { id: 'paint', gun: 1, icon: '🎨', name: 'Paintball Gun', desc: 'Full-auto paint. Splats everything. Pure fun.', price: 150, ammoP: 15, dmg: 5, rate: 0.11, mag: 40, reserve: 200, spread: 0.02, range: 60, col: '#ff4fd8', auto: true, paint: true },
 ];
 const pl = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, ground: true, score: 0, kills: 0, streak: 0, dead: false };
 let state = 'title', T = 0, matchT = 180, wave = 0, waveT = 0, lastHurt = 0;
@@ -108,10 +119,10 @@ function feed(a, b, col = '#fff') { const d = document.createElement('div'); d.c
 function toast(t, ms = 1600) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
 function hud() {
   const w = WEAPONS[pl.w];
-  $('hp').style.width = pl.hp + '%'; $('sh').style.width = pl.sh + '%'; $('hpN').textContent = Math.ceil(pl.hp); $('shN').textContent = Math.ceil(pl.sh);
+  $('hp').style.width = pl.hp + '%'; $('sh').style.width = Math.min(100, pl.sh) + '%'; $('hpN').textContent = Math.ceil(pl.hp); $('shN').textContent = Math.ceil(pl.sh);
   const m = Math.max(0, Math.ceil(matchT)); $('timer').textContent = mode === 'match' ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : money(SAVE.cash);
   $('score').textContent = pl.score; $('lvl').textContent = 1 + Math.floor(pl.kills / 5);
-  document.querySelectorAll('.slot').forEach((s, i) => { s.classList.toggle('on', i === pl.w); const a = s.querySelector('em'); if (i < 3) a.textContent = `${pl.ammo[i]}/${pl.res[i]}`; else if (i === 3) a.textContent = pl.nades; else a.textContent = pl.snacks; });
+  document.querySelectorAll('#bar .slot').forEach((s) => { const k = s.dataset.w, a = s.querySelector('em'); if (k === 'nade') a.textContent = pl.nades; else if (k === 'snack') a.textContent = pl.snacks; else { s.classList.toggle('on', +k === pl.w); a.textContent = `${pl.ammo[+k]}/${pl.res[+k]}`; } });
   $('rel').style.display = pl.reload > 0 ? 'block' : 'none';
   const P = POWERS[SAVE.char]; $('tPow').innerHTML = pl.pcd > 0 ? `<b>${Math.ceil(pl.pcd)}</b>` : 'POWER'; $('tPow').classList.toggle('ready', !(pl.pcd > 0)); $('powK').textContent = pl.pcd > 0 ? `POWER ${Math.ceil(pl.pcd)}s` : `SPACE: ${P.name}`;
   $('wave').textContent = mode === 'match' ? 'WAVE ' + wave + ' · ' + BOTS.filter((b) => b.alive).length + ' BOTS' : MISSION ? MISSION.name : DRV.car ? Math.round(Math.abs(DRV.car.speed) * 2.237) + ' MPH' : 'THE BLOCK';
@@ -128,8 +139,8 @@ function viewAng(v) { const o = camera.position; return { yaw: Math.atan2(v.x - 
 function aimDir() { const d = new THREE.Vector3(); camera.getWorldDirection(d); return { yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y, -1, 1)) }; }
 const angD = (a, b) => wrapA(a - b);
 // best bot inside a cone around a view direction, visible, in range (Laser Tag assistPick)
-function assistPick(dir, cone) { let best = null, bs = 1e9; for (const b of BOTS) { if (!b.alive) continue; const v = botAim(b), d = Math.hypot(v.x - pl.x, v.z - pl.z); if (d > WEAPONS[pl.w].range) continue; const a = viewAng(v), da = Math.hypot(angD(a.yaw, dir.yaw), (a.pitch - dir.pitch) * 0.6), width = cone + Math.atan2(0.6 * b.s, Math.max(d, 1)); if (da > width) continue; if (city.blocked(pl.x, pl.z, b.x, b.z)) continue; const sc = da / width + d / 120; if (sc < bs) { bs = sc; best = { b, a, width, da }; } } return best; }
-function autoTarget(dir, cone) { let best = null, bs = 1e9; for (const b of BOTS) { if (!b.alive) continue; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > WEAPONS[pl.w].range * 0.8 || city.blocked(pl.x, pl.z, b.x, b.z)) continue; let sc = d; if (dir) { const da = Math.abs(angD(viewAng(botAim(b)).yaw, dir.yaw)); if (da > cone) continue; sc = d * (1 + da * 2); } if (sc < bs) { bs = sc; best = b; } } return best; }
+function assistPick(dir, cone) { let best = null, bs = 1e9; for (const b of targets()) { if (!b.alive) continue; const v = botAim(b), d = Math.hypot(v.x - pl.x, v.z - pl.z); if (d > WEAPONS[pl.w].range) continue; const a = viewAng(v), da = Math.hypot(angD(a.yaw, dir.yaw), (a.pitch - dir.pitch) * 0.6), width = cone + Math.atan2(0.6 * b.s, Math.max(d, 1)); if (da > width) continue; if (city.blocked(pl.x, pl.z, b.x, b.z)) continue; const sc = da / width + d / 120; if (sc < bs) { bs = sc; best = { b, a, width, da }; } } return best; }
+function autoTarget(dir, cone) { let best = null, bs = 1e9; for (const b of targets()) { if (!b.alive) continue; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > WEAPONS[pl.w].range * 0.8 || city.blocked(pl.x, pl.z, b.x, b.z)) continue; let sc = d; if (dir) { const da = Math.abs(angD(viewAng(botAim(b)).yaw, dir.yaw)); if (da > cone) continue; sc = d * (1 + da * 2); } if (sc < bs) { bs = sc; best = b; } } return best; }
 let lockT = null;
 function turnToward(b, dt, rate) { const a = viewAng(botAim(b)); cam.yaw += angD(a.yaw, cam.yaw) * Math.min(1, dt * rate); cam.pitch += ((-a.pitch + 0.13) - cam.pitch) * Math.min(1, dt * rate * 0.6); }
 const POWER_KINDS = { rapid: { name: "LET'S GOOO!", desc: 'Rapid fire for 4s', cd: 12 }, dash: { name: 'LOG OUT', desc: 'Teleport-dash forward', cd: 7 } };
@@ -153,7 +164,7 @@ function startMatch() {
   const s = city.lots[2]; pl.x = s.cx; pl.z = s.z0 - 4; pl.y = 0; pl.vy = 0; Object.assign(pl, { pcd: 0, rapid: 0, hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false });
   ally.x = pl.x + 2; ally.z = pl.z - 2; ally.hp = 100; ally.down = 0;
   cam.yaw = 0; cam.init = false; T = 0; if (!NET.on || NET.host) { matchT = MATCH; wave = 0; waveT = 2; if (NET.on) NET.send({ t: 'new' }); } else { const sp = city.randomSidewalk(); pl.x = sp.x; pl.z = sp.z; }
-  state = 'play'; show('game'); toast('BROKE-pilot sent bots to the block. Hold it down!', 2600);
+  state = 'play'; show('game'); if (!loadout().includes(pl.w)) pl.w = 0; swapGun(); buildBar(); toast('BROKE-pilot sent bots to the block. Hold it down!', 2600);
 }
 function nextWave() {
   wave++; const n = 3 + wave * 2; for (let i = 0; i < n; i++) spawnBot(wave >= 2 && i % 4 === 3 ? 'drone' : wave >= 3 && i % 6 === 5 ? 'brute' : 'bot');
@@ -177,28 +188,62 @@ function muzzle() { const v = new THREE.Vector3(); me.held.getWorldPosition(v); 
 function fire() {
   const w = WEAPONS[pl.w]; if (pl.cd > 0 || pl.reload > 0) return;
   if (pl.ammo[pl.w] <= 0) { reload(); return; }
-  pl.ammo[pl.w]--; pl.cd = w.rate * (pl.rapid > 0 ? 0.5 : 1);
-  const sp = w.spread * (aiming() ? 0.4 : 1) * (Math.hypot(inp.move().x, inp.move().y) > 0.2 ? 1.6 : 1);
+  pl.ammo[pl.w]--; pl.cd = w.rate * (pl.rapid > 0 ? 0.5 : 1) * (w.spin ? 1 + 3 * (1 - (pl.spin || 0)) : 1);
+  const sp = w.spread * (aiming() ? 0.4 : 1) * (Math.hypot(inp.move().x, inp.move().y) > 0.2 ? 1.6 : 1) * (w.spin ? 1 + (1 - (pl.spin || 0)) : 1);
+  if (w.explosive) { launch(w); } else for (let k = 0; k < (w.pellets || 1); k++) shootRay(w, sp, k === 0);
+  if (w.gun) { const mz = muzzle(); burst(mz, '#ffd36a', 3, 0.07); flashLight(mz); }
+  me.recoil = 0.12; sound('shot', w.id);
+}
+function shootRay(w, sp, first) {
   ray.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * sp * 2, (Math.random() - 0.5) * sp * 2), camera);
-  const o = ray.ray.origin, d = ray.ray.direction;
+  const o = ray.ray.origin, d = ray.ray.direction, o2 = o, d2 = d;
   // aim assist pull (Laser Tag assistAim): full near the middle of the cone, nothing at its edge
   if (aimAssist > 1) { const cone = aimAssist === 3 ? 0.42 : 0.24, maxPull = aimAssist === 3 ? 0.9 : 0.6, dir = { yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y, -1, 1)) }, pk = assistPick(dir, cone);
     if (pk) { const k = maxPull * (1 - Math.pow(Math.min(1, pk.da / pk.width), 2)), want = new THREE.Vector3().subVectors(botAim(pk.b), o).normalize(); d.lerp(want, k).normalize(); } }
   // nearest bot hit (sphere tests) vs building
   let best = null, bt = w.range;
-  for (const b of BOTS) { if (!b.alive) continue; const parts = b.kind === 'drone' ? [[b.y, 0.6]] : [[1.0 * b.s, 0.6 * b.s], [1.72 * b.s, 0.36 * b.s], [0.45 * b.s, 0.4 * b.s]]; for (const [hy, r0] of parts) { const r = r0 * (inp.touch ? 1.35 : 1); const c = new THREE.Vector3(b.x, (b.kind === 'drone' ? 0 : 0) + hy, b.z); const t = rayS(o, d, c, r); if (t !== null && t < bt) { bt = t; best = { b, head: hy > 1.5 * b.s && b.kind !== 'drone' }; } } }
+  for (const b of targets(true)) { if (!b.alive) continue; const parts = b.kind === 'drone' ? [[b.y, 0.6]] : [[1.0 * b.s, 0.6 * b.s], [1.72 * b.s, 0.36 * b.s], [0.45 * b.s, 0.4 * b.s]]; for (const [hy, r0] of parts) { const r = r0 * (inp.touch ? 1.35 : 1); const c = new THREE.Vector3(b.x, (b.kind === 'drone' ? 0 : 0) + hy, b.z); const t = rayS(o, d, c, r); if (t !== null && t < bt) { bt = t; best = { b, head: hy > 1.5 * b.s && b.kind !== 'drone' }; } } }
   let civHit = null; for (const c of CIVS) { const t = rayS(o, d, new THREE.Vector3(c.x, 1.2, c.z), 0.45); if (t !== null && t < bt) { bt = t; civHit = c; best = null; } }
   const end = o.clone().addScaledVector(d, bt);
   // buildings stop shots
   if (city.blocked(o.x, o.z, end.x, end.z, Math.max(1.4, end.y)) && city.blocked(muzzle().x, muzzle().z, end.x, end.z, Math.max(1.4, end.y))) { best = null; civHit = null; }   // shots clear the low boardwalk walls, buildings stop them
-  const mz = muzzle(); tracer(mz, end, w.col, w.id === 'beam' ? 0.09 : 0.045, w.id === 'beam' ? 0.2 : 0.08); if (NET.on) NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z].map((v) => +v.toFixed(2)), b: [end.x, end.y, end.z].map((v) => +v.toFixed(2)), c: w.col });
-  burst(end, w.col, 4, 0.06);
+  const mz = muzzle(); tracer(mz, end, w.col, w.id === 'beam' ? 0.09 : w.gun ? 0.022 : 0.045, w.id === 'beam' ? 0.2 : w.gun ? 0.05 : 0.08); if (NET.on) NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z].map((v) => +v.toFixed(2)), b: [end.x, end.y, end.z].map((v) => +v.toFixed(2)), c: w.col });
+  burst(end, w.paint ? ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a'][Math.floor(Math.random() * 4)] : w.col, w.paint ? 8 : 4, w.paint ? 0.1 : 0.06); if (w.paint) splat(end);
   if (best) hitBot(best.b, w.dmg * (best.head ? 1.6 : 1), best.head, 'you');
   if (civHit) { civHit.flee = 4; pl.score = Math.max(0, pl.score - 50); toast('Watch the civilians! -50'); }
   me.recoil = 0.12; sound('shot', w.id);
 }
+const PROJ = [];
+function launch(w) {
+  const mz = muzzle(), f = new THREE.Vector3(); camera.getWorldDirection(f);
+  const m = new THREE.Mesh(w.explosive === 'rocket' ? new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8) : new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: w.explosive === 'rocket' ? '#555' : '#3a5a2a', emissive: w.col, emissiveIntensity: 0.6 }));
+  m.position.copy(mz); scene.add(m); const v = f.clone().multiplyScalar(w.explosive === 'rocket' ? 45 : 22); if (w.explosive === 'lob') v.y += 5;
+  PROJ.push({ m, v, w, t: w.explosive === 'rocket' ? 3 : 2.2, kind: w.explosive });
+}
+function explode(p, w) {
+  sound('boom'); audio.blip(70, 30, 0.7, 'sawtooth', 0.14); burst(p, '#ff9a3a', 30, 0.25); burst(p, '#ffe08a', 16, 0.15); burst(p, '#444', 12, 0.3);
+  const fl = new THREE.PointLight('#ff9a3a', 60, 18); fl.position.copy(p).add(new THREE.Vector3(0, 1, 0)); scene.add(fl); setTimeout(() => scene.remove(fl), 160);
+  const R = w.explosive === 'rocket' ? 7 : 6;
+  for (const b of targets(true)) if (b.alive) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < R) hitBot(b, w.dmg * (1 - d / R * 0.6), false, 'you'); }
+  for (const c of CIVS) if (Math.hypot(c.x - p.x, c.z - p.z) < R) c.flee = 4;
+  for (const c of traffic.cars) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < R + 1) { c.speed = 0; c.root.position.y = 0.3; setTimeout(() => (c.root.position.y = 0), 300); } }
+  const dme = Math.hypot(pl.x - p.x, pl.z - p.z); if (dme < R * 0.7) hurt(40 * (1 - dme / (R * 0.7)));
+}
+function tickProj(dt) {
+  for (let i = PROJ.length - 1; i >= 0; i--) { const P = PROJ[i]; P.t -= dt; if (P.kind === 'lob') P.v.y -= 16 * dt; P.m.position.addScaledVector(P.v, dt); const p = P.m.position;
+    if (P.kind === 'rocket') { P.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), P.v.clone().normalize()); burst(p, '#bbbbbb', 1, 0.12); }
+    if (P.kind === 'lob' && p.y < 0.3) { p.y = 0.3; P.v.y *= -0.45; P.v.x *= 0.6; P.v.z *= 0.6; }
+    let boom = P.t <= 0 || (P.kind === 'rocket' && (p.y < 0.2 || city.blocked(p.x - P.v.x * dt, p.z - P.v.z * dt, p.x, p.z, p.y)));
+    for (const b of targets(true)) if (b.alive && Math.hypot(b.x - p.x, b.z - p.z) < 1.2 && Math.abs((b.kind === 'drone' ? b.y : 1) - p.y) < 1.6) boom = true;
+    if (P.kind === 'lob' && city.blocked(p.x - P.v.x * dt, p.z - P.v.z * dt, p.x, p.z, p.y)) { P.v.x *= -0.5; P.v.z *= -0.5; }
+    if (boom) { explode(p.clone(), P.w); scene.remove(P.m); PROJ.splice(i, 1); } }
+}
+const SPLATS = []; const splatGeo = new THREE.CircleGeometry(0.35, 12);
+function splat(p) { const m = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ color: ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a', '#ff7a3a'][Math.floor(Math.random() * 5)], transparent: true, opacity: 0.9, depthWrite: false })); m.position.set(p.x, Math.max(0.3, p.y), p.z); m.lookAt(camera.position); scene.add(m); SPLATS.push(m); if (SPLATS.length > 60) scene.remove(SPLATS.shift()); }
+let flashL = null; function flashLight(p) { if (!flashL) { flashL = new THREE.PointLight('#ffcf7a', 0, 6); scene.add(flashL); } flashL.position.copy(p); flashL.intensity = 8; setTimeout(() => (flashL.intensity = 0), 40); }
 function rayS(o, d, c, r) { const oc = new THREE.Vector3().subVectors(o, c), b = oc.dot(d), cc = oc.lengthSq() - r * r, h = b * b - cc; if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : null; }
 function hitBot(b, dmg, head, by) {
+  if (b.kind === 'thug') return hitThug(b, dmg, head, by);
   if (NET.on && !NET.host) { b.flash = 0.1; if (by === 'you') { NET.send({ t: 'hit', id: b.id, dmg, head }); $('hitm').classList.remove('on'); void $('hitm').offsetWidth; $('hitm').classList.add('on'); $('hitm').classList.toggle('head', !!head); } return; }
   hitBotAuth(b, dmg, head, by === 'you' ? NET.me : by === 'ally' ? 'ally' : by, by === 'you' ? myName() : by === 'ally' ? ally.name : (NET.peers.get(by)?.name || 'Crew'));
 }
@@ -223,21 +268,39 @@ function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh
 
 /* ---------- keys ---------- */
 function onKey(c) {
-  if (state === 'shop' && (c === 'Escape' || c === 'KeyE')) { closeShop(); return; }
+  if (state === 'shop' && (c === 'Escape' || c === 'KeyE')) { shopExit(); return; }
   if (state === 'play' && mode !== 'match') { if (c === 'Tab' || c === 'KeyO') { phToggle(); return; } if (c === 'KeyY' && PH.offers[0]) { acceptOffer(PH.offers[0]); return; } if (c === 'KeyN' && PH.offers[0]) { declineOffer(PH.offers[0]); return; } if (c === 'Escape' && PH.open) { phToggle(false); return; } }
   if (c === 'Escape' || c === 'KeyP') { if (state === 'play') { state = 'pause'; show('pause'); } else if (state === 'pause') { state = 'play'; show('game'); } return; }
   if (state === 'title' && (c === 'Enter' || c === 'Space')) enterRoam(false);
   if (state !== 'play') return;
-  if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { const i = +c.slice(-1) - 1; if (NET.on || owned(i)) { pl.w = i; pl.reload = 0; swapGun(); } else toast('Buy it at the Zap Shack'); }
+  if (/^Digit[1-9]$/.test(c)) { const L = loadout(), n = +c.slice(-1) - 1; if (L[n] !== undefined) pickWeapon(L[n]); }
   if (c === 'Space' && !DRV.car) usePower();
   if (c === 'KeyR') reload(); if (c === 'KeyQ' || c === 'KeyG') throwNade(); if (c === 'KeyE') { if (!interact()) eatSnack(); } if (c === 'KeyF') eatSnack();
 }
-function swapGun() { if (me.held) me.held.parent.remove(me.held); holdItem(me, makeBlaster(WEAPONS[pl.w].col, pl.w === 2)); }
+function makeGun(id) {
+  const g = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.4, metalness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8f98', roughness: 0.3, metalness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.7 }), olive = new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 0.6 });
+  const B = (w, h, d, m, x, y, z, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; g.add(b); return b; };
+  const C = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+  if (id === 'pistol') { B(0.05, 0.07, 0.24, black, 0, 0.03, 0.08); B(0.045, 0.12, 0.06, black, 0, -0.05, 0, -0.2); }
+  else if (id === 'revolver') { C(0.02, 0.2, steel, 0, 0.04, 0.15); C(0.045, 0.06, steel, 0, 0.03, 0.04); B(0.045, 0.12, 0.06, wood, 0, -0.05, -0.02, -0.3); }
+  else if (id === 'smg') { B(0.06, 0.09, 0.34, black, 0, 0.03, 0.1); B(0.04, 0.16, 0.05, black, 0, -0.08, 0.12); B(0.045, 0.1, 0.05, black, 0, -0.04, -0.02, -0.2); C(0.015, 0.1, steel, 0, 0.04, 0.3); }
+  else if (id === 'shotgun') { C(0.022, 0.7, steel, 0, 0.05, 0.28); C(0.03, 0.22, wood, 0, 0.0, 0.32); B(0.05, 0.09, 0.26, wood, 0, 0.0, -0.12, 0.15); }
+  else if (id === 'rifle') { B(0.06, 0.1, 0.5, olive, 0, 0.03, 0.12); C(0.016, 0.24, black, 0, 0.04, 0.48); B(0.045, 0.16, 0.06, black, 0, -0.09, 0.16, 0.2); B(0.05, 0.1, 0.22, olive, 0, 0.0, -0.22); B(0.03, 0.05, 0.18, black, 0, 0.11, 0.12); }
+  else if (id === 'sniper') { B(0.05, 0.08, 0.6, black, 0, 0.03, 0.1); C(0.014, 0.4, black, 0, 0.04, 0.6); C(0.03, 0.26, black, 0, 0.12, 0.1); B(0.05, 0.1, 0.26, black, 0, 0.0, -0.3); }
+  else if (id === 'minigun') { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; C(0.014, 0.6, steel, Math.cos(a) * 0.05, 0.04 + Math.sin(a) * 0.05, 0.35); } C(0.08, 0.25, black, 0, 0.04, 0.0); B(0.05, 0.12, 0.08, black, 0, 0.12, 0.0); }
+  else if (id === 'glauncher') { C(0.055, 0.42, olive, 0, 0.05, 0.18); C(0.07, 0.14, black, 0, 0.05, -0.02); B(0.045, 0.13, 0.06, black, 0, -0.06, 0.0, -0.2); }
+  else if (id === 'rpg') { C(0.06, 1.0, olive, 0, 0.08, 0.15); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#7a7a6a' })); cone.rotation.x = Math.PI / 2; cone.position.set(0, 0.08, 0.75); g.add(cone); B(0.04, 0.12, 0.05, black, 0, -0.03, 0.05); }
+  else if (id === 'paint') { B(0.06, 0.1, 0.32, new THREE.MeshStandardMaterial({ color: '#ff4fd8', roughness: 0.4 }), 0, 0.03, 0.1); const hop = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#22e6ff', transparent: true, opacity: 0.8 })); hop.position.set(0, 0.15, 0.05); g.add(hop); B(0.04, 0.12, 0.05, black, 0, -0.07, 0.0, -0.2); C(0.018, 0.22, black, 0, 0.04, 0.34); }
+  g.rotation.x = -Math.PI / 2; g.position.y = -0.04; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+function swapGun() { if (me.held) me.held.parent.remove(me.held); const w = WEAPONS[pl.w]; holdItem(me, w.gun ? makeGun(w.id) : makeBlaster(w.col, pl.w === 2)); }
 
 /* ---------- audio (synth, no files) ---------- */
+const GUNSND = { pistol: [420, 60, 0.12, 0.1, 'square'], revolver: [260, 40, 0.25, 0.14, 'square'], smg: [520, 80, 0.07, 0.07, 'square'], shotgun: [180, 30, 0.35, 0.16, 'sawtooth'], rifle: [380, 60, 0.1, 0.1, 'square'], sniper: [220, 30, 0.45, 0.16, 'sawtooth'], minigun: [600, 120, 0.05, 0.06, 'square'], glauncher: [200, 90, 0.2, 0.1, 'triangle'], rpg: [140, 60, 0.4, 0.12, 'sawtooth'], paint: [900, 500, 0.06, 0.05, 'sine'] };
 let AC; function sound(k, v) {
   try { AC = AC || new AudioContext(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination);
-    if (k === 'shot') { o.type = 'square'; o.frequency.setValueAtTime(v === 'beam' ? 1400 : v === 'zapper' ? 900 : 1100, t); o.frequency.exponentialRampToValueAtTime(120, t + (v === 'beam' ? 0.3 : 0.1)); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); }
+    if (k === 'shot' && GUNSND[v]) { const [f0, f1, dur, vol, type] = GUNSND[v]; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); audio.blip(f0 * 0.5, 40, dur * 0.8, 'sawtooth', vol * 0.8); }
+    else if (k === 'shot') { o.type = 'square'; o.frequency.setValueAtTime(v === 'beam' ? 1400 : v === 'zapper' ? 900 : 1100, t); o.frequency.exponentialRampToValueAtTime(120, t + (v === 'beam' ? 0.3 : 0.1)); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); }
     else if (k === 'boom') { o.type = 'sawtooth'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.4); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); }
     else if (k === 'pick') { o.type = 'sine'; o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(990, t + 0.07); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); }
     else if (k === 'reload') { o.type = 'triangle'; o.frequency.setValueAtTime(300, t); o.frequency.setValueAtTime(500, t + 0.12); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); }
@@ -298,7 +361,7 @@ function update(dt) {
     const tx = pl.x - Math.sin(pl.yaw + 0.9) * 3, tz = pl.z - Math.cos(pl.yaw + 0.9) * 3, dx = tx - ally.x, dz = tz - ally.z, dd = Math.hypot(dx, dz);
     const sp = dd > 2 ? Math.min(7, dd * 1.5) : 0; if (dd > 0.1) { const p = { x: ally.x + (dx / dd) * sp * dt, z: ally.z + (dz / dd) * sp * dt }; city.collide(p, 0.4); ally.x = p.x; ally.z = p.z; }
     if (dd > 30) { ally.x = pl.x - 2; ally.z = pl.z - 2; }
-    let tgt = null, td = 40; for (const b of BOTS) { if (!b.alive) continue; const d = Math.hypot(b.x - ally.x, b.z - ally.z); if (d < td && !city.blocked(ally.x, ally.z, b.x, b.z)) { td = d; tgt = b; } }
+    let tgt = null, td = 40; for (const b of targets()) { if (!b.alive) continue; const d = Math.hypot(b.x - ally.x, b.z - ally.z); if (d < td && !city.blocked(ally.x, ally.z, b.x, b.z)) { td = d; tgt = b; } }
     ally.cd -= dt; let face = sp > 0.3 ? Math.atan2(dx, dz) : ally.yaw;
     if (tgt) { face = Math.atan2(tgt.x - ally.x, tgt.z - ally.z); if (ally.cd <= 0) { ally.cd = 0.55 + Math.random() * 0.4; const a = new THREE.Vector3(); ally.p.held.getWorldPosition(a); const hitIt = Math.random() < 0.55; const e = new THREE.Vector3(tgt.x + (hitIt ? 0 : (Math.random() - 0.5) * 2), tgt.kind === 'drone' ? tgt.y : 1.2, tgt.z); tracer(a, e, '#22e6ff', 0.04); if (hitIt) hitBot(tgt, 14, false, 'ally'); } }
     ally.yaw += wrapA(face - ally.yaw) * Math.min(1, dt * 10); ally.p.root.position.set(ally.x, city.groundAt(ally.x, ally.z), ally.z); ally.p.root.rotation.y = ally.yaw; animPerson(ally.p, sp, dt, !!tgt);
@@ -327,9 +390,12 @@ function update(dt) {
     if (Math.hypot(p.x - pl.x, p.z - pl.z) < 0.55 && p.y > pl.y + 0.2 && p.y < pl.y + 2.1) { hurt(o.dmg); o.t = 0; }
     else if (city.blocked(p.x - o.v.x * dt, p.z - o.v.z * dt, p.x, p.z, p.y)) o.t = 0;
     if (o.t <= 0) { scene.remove(o.m); BOLTS.splice(i, 1); } }
+  tickProj(dt);
+  // minigun spin-up
+  pl.spin = clamp((pl.spin || 0) + ((WEAPONS[pl.w].spin && (inp.fire || tFire)) ? dt * 1.4 : -dt * 2), 0, 1);
   // grenades
   for (let i = NADES.length - 1; i >= 0; i--) { const n = NADES[i]; n.t -= dt; n.v.y -= 18 * dt; n.m.position.addScaledVector(n.v, dt); if (n.m.position.y < 0.2) { n.m.position.y = 0.2; n.v.y *= -0.4; n.v.x *= 0.6; n.v.z *= 0.6; }
-    if (n.t <= 0) { const c = n.m.position; burst(c, '#7dff6a', 26, 0.2); sound('boom'); for (const b of BOTS) if (b.alive && Math.hypot(b.x - c.x, b.z - c.z) < 6) hitBot(b, 90, false, 'you'); scene.remove(n.m); NADES.splice(i, 1); } }
+    if (n.t <= 0) { const c = n.m.position; burst(c, '#7dff6a', 26, 0.2); sound('boom'); for (const b of targets(true)) if (b.alive && Math.hypot(b.x - c.x, b.z - c.z) < 6) hitBot(b, 90, false, 'you'); scene.remove(n.m); NADES.splice(i, 1); } }
   // drops
   for (let i = DROPS.length - 1; i >= 0; i--) { const d = DROPS[i]; d.t -= dt; d.m.rotation.y += dt * 2; d.m.position.y = 0.7 + Math.sin(T * 3 + i) * 0.12;
     if (Math.hypot(d.x - pl.x, d.z - pl.z) < 1.3) { if (d.kind === 'ammo') pl.res = pl.res.map((r, k) => r + WEAPONS[k].mag); if (d.kind === 'snack') pl.snacks++; if (d.kind === 'shield') pl.sh = Math.min(100, pl.sh + 40); if (d.kind === 'nade') pl.nades++; toast({ ammo: '+AMMO', snack: '+SNACK', shield: '+40 SHIELD', nade: '+GLITCH BOMB' }[d.kind], 900); sound('pick'); d.t = 0; }
@@ -400,7 +466,7 @@ $('setSound').onclick = () => { audio.start(); const on = audio.toggle(); $('set
 $('setVoices').onclick = () => { const on = chatter.toggleVoices(); $('setVoices').textContent = 'NPC VOICES: ' + (on ? 'ON' : 'OFF'); };
 $('setSound').textContent = 'CITY SOUND: ' + (audio.on ? 'ON' : 'OFF'); $('setVoices').textContent = 'NPC VOICES: ' + (chatter.voices ? 'ON' : 'OFF');
 inp.tap($('tRel'), reload); inp.tap($('tNade'), throwNade);
-document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (state !== 'play') return; if (i < 3) { if (NET.on || owned(i)) { pl.w = i; pl.reload = 0; swapGun(); } else toast('Buy it at the Zap Shack'); } else if (i === 3) throwNade(); else eatSnack(); }));
+addEventListener('wheel', (e) => { if (state === 'play' && !PH.open) cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 $('best').textContent = SAVE.best;
 spawnHero(); me.root.visible = ally.p.root.visible = true; me.root.position.set(0, 0, 0);
 requestAnimationFrame(frame);
@@ -420,6 +486,10 @@ SAVE.up = SAVE.up || { mag: 0, dmg: 0 };
 const cash = (n, why) => { SAVE.cash = Math.max(0, SAVE.cash + n); save(); if (why) toast(`${n >= 0 ? '+' : '-'}$${Math.abs(n)} ${why}`, 1400); };
 const money = (n) => '$' + Math.round(n).toLocaleString();
 const owned = (i) => !!SAVE.guns[i];
+const loadout = () => WEAPONS.map((w, i) => i).filter((i) => (NET.on && i < 3) || owned(i));
+function pickWeapon(i) { if (!loadout().includes(i)) { toast(i < 3 ? 'Buy it at the Zap Shack' : 'Buy it at Block Arms'); return; } pl.w = i; pl.reload = 0; pl.spin = 0; swapGun(); buildBar(); }
+function cycleWeapon(dir) { const L = loadout(), k = L.indexOf(pl.w); pickWeapon(L[(k + dir + L.length) % L.length]); }
+function buildBar() { const L = loadout(); $('bar').innerHTML = L.map((i, n) => `<div class="slot glass ${i === pl.w ? 'on' : ''}" data-w="${i}"><small>${n < 9 ? n + 1 : ''}</small><b>${WEAPONS[i].icon || ['🔫', '⚡', '🎯'][i]}</b><em></em></div>`).join('') + '<div class="slot glass" data-w="nade"><small>Q</small><b>💣</b><em></em></div><div class="slot glass" data-w="snack"><small>F</small><b>🍔</b><em></em></div>'; $('bar').querySelectorAll('.slot').forEach((s) => inp.tap(s, () => { if (state !== 'play') return; const k = s.dataset.w; if (k === 'nade') throwNade(); else if (k === 'snack') eatSnack(); else pickWeapon(+k); })); }
 // weapon upgrades from the Zap Shack apply to every blaster
 const BASE = WEAPONS.map((w) => ({ mag: w.mag, dmg: w.dmg }));
 function applyUpgrades() { WEAPONS.forEach((w, i) => { w.mag = Math.round(BASE[i].mag * (1 + 0.5 * SAVE.up.mag)); w.dmg = Math.round(BASE[i].dmg * (1 + 0.2 * SAVE.up.dmg)); }); }
@@ -467,6 +537,14 @@ function buildBlock() {
     for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz);
     city.building(L.x0 + 30, L.z0 + 46, 50, 18, 12, ['#7fd6c8', '#5aa9d6', '#f4f4f4']);
   });
+  // BLOCK ARMS: the gun store. Racks of guns on the wall behind the glass, gunsmith at the counter
+  { const L = lotAt(2, 1), cx = L.x0 + 30, z0 = L.z0 + 4;
+    storefront(cx, z0, 28, 22, 9, '#3a3330', 'BLOCK ARMS', '#b5121b', { skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, 'GUNSMITH: BIG DEE', 'arms', 'arms');
+    sign('GUNS · AMMO · ARMOR', cx, 5.3, z0 + 1.9, 15, '#b5121b', '#ffffff', Math.PI);
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 0.2), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 })); rack.position.set(cx, 2.1, z0 + 4.4); scene.add(rack);
+    WEAPONS.filter((w) => w.gun).forEach((w, k) => { const gm = makeGun(w.id); gm.rotation.set(0, Math.PI / 2, 0); gm.scale.setScalar(2.2); gm.position.set(cx - 6 + (k % 5) * 3, 1.4 + Math.floor(k / 5) * 1.3, z0 + 4.2); scene.add(gm); });
+    for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.5, 2.2, z0 + 1.95); t.rotation.y = Math.PI; scene.add(t); }
+    city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']); }
   for (const L of [A, B]) { city.building(L.x0 + 30, L.z0 + 48, 50, 18, 14 + (L.i % 2) * 8, ['#b39ddb', '#7cc4ec', '#fafafa']); for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz); }
 }
 const P_TRUCK = { x: 0, z: 0 };
@@ -509,7 +587,7 @@ const MOTORS = { x: 0, z: 0 };
 /* ---------- shop panel ---------- */
 let SHOP = null;
 function openPlace(P, focus) {
-  if (P.clerk) chatter.say(P.clerk.p, { gun: 'Welcome to the Zap Shack!', food: P.id === 'taco' ? 'Welcome to Taco Tower!' : P.id.startsWith('castle') ? 'Welcome to Maybe Castle!' : 'Welcome to Burger Blast!', cars: "Lookin' for a ride? I got you!", hq: 'Glad you came. We got work.' }[P.kind] || 'Hey!');
+  if (P.clerk) chatter.say(P.clerk.p, { gun: 'Welcome to the Zap Shack!', food: P.id === 'taco' ? 'Welcome to Taco Tower!' : P.id.startsWith('castle') ? 'Welcome to Maybe Castle!' : 'Welcome to Burger Blast!', cars: "Lookin' for a ride? I got you!", hq: 'Glad you came. We got work.', arms: 'Welcome to Block Arms. Range is in the back.' }[P.kind] || 'Hey!');
   SHOP = P; state = 'shop'; document.exitPointerLock?.(); $('shop').classList.add('on'); document.body.classList.remove('playing'); shopDraw(focus); sound('pick');
 }
 function closeShop() { $('shop').classList.remove('on'); SHOP = null; state = 'play'; show('game'); }
@@ -537,6 +615,12 @@ function shopDraw(focus) {
       h += `<div class="sr ${focus === k ? 'focus' : ''}"><div><b>${M.name}</b><small>Top ${Math.round(M.speed * 2.237)} mph · accel ${M.accel}</small></div>${own ? `<button data-act="drive:${k}">${SAVE.car === k && DRV.mine ? 'YOURS' : 'DRIVE'}</button>` : `<button data-act="buy:${k}">${money(price)}</button>`}</div>`; }
     h += `<h4>PAINT YOUR CAR</h4><div class="paints">${['#e23a5a', '#2a6fd6', '#ffb300', '#9b59ff', '#111111', '#ffffff', '#2a9d8f', '#ff78c8'].map((c) => `<button data-act="paint:${c}" style="background:${c}"></button>`).join('')}</div>`;
     h += row('Test drive', 'Take any car around the block free for 60 s.', 0, 'test', false, 'TEST DRIVE');
+  } else if (P.kind === 'arms') {
+    $('shopHi').textContent = 'Big Dee: "Best selection on the block. Look, but buy."';
+    h += '<h4>GUNS</h4>';
+    WEAPONS.forEach((w, i) => { if (!w.gun) return; const own = owned(i);
+      h += `<div class="sr"><div><b>${w.icon} ${w.name}</b><small>${w.desc} · dmg ${w.dmg}${w.pellets ? 'x' + w.pellets : ''} · ${w.mag} rds${w.auto ? ' · auto' : ''}</small></div>${own ? `<button data-act="arm:${i}">${pl.w === i ? 'EQUIPPED' : 'EQUIP'}</button><button data-act="ammo:${i}">AMMO ${money(w.ammoP)}</button>` : `<button data-act="buyg:${i}">${money(w.price)}</button>`}</div>`; });
+    h += '<h4>GEAR</h4>' + row('Body armor', 'Shield to 100 and +25 max for this life.', 250, 'armor') + row('Full ammo, every gun', 'Refills everything you own.', 300, 'ammoall');
   } else if (P.kind === 'hq') {
     $('shopHi').textContent = 'Dez: "BROKE-pilot is pushing on the block. Pick a mission."';
     h += row('HOLD THE BLOCK', '3:00 of waves right here. $150 + $15 per bot.', 0, 'mHold', false, 'START');
@@ -580,6 +664,11 @@ function shopAct(a) {
   else if (a === 'mBounty') { closeShop(); return startBounty('bounty'); }
   else if (a === 'mDrones') { closeShop(); return startBounty('drones'); }
   else if (a === 'mBoss') { closeShop(); return startBounty('boss'); }
+  else if (a.startsWith('buyg:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.price)) { SAVE.guns[i] = true; save(); pl.ammo[i] = w.mag; pl.res[i] = w.reserve; pickWeapon(i); toast(`${w.name} is yours`); } }
+  else if (a.startsWith('arm:')) { pickWeapon(+a.slice(4)); }
+  else if (a.startsWith('ammo:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.ammoP)) { pl.ammo[i] = w.mag; pl.res[i] = w.reserve; toast(`${w.name}: ammo full`); } }
+  else if (a === 'armor' && pay(250)) { pl.sh = 125; toast('Body armor on'); }
+  else if (a === 'ammoall' && pay(300)) { WEAPONS.forEach((w, i) => { if (owned(i)) { pl.ammo[i] = w.mag; pl.res[i] = w.reserve; } }); toast('All guns loaded'); }
   else if (a === 'quit') { endJob(false); endMission(false); }
   shopDraw();
 }
@@ -604,7 +693,7 @@ function driveFrame(dt, look) {
   pl.x = c.x; pl.z = c.z; pl.y = 0;
   // run-over damage on bots, civilians jump clear
   const sp = Math.abs(c.speed);
-  if (sp > 7) for (const b of BOTS) if (b.alive && b.kind !== 'drone' && Math.hypot(b.x - c.x, b.z - c.z) < 2.3) { hitBot(b, 60 + sp * 3, false, 'you'); c.speed *= 0.7; }
+  if (sp > 7) for (const b of targets(true)) if (b.alive && b.kind !== 'drone' && Math.hypot(b.x - c.x, b.z - c.z) < 2.3) { hitBot(b, 60 + sp * 3, false, 'you'); c.speed *= 0.7; }
   for (const q of CIVS) if (Math.hypot(q.x - c.x, q.z - c.z) < 4 && sp > 2) { q.flee = 2; const a = Math.atan2(q.x - c.x, q.z - c.z); q.x += Math.sin(a) * 5 * dt; q.z += Math.cos(a) * 5 * dt; }
   if (Math.abs(look.dx) < 0.5) cam.yaw += wrapA(c.yaw - cam.yaw) * Math.min(1, dt * 2.5);
   cam.update(c.x, 0, c.z, dt, look, { dist: 8.5 + sp * 0.08, side: 0, h: 2.6, level: 0.3 });
@@ -668,7 +757,7 @@ function enterRoam(fromMatch) {
     if (SAVE.car && SAVE.cars.includes(SAVE.car) && !DRV.mine) rollOut(SAVE.car, false); }
   else { spawnHero(); }
   ally.x = pl.x + 2; ally.z = pl.z - 2;
-  state = 'play'; show('game'); document.body.classList.add('roam');
+  state = 'play'; show('game'); document.body.classList.add('roam'); if (!loadout().includes(pl.w)) pl.w = 0; swapGun(); buildBar();
   toast(fromMatch ? 'Back on the block' : 'Welcome to the block. Shops, jobs and missions are on the map.', 2600);
 }
 function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
@@ -685,7 +774,7 @@ function interact() {
 function actLabel() {
   if (mode === 'match' || state !== 'play') return '';
   if (DRV.car) return 'GET OUT';
-  const P = nearPlace(); if (P) return P.kind === 'cars' ? 'TALK TO RICK' : P.kind === 'hq' ? 'MISSIONS' : 'SHOP';
+  const P = nearPlace(); if (P) return P.kind === 'cars' ? 'TALK TO RICK' : P.kind === 'hq' ? 'MISSIONS' : P.kind === 'arms' ? 'GUN STORE' : 'SHOP';
   const lc = nearLotCar(); if (lc) return `${CAR_MODELS[lc.model].name.toUpperCase()} · ${money(lc.price)}`;
   if (JOB && JOB.kind === 'cardeliver' && Math.hypot(JOB.car.x - pl.x, JOB.car.z - pl.z) < 4.5) return 'DRIVE THE DELIVERY';
   if (DRV.mine && Math.hypot(DRV.mine.x - pl.x, DRV.mine.z - pl.z) < 4.5) return 'DRIVE';
@@ -700,13 +789,13 @@ function roamTick(dt) {
   for (const P of PLACES) P.ring.material.opacity = 0.55 + Math.sin(T * 4) * 0.3;
   for (const c of LOT_CARS) c.tag.visible = Math.hypot(c.x - pl.x, c.z - pl.z) < 30;
   pl.boost = Math.max(0, (pl.boost || 0) - dt);
-  const j = jobTick(dt), m = missionTick(dt), goal = m || j;
+  const j = jobTick(dt), m = missionTick(dt), c = crewTick(dt), goal = m || j || c;
   $('task').style.display = goal ? 'block' : 'none'; if (goal) $('task').textContent = goal.line; ROAM_GOAL = goal;
   const lab = actLabel(); $('tAct').style.display = lab && inp.touch ? 'flex' : 'none'; $('tAct').textContent = lab; $('actK').style.display = lab && !inp.touch ? 'block' : 'none'; $('actK').textContent = 'E: ' + lab;
 }
 let ROAM_GOAL = null;
 function roamDeath() { toast('KNOCKED OUT! -$50. Back at Block HQ', 2600); cash(-50); if (MISSION) { feed('Dez', 'Mission failed', '#ff5a5a'); endMission(false); } setTimeout(() => { const hq = PLACES.find((p) => p.id === 'hq'); Object.assign(pl, { x: hq.x, z: hq.z - 4, hp: 100, sh: 60, dead: false }); }, 2500); }
-function roamDots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'cars' ? '#ffd60a' : P.kind === 'gun' ? '#22c6ff' : P.kind === 'hq' ? '#e23a5a' : P.id.startsWith('castle') ? '#9b59ff' : '#ff9a3a', r: 5 })); if (ROAM_GOAL) d.push({ x: ROAM_GOAL.x, z: ROAM_GOAL.z, c: '#7dff6a', r: 7 }); if (DRV.mine && !DRV.car) d.push({ x: DRV.mine.x, z: DRV.mine.z, c: '#ffffff', r: 4 }); return d; }
+function roamDots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'cars' ? '#ffd60a' : P.kind === 'gun' ? '#22c6ff' : P.kind === 'hq' ? '#e23a5a' : P.id.startsWith('castle') ? '#9b59ff' : P.kind === 'arms' ? '#b5121b' : '#ff9a3a', r: 5 })); for (const t of TERR) d.push({ x: t.x, z: t.z, c: CREWS[t.owner].col, r: 4 }); for (const q of hostileThugs()) d.push({ x: q.x, z: q.z, c: '#ff2a3a', r: 3 }); if (ROAM_GOAL) d.push({ x: ROAM_GOAL.x, z: ROAM_GOAL.z, c: '#7dff6a', r: 7 }); if (DRV.mine && !DRV.car) d.push({ x: DRV.mine.x, z: DRV.mine.z, c: '#ffffff', r: 4 }); return d; }
 $('shopX').onclick = closeShop;
 inp.tap($('tAct'), () => interact());
 
@@ -829,7 +918,7 @@ function phDraw() {
   const app = (id, ic, name, b) => `<button class="pa" data-app="${id}"><span class="pi">${ic}${b ? `<i>${b}</i>` : ''}</span>${name}</button>`;
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${PH.wx || 'Weather loading…'}</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Block Cash</div></div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('missions', '🎯', 'Missions')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Map')}${app('garage', '🚗', 'Garage')}${app('bank', '💰', 'Bank')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('missions', '🎯', 'Missions')}${app('turf', '🏴', 'Turf', RAID ? '!' : '')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Map')}${app('garage', '🚗', 'Garage')}${app('bank', '💰', 'Bank')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>';
     if (JOB) h += `<div class="pcard cur"><b>On the job</b><small>${(ROAM_GOAL && ROAM_GOAL.line) || ''}</small><div class="prow"><button class="pbtn no" data-act="quitjob">QUIT JOB</button></div></div>`;
@@ -842,6 +931,10 @@ function phDraw() {
     for (const [id, n, d, p] of [['mHold', 'HOLD THE BLOCK', '3:00 of waves.', '$150 + $15/bot'], ['mBounty', 'BOT BOUNTY', 'Clear 8 bots across the city.', '$300'], ['mDrones', 'DRONE SWARM', '6 drones.', '$350'], ['mDefend', 'DEFEND THE SPOT', 'Stand in the ring 60 s.', '$450'], ['mBoss', 'BRUTE BOSS', 'Giant brute + crew.', '$600']])
       h += `<div class="pcard"><b>${n}</b><small>${d}</small><div class="ppay">${p}</div><div class="prow"><button class="pbtn yes" data-mis="${id}" ${MISSION ? 'disabled' : ''}>START</button></div></div>`;
     h += `<div class="pfoot">Missions done: ${SAVE.stats.missions}</div>`;
+  } else if (PH.app === 'turf') {
+    const mine = TERR.filter((t) => t.owner === 'you').length; h = `<h4>TURF · BLOCK HQ</h4><div class="pcard"><small>Blocks you run · pays $40 each every minute</small><div class="ppay">${mine} / ${TERR.length}</div><small>Turf income so far ${money(SAVE.turfEarned)}</small></div>`;
+    if (RAID) h += `<div class="pcard cur"><b>UNDER ATTACK: ${RAID.t.name}</b><small>${CREWS[RAID.crew].name} · ${Math.ceil(RAID.left)}s to stop them</small></div>`;
+    h += '<div class="plist">' + ['kings', 'vipers', 'ghosts', 'you'].map((k) => `<div class="pfr"><span class="pav sm" style="background:${CREWS[k].col}">${CREWS[k].name[0]}</span><div><b>${CREWS[k].name}</b><small>${TERR.filter((t) => t.owner === k).map((t) => t.name).join(', ') || 'no blocks'}</small></div></div>`).join('') + '</div><div class="pfoot">Walk onto rival turf, clear their set, hold the flag 6 s to take it. Raids hit your blocks: defend in 90 s.</div>';
   } else if (PH.app === 'calls') {
     h = '<h4>CALLS</h4><div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
   } else if (PH.app === 'call') {
@@ -883,6 +976,111 @@ function phoneTick(dt) {
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
+
+/* ---------- NPC CREWS + TERRITORIES (solo free roam) ----------
+   Every regular block is a territory run by a rival crew. Their members hang out at the crew flag on the block's corner.
+   Walk onto their turf and they warn you, stay or shoot and the whole set turns hostile. Clear the set, then hold the flag
+   6 s to take the block for BLOCK HQ. Your blocks pay turf income every minute and your own crew hangs out there.
+   Rivals send hit squads to take blocks back: defend them in 90 s or lose them. */
+const CREWS = {
+  kings: { name: 'Corner Kings', col: '#ff8a1a', boss: 'Big Smoke Tony' },
+  vipers: { name: 'Neon Vipers', col: '#1fe0a0', boss: 'Lady V' },
+  ghosts: { name: 'Violet Ghosts', col: '#a05aff', boss: 'Casper Ray' },
+  you: { name: 'Block HQ', col: '#ffd60a', boss: 'Dez' },
+};
+const TERR = []; const THUGS = []; let TURF_T = 0, RAID = null;
+SAVE.terr = SAVE.terr || {}; SAVE.turfEarned = SAVE.turfEarned || 0;
+{ const A = ['Brick', 'Corner', 'Alley', 'Rail', 'Mill', 'Canal', 'Dock', 'Market', 'Signal'], Bn = ['Row', 'Court', 'Yard', 'Side', 'Square', 'Lane', 'Flats', 'Ave'], order = ['kings', 'vipers', 'ghosts'];
+  let n = 0; for (const L of city.lots) { if (L.i < 1 || SHOP_BLOCKS.includes(L.i + ',' + L.j)) continue;
+    const id = L.i + ',' + L.j, x = L.x0 + 5, z = L.z0 + 5, owner = SAVE.terr[id] || order[n % 3];
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 6, 8), new THREE.MeshStandardMaterial({ color: '#bbbbbb', metalness: 0.8, roughness: 0.3 })); pole.position.set(x, 3, z); scene.add(pole);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide, roughness: 0.8 })); cloth.geometry.translate(1.1, 0, 0); cloth.position.set(x, 5.2, z); scene.add(cloth);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.1, 32), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.32, z); scene.add(ring);
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex('', 512, 96, '#120a1c', '#fff', '800 36px Poppins, sans-serif'), depthTest: false })); tag.scale.set(3.4, 0.64, 1); tag.position.set(x, 6.4, z); scene.add(tag);
+    TERR.push({ id, L, x, z, owner, name: A[(L.i * 3 + L.j) % A.length] + ' ' + Bn[(L.i + L.j * 5) % Bn.length], cloth, ring, tag, hostile: 0, warn: 0, claim: 0, respawn: 0 }); n++; } }
+function paintTerr(t) { const C = CREWS[t.owner]; t.cloth.material.color.set(C.col); t.ring.material.color.set(C.col); t.tag.material.map = textTex(`${t.name.toUpperCase()} · ${C.name.toUpperCase()}`, 512, 96, '#120a1c', C.col, '800 34px Poppins, sans-serif'); t.tag.material.needsUpdate = true; }
+const THUG_HAIR = ['fade', 'twists', 'long', 'bun', 'ponytail'];
+function spawnThug(t, crew, x, z, raider) {
+  const C = CREWS[crew], k = THUGS.length, fem = k % 4 === 3;
+  const p = makePerson({ body: fem ? 'female' : 'male', skin: k % 6, hair: fem ? ['long', 'bun', 'ponytail'][k % 3] : THUG_HAIR[k % 2], hairCol: '#1d1410', top: k % 3 ? 'jacket' : 'tank', topCol: crew === 'you' ? '#ffd60a' : C.col, topCol2: '#111111', pants: ['#111111', '#25304a', '#3a2a20'][k % 3], shoes: '#111111', cap: !fem, capCol: C.col, chain: k % 2 === 0 });
+  holdItem(p, makeBlaster(C.col)); scene.add(p.root);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.08), new THREE.MeshBasicMaterial({ color: C.col, depthTest: false })); bar.position.y = 2.25; bar.renderOrder = 5; p.root.add(bar); bar.visible = false;
+  const q = { kind: 'thug', s: 1, y: 0, p, bar, crew, t, x, z, hx: x, hz: z, yaw: Math.random() * 6, hp: 60, max: 60, alive: true, cd: 1 + Math.random(), ph: Math.random() * 6, strafe: Math.random() < 0.5 ? 1 : -1, raider: !!raider, friendly: crew === 'you', id: 'th' + k };
+  THUGS.push(q); return q;
+}
+function setFor(t) { return THUGS.filter((q) => q.alive && q.t === t && !q.raider); }
+function populate(t) { setFor(t).forEach((q) => { q.alive = false; scene.remove(q.p.root); }); const n = t.owner === 'you' ? 2 : 3 + ((t.L.i + t.L.j) % 2);
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, p = { x: t.x + 3 + Math.cos(a) * 3, z: t.z + 3 + Math.sin(a) * 3 }; city.collide(p, 0.4); spawnThug(t, t.owner, p.x, p.z); } }
+for (const t of TERR) { paintTerr(t); populate(t); }
+const crewsOn = () => mode !== 'match' && !NET.on && state === 'play';
+const hostileThugs = () => THUGS.filter((q) => q.alive && !q.friendly && (q.raider || q.t.hostile > 0));
+const targets = (all) => (crewsOn() ? BOTS.concat(all ? THUGS.filter((q) => q.alive && !q.friendly) : hostileThugs()) : BOTS);
+function provoke(t, why) { if (!t || t.owner === 'you') return; if (!(t.hostile > 0)) { const C = CREWS[t.owner]; feed(C.name, why || 'You are on our turf!', C.col); const q = setFor(t)[0]; if (q) chatter.say(q.p, ['You lost?', 'Wrong block!', 'Get him!', 'Run up then!'][Math.floor(Math.random() * 4)]); } t.hostile = 45; }
+function hitThug(q, dmg, head, by = 'you') {
+  if (!q.alive || q.friendly) return; q.hp -= dmg; q.flash = 0.1; q.bar.visible = true; burst(new THREE.Vector3(q.x, 1.2, q.z), '#ffb0b0', 4, 0.07);
+  if (by === 'you') { $('hitm').classList.remove('on'); void $('hitm').offsetWidth; $('hitm').classList.add('on'); $('hitm').classList.toggle('head', !!head); }
+  if (!q.raider) provoke(q.t, 'Shots fired at our set!');
+  if (q.hp <= 0) { q.alive = false; q.dead = 3; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.4; q.bar.visible = false; const C = CREWS[q.crew]; feed(by === 'you' ? myName() : ally.name, C.name + (head ? ' (HEADSHOT)' : ''), C.col); if (by === 'you') { pl.kills++; pl.score += 120; cash(25); }
+    if (Math.random() < 0.6) drop(q.x, q.z, Math.random() < 0.6 ? 'ammo' : 'snack'); }
+}
+function claimTerr(t, owner) { t.owner = owner; SAVE.terr[t.id] = owner; save(); t.hostile = 0; t.claim = 0; paintTerr(t); populate(t); }
+function startRaid() {
+  const mine = TERR.filter((t) => t.owner === 'you'); if (!mine.length || RAID) return; const t = mine[Math.floor(Math.random() * mine.length)], crew = ['kings', 'vipers', 'ghosts'][Math.floor(Math.random() * 3)];
+  const sq = []; for (let k = 0; k < 4; k++) { const a = Math.random() * 6.28, p = { x: t.x + Math.cos(a) * 26, z: t.z + Math.sin(a) * 26 }; city.collide(p, 0.4); sq.push(spawnThug(t, crew, p.x, p.z, true)); }
+  RAID = { t, crew, sq, left: 90 }; const C = CREWS[crew]; toast(`${C.name} are hitting ${t.name}!`, 2600); feed(C.name, `Coming for ${t.name}`, C.col);
+  audio.blip(660, 440, 0.3, 'square', 0.07); audio.blip(660, 440, 0.3, 'square', 0.07, 0.35);
+}
+function crewTick(dt) {
+  const on = crewsOn(); for (const q of THUGS) q.p.root.visible = on && (q.alive || q.dead > 0); for (const t of TERR) { t.tag.visible = on && Math.hypot(t.x - pl.x, t.z - pl.z) < 60; t.ring.visible = on; }
+  if (!on) return null;
+  let goal = null;
+  // turf income
+  TURF_T += dt; if (TURF_T >= 60) { TURF_T = 0; const n = TERR.filter((t) => t.owner === 'you').length; if (n) { const pay = n * 40; SAVE.turfEarned += pay; cash(pay, `turf income (${n} block${n > 1 ? 's' : ''})`); } }
+  // raids every few minutes once you own turf
+  if (!RAID && TERR.some((t) => t.owner === 'you') && Math.random() < dt / 200) startRaid();
+  for (const t of TERR) {
+    const d = Math.hypot(pl.x - t.x, pl.z - t.z), set = setFor(t); t.ring.material.opacity = 0.45 + Math.sin(T * 3 + t.x) * 0.2; t.cloth.rotation.y = Math.sin(T * 2 + t.z) * 0.3;
+    if (t.owner === 'you') continue;
+    if (t.hostile > 0) { t.hostile -= dt; if (d < 30) t.hostile = Math.max(t.hostile, 8); }
+    if (d < 14 && !pl.dead && !(t.hostile > 0)) { t.warn += dt; if (t.warn > 0.1 && t.warn < 0.2) { const q = set[0]; if (q) chatter.say(q.p, 'This is ' + CREWS[t.owner].name + ' turf. Keep walking.'); } if (t.warn > 4) provoke(t); } else if (d > 20) t.warn = 0;
+    if (!set.length) { // cleared: hold the flag to take it, or they regroup
+      t.respawn += dt; if (d < 3.4 && !DRV.car && !pl.dead) { t.claim += dt; t.respawn = 0; if (t.claim >= 6) { claimTerr(t, 'you'); toast(`${t.name.toUpperCase()} IS YOURS`, 2600); feed(myName(), 'took ' + t.name, '#ffd60a'); cash(200); SAVE.stats.turf = (SAVE.stats.turf || 0) + 1; } }
+      else t.claim = Math.max(0, t.claim - dt);
+      if (t.respawn > 90) { t.respawn = 0; t.hostile = 0; populate(t); }
+      if (d < 60) goal = goal || { line: d < 3.4 ? `TAKING ${t.name.toUpperCase()} · ${Math.ceil(6 - t.claim)}s` : `${t.name.toUpperCase()} IS OPEN · HOLD THE FLAG`, x: t.x, z: t.z };
+    } else if (t.hostile > 0 && d < 60) goal = goal || { line: `${CREWS[t.owner].name.toUpperCase()} TURF · ${set.length} LEFT`, x: t.x, z: t.z };
+    else if (d < 16) goal = goal || { line: `${CREWS[t.owner].name.toUpperCase()} TURF · ${t.name}`, x: t.x, z: t.z };
+  }
+  // raid timer
+  if (RAID) { RAID.left -= dt; const alive = RAID.sq.filter((q) => q.alive); const t = RAID.t;
+    if (!alive.length) { cash(250); toast(`${t.name} defended! +$250`, 2400); RAID = null; }
+    else if (RAID.left <= 0) { alive.forEach((q) => { q.alive = false; scene.remove(q.p.root); }); claimTerr(t, RAID.crew); toast(`${CREWS[RAID.crew].name} took ${t.name}`, 2600); RAID = null; }
+    else goal = { line: `DEFEND ${t.name.toUpperCase()} · ${alive.length} ${CREWS[RAID.crew].name.toUpperCase()} · ${Math.ceil(RAID.left)}s`, x: t.x, z: t.z }; }
+  // members
+  for (const q of THUGS) {
+    if (!q.alive) { if (q.dead > 0) { q.dead -= dt; if (q.dead <= 0) scene.remove(q.p.root); } continue; }
+    q.ph += dt; q.cd -= dt; if (q.flash > 0) { q.flash -= dt; q.p.root.scale.setScalar(1.06); } else q.p.root.scale.setScalar(1);
+    const hostile = !q.friendly && (q.raider || q.t.hostile > 0);
+    let tx = q.hx, tz = q.hz, aim = false, mvx = 0, mvz = 0, sp = 0, face = q.yaw;
+    if (q.friendly) { // your crew: guard the flag, shoot raiders that come close
+      let tg = null, td = 26; for (const o of THUGS) if (o.alive && !o.friendly && (o.raider || o.t.hostile > 0)) { const dd = Math.hypot(o.x - q.x, o.z - q.z); if (dd < td && !city.blocked(q.x, q.z, o.x, o.z)) { td = dd; tg = o; } }
+      if (tg) { aim = true; face = Math.atan2(tg.x - q.x, tg.z - q.z); if (q.cd <= 0) { q.cd = 0.9 + Math.random() * 0.6; const a = new THREE.Vector3(); q.p.held.getWorldPosition(a); const hit = Math.random() < 0.45; tracer(a, new THREE.Vector3(tg.x, 1.2, tg.z), CREWS.you.col, 0.04, 0.08); if (hit) { tg.hp -= 20; if (tg.hp <= 0) { tg.alive = false; tg.dead = 3; tg.p.root.rotation.x = -Math.PI / 2; tg.p.root.position.y = 0.4; } } } }
+      else { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 10) face = Math.atan2(pl.x - q.x, pl.z - q.z); }
+    } else if (hostile && !pl.dead) {
+      const dx = pl.x - q.x, dz = pl.z - q.z, d = Math.hypot(dx, dz) || 1, see = d < 40 && !city.blocked(q.x, q.z, pl.x, pl.z), leash = q.raider ? 999 : Math.hypot(q.x - q.hx, q.z - q.hz);
+      face = Math.atan2(dx, dz); aim = see;
+      if ((d > 12 || !see) && leash < 34) { mvx = dx / d; mvz = dz / d; sp = 3.6; } else if (see) { mvx = (-dz / d) * q.strafe * 0.6; mvz = (dx / d) * q.strafe * 0.6; sp = 2.4; if (Math.random() < dt * 0.5) q.strafe *= -1; }
+      else if (leash >= 34) { const hx = q.hx - q.x, hz = q.hz - q.z, hd = Math.hypot(hx, hz) || 1; mvx = hx / hd; mvz = hz / hd; sp = 3; }
+      if (see && q.cd <= 0 && d < 38) { q.cd = 1.0 + Math.random() * 1.1; const from = new THREE.Vector3(q.x, 1.25, q.z), at = new THREE.Vector3(pl.x + (Math.random() - 0.5) * 1.3, 1.1, pl.z + (Math.random() - 0.5) * 1.3); spawnBolt(from, at.sub(from).normalize().multiplyScalar(26), 7); }
+    } else { // idle: hang out, sway, face whoever walks up
+      const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (Math.hypot(q.x - q.hx, q.z - q.hz) > 1) { const hx = q.hx - q.x, hz = q.hz - q.z, hd = Math.hypot(hx, hz); mvx = hx / hd; mvz = hz / hd; sp = 2; face = Math.atan2(hx, hz); } else if (d < 16) face = Math.atan2(pl.x - q.x, pl.z - q.z);
+    }
+    if (sp) { const p = { x: q.x + mvx * sp * dt, z: q.z + mvz * sp * dt }; city.collide(p, 0.4); q.x = p.x; q.z = p.z; if (!aim) face = Math.atan2(mvx, mvz); }
+    q.yaw += wrapA(face - q.yaw) * Math.min(1, dt * 8); q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = q.yaw; animPerson(q.p, sp, dt, aim); if (!sp && !aim) q.p.hips.rotation.y = Math.sin(q.ph * 1.2) * 0.1;
+    q.bar.scale.x = Math.max(0.01, q.hp / q.max); q.bar.lookAt(camera.position);
+  }
+  return goal;
+}
 
 /* ---------- online squad (Supabase Realtime: presence + broadcast, channel htb-squad-1, max 8) ----------
    The oldest player in the lobby is the host: it runs the clock, waves and bots and sends their state 10x a second.
@@ -951,4 +1149,4 @@ $('bPlay').onclick = () => { audio.start(); if (NET.on) netLeave(); enterRoam(fa
 $('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); if (DRV.car) carToggle(); endJob(); if (MISSION) endMission(false); mode = 'match'; document.body.classList.remove('roam'); state = 'title'; show('title'); };
 $('bAgain').onclick = () => { if (NET.on) startMatch(); else enterRoam(true); };
 addEventListener('pagehide', () => { if (NET.ch) try { NET.ch.untrack(); } catch (e) {} });
-window.HTB = { PH, phToggle, phApp, acceptOffer, randomOffer, startDefend, CONTACTS, __civs: CIVS, traffic, audio, chatter,  __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
+window.HTB = { TERR, THUGS, CREWS, crewTick, claimTerr, startRaid, provoke, get RAID() { return RAID; }, __W: WEAPONS, __pick: pickWeapon, get modeX() { return mode; },  PH, phToggle, phApp, acceptOffer, randomOffer, startDefend, CONTACTS, __civs: CIVS, traffic, audio, chatter,  __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
