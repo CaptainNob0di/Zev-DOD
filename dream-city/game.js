@@ -206,7 +206,7 @@ function onKey(c) {
 /* character creator: live 3D preview + every style option (shared with Hold the Block) */
 const stage = new PreviewStage(scene, camera); let afterCreate = null;
 function openCreator(then) {
-  afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
+  afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); $('title').classList.remove('on'); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
   $('crTitle').textContent = then ? 'CREATE YOUR CHARACTER' : 'STYLE'; $('crDone').textContent = then ? 'ENTER THE CITY' : 'SAVE';
   styleEditor($('crRows'), SAVE.look, () => { save(); stage.show(SAVE.look); }); stage.show(SAVE.look, {}, { x: pl.x, z: pl.z });
 }
