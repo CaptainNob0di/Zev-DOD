@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14092a">
@@ -78,6 +78,15 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 #pHop{right:calc(env(safe-area-inset-right) + 28px);bottom:calc(env(safe-area-inset-bottom) + 186px);width:70px;height:70px;background:#fff;font-size:17px}
 #pNitro{right:calc(env(safe-area-inset-right) + 128px);bottom:calc(env(safe-area-inset-bottom) + 118px);width:70px;height:70px;background:var(--cyan);font-size:14px;display:none}
 #pNitro.on{display:block}
+#pTrick{right:calc(env(safe-area-inset-right) + 214px);bottom:calc(env(safe-area-inset-bottom) + 118px);width:70px;height:70px;background:#ffd60a;font-size:15px;opacity:.55}
+#pTrick.ready{opacity:1;box-shadow:0 0 0 4px #fff8,4px 4px 0 #000}
+#gearbox{position:absolute;left:calc(env(safe-area-inset-left) + 18px);bottom:calc(env(safe-area-inset-bottom) + 182px);width:150px;pointer-events:none}
+#rpm{height:8px;border-radius:5px;background:#000a;border:2px solid #000;overflow:hidden;margin-bottom:4px}#rpm i{display:block;height:100%;width:0;background:#7cff6b}#rpm i.red{background:#ff3b3b}
+#gearbox .gr{display:flex;gap:6px;align-items:center;justify-content:center}
+.gb{pointer-events:auto;font:20px Anton;border:3px solid #000;border-radius:12px;background:#fff;color:#14092a;min-width:44px;height:44px;box-shadow:3px 3px 0 #000;touch-action:none;display:none}
+.gb.gn{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;background:var(--gold);min-width:58px}.gb.gn b{font-size:24px}.gb.gn small{font:11px Anton;letter-spacing:.5px}
+#gearbox.man .gb{display:flex;align-items:center;justify-content:center}
+.gb.down{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 #act{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);pointer-events:auto;display:none;max-width:56vw;text-align:center;font-size:18px}
 #act.on{display:inline-flex}
 #meter{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:2px;font-family:Anton;font-size:14px;text-shadow:2px 2px 0 #000}
@@ -85,7 +94,7 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 #toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-family:Anton;font-size:clamp(30px,6vw,58px);color:var(--gold);text-shadow:4px 4px 0 #000;opacity:0;transition:opacity .2s;white-space:nowrap;text-align:center}
 #hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);font:700 13px Poppins;background:rgba(20,9,42,.8);border-radius:10px;padding:5px 10px;max-width:60vw;text-align:center}
 #hint:empty{display:none}
-@media (max-height:440px){#stick{width:124px;height:124px}#knob{width:54px;height:54px;margin:-27px 0 0 -27px}#pGas{width:92px;height:92px;bottom:calc(env(safe-area-inset-bottom) + 56px)}#pHop{bottom:calc(env(safe-area-inset-bottom) + 158px);width:60px;height:60px}#mini{width:96px;height:96px}}
+@media (max-height:440px){#gearbox{bottom:calc(env(safe-area-inset-bottom) + 150px)}#pTrick{bottom:calc(env(safe-area-inset-bottom) + 100px);width:60px;height:60px}#stick{width:124px;height:124px}#knob{width:54px;height:54px;margin:-27px 0 0 -27px}#pGas{width:92px;height:92px;bottom:calc(env(safe-area-inset-bottom) + 56px)}#pHop{bottom:calc(env(safe-area-inset-bottom) + 158px);width:60px;height:60px}#mini{width:96px;height:96px}}
 #vc{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;display:none;pointer-events:none}
 #vc.on{display:flex}
 #vc .vbar{pointer-events:auto;display:flex;gap:6px;align-items:center;background:rgba(20,9,42,.92);border:3px solid #000;border-radius:999px;padding:3px 4px 3px 12px;font:700 13px Poppins}
@@ -199,22 +208,24 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
   <div id="hint"></div>
   <div id="toast"></div>
   <div id="stick" aria-label="Steer"><div id="knob"></div></div>
+  <button class="pad" id="pTrick" aria-label="Trick">TRICK</button>
   <button class="pad" id="pHop" aria-label="Hop">HOP</button>
   <button class="pad" id="pNitro" aria-label="Nitro">NITRO</button>
   <button class="pad" id="pBrake" aria-label="Brake">BRAKE</button>
   <button class="pad" id="pGas" aria-label="Gas">GAS</button>
+  <div id="gearbox"><div id="rpm"><i id="rpmBar"></i></div><div class="gr"><button class="gb" id="gDn" aria-label="Shift down">&#9660;</button><button class="gb gn" id="gNum" aria-label="Gear mode"><b id="gN">1</b><small id="gMode">AUTO</small></button><button class="gb" id="gUp" aria-label="Shift up">&#9650;</button></div></div>
   <button class="btn gr" id="act"></button>
 </div>
 
 <div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
-  <p class="muted">Stick or GAS / BRAKE to ride. In the air: GAS flips forward, BRAKE flips back. HOP to jump. Keyboard: WASD or arrows, Space = hop, Shift = nitro.</p></div></div>
+  <p class="muted">Stick or GAS / BRAKE to ride. In the air: GAS flips forward, BRAKE flips back, and TRICK does a trick (steer left = whip, right = tabletop, brake = 360, gas = scrub, nothing = bar hop). Chain tricks for combos. Hold HOP to charge a bigger jump. Tap the gear box for AUTO or MANUAL gears: in MANUAL, shift up near the top of the rev bar for a PERFECT SHIFT boost. Keyboard: WASD or arrows, Space = hop (hold to charge), F = trick, Z / X = shift down / up, G = gear mode, Shift = nitro.</p></div></div>
 <div class="modal" id="mGps"><div class="mbox"><h2>WHERE TO?</h2><p class="muted">Pick a place and follow the yellow arrow.</p><div class="gps" id="gpsList"></div><button class="btn alt sm" id="gpsClose">CLOSE</button></div></div>
 <div class="modal" id="mResult"><div class="mbox"><div class="res" id="resBig">1ST!</div><p id="resLine" style="font-size:17px;font-weight:800;margin:4px 0"></p><div class="cash" id="resCash" style="font-size:34px"></div><p class="muted" id="resSub"></p>
   <div class="row"><button class="btn gr" id="resGo">KEEP RIDING</button><button class="btn" id="resAgain">TRY AGAIN</button><button class="btn cy" id="resGarage">GARAGE</button></div></div></div>
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=6"></script>
-<script src="crew.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>
+<script src="crew.js?v=7"></script>
 </body>
 </html>

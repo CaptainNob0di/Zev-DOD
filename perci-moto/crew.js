@@ -16,7 +16,28 @@ let sb = null, ch = null, inLobby = false, joining = false, full = false, retryT
 let synced = false, stream = null, muted = false, voiceOn = false, look = null, myPos = null, actx = null, total = 0;
 const crew = new Map();   // id -> { name, look, s, t, pc, audio, level, muted, pending, voice, blocked }
 
-async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('zev-moto|' + s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+/* SHA-256. Uses the browser's crypto when the page is secure (https); on plain http, crypto.subtle does not exist,
+   so a small built-in version gives the same result (a PIN saved either way still matches). */
+function sha256js(str) {
+  const m = new TextEncoder().encode(str), l = m.length, K = [], H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  for (let n = 2, c = 0; c < 64; n++) { let p = true; for (let d = 2; d * d <= n; d++) if (n % d === 0) { p = false; break; } if (p) { K[c++] = (Math.cbrt(n) % 1) * 4294967296 | 0; } }
+  const nb = ((l + 9 + 63) >> 6) << 6, w = new Uint8Array(nb); w.set(m); w[l] = 0x80;
+  const dv = new DataView(w.buffer); dv.setUint32(nb - 4, (l * 8) >>> 0); dv.setUint32(nb - 8, Math.floor(l * 8 / 4294967296));
+  const R = (x, n) => (x >>> n) | (x << (32 - n)), W = new Array(64);
+  for (let o = 0; o < nb; o += 64) {
+    for (let t = 0; t < 16; t++) W[t] = dv.getUint32(o + t * 4);
+    for (let t = 16; t < 64; t++) { const a = W[t - 15], b = W[t - 2]; W[t] = (W[t - 16] + (R(a, 7) ^ R(a, 18) ^ (a >>> 3)) + W[t - 7] + (R(b, 17) ^ R(b, 19) ^ (b >>> 10))) | 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let t = 0; t < 64; t++) { const t1 = (h + (R(e, 6) ^ R(e, 11) ^ R(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0, t2 = ((R(a, 2) ^ R(a, 13) ^ R(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0; h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0; }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+async function sha(s) {
+  const text = 'zev-moto|' + s;
+  try { if (window.crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } } catch (e) {}
+  return sha256js(text);
+}
 const unlocked = () => +(localStorage.getItem(UNLOCK_KEY) || 0) > Date.now();
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cleanName = (n) => String(n || 'RIDER').toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 12) || 'RIDER';

@@ -37,3 +37,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Positions broadcast ~6/s while moving, every 2 s when parked (keeps Realtime traffic down).
 - Voice: optional, parent PIN, proximity only. Peer connections open only with riders within ~85 m and close past ~115 m. Any rider can be muted from the LOBBY list.
 - Private crew codes were removed (one lobby for now).
+
+## Tricks, gears and jump (v7)
+- **Tricks:** in the air tap TRICK (key F). Steer left = WHIP, right = TABLETOP, BRAKE = 360 SPIN, GAS = SCRUB, nothing = BAR HOP. Chain different tricks in one jump for a combo (pay = trick points x number of tricks; a repeat counts half). Land mid-trick past halfway and it still counts; earlier is a SKETCHY LANDING (speed drops, no wipeout). Landing a trick gives a short speed boost and a little nitro.
+- **Jump:** tap HOP for a normal hop, hold it (up to 0.4 s) for a bigger jump. In the air the bike now eases level with the ground below unless you are mid-flip, so landings are more forgiving.
+- **Gears:** 5-speed box. AUTO is the default (shifts for you). Tap the gear box (or press G) for MANUAL: use the up/down arrows (keys X / Z) and watch the rev bar. Shift up in the top part of the bar for a PERFECT SHIFT boost; too early bogs the engine; hitting the red rev limiter cuts power. Stopping always drops to 1st, so you are never stuck in a high gear.
+- **Parent PIN:** hashing now has a built-in SHA-256 fallback, because plain `http://` pages have no `crypto.subtle` and saving the PIN failed there. The stored value is identical either way.

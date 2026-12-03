@@ -17,7 +17,7 @@ const PI = Math.PI;
 const SAVE_KEY = 'moto_save_v1';
 const PAINT0 = { body: '#ff2a3a', accent: '#14092a', design: 'stripes', rims: '#c8ccd4', num: '7' };
 const LV0 = { engine: 0, tires: 0, susp: 0, nitro: 0, air: 0 };
-const DEF = { money: 200, rider: 'trex', custom: null, veh: 'mini', vehs: { mini: { lv: { ...LV0 }, paint: { ...PAINT0 } } }, designs: ['solid', 'stripes'], best: {}, unlocked: 1, snd: 1 };
+const DEF = { money: 200, rider: 'trex', custom: null, veh: 'mini', vehs: { mini: { lv: { ...LV0 }, paint: { ...PAINT0 } } }, designs: ['solid', 'stripes'], best: {}, unlocked: 1, snd: 1, gear: 'auto' };
 const S = (() => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.vehs) return Object.assign(JSON.parse(JSON.stringify(DEF)), s); } catch (e) {} return JSON.parse(JSON.stringify(DEF)); })();
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 function addMoney(n) { S.money = Math.max(0, Math.round(S.money + n)); save(); paintCash(); }
@@ -67,7 +67,7 @@ const SFX = {
   go: () => blip(880, 0.4, 'square', 0.08), beep: () => blip(440, 0.15, 'square', 0.07), ring: () => blip(1200, 0.12, 'triangle', 0.08),
   buy: () => { blip(660, 0.08); setTimeout(() => blip(990, 0.14), 80); }, nitro: () => blip(200, 0.5, 'sawtooth', 0.05, 600), hop: () => blip(300, 0.12, 'triangle', 0.08, 200),
 };
-function engineSound(on, speed, thr) { if (!eng || !AC) return; const t = AC.currentTime; eng.g.gain.setTargetAtTime(on && S.snd ? 0.03 + thr * 0.03 : 0, t, 0.08); const f = 55 + Math.abs(speed) * 6 + thr * 30; eng.o.frequency.setTargetAtTime(f, t, 0.06); eng.o2.frequency.setTargetAtTime(f, t, 0.06); eng.f.frequency.setTargetAtTime(500 + thr * 900 + Math.abs(speed) * 30, t, 0.1); }
+function engineSound(on, speed, thr) { if (!eng || !AC) return; const t = AC.currentTime; eng.g.gain.setTargetAtTime(on && S.snd ? 0.03 + thr * 0.03 : 0, t, 0.08); const f = 55 + (window.P_RPM || 0) * 130 + thr * 30; eng.o.frequency.setTargetAtTime(f, t, 0.06); eng.o2.frequency.setTargetAtTime(f, t, 0.06); eng.f.frequency.setTargetAtTime(500 + thr * 900 + (window.P_RPM || 0) * 700, t, 0.1); }
 
 /* ================= RENDERER ================= */
 const cv = $('cv');
@@ -498,7 +498,7 @@ function buildVehicle(vid, p, rd) {
 }
 
 /* ================= PLAYER ================= */
-const P = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, speed: 0, vy: 0, ground: true, airT: 0, spin: 0, pitchV: 0, crash: 0, nitro: 0, lastG: 0, wheel: 0 };
+const P = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, speed: 0, vy: 0, ground: true, airT: 0, spin: 0, pitchV: 0, crash: 0, nitro: 0, lastG: 0, wheel: 0, gear: 1, rpm: 0, shiftT: 0, boostT: 0, charge: 0, trick: null, done: [] };
 let model = null, stats = vehStats(S.veh);
 function makePlayerModel() {
   if (model) { scene.remove(model.root); scene.remove(model.shadow); }
@@ -506,10 +506,55 @@ function makePlayerModel() {
   stats = vehStats(S.veh); P.nitro = stats.nitro;
   if (window.CREW) window.CREW.setLook({ rider: rider(), vid: S.veh, paint: S.vehs[S.veh].paint });
 }
-function placePlayer(x, z, yaw) { P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.airT = 0; }
-const inp = { gas: 0, brake: 0, nitro: 0, hop: 0, jx: 0, jy: 0, kx: 0 };
+function placePlayer(x, z, yaw) { P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.gear = 1; P.rpm = 0; P.shiftT = P.boostT = P.charge = 0; P.trick = null; P.done = []; P.airT = 0; }
+const inp = { gas: 0, brake: 0, nitro: 0, hop: 0, hopHeld: 0, trick: 0, jx: 0, jy: 0, kx: 0 };
 const GR = 24;
 let freeze = 0;
+
+/* ================= GEARBOX + TRICKS ================= */
+const GT = [0.32, 0.5, 0.68, 0.84, 1.0];           // top-speed share of each gear
+const TRICKS = { WHIP: { pts: 15, dur: 0.55 }, TABLETOP: { pts: 20, dur: 0.6 }, '360 SPIN': { pts: 25, dur: 0.85 }, SCRUB: { pts: 10, dur: 0.45 }, 'BAR HOP': { pts: 12, dur: 0.5 } };
+function shiftGear(d, auto) {
+  const g = clamp(P.gear + d, 1, 5); if (g === P.gear) { if (!auto && d > 0) popTxt('TOP GEAR'); return; }
+  const rpm = P.rpm; P.gear = g; P.shiftT = auto ? 0.14 : 0.1; SFX.hop && SFX.hop();
+  if (!auto && d > 0) { if (rpm >= 0.8 && rpm <= 1.05) { P.boostT = 0.8; popTxt('PERFECT SHIFT!'); } else if (rpm < 0.55) popTxt('SHIFTED TOO EARLY'); }
+}
+function gearUpdate(dt, thr, top) {
+  const sp = Math.abs(P.speed);
+  if (P.shiftT > 0) P.shiftT -= dt; if (P.boostT > 0) P.boostT -= dt;
+  if (sp < 3 && P.gear > 1) P.gear = 1;                                   // a stop always drops to 1st, never stuck in a high gear
+  P.rpm = clamp(sp / (top * GT[P.gear - 1]), 0, 1.2);
+  if (S.gear === 'auto' && P.shiftT <= 0 && P.ground) {
+    if (P.gear < 5 && P.rpm > 0.88 && thr > 0) { shiftGear(1, true); P.rpm = clamp(sp / (top * GT[P.gear - 1]), 0, 1.2); }
+    else if (P.gear > 1 && P.rpm < 0.4) { shiftGear(-1, true); P.rpm = clamp(sp / (top * GT[P.gear - 1]), 0, 1.2); }
+  } else if (S.gear === 'manual' && P.gear > 1 && P.rpm < 0.12 && sp > 0.5 && thr <= 0) { shiftGear(-1, true); }   // engine drops a gear if you coast almost to a stop
+}
+function powerAt(thr, nitroOn) {
+  const r = P.rpm, band = r < 0.3 ? 0.6 + r * 1.3 : r <= 1 ? 1 : Math.max(0.15, 1 - (r - 1) * 6);
+  const gm = 1 + (5 - P.gear) * 0.16, cut = P.shiftT > 0 ? 0.1 : 1, boost = P.boostT > 0 ? 1.3 : 1;
+  return Math.max(0, 1 - Math.pow(Math.min(r, 1.2), 3)) * band * gm * cut * boost * (nitroOn ? 1.8 : 1);
+}
+function slopeAt(x, z, yaw) { const f = 0.75; return Math.atan2(groundAt(x + Math.cos(yaw) * f, z - Math.sin(yaw) * f) - groundAt(x - Math.cos(yaw) * f, z + Math.sin(yaw) * f), f * 2); }
+function startTrick(steer, thr) {
+  if (P.ground || P.trick || P.crash > 0 || freeze > 0 || P.airT < 0.1) return;
+  const name = steer < -0.35 ? 'WHIP' : steer > 0.35 ? 'TABLETOP' : thr < -0.35 ? '360 SPIN' : thr > 0.35 ? 'SCRUB' : 'BAR HOP';
+  P.trick = { name, t: 0, dur: TRICKS[name].dur, dir: steer < 0 ? 1 : -1 }; SFX.hop && SFX.hop();
+}
+function finishTrick() { const k = P.trick; if (!k) return; P.done.push(k.name); P.trick = null; popTxt(k.name + '!'); }
+function trickPose() {
+  const b = model.body; if (!b) return; let rx = 0, ry = 0, rz = 0, py = 0, sy = 1;
+  const k = P.trick;
+  if (k) {
+    const p = clamp(k.t / k.dur, 0, 1), s = Math.sin(p * PI);
+    if (k.name === 'WHIP') { rx = -0.9 * s * k.dir; ry = 0.8 * s * k.dir; }
+    else if (k.name === 'TABLETOP') { rx = -1.45 * s * k.dir; }
+    else if (k.name === '360 SPIN') { ry = p * PI * 2; }
+    else if (k.name === 'SCRUB') { rz = -0.35 * s; rx = 0.3 * s; py = -0.12 * s; }
+    else { rz = Math.sin(p * PI * 2) * 0.35; py = s * 0.18; }
+  }
+  if (P.ground && P.charge > 0) { sy = 1 - P.charge * 0.25; py = -P.charge * 0.3; }
+  b.rotation.set(rx, ry, rz); b.position.y = py; b.scale.y = sy;
+}
 function physics(dt) {
   const st = stats;
   if (P.crash > 0) { P.crash -= dt; P.pitch += 9 * dt; P.vy -= GR * dt; P.y = Math.max(groundAt(P.x, P.z), P.y + P.vy * dt); if (P.crash <= 0) { placePlayer(P.x, P.z, P.yaw); toast('BACK ON THE BIKE!'); } return; }
@@ -519,7 +564,8 @@ function physics(dt) {
   if (nitroOn) { P.nitro = Math.max(0, P.nitro - dt); if (!P.nFx) { SFX.nitro(); P.nFx = 1; } } else P.nFx = 0;
   const top = st.top * (nitroOn ? 1.35 : 1);
   if (P.ground) {
-    if (thr > 0) P.speed += st.accel * thr * dt * Math.max(0, 1 - P.speed / top) * (nitroOn ? 1.8 : 1);
+    gearUpdate(dt, thr, top);
+    if (thr > 0) P.speed += st.accel * thr * dt * powerAt(thr, nitroOn) * (P.gear === 5 ? 1 : 1);
     else if (thr < 0) P.speed += (P.speed > 0.5 ? -st.accel * 2.2 : -st.accel * 0.6) * -thr * dt;
     P.speed = Math.max(P.speed, -5);
     P.speed -= P.speed * 0.25 * dt + Math.sign(P.speed) * 0.6 * dt * (thr === 0 ? 1 : 0);
@@ -527,12 +573,18 @@ function physics(dt) {
     const grip = clamp(Math.abs(P.speed) / 5, 0, 1) / (1 + Math.abs(P.speed) * 0.025);
     P.yaw -= steer * st.turn * grip * Math.sign(P.speed || 1) * dt;
     P.lean = lerp(P.lean, steer * 0.4 * clamp(Math.abs(P.speed) / 10, 0, 1), dt * 6);
-    if (inp.hop && freeze <= 0) { P.vy = 7.5; P.ground = false; inp.hop = 0; SFX.hop(); }
+    if (inp.hop && freeze <= 0) { P.charge = Math.max(P.charge, 0.001); inp.hop = 0; }
+    if (P.charge > 0) { if (inp.hopHeld && freeze <= 0) P.charge = Math.min(0.4, P.charge + dt); else { P.vy = 7.5 + P.charge * 9; P.ground = false; P.charge = 0; SFX.hop(); } }
   } else {
     P.pitchV += (-thr) * st.flip * dt * 1.6; P.pitchV *= 1 - 0.9 * dt; P.pitch += P.pitchV * dt; P.spin += P.pitchV * dt;
     P.yaw -= steer * 1.6 * dt; P.lean = lerp(P.lean, 0, dt * 3);
+    P.charge = 0; gearUpdate(dt, thr, top);
+    if (inp.trick) { startTrick(steer, thr); inp.trick = 0; }
+    if (P.trick) { P.trick.t += dt; if (P.trick.t >= P.trick.dur) finishTrick(); }
+    // soft landing assist: when you are not mid-flip, the bike eases level with the ground below
+    if (Math.abs(P.pitchV) < 0.8 && Math.abs(P.spin) < PI && P.airT > 0.25) P.pitch += wrapA(slopeAt(P.x, P.z, P.yaw) - P.pitch) * Math.min(1, dt * 2.2);
   }
-  inp.hop = 0;
+  inp.hop = 0; inp.trick = 0;
   if (!nitroOn && stats.nitro) P.nitro = Math.min(stats.nitro, P.nitro + dt * 0.12);
   // move + bump into buildings / trees / steep steps
   const ox = P.x, oz = P.z;
@@ -549,7 +601,7 @@ function physics(dt) {
   P.lastG = g0;
   if (P.ground) { const f = 0.75, gf = groundAt(P.x + Math.cos(P.yaw) * f, P.z - Math.sin(P.yaw) * f), gb = groundAt(P.x - Math.cos(P.yaw) * f, P.z + Math.sin(P.yaw) * f); P.pitch = lerp(wrapA(P.pitch), Math.atan2(gf - gb, f * 2), Math.min(1, dt * 14)); }
   P.wheel += P.speed * dt / model.r;
-  engineSound(state === 'play', P.speed, thr > 0 ? thr : 0);
+  window.P_RPM = P.rpm; engineSound(state === 'play', P.speed, thr > 0 ? thr : 0);
 }
 function collide(x, z, y) {
   for (const b of SOLID) if (y < b.h && x > b.x0 - 0.9 && x < b.x1 + 0.9 && z > b.z0 - 0.9 && z < b.z1 + 0.9) return true;
@@ -559,16 +611,24 @@ function collide(x, z, y) {
 function landed(impact, g0) {
   const f = 0.75, slope = Math.atan2(groundAt(P.x + Math.cos(P.yaw) * f, P.z - Math.sin(P.yaw) * f) - groundAt(P.x - Math.cos(P.yaw) * f, P.z + Math.sin(P.yaw) * f), f * 2);
   const diff = Math.abs(wrapA(P.pitch - slope)), flips = Math.floor(Math.abs(P.spin) / (PI * 2) + 0.2);
-  if (diff > 1.05) { crash(); return; }
+  if (diff > 1.05) { P.trick = null; P.done = []; crash(); return; }
   if (impact > 9) SFX.land();
   P.pitch = slope; P.pitchV = 0;
   if (flips > 0) { const pay = flips * (G.act && G.act.type === 'stunt' ? 45 : 20); bank(pay); toast((flips > 1 ? flips + 'X ' : '') + (P.spin > 0 ? 'BACKFLIP!' : 'FRONTFLIP!') + ' +$' + pay); SFX.flip(); }
   if (G.act && G.act.type === 'stunt' && P.airT > 0.6) { const tip = Math.round(P.airT * 12); G.act.tips += tip; popTxt('+$' + tip + ' AIR'); }
   const hard = impact / stats.soft;
   if (G.act && G.act.fragile && hard > 13) { const dmg = Math.min(40, (hard - 13) * 4); G.act.cargo = Math.max(0, G.act.cargo - dmg); if (dmg > 6) popTxt(G.act.type === 'pizza' ? 'CAREFUL WITH THE PIZZA!' : 'CAREFUL WITH THE BOX!'); }
+  if (P.trick) { if (P.trick.t / P.trick.dur > 0.5) finishTrick(); else { P.trick = null; P.speed *= 0.65; popTxt('SKETCHY LANDING'); } }
+  if (P.done.length) {
+    const seen = {}; let sum = 0; for (const n of P.done) { sum += TRICKS[n].pts * (seen[n] ? 0.5 : 1); seen[n] = 1; }
+    const mult = P.done.length, pay = Math.round(sum * mult * (G.act && G.act.type === 'stunt' ? 2.25 : 1));
+    bank(pay); toast(P.done.join(' + ') + (mult > 1 ? ' x' + mult : '') + ' +$' + pay); SFX.flip();
+    P.boostT = Math.max(P.boostT, 0.5); if (stats.nitro) P.nitro = Math.min(stats.nitro, P.nitro + 0.3 * mult);
+    P.done = [];
+  }
   P.spin = 0;
 }
-function crash() { P.crash = 1.1; P.speed = 0; P.vy = 5; SFX.crash(); toast(['OOPS!', 'WIPEOUT!', 'BONK!'][Math.random() * 3 | 0]); if (G.act && G.act.fragile) G.act.cargo = Math.max(0, G.act.cargo - 20); }
+function crash() { P.trick = null; P.crash = 1.1; P.speed = 0; P.vy = 5; SFX.crash(); toast(['OOPS!', 'WIPEOUT!', 'BONK!'][Math.random() * 3 | 0]); if (G.act && G.act.fragile) G.act.cargo = Math.max(0, G.act.cargo - 20); }
 
 /* ================= ACTIVITIES ================= */
 const RACES = [
@@ -749,6 +809,9 @@ function hud() {
   else { const left = Math.max(0, A.time - A.t); main.innerHTML = Math.ceil(left) + 's<small>TIME LEFT</small>'; sub.style.display = ''; sub.innerHTML = A.type === 'mail' ? A.done + '/' + A.stops.length + '<small>HOUSES</small>' : A.type === 'stunt' ? '$' + (A.tips + (A.earned || 0)) + '<small>TIPS</small>' : Math.round(Math.hypot(P.x - A.dest[0], P.z - A.dest[1])) + 'm<small>TO GO</small>'; }
   const m = $('meter'); if (A && A.fragile) { m.style.display = 'flex'; $('meterLab').textContent = A.type === 'pizza' ? 'PIZZA' : 'LIGHTS BOX'; $('meterBar').style.width = A.cargo + '%'; } else m.style.display = 'none';
   $('pNitro').classList.toggle('on', !!stats.nitro); $('pNitro').textContent = stats.nitro ? 'NITRO ' + Math.round(P.nitro / stats.nitro * 100) + '%' : '';
+  $('gN').textContent = P.gear; $('gMode').textContent = S.gear === 'auto' ? 'AUTO' : 'MANUAL'; $('gearbox').classList.toggle('man', S.gear === 'manual');
+  const rb = $('rpmBar'); rb.style.width = Math.round(clamp(P.rpm, 0, 1) * 100) + '%'; rb.classList.toggle('red', P.rpm > 0.93);
+  $('pTrick').classList.toggle('ready', !P.ground && !P.trick);
   // pads
   nearPad = null; if (!A) for (const p of PADS) if (p.g.visible && Math.hypot(P.x - p.x, P.z - p.z) < 5) nearPad = p;
   const act = $('act'); act.classList.toggle('on', !!nearPad); if (nearPad) act.textContent = nearPad.kind === 'garage' ? 'OPEN GARAGE' : 'START ' + nearPad.name;
@@ -814,7 +877,7 @@ function frame(now) {
     if (state === 'play') {
       hudT += dt; if (!window.__shot) physics(dt); updateAct(dt);
       perf.n++; perf.t += dt; if (perf.t > 4) { const f = perf.n / perf.t; perf.n = perf.t = 0; if (f < 30 && perf.step < 2) { perf.step++; if (perf.step === 1) renderer.setPixelRatio(1); else { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); } } }
-      model.root.position.set(P.x, P.y, P.z); model.root.rotation.set(P.lean, P.yaw, P.pitch); model.wheels.forEach((w) => (w.rotation.z = -P.wheel));
+      model.root.position.set(P.x, P.y, P.z); model.root.rotation.set(P.lean, P.yaw, P.pitch); model.wheels.forEach((w) => (w.rotation.z = -P.wheel)); trickPose();
       model.shadow.position.set(P.x, groundAt(P.x, P.z) + 0.05, P.z); model.shadow.visible = !renderer.shadowMap.enabled || P.y - groundAt(P.x, P.z) > 1.5;
       const tgt = curTarget(); arrow.visible = !!tgt && Math.hypot(tgt[0] - P.x, tgt[1] - P.z) > 9;
       if (arrow.visible) { arrow.position.set(P.x, P.y + 3.6 + Math.sin(t * 4) * 0.15, P.z); arrow.rotation.set(0, Math.atan2(-(tgt[1] - P.z), tgt[0] - P.x), -PI / 2); }
@@ -972,6 +1035,13 @@ function pad(id, key) {
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 pad('pGas', 'gas'); pad('pBrake', 'brake'); pad('pNitro', 'nitro'); pad('pHop', 'hop');
+(() => {   // jump hold (charge), trick, gears
+  const hp = $('pHop'); hp.addEventListener('pointerdown', () => { inp.hopHeld = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => hp.addEventListener(ev, () => { inp.hopHeld = 0; }));
+  const tp = $('pTrick'); tp.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); inp.trick = 1; tp.classList.add('down'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => tp.addEventListener(ev, () => tp.classList.remove('down'))); tp.addEventListener('contextmenu', (e) => e.preventDefault());
+  const tap = (id, fn) => { const el = $(id); el.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); fn(); el.classList.add('down'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, () => el.classList.remove('down'))); el.addEventListener('contextmenu', (e) => e.preventDefault()); };
+  tap('gUp', () => shiftGear(1, false)); tap('gDn', () => shiftGear(-1, false));
+  tap('gNum', () => { S.gear = S.gear === 'auto' ? 'manual' : 'auto'; save(); popTxt(S.gear === 'auto' ? 'AUTO GEARS' : 'MANUAL GEARS'); });
+})();
 (() => {   // joystick
   const st = $('stick'), kn = $('knob'); let id = null;
   const move = (e) => { const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R0 = r.width / 2; let dx = (e.clientX - cx) / R0, dy = (e.clientY - cy) / R0; const L = Math.hypot(dx, dy); if (L > 1) { dx /= L; dy /= L; } inp.jx = Math.abs(dx) < 0.12 ? 0 : dx; inp.jy = Math.abs(dy) < 0.25 ? 0 : dy; kn.style.transform = `translate(${dx * R0 * 0.55}px,${dy * R0 * 0.55}px)`; };
@@ -985,12 +1055,15 @@ const keysDown = new Set();
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return; keysDown.add(e.code); if (state !== 'play') return;
   const k = KEYS[e.code]; if (k) { inp[k] = 1; e.preventDefault(); }
-  if (e.code === 'Space') { inp.hop = 1; e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat) inp.hop = 1; inp.hopHeld = 1; e.preventDefault(); }
+  if (e.code === 'KeyF' && !e.repeat) inp.trick = 1;
+  if (S.gear === 'manual' && !e.repeat) { if (e.code === 'KeyX') shiftGear(1, false); if (e.code === 'KeyZ') shiftGear(-1, false); }
+  if (e.code === 'KeyG' && !e.repeat) { S.gear = S.gear === 'auto' ? 'manual' : 'auto'; save(); popTxt(S.gear === 'auto' ? 'AUTO GEARS' : 'MANUAL GEARS'); }
   if (e.code === 'KeyE' && nearPad) $('act').onclick();
   if (e.code === 'Escape') $('hPause').onclick();
   inp.kx = (keysDown.has('ArrowRight') || keysDown.has('KeyD') ? 1 : 0) - (keysDown.has('ArrowLeft') || keysDown.has('KeyA') ? 1 : 0);
 });
-addEventListener('keyup', (e) => { keysDown.delete(e.code); const k = KEYS[e.code]; if (k) inp[k] = 0; inp.kx = (keysDown.has('ArrowRight') || keysDown.has('KeyD') ? 1 : 0) - (keysDown.has('ArrowLeft') || keysDown.has('KeyA') ? 1 : 0); });
+addEventListener('keyup', (e) => { keysDown.delete(e.code); if (e.code === 'Space') inp.hopHeld = 0; const k = KEYS[e.code]; if (k) inp[k] = 0; inp.kx = (keysDown.has('ArrowRight') || keysDown.has('KeyD') ? 1 : 0) - (keysDown.has('ArrowLeft') || keysDown.has('KeyA') ? 1 : 0); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') $('hPause').onclick(); });
 
 /* ================= START ================= */
