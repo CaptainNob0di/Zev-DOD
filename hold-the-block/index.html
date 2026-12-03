@@ -76,6 +76,32 @@ body.playing.touch #tAct[style*="flex"]{display:flex!important}
 .sr{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0}.sr.focus{outline:2px solid #ffd60a}.sr>div{flex:1}.sr b{display:block;font:800 14px Poppins}.sr small{opacity:.75;font-size:11px}
 .sr button{min-width:86px;padding:9px 10px;border-radius:10px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 13px Poppins;cursor:pointer}.sr button:disabled{opacity:.45;cursor:default}
 .sbox h4{font:16px Anton;letter-spacing:1px;color:#22e6ff;margin:12px 0 4px}.paints{display:flex;gap:6px;flex-wrap:wrap}.paints button{width:36px;height:36px;border-radius:10px;border:2px solid #fff;cursor:pointer}
+#phNote{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-160%);transition:transform .3s;z-index:13;font:600 12px Poppins;color:#fff;background:rgba(14,15,19,.88);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:7px 14px;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#phNote.on{transform:translate(-50%,0)}
+#phone{position:fixed;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:14;transform:translateY(115%) rotate(4deg);transition:transform .35s cubic-bezier(.2,1.1,.4,1);pointer-events:none}
+#phone.on{transform:none;pointer-events:auto}
+.pframe{width:min(280px,78vw);height:min(520px,72vh);border-radius:34px;background:#0a0b0f;border:3px solid #2a2c34;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 2px #000;padding:10px 10px 8px;display:flex;flex-direction:column;color:#f2f2f4;font-family:Poppins,sans-serif}
+.pstat{display:flex;justify-content:space-between;font:600 12px Poppins;padding:2px 12px 6px;opacity:.9}
+#phScr{flex:1;overflow:auto;border-radius:22px;background:linear-gradient(160deg,#1d2440,#0c0f1c 60%,#2a1530);padding:12px}
+#phScr h4{margin:2px 0 10px;font:600 13px Poppins;letter-spacing:2px;opacity:.85}
+.pnav{display:flex;justify-content:center;gap:40px;padding-top:6px}.pnav button{background:none;border:0;color:#cfd2da;font-size:20px;cursor:pointer}
+.plock{text-align:center;padding:14px 0 10px}.plock .pt{font:300 52px/1 Poppins;letter-spacing:1px}.plock .pd{font:600 13px Poppins;opacity:.85;margin-top:6px}.plock .pw{font:500 12px Poppins;opacity:.75;margin-top:4px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 6px;margin-top:14px}
+.pa{background:none;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:500 11px Poppins}.pa .pi{position:relative;width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+.pa .pi i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#ff3b3b;font:700 11px/18px Poppins;font-style:normal}
+.pnot,.pcard{width:100%;text-align:left;display:flex;flex-direction:column;gap:3px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;color:#fff;margin-bottom:8px;font:500 12px Poppins}
+.pnot{cursor:pointer}.pnot b,.pcard b{font:600 13px Poppins}.pnot small,.pcard small{opacity:.75;font-size:11px}.pcard.cur{border-color:#7cff6b}
+.ppay{font:600 24px Poppins;color:#ffd60a}.pbar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.pbar i{display:block;height:100%;background:#7cff6b}
+.prow{display:flex;gap:8px;margin-top:6px}.pbtn{flex:1;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:600 11px Poppins;letter-spacing:.5px;padding:9px 8px;cursor:pointer}
+.pbtn.yes{background:#2a9e5a;border-color:#7cff6b}.pbtn.no{background:#9e2a35;border-color:#ff6b6b}.pbtn.sm{flex:0 0 auto;padding:6px 8px}.pbtn.wide{width:100%;margin-bottom:6px}
+.plist{display:flex;flex-direction:column;gap:6px}.pfr{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:12px;padding:6px 8px}.pfr>div{flex:1;min-width:0;display:flex;flex-direction:column}.pfr b{font:600 12px Poppins}.pfr small{font-size:10px;opacity:.7}.pfr .pbtn{flex:0 0 auto;padding:6px 8px;font-size:10px}.pfr.talk{box-shadow:0 0 0 2px #7cff6b}
+.pav{width:70px;height:70px;border-radius:50%;background:#3c2a62;display:grid;place-items:center;font:600 30px Poppins;margin:10px auto}.pav.sm{width:30px;height:30px;font-size:13px;margin:0}
+.pcall{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:30px;gap:4px}.pcall b{font:600 20px Poppins}.pcall .prow{width:100%;margin-top:40px}
+.pfoot{font-size:10px;opacity:.6;text-align:center;margin:10px 0 0}
+#hPhone{position:relative;background:none;border:0;font-size:18px;cursor:pointer;padding:0 6px 0 0}#hPhone i{position:absolute;top:-6px;right:0;min-width:16px;height:16px;border-radius:8px;background:#ff3b3b;color:#fff;font:700 10px/16px Poppins;font-style:normal}
+#hPhone.buzz{animation:buzz 1s infinite}@keyframes buzz{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(0)}}
+body:not(.roam) #hPhone,body:not(.playing) #phone,body:not(.playing) #phNote{display:none}#phNote .pk{opacity:.7;margin-left:6px;font-size:11px}body.touch #phNote .pk{display:none}
+#phone{z-index:20}
 .seg{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.seg button{flex:1;padding:9px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:800 13px Poppins;cursor:pointer}.seg button.sel{background:#ffd60a;color:#120a1c;border-color:#000}
 body.touch #feedB{display:none!important}
 body.touch .slot{width:56px;height:50px}
@@ -112,7 +138,9 @@ body.playing .wm{display:none}
   <div class="row">♥<div class="bar"><i id="hp"></i></div><span id="hpN">100</span></div>
   <div class="row">⛨<div class="bar"><i id="sh"></i></div><span id="shN">100</span></div></div></div>
 <div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div><div id="squad" style="font:800 10px Poppins;color:#22e6ff;margin-top:2px"></div></div>
-<div class="hud glass" id="scoreB">⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
+<div class="hud glass" id="scoreB"><button id="hPhone" aria-label="Phone">📱<i id="phBadge" style="display:none">1</i></button>⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
+<div id="phNote"></div>
+<div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div class="hud" id="feedB"><div id="feed"></div></div>
 <div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div><div class="hud" id="powK"></div>
 <div class="hud" id="hurt"></div><div class="hud" id="toast"></div>
@@ -142,7 +170,7 @@ body.playing .wm{display:none}
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
  <b>Same controls as Laser Tag.</b><br><b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim (or ← → to turn) · click fire · right-click or X zoom · <b>Space POWER</b> (Perci: rapid fire 4s · ChatGPT: LOG OUT dash) · C jump · R reload · 1/2/3 blasters · Q glitch bomb · F snack · Esc pause.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE. Right stick AIM (turns your view). The red <b>FIRE</b> stick above it: drag to shoot that way (it snaps onto a bot near there), hold the middle to shoot the closest bot, quick tap for a short burst. POWER button next to it. Aim assist and FIRE / AUTO mode are in the pause menu. Tap the top bar to switch blasters.<br>
- <b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b>, <b>TACO TOWER</b> and two <b>MAYBE CASTLE</b>s sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it, including people: they talk back. Traffic stops for you and honks if you stand in the road. City sound and NPC voices are in the pause menu. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
+ <b>Phone:</b> Tab, O or 📱. Job offers pop up at the top (Y accept, N decline, or tap them). Apps: Jobs, Missions, Calls (Rick brings your car, Nia sends an ammo drone, Jo and Toni deliver food), Map, Garage, Bank, Settings.<br><b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b>, <b>TACO TOWER</b> and two <b>MAYBE CASTLE</b>s sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it, including people: they talk back. Traffic stops for you and honks if you stand in the road. City sound and NPC voices are in the pause menu. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
  <button class="btn" id="bHelpX">GOT IT</button></div></div>
 <div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
  <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
@@ -153,6 +181,6 @@ body.playing .wm{display:none}
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
 </body>
 </html>
