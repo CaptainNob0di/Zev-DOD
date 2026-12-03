@@ -755,13 +755,13 @@ function physics(dt) {
     P.speed = Math.max(P.speed, -5);
     P.speed -= (P.speed * 0.07 + Math.sign(P.speed) * P.speed * P.speed * 0.0062) * dt + Math.sign(P.speed) * (thr === 0 ? 0.9 + P.gear * 0.22 : 0) * dt;   // aero drag (v²) + rolling + engine braking
     P.speed -= GR * Math.sin(P.pitch) * dt * 0.55 / st.climb;
-    P.st = lerp(P.st || 0, steer, Math.min(1, dt * 7));
+    P.st = lerp(P.st || 0, steer, Math.min(1, dt * (Math.abs(steer) < Math.abs(P.st || 0) ? 14 : 11)));
     const slide = inp.brake && sp0 > 9 && Math.abs(P.st) > 0.3 && thr <= 0.2;
     let yawRate;
     if (kind !== 'atv') {
       // two wheels: the input asks for a lean angle, the bike rolls into it at a limited rate, and the lean decides the turn (g·tan(lean)/v)
       const maxLean = (0.62 + 0.2 * grip + (S.assist ? 0.06 : 0)) * (kind === 'mini' ? 0.92 : 1), lowW = clamp((sp0 - 2.5) / 6, 0, 1);
-      const want = P.st * maxLean * lowW, roll = (kind === 'mini' ? 3.4 : 2.8) * tk;
+      const want = P.st * maxLean * lowW, roll = (kind === 'mini' ? 4.2 : 3.6) * tk;
       P.lean += clamp(want - P.lean, -roll * dt, roll * dt);
       const leanYaw = 9.8 * 1.65 * Math.tan(P.lean) / Math.max(sp0, 3), barYaw = Math.min(sp0, 6) * Math.tan(P.st * 0.6) / 1.35;
       yawRate = lerp(barYaw, leanYaw, lowW) * tk;
@@ -779,7 +779,14 @@ function physics(dt) {
     if (inp.hop && freeze <= 0) { P.charge = Math.max(P.charge, 0.001); inp.hop = 0; }
     if (P.charge > 0) { if (inp.hopHeld && freeze <= 0) P.charge = Math.min(0.4, P.charge + dt); else { P.vy = 7.5 + P.charge * 9; P.ground = false; P.charge = 0; SFX.hop(); } }
   } else {
-    P.pitchV += (-thr) * st.flip * dt * 1.6; P.pitchV *= 1 - 0.9 * dt; P.pitch += P.pitchV * dt; P.spin += P.pitchV * dt;
+    if (P.gasLock && inp.gas <= 0) P.gasLock = false;   // let go of the gas in the air: now a fresh press means 'front flip'
+    const airThr = clamp((P.gasLock ? 0 : inp.gas) - inp.brake - inp.jy, -1, 1);
+    P.pitchV += (-airThr) * st.flip * dt * 2.2; P.pitchV *= 1 - 0.6 * dt;
+    if (airThr === 0 && Math.abs(P.spin) > 2.0) {   // flip assist: once you're committed, letting go finishes the flip so you land wheels-down
+      const k = Math.sign(P.spin) * Math.max(1, Math.round(Math.abs(P.spin) / (2 * PI))), rem = k * 2 * PI - P.spin;
+      if (Math.abs(rem) > 0.04) P.pitchV += (clamp(rem * 3.2, -10, 10) - P.pitchV) * Math.min(1, dt * (S.assist ? 7 : 3)); else P.pitchV *= 0.5;
+    }
+    P.pitch += P.pitchV * dt; P.spin += P.pitchV * dt;
     P.yaw -= steer * 2.0 * dt; P.lean = lerp(P.lean, steer * 0.25, dt * 3);
     P.charge = 0; gearUpdate(dt, thr, top);
     if (inp.trick) { startTrick(steer, thr); inp.trick = 0; }
@@ -793,14 +800,19 @@ function physics(dt) {
   const ox = P.x, oz = P.z;
   P.x += Math.cos(P.yaw) * P.speed * dt; P.z -= Math.sin(P.yaw) * P.speed * dt;
   P.x = clamp(P.x, BOUND.x0, BOUND.x1); P.z = clamp(P.z, BOUND.z0, BOUND.z1);
-  if (collide(P.x, P.z, P.y) || (P.ground && groundAt(P.x, P.z) > P.y + 0.75)) { P.x = ox; P.z = oz; if (Math.abs(P.speed) > 9) { toast('BONK!'); SFX.land(); wear(2); } P.speed *= -0.25; }
+  const hit = (x, z) => collide(x, z, P.y) || (P.ground && groundAt(x, z) > P.y + 0.75);
+  if (hit(P.x, P.z)) {
+    const nx = P.x, nz = P.z, along = !hit(nx, oz) ? 'x' : !hit(ox, nz) ? 'z' : null;
+    if (along) { if (along === 'x') P.z = oz; else P.x = ox; const fx = Math.cos(P.yaw), fz = -Math.sin(P.yaw), glance = along === 'x' ? Math.abs(fx) : Math.abs(fz); P.speed *= 0.55 + 0.4 * glance; }
+    else { P.x = ox; P.z = oz; if (Math.abs(P.speed) > 9) { toast('BONK!'); SFX.land(); wear(2); } P.speed *= -0.2; }
+  }
   // vertical
   const g0 = groundAt(P.x, P.z);
   P.vy -= GR * dt; P.y += P.vy * dt;
   if (P.y <= g0 + 0.02) {
     if (!P.ground && P.airT > 0.25) landed(-P.vy, g0);
     P.ground = true; P.y = g0; P.vy = clamp((g0 - P.lastG) / Math.max(dt, 0.001), -30, 18); P.airT = 0;
-  } else { if (P.ground) { P.pitchV = 0; P.spin = 0; } P.ground = false; P.airT += dt; }
+  } else { if (P.ground) { P.pitchV = 0; P.spin = 0; P.gasLock = inp.gas > 0; } P.ground = false; P.airT += dt; }
   P.lastG = g0;
   if (P.ground) { const f = 0.75, gf = groundAt(P.x + Math.cos(P.yaw) * f, P.z - Math.sin(P.yaw) * f), gb = groundAt(P.x - Math.cos(P.yaw) * f, P.z + Math.sin(P.yaw) * f); P.pitch = lerp(wrapA(P.pitch), Math.atan2(gf - gb, f * 2), Math.min(1, dt * 14)); }
   P.wheel += P.speed * dt / model.r;
@@ -1847,7 +1859,7 @@ function onRoadAxis(x, z) { return Math.abs(x) <= 250 && Math.abs(z) <= 250 && (
 function assistTurn(dt, sp0) {   // keeps you in your lane on straights and slows you into sharp turns
   if (!S.assist || !P.ground || P.foot) return;
   if (Math.abs(P.st || 0) > 0.55 && sp0 > 17) P.speed -= (sp0 - 17) * 1.1 * Math.abs(P.st) * dt;
-  if (Math.abs(P.st || 0) < 0.08 && sp0 > 4 && onRoadAxis(P.x, P.z)) { const snap = Math.round(P.yaw / (PI / 2)) * (PI / 2), d = wrapA(snap - P.yaw); if (Math.abs(d) < 0.3) P.yaw += d * Math.min(1, dt * 1.8); }
+  if (Math.abs(P.st || 0) < 0.05 && sp0 > 6 && onRoadAxis(P.x, P.z)) { const snap = Math.round(P.yaw / (PI / 2)) * (PI / 2), d = wrapA(snap - P.yaw); if (Math.abs(d) < 0.12) P.yaw += d * Math.min(1, dt * 1.2); }
 }
 
 /* ================= MENUS ================= */
@@ -2080,5 +2092,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 buildCity(); buildTown(); buildRepairs(); buildPartsStore(); furnishStores(); makePlaces(); makeSpawns(); makePeds(); makeInsidePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { physics, placePlayer, inPark, PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));

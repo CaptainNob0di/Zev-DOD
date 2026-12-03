@@ -85,3 +85,11 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Live weather from Open-Meteo (free, no key) for Omaha, refreshed every 15 min: clouds grey the sky and dim the sun, fog pulls the fog in, rain/storm add falling rain (storms flash lightning with thunder), snow adds drifting flakes and snow on the grass and dirt (also when there is snow on the ground).
 - HUD clock (top right): date, time, day/night, temperature, weather, OMAHA.
 - Preview links: ?hour=13.5 and ?wx=clear|cloudy|fog|rain|storm|snow. The update redirect in index.html now keeps these extra settings (withV).
+
+## v18: riding fixes (found with a frame-by-frame ride test)
+- Holding gas over a jump no longer front-flips you into a crash: gas only flips you if you let go and press it again in the air (P.gasLock). Brake / stick back still backflips.
+- Flip assist: once a flip is past ~1/3, letting go finishes the rotation so you land wheels-down. Flips spin a bit faster.
+- Crisper steering (less input lag, faster lean-in).
+- Lane keep only nudges you when you are already within ~7 degrees of straight, so riding at an angle is not fought.
+- Hitting a wall, curb, tree or car at an angle slides you along it and keeps your heading; only a head-on hit bounces you back.
+- Test lab: __moto.physics(dt) steps one physics frame (used for scripted ride tests).
