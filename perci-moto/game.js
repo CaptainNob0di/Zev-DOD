@@ -979,6 +979,7 @@ function frame(now) {
     if (state === 'play') {
       hudT += dt; pollPad(); if (!window.__shot) { if (P.foot) { walkPhysics(dt); updateWork(dt); } else physics(dt); } updateAct(dt);
       perf.n++; perf.t += dt; if (perf.t > 4) { const f = perf.n / perf.t; perf.n = perf.t = 0; if (f < 30 && perf.step < 2) { perf.step++; if (perf.step === 1) renderer.setPixelRatio(1); else { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); } } }
+      if (model.rider) model.rider.visible = !P.foot;   // nobody sits on the bike while you walk
       if (!P.foot) { model.root.position.set(P.x, P.y, P.z); model.root.rotation.set(P.lean, P.yaw, P.pitch); model.wheels.forEach((w) => (w.rotation.z = -P.wheel)); trickPose();
       model.shadow.position.set(P.x, groundAt(P.x, P.z) + 0.05, P.z); } model.shadow.visible = !renderer.shadowMap.enabled || P.y - groundAt(P.x, P.z) > 1.5;
       const tgt = curTarget(); arrow.visible = !!tgt && Math.hypot(tgt[0] - P.x, tgt[1] - P.z) > 9;
@@ -1188,7 +1189,7 @@ function toggleFoot() {
     const d = rider(); if (walker) scene.remove(walker);
     walker = buildWalker({ skin: d.skin, hair: d.hair === 'afro' || d.hair === 'puffs' ? 'afro' : d.hair === 'braids' || d.hair === 'locs' || d.hair === 'twists' || d.hair === 'ponytail' ? 'long' : 'short', hairCol: d.hairCol, top: d.shirt, pants: d.pants, shoes: d.shoes, kid: true });
     scene.add(walker); P.foot = true; if (model.rider) model.rider.visible = false; P.x += Math.sin(P.yaw) * 1.4; P.z += Math.cos(P.yaw) * 1.4; P.speed = 0; P.lean = 0; P.pitch = 0;
-    engineSound(false, 0, 0); popTxt('ON FOOT · ' + keyName(BIND.exit[0]) + ' NEAR YOUR RIDE TO HOP ON');
+    engineSound(false, 0, 0); popTxt(mobile ? 'ON FOOT · TAP RIDE NEAR YOUR BIKE' : 'ON FOOT · ' + keyName(BIND.exit[0]) + ' NEAR YOUR RIDE TO HOP ON');
   } else {
     if (Math.hypot(P.x - BIKE.x, P.z - BIKE.z) > 4) { popTxt('WALK BACK TO YOUR RIDE'); G.target = [BIKE.x, BIKE.z]; return; }
     scene.remove(walker); walker = null; P.foot = false; if (model.rider) model.rider.visible = true; P.x = BIKE.x; P.z = BIKE.z; P.y = BIKE.y; P.yaw = BIKE.yaw; P.speed = 0; P.ground = true; BIKE = null; G.target = null; popTxt("LET'S RIDE!");

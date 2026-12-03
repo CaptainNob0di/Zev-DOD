@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
-<head><script>try{if(!/[?&]v=11/.test(location.search)&&location.protocol!=="file:"){location.replace(location.pathname+"?v=11"+location.hash)}}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<head><script>try{if(!/[?&]v=12/.test(location.search)&&location.protocol!=="file:"){location.replace(location.pathname+"?v=12"+location.hash)}}catch(e){}
+/* auto-update: if a newer build is live, reload into it (phones keep old pages cached for a while) */
+try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(v&&v!=="12"&&/^\d+$/.test(v))location.replace(location.pathname+"?v="+v+location.hash)}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14092a">
@@ -263,7 +265,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div id="jobHud"></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=11"></script>
-<script src="crew.js?v=11"></script>
+<script type="module" src="game.js?v=12"></script>
+<script src="crew.js?v=12"></script>
 </body>
 </html>
