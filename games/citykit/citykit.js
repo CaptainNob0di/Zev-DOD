@@ -236,17 +236,17 @@ export function makeBlaster(col = '#22e6ff', big = false) {
   g.rotation.x = -Math.PI / 2; g.position.y = -0.04; return g;
 }
 // pose: speed (m/s), aim (bool), air (bool), dt
-export function animPerson(p, speed, dt, aim = false, air = false, sit = false) {
+export function animPerson(p, speed, dt, aim = false, air = false, sit = false, aimPitch = 0) {
   const run = clamp(speed / 6, 0, 1.4); p.phase += dt * (3 + speed * 1.6);
   const sw = Math.sin(p.phase) * (0.25 + run * 0.55), lift = Math.max(0, -Math.cos(p.phase));
   if (sit) { p.legs.forEach((l) => { l.thigh.rotation.x = -1.4; l.shin.rotation.x = 1.4; }); p.arms.forEach((a) => { a.up.rotation.x = -0.9; a.fore.rotation.x = -0.4; }); p.hips.position.y = 0.95; return; }
   p.legs[0].thigh.rotation.x = air ? -0.6 : sw; p.legs[1].thigh.rotation.x = air ? 0.3 : -sw;
   p.legs[0].shin.rotation.x = air ? 0.9 : Math.max(0, Math.sin(p.phase + 1.2)) * (0.3 + run * 0.9); p.legs[1].shin.rotation.x = air ? 0.5 : Math.max(0, Math.sin(p.phase + 1.2 + Math.PI)) * (0.3 + run * 0.9);
   p.arms[0].up.rotation.x = -sw * 0.8; p.arms[0].fore.rotation.x = -0.3 - run * 0.5;
-  if (aim) { p.arms[1].up.rotation.x = -1.45; p.arms[1].up.rotation.z = 0.12; p.arms[1].fore.rotation.x = -0.1; p.arms[0].up.rotation.x = -1.2; p.arms[0].up.rotation.z = -0.5; p.arms[0].fore.rotation.x = -0.4; }
+  if (aim) { const ap = clamp(aimPitch, -0.7, 0.7); p.arms[1].up.rotation.x = -1.45 + ap; p.arms[1].up.rotation.z = 0.12; p.arms[1].fore.rotation.x = -0.1; p.arms[0].up.rotation.x = -1.3 + ap; p.arms[0].up.rotation.z = -0.55; p.arms[0].fore.rotation.x = -0.5; p.hips.rotation.y = -0.18; p.legs[0].thigh.rotation.x *= 0.6; p.legs[1].thigh.rotation.x *= 0.6; }
   else { p.arms[1].up.rotation.x = sw * 0.8; p.arms[1].up.rotation.z = 0; p.arms[1].fore.rotation.x = -0.3 - run * 0.5; p.arms[0].up.rotation.z = 0; }
   p.hips.position.y = 0.95 + (speed > 0.3 && !air ? Math.abs(Math.sin(p.phase)) * 0.05 * (0.5 + run) : 0);
-  p.hips.rotation.x = run * 0.12; p.head.rotation.x = -run * 0.08;
+  p.hips.rotation.x = run * 0.12; if (!aim) p.hips.rotation.y = 0; p.head.rotation.x = -run * 0.08 + (aim ? clamp(aimPitch, -0.7, 0.7) * 0.6 : 0);
 }
 
 /* ---------------- cars ---------------- */

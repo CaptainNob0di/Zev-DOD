@@ -60,8 +60,8 @@ export function installCrime(ctx) {
   const ownedG = (i) => !!SAVE.guns2[WEAPONS[i].id];
   const AMMO = {}; WEAPONS.forEach((w) => (AMMO[w.id] = Object.assign({ mag: w.mag, res: w.reserve }, (SAVE.ammo2 || {})[w.id] || {})));
   const loadout = () => WEAPONS.map((w, i) => i).filter(ownedG);
-  function muzzle() { const v = new THREE.Vector3(); const h = me().held; if (h) h.getWorldPosition(v); else v.set(pl.x, 1.4, pl.z); v.y += 0.05; return v; }
-  function holdGun() { const m = me(); if (m.held) { m.held.parent && m.held.parent.remove(m.held); m.held = null; } if (K.w >= 0 && mode === 'free') holdItem(m, makeGun(WEAPONS[K.w].id)); const armed = K.w >= 0 && mode === 'free'; document.body.classList.toggle('armed', armed); document.body.classList.toggle('unarmed', !armed); inp.fireStick = armed; }
+  function muzzle() { const v = new THREE.Vector3(); const h = me().held; if (h) { h.updateWorldMatrix(true, false); v.set(0, 0.04, (h.userData.len || 0.3) + 0.02); h.localToWorld(v); } else v.set(pl.x, 1.4, pl.z); return v; }
+  function holdGun() { const m = me(); if (m.held) { m.held.parent && m.held.parent.remove(m.held); m.held = null; } if (K.w >= 0 && mode === 'free') { const gn = makeGun(WEAPONS[K.w].id); gn.scale.setScalar(1.6); holdItem(m, gn); } const armed = K.w >= 0 && mode === 'free'; document.body.classList.toggle('armed', armed); document.body.classList.toggle('unarmed', !armed); inp.fireStick = armed; }
   function pickWeapon(i) { if (i >= 0 && !ownedG(i)) { toast(`Buy it at ${N.arms}`); return; } K.w = i; K.reload = 0; K.spin = 0; holdGun(); buildBar(); }
   function cycle(dir) { const L = [-1, ...loadout()], k = L.indexOf(K.w); pickWeapon(L[(k + dir + L.length) % L.length]); }
   function buildBar() { const L = loadout(); $('ckBar').innerHTML = `<div class="slot ${K.w < 0 ? 'on' : ''}" data-w="-1"><b>✋</b>FISTS</div>` + L.map((i, n) => `<div class="slot ${i === K.w ? 'on' : ''}" data-w="${i}"><b>${WEAPONS[i].icon}</b><em></em></div>`).join('');
@@ -122,7 +122,7 @@ export function installCrime(ctx) {
     else if (id === 'glauncher') { C(0.055, 0.42, olive, 0, 0.05, 0.18); C(0.07, 0.14, black, 0, 0.05, -0.02); B(0.045, 0.13, 0.06, black, 0, -0.06, 0.0, -0.2); }
     else if (id === 'rpg') { C(0.06, 1.0, olive, 0, 0.08, 0.15); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#7a7a6a' })); cone.rotation.x = Math.PI / 2; cone.position.set(0, 0.08, 0.75); g.add(cone); B(0.04, 0.12, 0.05, black, 0, -0.03, 0.05); }
     else if (id === 'paint') { B(0.06, 0.1, 0.32, new THREE.MeshStandardMaterial({ color: '#ff4fd8', roughness: 0.4 }), 0, 0.03, 0.1); const hop = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#22e6ff', transparent: true, opacity: 0.8 })); hop.position.set(0, 0.15, 0.05); g.add(hop); B(0.04, 0.12, 0.05, black, 0, -0.07, 0.0, -0.2); C(0.018, 0.22, black, 0, 0.04, 0.34); }
-    g.rotation.x = -Math.PI / 2; g.position.y = -0.04; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
+    g.userData.len = new THREE.Box3().setFromObject(g).max.z; g.rotation.x = -Math.PI / 2; g.position.y = -0.04; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
   }
   const PROJ = [];
   function launch(w) {

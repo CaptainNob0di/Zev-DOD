@@ -238,6 +238,7 @@ function update(dt) {
     pl.x = myCar.x; pl.z = myCar.z;
     // camera swings behind the car unless the player is looking around
     if (Math.abs(look.dx) < 0.5 && !turn) cam.yaw += wrapA(myCar.yaw - cam.yaw) * Math.min(1, dt * 2.5);
+    { const bf = innerWidth < innerHeight ? 74 : 62; if (Math.abs(camera.fov - bf) > 0.1) { camera.fov += (bf - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); } document.body.classList.remove('ads'); }
     cam.update(myCar.x, 0, myCar.z, dt, look, { dist: 9 + Math.abs(myCar.speed) * 0.08, side: 0, h: 2.6, level: 0.3 });
     $('spd').textContent = Math.round(Math.abs(myCar.speed) * 2.237) + ' MPH';
   } else {
@@ -247,8 +248,11 @@ function update(dt) {
     const p = { x: pl.x + vx * dt, z: pl.z + vz * dt }; city.collide(p, 0.4, pl.y); pl.x = p.x; pl.z = p.z;
     const gnd = city.groundAt(pl.x, pl.z); if (inp.k.has('KeyC') && pl.ground) { pl.vy = 6; pl.ground = false; } pl.vy -= 18 * dt; pl.y += pl.vy * dt; if (pl.y <= gnd) { pl.y = gnd; pl.vy = 0; pl.ground = true; }
     pl.sp = Math.hypot(vx, vz); if (ck.armed()) { const fw = cam.forward(); pl.yaw += wrapA(Math.atan2(fw.x, fw.z) - pl.yaw) * Math.min(1, dt * 14); } else if (pl.sp > 0.3) pl.yaw += wrapA(Math.atan2(vx, vz) - pl.yaw) * Math.min(1, dt * 12);
-    me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; animPerson(me, pl.sp, dt, false, !pl.ground);
-    cam.update(pl.x, pl.y, pl.z, dt, look, { dist: 4.6, side: 0.4, h: 1.6 });
+    me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; const armed = ck.armed() && ck.state === 'play', ads = armed && (inp.btn.aim || (inp.fs && inp.fs.m > 0.05)), zm = armed && ck.WEAPONS[ck.K.w].zoom;
+    animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - 0.13);
+    const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? 0.4 : 0.76) : 1); camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
+    cam.update(pl.x, pl.y, pl.z, dt, look, { dist: ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6, side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
+    document.body.classList.toggle('ads', !!ads);
     $('spd').textContent = myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'PRESS E / CAR TO DRIVE' : '';
   }
   // coins
@@ -529,3 +533,4 @@ paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.__dct = { get me() { return me; }, cam, camera, pl, ck };
