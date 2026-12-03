@@ -105,10 +105,41 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 .gps button span{font-size:12px;color:#7cff6b;white-space:nowrap}
 .gps button.lock{opacity:.5}
 @media (max-height:520px) and (orientation:landscape){h1{font-size:46px}.menu{grid-template-columns:repeat(4,minmax(0,1fr));width:min(820px,96vw);margin-top:10px}.menu .play{grid-column:auto;font-size:24px;min-height:58px}.menu .btn{font-size:20px;min-height:58px}.kids{font-size:16px}}
+#load{position:fixed;inset:0;z-index:50;overflow:hidden;background:#2a0a3a url(load-bg.jpg) center/cover;display:flex;align-items:center;justify-content:center;transition:opacity .6s}
+#load.done{opacity:0;pointer-events:none}
+#load::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(60,10,90,.55),rgba(255,90,80,.25) 55%,rgba(20,6,40,.85))}
+#load .sunL{position:absolute;right:8%;top:6%;width:34vmin;height:34vmin;border-radius:50%;background:radial-gradient(circle,#fff6d0 0,#ffb060 35%,rgba(255,80,120,0) 70%);filter:blur(2px)}
+#load .cast{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;gap:1.6vw;padding:0 3vw 14vh 0}
+#load .cast img{height:min(54vh,92vw);aspect-ratio:3/4;object-fit:cover;border:4px solid #000;border-radius:18px;box-shadow:0 0 0 4px #ff3cc8,0 0 30px #ff3cc8,10px 12px 0 #000;transform:skewX(-6deg) rotate(-2deg)}
+#load .cast img:nth-child(2){height:min(64vh,100vw);box-shadow:0 0 0 4px #00e6ff,0 0 34px #00e6ff,10px 12px 0 #000;z-index:2;transform:skewX(-6deg) rotate(1deg)}
+#load .cast img:nth-child(3){box-shadow:0 0 0 4px #ffd60a,0 0 30px #ffd60a,10px 12px 0 #000;transform:skewX(-6deg) rotate(3deg)}
+#load .logo{position:absolute;left:4vw;top:calc(env(safe-area-inset-top) + 3vh);z-index:3;transform:rotate(-4deg)}
+#load .logo b{display:block;font:clamp(40px,9vw,96px)/.9 Anton,Impact,sans-serif;letter-spacing:2px;background:linear-gradient(180deg,#fff7c0 0,#ffd60a 45%,#ff7a2a 55%,#ff2a7a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:3px #120420;filter:drop-shadow(6px 6px 0 #120420) drop-shadow(0 0 18px rgba(255,60,200,.6))}
+#load .logo span{display:inline-block;font:clamp(14px,2.4vw,24px) Anton,Impact;letter-spacing:4px;background:#ff2a3a;color:#fff;padding:2px 12px;border:3px solid #000;margin-bottom:4px}
+#load .bar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 3vh);transform:translateX(-50%);width:min(560px,84vw);z-index:4;background:rgba(20,6,40,.72);border:3px solid #000;border-radius:16px;padding:8px 12px}
+#load .bar .tip{font:700 clamp(12px,1.8vw,16px) Poppins;color:#fff;text-shadow:2px 2px 0 #000;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+#load .bar .tip i{font:15px Anton;font-style:normal;background:#ff3cc8;color:#fff;border-radius:8px;padding:2px 8px;border:2px solid #000}
+#load .track{height:18px;border-radius:999px;border:3px solid #000;background:rgba(20,6,40,.85);box-shadow:0 0 0 2px #ff3cc8;overflow:hidden}
+#load .track div{height:100%;width:0;background:linear-gradient(90deg,#ff3cc8,#ffb347,#ffd60a);transition:width .25s}
+#load .pct{font:20px Anton;color:#ffd60a;text-shadow:2px 2px 0 #000;text-align:right;margin-top:4px}
+@media (orientation:portrait){#load .cast{justify-content:center;align-items:flex-end;padding:0 0 18vh;gap:1vw}#load .cast img{height:30vh}#load .cast img:nth-child(2){height:36vh}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="load" aria-label="Loading">
+  <div class="sunL"></div>
+  <div class="cast"><img src="revi-full.jpg" alt="Revi"><img src="trex-full.jpg" alt="Trex"><img src="tunka-full.jpg" alt="Tunka"></div>
+  <div class="logo"><span>PERCI SHORTI KIDS</span><b>DIRT BIKE<br>CREW</b></div>
+  <div class="bar"><div class="tip"><i>TIP</i><span id="loadTip"></span></div><div class="track"><div id="loadFill"></div></div><div class="pct" id="loadPct">0%</div></div>
+</div>
+<script>
+(function(){var T=["In the air, BRAKE flips you back and GAS flips you forward.","Upgrade your ENGINE in Perci's garage to go faster.","TIRES help you climb the big hills.","Land flat on jumps or you'll wipe out!","Pizza breaks on hard landings. Ride smooth!","Start a CREW to ride the city with your friends.","Every flip you land pays Bike Bucks."];
+document.getElementById('loadTip').textContent=T[Math.floor(Math.random()*T.length)];
+var p=0,f=document.getElementById('loadFill'),t=document.getElementById('loadPct'),t0=Date.now();
+var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,p+(Date.now()-t0>2600?5:0.8)):Math.min(92,p+(92-p)*0.06+0.4);f.style.width=p+'%';t.textContent=Math.floor(p)+'%';if(p>=100){clearInterval(iv);setTimeout(function(){var l=document.getElementById('load');l.classList.add('done');setTimeout(function(){l.remove()},700)},250)}},60);})();
+</script>
+
 
 <section class="scr on" id="sTitle">
   <div class="top"><a class="btn sm alt" href="../games/">&larr; GAMES</a><div class="cash" id="tCash"></div></div>
@@ -122,7 +153,7 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
     <button class="btn alt" id="bRiders">RIDERS</button>
     <button class="btn red" id="bCrew">CREW</button>
   </div>
-  <div class="row" style="margin-top:12px"><button class="btn sm alt" id="bSound">SOUND: ON</button></div>
+  <div class="row" style="margin-top:12px"><button class="btn sm alt" id="bSound">SOUND: ON</button><button class="btn sm alt" id="bGfx">GRAPHICS: HIGH</button></div>
   <div style="flex:1;min-height:6px"></div>
   <p class="muted" style="font-size:11px;color:#fff">Bike Bucks are pretend game money. Nothing here costs real money.</p>
 </section>
@@ -183,7 +214,7 @@ input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;bo
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=2"></script>
-<script src="crew.js?v=2"></script>
+<script type="module" src="game.js?v=4"></script>
+<script src="crew.js?v=4"></script>
 </body>
 </html>

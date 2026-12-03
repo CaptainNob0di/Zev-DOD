@@ -8,7 +8,7 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
   coins everywhere (respawn after 90 s).
 - **Riding (`physics`):** arcade bike physics. Stick or GAS/BRAKE, HOP, NITRO (upgrade). In the air GAS flips forward,
   BRAKE flips back. Landing tilted too far = wipeout and respawn on the spot. Flips pay $20 ($45 in the Stunt Show).
-- **Races (`RACES`):** glowing yellow pads. Ring checkpoints, 3 AI riders (the other two kids + ROBO-RIDER). Top 3 unlocks the next race.
+- **Races (`RACES`):** glowing yellow pads. Ring checkpoints, 3 AI riders (Trex, Revi and Tunka; whoever you are not riding as). Top 3 unlocks the next race.
 - **Jobs (`JOBS`):** blue pads. Pizza Delivery, Mail Run, Stunt Show, Light Delivery (to Grandma's). Pizza/lights break on hard landings.
 - **Garage:** green pad at Perci's house, or from the pause menu. 6 rides (mini bike, 3 dirt bikes, 2 ATVs), 5 upgrades, paint + 9 designs.
 - **Riders:** Trex, Revi, Tunka (portraits `trex.png`, `revi.png`, `tunka.png`) or CREATE your own. Everyone wears a helmet.
@@ -16,4 +16,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - **Crew rooms (`crew.js`):** private 5-character codes, up to 8 riders, parent PIN (hashed on the device) unlocks for 12 h.
   Friends appear in your city with name tags (positions over Supabase Realtime channel `moto-crew-<CODE>`). Voice is
   opt-in per person, peer-to-peer WebRTC (STUN only, no TURN yet, so some cell networks may not connect). No text chat. Nothing recorded.
+- **Look:** golden-hour sky dome, sun + light glows, palm-lined downtown, neon on the towers, street lights, soft shadows,
+  glossy roads, chrome/metal bike parts, knobby tires + spoked rims, dust and nitro particles. GRAPHICS: HIGH / FAST toggle
+  on the title screen (`moto_gfx`); HIGH auto-lightens (lower resolution, then no shadows) if a phone drops under 30 fps.
+- **Loading screen:** poster with the kids' art (`trex-full.jpg`, `revi-full.jpg`, `tunka-full.jpg`, `load-bg.jpg`) + tips.
+- **Speed:** mini 45 mph up to Neon Cyber-X 80 mph; each ENGINE level adds 10% top speed. HUD shows MPH.
 - Debug handle for tests: `window.__moto`.
