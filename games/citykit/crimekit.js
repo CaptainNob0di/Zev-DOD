@@ -359,14 +359,81 @@ export function installCrime(ctx) {
     return false;
   }
   /* ---------- the gun store + PD building ---------- */
+  /* ---------- DREAM ARMS: a real walk-in gun store (door, window wall, shelves, wall racks, glass counter, clerk) ---------- */
+  const MCACHE = new Map(); const mc = (c, r = 0.8, m = 0) => { const k = c + r + m; let x = MCACHE.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); MCACHE.set(k, x); } return x; };
+  function bxm(w, h, d, mat, x, y, z, sol, shadow = true) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof mat === 'string' ? mc(mat) : mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); if (sol) city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, sol === true ? y + h / 2 + 0.2 : sol, 'wall'); return m; }
+  function buildArmsStore(L) {
+    const cx = L.x0 + 30, zf = L.z0 + 6, W = 28, D = 18, H = 9, CH = 4.6, zb = zf + D, T = 0.5, base = 0.27;
+    const wall = mc('#4a3d36', 0.9), slat = mc('#3b3d46', 0.7), wood = mc('#6a4a2c', 0.8), red = mc('#b5121b', 0.6), steel = mc('#3a3d44', 0.5, 0.5);
+    const glassM = new THREE.MeshPhysicalMaterial({ color: '#cfefff', transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide, emissive: '#ffe9b0', emissiveIntensity: 0.12, depthWrite: false });
+    // floor + runner + doormat
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mc('#7a7064', 0.95)); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, base, zf + D / 2); fl.receiveShadow = true; scene.add(fl);
+    const run = new THREE.Mesh(new THREE.PlaneGeometry(4, D - 6), mc('#8a1f26', 1)); run.rotation.x = -Math.PI / 2; run.position.set(cx, base + 0.01, zf + 3 + (D - 6) / 2); scene.add(run);
+    // front wall: low wall + big shop windows either side of a 6m open door, lintel over the door
+    for (const s of [-1, 1]) {
+      const x = cx + s * 8.5; bxm(11, 0.75, T, wall, x, base + 0.37, zf, false); bxm(11, H - 3.6, T, wall, x, 3.6 + (H - 3.6) / 2, zf, false);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.85), glassM); gl.position.set(x, 2.2, zf); scene.add(gl);
+      for (let k = 0; k <= 4; k++) bxm(0.14, 2.9, 0.22, steel, x - 5.5 + k * 2.75, 2.2, zf, false, false);
+      city.solid(x - 5.5, zf - T / 2, x + 5.5, zf + T / 2, H, 'bldg');
+    }
+    bxm(6, H - 4.2, T, wall, cx, 4.2 + (H - 4.2) / 2, zf, false);
+    for (const sx of [-1, 1]) { bxm(T, H, D, wall, cx + sx * W / 2, H / 2, zf + D / 2, H); }
+    bxm(W, H, T, wall, cx, H / 2, zb, H);
+    bxm(W + 1, 0.5, D + 1, mc('#2a2624', 0.9), cx, H + 0.25, zf + D / 2, false);
+    bxm(W + 0.6, 0.45, 0.3, red, cx, H - 0.5, zf - 0.2, false, false);
+    const aw = bxm(W * 0.8, 0.22, 2.6, red, cx, 3.95, zf - 1.3, false); aw.rotation.x = -0.14;
+    bxm(W, 0.15, D, mc('#d9d4c8', 0.9), cx, CH, zf + D / 2, false, false);
+    const lamp = new THREE.MeshBasicMaterial({ color: '#fff4d6' });
+    for (const x of [-8, 8]) for (const z of [4.5, 13]) bxm(7, 0.08, 0.5, lamp, cx + x, CH - 0.12, zf + z, false, false);
+    for (const z of [5, 13]) { const pl = new THREE.PointLight('#ffe2b0', 1.6, 26, 1.6); pl.position.set(cx, CH - 0.8, zf + z); scene.add(pl); }
+    // outside: signs, OPEN neon
+    sign(N.arms, cx, 6.9, zf - 0.6, 18, '#b5121b', '#ffffff', Math.PI); sign('GUNS · AMMO · ARMOR', cx, 4.75, zf - 0.6, 8.5, '#14151a', '#ffd60a', Math.PI);
+    sign('OPEN', cx + 9.5, 3.4, zf - 0.6, 3.2, '#10131c', '#7dff6a', Math.PI);
+    for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.6, 6.4, zf - 0.6); t.rotation.y = Math.PI; scene.add(t); }
+    const wp = (i) => WEAPONS.find((w) => w.id === i);
+    const show = (id, x, y, z, ry, sc, tagPos) => { const w = wp(id), g = makeGun(id); g.rotation.set(0, ry, 0); g.scale.setScalar(sc); g.position.set(x, y, z); scene.add(g); if (tagPos) { const t = tagSprite(`${w.name}  ${money(w.price)}`, '#120a1c', '#ffd60a', 2.9); t.position.set(tagPos[0], tagPos[1], tagPos[2]); scene.add(t); } return g; };
+    const bracket = (x, y, z, sx, sz) => bxm(sx, 0.07, sz, steel, x, y, z, false, false);
+    // back wall: heavy hardware
+    bxm(W - 1, 3.6, 0.12, slat, cx, 2.9, zb - T / 2 - 0.08, false, false);
+    sign('HEAVY HARDWARE', cx, 4.45, zb - T / 2 - 0.2, 9, '#b5121b', '#ffffff', Math.PI);
+    show('minigun', cx - 7, 3.2, zb - T / 2 - 0.4, Math.PI / 2, 2.4, [cx - 7, 2.2, zb - T / 2 - 0.4]); bracket(cx - 7, 2.95, zb - T / 2 - 0.3, 2.4, 0.1);
+    show('rpg', cx + 7, 3.2, zb - T / 2 - 0.4, Math.PI / 2, 2.2, [cx + 7, 2.2, zb - T / 2 - 0.4]); bracket(cx + 7, 2.95, zb - T / 2 - 0.3, 2.4, 0.1);
+    // left wall: handguns, SMG, paintball (barrel points down the shop so you read them side-on)
+    const lx = cx - W / 2 + T / 2 + 0.1; bxm(0.12, 3.2, 9.6, slat, lx, 2.5, zf + 5.2, false, false);
+    ['pistol', 'revolver', 'smg', 'paint'].forEach((id, k) => { const z = zf + 2 + k * 2.3; show(id, lx + 0.35, 3.05, z, 0, 3.0, [lx + 0.5, 2.1, z]); bracket(lx + 0.3, 2.78, z + 0.15, 0.1, 1.2); });
+    sign('HANDGUNS + SMGs', lx + 0.02, 4.45, zf + 5.2, 7, '#14151a', '#ffd60a', Math.PI / 2);
+    // right wall: long guns + launchers
+    const rx = cx + W / 2 - T / 2 - 0.1; bxm(0.12, 3.2, 9.6, slat, rx, 2.5, zf + 5.2, false, false);
+    ['shotgun', 'rifle', 'sniper', 'glauncher'].forEach((id, k) => { const z = zf + 2 + k * 2.3; show(id, rx - 0.35, 3.05, z, 0, 2.8, [rx - 0.5, 2.1, z]); bracket(rx - 0.3, 2.78, z + 0.15, 0.1, 1.4); });
+    sign('RIFLES + SHOTGUNS', rx - 0.02, 4.45, zf + 5.2, 7, '#14151a', '#ffd60a', -Math.PI / 2);
+    // ammo shelves under both racks
+    const AM = ['#c9a227', '#8a1f1f', '#2a5a3a', '#3a5a8a'];
+    for (const [x, dir] of [[lx + 0.55, 1], [rx - 0.55, -1]]) for (const y of [1.45, 0.85]) { bxm(0.9, 0.07, 9.6, wood, x, y, zf + 5.2, false); for (let k = 0; k < 16; k++) bxm(0.4, 0.22, 0.32, AM[(k + (y > 1 ? 0 : 2)) % 4], x, y + 0.15, zf + 0.8 + k * 0.57, false, false); }
+    city.solid(lx, zf + 0.4, lx + 1.0, zf + 10, 1.6, 'wall'); city.solid(rx - 1.0, zf + 0.4, rx, zf + 10, 1.6, 'wall');
+    // two floor gondolas: ammo + optics, holsters + gear
+    function gondola(x, z0, z1, title, kinds) {
+      bxm(1.1, 0.9, z1 - z0, steel, x, 0.72, (z0 + z1) / 2, true);
+      for (const sx of [-1, 1]) for (const [ty, tk] of [[1.2, 0], [1.6, 1]]) { bxm(0.45, 0.06, z1 - z0, wood, x + sx * 0.4, ty, (z0 + z1) / 2, false); for (let k = 0; k < Math.floor((z1 - z0) / 0.55); k++) { const z = z0 + 0.4 + k * 0.55, kind = kinds[(k + tk) % kinds.length]; if (kind === 'scope') { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 10), mc('#101114', 0.4, 0.7)); c.rotation.x = Math.PI / 2; c.position.set(x + sx * 0.4, ty + 0.1, z); scene.add(c); } else if (kind === 'holster') bxm(0.25, 0.3, 0.12, '#2a1e16', x + sx * 0.4, ty + 0.18, z, false, false); else bxm(0.34, 0.2, 0.3, kind, x + sx * 0.4, ty + 0.13, z, false, false); } }
+      const t = tagSprite(title, '#b5121b', '#ffffff', 1.5); t.position.set(x, 2.9, (z0 + z1) / 2); scene.add(t);
+    }
+    gondola(cx - 6.2, zf + 2.6, zf + 6.8, 'AMMO + OPTICS', [AM[0], 'scope', AM[1], AM[2], 'scope', AM[3]]);
+    gondola(cx + 6.2, zf + 2.6, zf + 6.8, 'HOLSTERS + GEAR', ['holster', '#2d3a2a', 'holster', '#1d1f24', '#2d3a2a']);
+    // body armor mannequins by the door side of the right gondola
+    for (const [x, z] of [[cx + 10.2, zf + 8.0], [cx - 10.2, zf + 8.0]]) {
+      bxm(0.12, 1.5, 0.12, steel, x, 0.95, z, false, false); const v = bxm(0.8, 0.95, 0.42, '#1d1f24', x, 1.75, z, 0.9); bxm(0.5, 0.5, 0.06, '#3a3d44', x, 1.8, z - 0.24, false, false); bxm(1.0, 0.18, 0.4, '#1d1f24', x, 2.2, z, false, false);
+      const t = tagSprite(`Body armor ${money(250)}`, '#120a1c', '#7dff6a', 2.6); t.position.set(x, 2.85, z); scene.add(t); }
+    // glass display counter across the shop, handguns lying in the case, register, clerk behind
+    const cz = zf + 9.6; bxm(W - 0.8, 1.1, 1.3, '#26262c', cx, 0.82, cz, 1.4); bxm(W - 0.8, 0.07, 1.4, '#e8e2d6', cx, 1.4, cz, false);
+    const cs = bxm(13, 0.6, 1.1, glassM, cx - 6.5, 1.75, cz, false, false);
+    ['pistol', 'revolver', 'smg', 'paint'].forEach((id, k) => { const g = makeGun(id); g.rotation.set(0, Math.PI / 2, 0); g.scale.setScalar(2.1); g.position.set(cx - 11.2 + k * 3.2, 1.62, cz); scene.add(g); });
+    bxm(0.8, 0.5, 0.6, '#14151a', cx + 4, 1.7, cz, false); bxm(0.5, 0.3, 0.05, '#7dff6a', cx + 4, 1.95, cz - 0.3, false, false);
+    sign('LOOK AROUND. ASK BIG DEE.', cx + 9, 2.8, zb - T / 2 - 0.2, 8, '#14151a', '#ffffff', Math.PI);
+    const clerk = staff({ skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, cx + 2, zf + 11.2, Math.PI, 'GUNSMITH: BIG DEE');
+    const pz = zf + 7.8, P = { id: 'arms', name: N.arms, kind: 'arms', x: cx, z: pz, clerk, ring: placeRing(cx, pz, '#b5121b') }; PLACES.push(P);
+    city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']);
+  }
   function buildStores() {
-    { const L = B_ARMS, cx = L.x0 + 30, z0 = L.z0 + 4;
-      storefront(cx, z0, 28, 22, 9, '#3a3330', N.arms, '#b5121b', { skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, 'GUNSMITH: BIG DEE', 'arms', 'arms');
-      sign('GUNS · AMMO · ARMOR', cx, 5.3, z0 + 1.9, 15, '#b5121b', '#ffffff', Math.PI);
-      const rack = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 0.2), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 })); rack.position.set(cx, 2.1, z0 + 4.4); scene.add(rack);
-      WEAPONS.forEach((w, k) => { const gm = makeGun(w.id); gm.rotation.set(0, Math.PI / 2, 0); gm.scale.setScalar(2.2); gm.position.set(cx - 6 + (k % 5) * 3, 1.4 + Math.floor(k / 5) * 1.3, z0 + 4.2); scene.add(gm); });
-      for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.5, 2.2, z0 + 1.95); t.rotation.y = Math.PI; scene.add(t); }
-      city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']); }
+    buildArmsStore(B_ARMS);
     { const L = B_PD; storefront(L.x0 + 30, L.z0 + 4, 30, 22, 11, '#d8dde6', N.pd, '#1b2a4a', { skin: 3, hair: 'bun', hairCol: '#1d1410', body: 'female', top: 'jacket', topCol: '#1b2a4a', pants: '#1b2a4a', cap: true, capCol: '#1b2a4a', chain: false }, 'DESK: SGT. REYES', 'pd', 'pd');
       for (const sx of [-12, 12]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 8), new THREE.MeshStandardMaterial({ color: '#ccc' })); pole.position.set(L.x0 + 30 + sx, 4, L.z0 + 1); scene.add(pole); }
   }
