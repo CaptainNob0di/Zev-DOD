@@ -49,3 +49,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - CONTROLS menu (title + pause): every action has 2 remappable keys, saved per browser (moto_keys_v1). BACKSPACE clears; one key = one action.
 - Realistic handling: bikes steer by leaning (you ask for a lean, the bike rolls into it, the lean sets the turn: g*tan(lean)/v); handlebar steering at walking speed. Max lean depends on surface (asphalt > dirt > grass). Grabbing the brake at full lean washes the front. ATVs use real steering geometry, grip-limited, body rolls outward, understeer scrubs speed. Wheelspin on loose ground, aero drag, engine braking. Camera tilts with lean.
 - Glossy clearcoat paint; chains, sprockets, coil shocks, radiators, A-arms, bumpers; riders with chest protector, knee/elbow pads, boot buckles, goggle strap and name on the back. Grass tufts + wildflowers.
+
+## v10: town life
+- West side stores along the x=-240 road: GAS N GO, FRESH MART, BURGER BLAST, ZEV MOTORS (showroom + garage), SUNNY SCOOPS, FUEL STOP. All on the MAP list.
+- Get off your ride (C / OFF button), walk (W A S D, SHIFT runs, SPACE jumps), walk into a store (ENTER) and work a shift: pump attendant (stop on the exact $), bagging (cold/heavy/soft), grill cook and scooper (match the ticket), bike detailer (scrub the mud). Gas stations also refill nitro for $15.
+- Traffic: 18 cars (10 on LOW) drive the road grid in lanes, stop for you, people and each other, honk, and knock you down if you hit them fast.
+- People: ~42 pedestrians walk the sidewalks and in front of stores, and jump out of the way of fast riders.
