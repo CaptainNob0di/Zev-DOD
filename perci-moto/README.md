@@ -100,3 +100,8 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - JOBS: the current job + the waiting offer (pickup, every stop, distance, time, pay, 25 s timer) with ACCEPT / DECLINE (Y / N still work without opening the phone). New offers buzz the phone and show a small notification pill at the top.
 - FRIENDS: everyone in the city lobby with distance, voice on/off, mute mic, CALL / ANSWER / HANG UP and per-rider MUTE. Calls (crew.js call/answer/hangup, messages ring/pickup/endcall/busy) connect at full volume anywhere in the city; incoming calls pop the phone open with ANSWER / DECLINE. Voice still needs the parent PIN.
 - SETTINGS: driving assist, auto/manual gears, sound, controls.
+
+## v20: reverse gear + transmission option
+- REVERSE: R button (touch, next to BRAKE; turns red and shows D while in reverse), V on the keyboard, D-pad left on a controller. Only shifts at (almost) a stop. In reverse, gas backs you up (max ~15 mph) and brake stops you. Braking no longer rolls you backwards on its own.
+- Manual: shifting down from 1st at a stop goes into R; shifting up from R goes back to 1st. The gear display shows R.
+- TRANSMISSION: AUTOMATIC / MANUAL in the pause menu and in the phone Settings app (also tap the gear display, or G). Manual shows the ▲ ▼ shift buttons on touch screens (X / Z on the keyboard).

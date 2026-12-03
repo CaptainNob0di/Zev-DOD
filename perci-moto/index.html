@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>var BUILD="19";function withV(v){var q=location.search.replace(/^\?/,"").split("&").filter(function(p){return p&&!/^v=/.test(p)});q.unshift("v="+v);return location.pathname+"?"+q.join("&")+location.hash}try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(withV(BUILD))}}catch(e){}
+<head><script>var BUILD="20";function withV(v){var q=location.search.replace(/^\?/,"").split("&").filter(function(p){return p&&!/^v=/.test(p)});q.unshift("v="+v);return location.pathname+"?"+q.join("&")+location.hash}try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(withV(BUILD))}}catch(e){}
 /* auto-update: if a newer build is live (ver.txt), jump to it. Phones keep old pages cached for a while. Bump BUILD, ver.txt and the ?v= on the scripts together. */
 try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(/^\d+$/.test(v)&&+v>+BUILD)location.replace(withV(v))}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
@@ -223,6 +223,10 @@ body.onfoot #hud #pTrick,body.onfoot #hud #pNitro,body.onfoot #hud #gearbox{disp
 .pcall{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:30px;gap:4px}.pcall b{font:600 20px Poppins}.pcall .prow{width:100%;margin-top:40px}
 .pfoot{font-size:10px;opacity:.6;text-align:center;margin:10px 0 0}
 @media (max-width:520px){#hint{font-size:11px;max-width:48vw}}
+#hud #pRev{right:calc(env(safe-area-inset-right) + 196px);bottom:calc(env(safe-area-inset-bottom) + 112px);width:46px;height:46px;border-radius:10px;font:700 18px Poppins;letter-spacing:0}
+#hud #pRev.on{background:#c81e28;border-color:#ff6b6b}
+body.onfoot #hud #pRev{display:none!important}
+#hud #gearbox.man .gb:not(.gn){background:rgba(14,15,19,.75);color:#fff}
 </style>
 </head>
 <body>
@@ -303,6 +307,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
   <button class="pad" id="pExit" aria-label="Get off">OFF</button>
   <button class="pad" id="pHop" aria-label="Hop">HOP</button>
   <button class="pad" id="pNitro" aria-label="Nitro">NITRO</button>
+  <button class="pad" id="pRev" aria-label="Reverse">R</button>
   <button class="pad" id="pBrake" aria-label="Brake">BRAKE</button>
   <button class="pad" id="pGas" aria-label="Gas">GAS</button>
   <div id="gearbox"><div id="rpm"><i id="rpmBar"></i></div><div class="gr"><button class="gb" id="gDn" aria-label="Shift down">&#9660;</button><button class="gb gn" id="gNum" aria-label="Gear mode"><b id="gN">1</b><small id="gMode">AUTO</small></button><button class="gb" id="gUp" aria-label="Shift up">&#9650;</button></div></div>
@@ -311,7 +316,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 
 <div class="modal" id="mStore"><div class="mbox" id="stBox"></div></div>
 <div class="modal" id="mKeys"><div class="mbox" id="kBox"></div></div>
-<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn alt" id="pAssist">DRIVING ASSIST: ON</button><button class="btn alt" id="pSpawn">SPAWN POINTS</button><button class="btn alt" id="pKeys">CONTROLS</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
+<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn alt" id="pTrans">TRANSMISSION: AUTOMATIC</button><button class="btn alt" id="pAssist">DRIVING ASSIST: ON</button><button class="btn alt" id="pSpawn">SPAWN POINTS</button><button class="btn alt" id="pKeys">CONTROLS</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
   <p class="muted">Stick or GAS / BRAKE to ride. In the air: GAS flips forward, BRAKE flips back, and TRICK does a trick (steer left = whip, right = tabletop, brake = 360, gas = scrub, nothing = bar hop). Chain tricks for combos. Hold HOP to charge a bigger jump. Tap the gear box for AUTO or MANUAL gears: in MANUAL, shift up near the top of the rev bar for a PERFECT SHIFT boost. Keyboard: WASD or arrows, Space = hop (hold to charge), F = trick, Z / X = shift down / up, G = gear mode, Shift = nitro.</p></div></div>
 <div class="modal" id="mGps"><div class="mbox"><h2>WHERE TO?</h2><p class="muted">Pick a place and follow the yellow arrow.</p><div class="gps" id="gpsList"></div><button class="btn alt sm" id="gpsClose">CLOSE</button></div></div>
 <div class="modal" id="mResult"><div class="mbox"><div class="res" id="resBig">1ST!</div><p id="resLine" style="font-size:17px;font-weight:800;margin:4px 0"></p><div class="cash" id="resCash" style="font-size:34px"></div><p class="muted" id="resSub"></p>
@@ -323,7 +328,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=19"></script>
-<script src="crew.js?v=19"></script>
+<script type="module" src="game.js?v=20"></script>
+<script src="crew.js?v=20"></script>
 </body>
 </html>

@@ -684,7 +684,7 @@ function makePlayerModel() {
   stats = vehStats(S.veh); P.nitro = stats.nitro;
   if (window.CREW) window.CREW.setLook({ rider: rider(), vid: S.veh, paint: S.vehs[S.veh].paint });
 }
-function placePlayer(x, z, yaw) { if (P.foot) { if (JOB) endWork(true); if (walker) scene.remove(walker); walker = null; P.foot = false; BIKE = null; if (model && model.rider) model.rider.visible = true; } P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.gear = 1; P.rpm = 0; P.shiftT = P.boostT = P.charge = 0; P.trick = null; P.done = []; P.airT = 0; }
+function placePlayer(x, z, yaw) { P.rev = false; if (P.foot) { if (JOB) endWork(true); if (walker) scene.remove(walker); walker = null; P.foot = false; BIKE = null; if (model && model.rider) model.rider.visible = true; } P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.gear = 1; P.rpm = 0; P.shiftT = P.boostT = P.charge = 0; P.trick = null; P.done = []; P.airT = 0; }
 const inp = { gas: 0, brake: 0, nitro: 0, hop: 0, hopHeld: 0, trick: 0, jx: 0, jy: 0, kx: 0 };
 const GR = 24;
 let freeze = 0;
@@ -692,7 +692,14 @@ let freeze = 0;
 /* ================= GEARBOX + TRICKS ================= */
 const GT = [0.32, 0.5, 0.68, 0.84, 1.0];           // top-speed share of each gear
 const TRICKS = { WHIP: { pts: 15, dur: 0.55 }, TABLETOP: { pts: 20, dur: 0.6 }, '360 SPIN': { pts: 25, dur: 0.85 }, SCRUB: { pts: 10, dur: 0.45 }, 'BAR HOP': { pts: 12, dur: 0.5 } };
+function toggleReverse() {   // R: only from (almost) a stop, like a real bike/ATV
+  if (P.foot || P.crash > 0) return;
+  if (Math.abs(P.speed) > 1.5) { popTxt(P.rev ? 'STOP FIRST, THEN DRIVE' : 'STOP FIRST TO SHIFT INTO REVERSE'); return; }
+  P.rev = !P.rev; P.gear = 1; P.speed = 0; SFX.hop && SFX.hop(); popTxt(P.rev ? 'REVERSE' : 'DRIVE');
+}
 function shiftGear(d, auto) {
+  if (!auto && P.rev) { if (d > 0) toggleReverse(); return; }
+  if (!auto && d < 0 && P.gear === 1) { toggleReverse(); return; }   // manual: down from 1st at a stop = reverse
   const g = clamp(P.gear + d, 1, 5); if (g === P.gear) { if (!auto && d > 0) popTxt('TOP GEAR'); return; }
   const rpm = P.rpm; P.gear = g; P.shiftT = auto ? 0.14 : 0.1; SFX.hop && SFX.hop();
   if (!auto && d > 0) { if (rpm >= 0.8 && rpm <= 1.05) { P.boostT = 0.8; popTxt('PERFECT SHIFT!'); } else if (rpm < 0.55) popTxt('SHIFTED TOO EARLY'); }
@@ -701,6 +708,7 @@ function gearUpdate(dt, thr, top) {
   const sp = Math.abs(P.speed);
   if (P.shiftT > 0) P.shiftT -= dt; if (P.boostT > 0) P.boostT -= dt;
   if (sp < 3 && P.gear > 1) P.gear = 1;                                   // a stop always drops to 1st, never stuck in a high gear
+  if (P.rev) { P.gear = 1; P.rpm = clamp(sp / (top * 0.25), 0, 1.1); return; }
   P.rpm = clamp(sp / (top * GT[P.gear - 1]), 0, 1.2);
   if (S.gear === 'auto' && P.shiftT <= 0 && P.ground) {
     if (P.gear < 5 && P.rpm > 0.88 && thr > 0) { shiftGear(1, true); P.rpm = clamp(sp / (top * GT[P.gear - 1]), 0, 1.2); }
@@ -750,9 +758,15 @@ function physics(dt) {
     // ---- realistic handling v9 ----
     const kind = VEH[S.veh].kind, sp0 = Math.abs(P.speed), grip = surfGrip(P.x, P.z), tk = st.turn / 2.35 * (S.assist ? 1.18 : 1);
     // drive: traction limited on dirt / grass (wheelspin), weight shifts back under power
-    if (thr > 0) P.speed += st.accel * thr * dt * powerAt(thr, nitroOn) * (0.72 + 0.28 * grip);
-    else if (thr < 0) P.speed += (P.speed > 0.5 ? -st.accel * 2.0 * (0.6 + 0.4 * grip) * (st.brake || 1) : -st.accel * 0.6) * -thr * dt;
-    P.speed = Math.max(P.speed, -5);
+    if (P.rev) {   // reverse: gas backs you up (slow), brake stops you
+      if (thr > 0) P.speed -= st.accel * 0.5 * thr * dt * (1 - Math.min(1, -P.speed / 7));
+      else if (thr < 0) P.speed = Math.min(0, P.speed + st.accel * 2.0 * -thr * dt);
+    } else {
+      if (thr > 0) P.speed += st.accel * thr * dt * powerAt(thr, nitroOn) * (0.72 + 0.28 * grip);
+      else if (thr < 0) P.speed += (P.speed > 0.5 ? -st.accel * 2.0 * (0.6 + 0.4 * grip) * (st.brake || 1) : -st.accel * 0.6) * -thr * dt;
+      if (thr < 0 && P.speed < 0.5) P.speed = Math.max(0, P.speed);   // braking stops you; use REVERSE to back up
+    }
+    P.speed = Math.max(P.speed, P.rev ? -7 : -5);
     P.speed -= (P.speed * 0.07 + Math.sign(P.speed) * P.speed * P.speed * 0.0062) * dt + Math.sign(P.speed) * (thr === 0 ? 0.9 + P.gear * 0.22 : 0) * dt;   // aero drag (v²) + rolling + engine braking
     P.speed -= GR * Math.sin(P.pitch) * dt * 0.55 / st.climb;
     P.st = lerp(P.st || 0, steer, Math.min(1, dt * (Math.abs(steer) < Math.abs(P.st || 0) ? 14 : 11)));
@@ -1026,7 +1040,7 @@ function hud() {
   else { const left = Math.max(0, A.time - A.t); main.innerHTML = Math.ceil(left) + 's<small>TIME LEFT</small>'; sub.style.display = ''; sub.innerHTML = A.type === 'mail' ? A.done + '/' + A.stops.length + '<small>HOUSES</small>' : A.type === 'stunt' ? '$' + (A.tips + (A.earned || 0)) + '<small>TIPS</small>' : Math.round(Math.hypot(P.x - A.dest[0], P.z - A.dest[1])) + 'm<small>TO GO</small>'; }
   const m = $('meter'); if (A && A.fragile) { m.style.display = 'flex'; $('meterLab').textContent = A.type === 'pizza' ? 'PIZZA' : A.type === 'delivery' ? A.offer.item : 'LIGHTS BOX'; $('meterBar').style.width = A.cargo + '%'; } else m.style.display = 'none';
   $('pNitro').classList.toggle('on', !!stats.nitro); $('pNitro').textContent = stats.nitro ? 'NITRO ' + Math.round(P.nitro / stats.nitro * 100) + '%' : '';
-  $('gN').textContent = P.gear; $('gMode').textContent = S.gear === 'auto' ? 'AUTO' : 'MANUAL'; $('gearbox').classList.toggle('man', S.gear === 'manual');
+  $('gN').textContent = P.rev ? 'R' : P.gear; $('pRev').classList.toggle('on', !!P.rev); $('pRev').textContent = P.rev ? 'D' : 'R'; $('gMode').textContent = S.gear === 'auto' ? 'AUTO' : 'MANUAL'; $('gearbox').classList.toggle('man', S.gear === 'manual');
   const rb = $('rpmBar'); rb.style.width = Math.round(clamp(P.rpm, 0, 1) * 100) + '%'; rb.classList.toggle('red', P.rpm > 0.93);
   $('pTrick').classList.toggle('ready', !P.ground && !P.trick);
   // pads
@@ -1906,7 +1920,7 @@ function phoneDraw() {
   } else if (PH.app === 'settings') {
     sc.innerHTML = `<h4>SETTINGS</h4><div class="plist">
       <button class="pbtn wide" id="psAssist">DRIVING ASSIST: ${S.assist ? 'ON' : 'OFF'}</button>
-      <button class="pbtn wide" id="psGear">GEARS: ${S.gear === 'manual' ? 'MANUAL' : 'AUTO'}</button>
+      <button class="pbtn wide" id="psGear">TRANSMISSION: ${S.gear === 'manual' ? 'MANUAL' : 'AUTOMATIC'}</button>
       <button class="pbtn wide" id="psSnd">SOUND: ${S.snd ? 'ON' : 'OFF'}</button>
       ${mobile ? '' : '<button class="pbtn wide" id="psKeys">CONTROLS</button>'}</div>`;
     $('psAssist').onclick = () => { S.assist = !S.assist; save(); phoneDraw(); };
@@ -1947,7 +1961,7 @@ document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { mak
 $('bSound').onclick = () => { S.snd = S.snd ? 0 : 1; save(); $('bSound').textContent = 'SOUND: ' + (S.snd ? 'ON' : 'OFF'); if (!S.snd && eng) eng.g.gain.value = 0; };
 $('bSound').textContent = 'SOUND: ' + (S.snd ? 'ON' : 'OFF');
 $('bGfx').textContent = 'GRAPHICS: ' + (HI ? 'HIGH' : 'FAST'); $('bGfx').onclick = () => { localStorage.setItem('moto_gfx', HI ? 'fast' : 'high'); location.reload(); };
-$('hPause').onclick = () => { $('pAssist').textContent = 'DRIVING ASSIST: ' + (S.assist ? 'ON' : 'OFF'); if (state !== 'play') return; state = 'menu'; $('mPause').classList.add('on'); engineSound(false, 0, 0); };
+$('hPause').onclick = () => { $('pTrans').textContent = 'TRANSMISSION: ' + (S.gear === 'manual' ? 'MANUAL' : 'AUTOMATIC'); $('pAssist').textContent = 'DRIVING ASSIST: ' + (S.assist ? 'ON' : 'OFF'); if (state !== 'play') return; state = 'menu'; $('mPause').classList.add('on'); engineSound(false, 0, 0); };
 $('pResume').onclick = () => { closeAll(); state = 'play'; last = performance.now(); };
 $('pGarage').onclick = () => { clearAct(); openGarage(); };
 $('pHome').onclick = () => { clearAct(); placePlayer(PERCI.x, PERCI.z - 4, PI / 2); closeAll(); state = 'play'; };
@@ -2072,14 +2086,16 @@ function pad(id, key) {
 }
 pad('pGas', 'gas'); pad('pBrake', 'brake'); pad('pNitro', 'nitro'); pad('pHop', 'hop');
 $('pExit').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); toggleFoot(); });
-$('hPhone').onclick = () => { audio(); phoneToggle(); }; $('phHome').onclick = () => phoneApp('home'); $('phClose').onclick = () => phoneToggle(false); $('phNote').onclick = () => { phoneToggle(true); if (OFFER) phoneApp('jobs'); };
+$('hPhone').onclick = () => { audio(); phoneToggle(); };
+$('pRev').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); toggleReverse(); });
+$('pTrans').onclick = () => { gearMode(); $('pTrans').textContent = 'TRANSMISSION: ' + (S.gear === 'manual' ? 'MANUAL' : 'AUTOMATIC'); }; $('phHome').onclick = () => phoneApp('home'); $('phClose').onclick = () => phoneToggle(false); $('phNote').onclick = () => { phoneToggle(true); if (OFFER) phoneApp('jobs'); };
 $('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.press = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('act').addEventListener(ev, () => { inp.useT = 0; }));
 (() => {   // jump hold (charge), trick, gears
   const hp = $('pHop'); hp.addEventListener('pointerdown', () => { inp.hopHeld = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => hp.addEventListener(ev, () => { inp.hopHeld = 0; }));
   const tp = $('pTrick'); tp.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); inp.trick = 1; tp.classList.add('down'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => tp.addEventListener(ev, () => tp.classList.remove('down'))); tp.addEventListener('contextmenu', (e) => e.preventDefault());
   const tap = (id, fn) => { const el = $(id); el.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); fn(); el.classList.add('down'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, () => el.classList.remove('down'))); el.addEventListener('contextmenu', (e) => e.preventDefault()); };
   tap('gUp', () => shiftGear(1, false)); tap('gDn', () => shiftGear(-1, false));
-  tap('gNum', () => { S.gear = S.gear === 'auto' ? 'manual' : 'auto'; save(); popTxt(S.gear === 'auto' ? 'AUTO GEARS' : 'MANUAL GEARS'); });
+  tap('gNum', () => gearMode());
 })();
 (() => {   // joystick
   const st = $('stick'), kn = $('knob'); let id = null;
@@ -2091,9 +2107,9 @@ $('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.pres
 })();
 /* ---------- remappable keyboard (website controls): every action has 2 keys, saved in this browser ---------- */
 const ACTIONS = [['gas', 'GAS'], ['brake', 'BRAKE / REVERSE'], ['left', 'STEER LEFT'], ['right', 'STEER RIGHT'], ['hop', 'JUMP (hold = bigger)'], ['trick', 'TRICK'], ['nitro', 'NITRO'],
-  ['phone', 'PHONE'], ['accept', 'ACCEPT JOB OFFER'], ['decline', 'DECLINE JOB OFFER'], ['exit', 'GET OFF / ON YOUR RIDE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
+  ['phone', 'PHONE'], ['accept', 'ACCEPT JOB OFFER'], ['decline', 'DECLINE JOB OFFER'], ['exit', 'GET OFF / ON YOUR RIDE'], ['reverse', 'REVERSE / DRIVE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
 const BIND0 = { gas: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], hop: ['Space', ''], trick: ['KeyF', ''], nitro: ['ShiftLeft', 'ShiftRight'],
-  phone: ['Tab', 'KeyO'], accept: ['KeyY', ''], decline: ['KeyN', ''], exit: ['KeyC', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
+  phone: ['Tab', 'KeyO'], accept: ['KeyY', ''], decline: ['KeyN', ''], exit: ['KeyC', ''], reverse: ['KeyV', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
 let BIND = (() => { try { const b = JSON.parse(localStorage.getItem('moto_keys_v1')); if (b) return Object.assign(JSON.parse(JSON.stringify(BIND0)), b); } catch (e) {} return JSON.parse(JSON.stringify(BIND0)); })();
 const keyName = (c) => !c ? '—' : c === 'Space' ? 'SPACE' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Arrow') ? { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[c] : c.startsWith('Numpad') ? 'NUM ' + c.slice(6) : c.replace(/(Left|Right)$/, ' $1').toUpperCase();
 const actOf = (code) => ACTIONS.map((x) => x[0]).filter((x) => BIND[x].includes(code));
@@ -2101,7 +2117,7 @@ const keysDown = new Set();
 const held = (x) => BIND[x].some((c) => c && keysDown.has(c));
 function keyLegend() {
   const k = (x) => BIND[x].filter(Boolean).map(keyName).join('/') || '—';
-  $('keys').innerHTML = `<b>KEYS</b> ${k('gas')} gas · ${k('brake')} brake · ${k('left')} ${k('right')} steer · ${k('hop')} jump · ${k('trick')} trick · ${k('nitro')} nitro · ${k('up')} ${k('down')} gears · ${k('gearmode')} auto/manual · ${k('phone')} phone · ${k('exit')} get off/on · walk into stores for jobs · ${k('start')} start · ${k('map')} map · ${k('pause')} pause · ${k('hide')} hide · <b>CONTROLLER</b> works too`;
+  $('keys').innerHTML = `<b>KEYS</b> ${k('gas')} gas · ${k('brake')} brake · ${k('left')} ${k('right')} steer · ${k('hop')} jump · ${k('trick')} trick · ${k('nitro')} nitro · ${k('up')} ${k('down')} gears · ${k('reverse')} reverse · ${k('gearmode')} auto/manual · ${k('phone')} phone · ${k('exit')} get off/on · walk into stores for jobs · ${k('start')} start · ${k('map')} map · ${k('pause')} pause · ${k('hide')} hide · <b>CONTROLLER</b> works too`;
 }
 let rebinding = null, keysFrom = 'title';
 function keysView() {
@@ -2114,7 +2130,7 @@ function keysView() {
 function saveKeys() { try { localStorage.setItem('moto_keys_v1', JSON.stringify(BIND)); } catch (e) {} keyLegend(); }
 function openKeys(from) { keysFrom = from; rebinding = null; $('mPause').classList.remove('on'); $('mKeys').classList.add('on'); keysView(); }
 function syncHeld() { inp.gas = held('gas') ? 1 : 0; inp.brake = held('brake') ? 1 : 0; inp.nitro = held('nitro') ? 1 : 0; inp.kx = (held('right') ? 1 : 0) - (held('left') ? 1 : 0); inp.hopHeld = held('hop') ? 1 : 0; }
-function gearMode() { S.gear = S.gear === 'auto' ? 'manual' : 'auto'; save(); popTxt(S.gear === 'auto' ? 'AUTO GEARS' : 'MANUAL GEARS'); }
+function gearMode() { S.gear = S.gear === 'auto' ? 'manual' : 'auto'; save(); popTxt(S.gear === 'auto' ? 'AUTOMATIC TRANSMISSION' : 'MANUAL TRANSMISSION · ' + (mobile ? 'USE ▲ ▼' : keyName(BIND.up[0]) + ' / ' + keyName(BIND.down[0]) + ' TO SHIFT')); }
 addEventListener('keydown', (e) => {
   if (rebinding) {   // capture the new key; a key can only do one thing
     e.preventDefault(); const [x, i] = rebinding;
@@ -2128,6 +2144,7 @@ addEventListener('keydown', (e) => {
   if (acts.includes('hop')) inp.hop = 1;
   if (acts.includes('trick')) inp.trick = 1;
   if (acts.includes('up') && S.gear === 'manual') shiftGear(1, false); if (acts.includes('down') && S.gear === 'manual') shiftGear(-1, false);
+  if (acts.includes('reverse')) toggleReverse();
   if (acts.includes('gearmode')) gearMode();
   if (acts.includes('map')) $('hGps').onclick();
   if (acts.includes('hide')) document.body.classList.toggle('nokeys');
@@ -2152,7 +2169,7 @@ function pollPad() {
   const ax = gp.axes[0] || 0; inp.jx = Math.abs(ax) < 0.15 ? 0 : ax;
   inp.gas = Math.max(v(7), held('gas') ? 1 : 0); inp.brake = Math.max(v(6), held('brake') ? 1 : 0); inp.nitro = b(1) || held('nitro') ? 1 : 0; inp.hopHeld = b(0) || held('hop') ? 1 : 0;
   if (b(0) && !was(0)) inp.hop = 1; if ((b(2) && !was(2)) || (b(3) && !was(3))) { inp.trick = 1; if (JOB) JOB.press = 1; } if (P.foot) inp.useT = b(2) || b(3) ? 1 : 0;
-  if (b(5) && !was(5)) shiftGear(1, false); if (b(4) && !was(4)) shiftGear(-1, false); if (b(10) && !was(10)) gearMode();
+  if (b(5) && !was(5)) shiftGear(1, false); if (b(4) && !was(4)) shiftGear(-1, false); if (b(10) && !was(10)) gearMode(); if (b(14) && !was(14)) toggleReverse();
   if (b(9) && !was(9) && state === 'play') $('hPause').onclick(); if (b(8) && !was(8) && state === 'play') $('hGps').onclick(); if (b(12) && !was(12)) { if (JOB) JOB.press = 1; else if (!storeUse() && (nearPad || nearDoor())) $('act').onclick(); } if (b(13) && !was(13)) toggleFoot();
   GP.prev = gp.buttons.map((x) => x.pressed);
 }
@@ -2162,5 +2179,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 buildCity(); buildTown(); buildRepairs(); buildPartsStore(); furnishStores(); makePlaces(); makeSpawns(); makePeds(); makeInsidePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { phoneToggle, phoneApp, PH, physics, placePlayer, inPark, PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { toggleReverse, shiftGear, phoneToggle, phoneApp, PH, physics, placePlayer, inPark, PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));
