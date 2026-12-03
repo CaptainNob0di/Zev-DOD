@@ -36,11 +36,7 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
   The menu background cycles through all of them.
 - **Touch buttons:** JUMP (left) and SLIDE (right). Tapping anywhere else still jumps.
 
-## Guest turfs (build 8)
-Every ~280 m (all modes except Daddy Time) a crew member takes over the road for 140 m: they wave from the roadside, talk trash, and every obstacle in the stretch is theirs. Order is shuffled each run.
-- MIRACLE (A+ student): textbook stacks, school desks, lockers, flying A+ paper planes.
-- JESSICA (coder): laptops, crawling BUGs, server racks, flying </> code blocks.
-- MIXI (level 99): controllers, ? blocks, arcade cabinets, pixel fireballs.
-- TREX (cyborg rider): MX helmets, tire piles, tool chests, red-eye drones.
-- CHATGPT: loading bars, "I am not a robot" checks, firewalls, "Statistically..." chat bubbles.
-Crash in a turf and that guest roasts you.
+## Build 9: playable crew, online race, fairer difficulty
+- RUNNER picker on the title screen (saved as zev_cd_char): PERCI (on crutches, canon), MIRACLE, JESSICA, MIXI, TREX, CHATGPT. The crew run on two legs with their portrait heads. Same hitbox for everyone. The old guest "turfs" (crew as obstacle givers) were removed.
+- Difficulty: every run starts gentler (lower speed, wider gaps, mostly low obstacles) and ramps up over ~1500 m (diffAt / baseSpeed). Combos only after 300 m.
+- ONLINE RACE (mode `online`, title button or MODES): one Supabase Realtime lobby `crutch-race-1` (presence). Tap READY; when 2+ are ready the host starts a race for up to 6 with a shared seed, so every obstacle and bill is in the same place (spawn uses RNG = mulberry32(seed) and positions, not frame timing). Opponents appear as see-through ghosts with names; live standing at the top. One life, no revives, no head start, no shield. Farthest wins +$100. Online runs are not posted to the leaderboards and are not resumable.

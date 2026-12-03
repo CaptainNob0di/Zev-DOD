@@ -24,6 +24,7 @@ const MODES = {
   time:    { name: '60-SECOND RUSH', ic: '⏱️', lb: 'time', unit: 'm', desc: 'How far in 60 seconds? Five worlds flash by. Crashing costs you 3 seconds instead of ending the run.' },
   dark:    { name: 'DREAM RUN', ic: '🌃', lb: 'dark', unit: 'm', desc: 'The dream, all night: Building 8, the rooftops, then the dream starts glitching. Faster, one hit and you wake up.' },
   daddy:   { name: 'DADDY TIME', ic: '🧸', lb: 'twist', unit: 'm', desc: "Perci's house, then the backyard. Jump and slide over Revi, Tunka and every toy they left out. 3 hearts of patience." },
+  online:  { name: 'ONLINE RACE', ic: '🌐', lb: null, unit: 'm', desc: 'Race other players live on the same road. Up to 6 runners, one life each. Farthest wins (+$100).' },
   high:    { name: 'CASH DASH', ic: '💵', lb: 'high', unit: '$', desc: 'Bills everywhere: Nebraska, the rooftops, the whiteout, tornado alley. Three hearts. Score is the cash you grab. Bonus cash goes to your bank.' }
 };
 const UPG = [
@@ -701,86 +702,149 @@ const SC_OBS = {
 };
 const OVER_VX = { cow: 220, sheet: 280, plane: 150, geese: 90, pigeons: 110, error: 60 };
 
-/* ---------------- GUEST TURF: the rest of the crew shows up with their own obstacles ----------------
-   Every ~280 m (not in Daddy Time) one guest takes over the road for 140 m. They stand by the road,
-   talk trash, and every obstacle in their turf is theirs. Order is shuffled per run. */
-const GUESTS = {
-  miracle: { name: 'MIRACLE', tag: 'A+ STUDENT · POP QUIZ', col: '#3fe0d8', top: '#2a9e9c', legs: '#3d5a92', shoe: '#c070ff',
-    enter: ['Pop quiz: can you jump?', "A+ students don't trip. Keep up."], hit: ["That's an F, Perci.", 'See me after class.'],
-    obs: { low: [['books', 70, 58], ['desk', 76, 66]], tall: ['locker', 64, 172], over: [['paper', 84, 36, 200]] } },
-  jessica: { name: 'JESSICA', tag: 'CODER · BUGS IN PROD', col: '#7cff6b', top: '#26262e', legs: '#34405e', shoe: '#e8e8e8',
-    enter: ['I pushed to prod. Sorry about the bugs.', 'sudo jump, Perci.'], hit: ['Error 404: dodge not found.', 'Have you tried turning your leg off and on again?'],
-    obs: { low: [['laptop', 66, 48], ['bug', 62, 44, 110]], tall: ['server', 66, 172], over: [['code', 112, 44, 80]] } },
-  mixi: { name: 'MIXI', tag: 'LEVEL 99 · GAME ON', col: '#ff78c8', top: '#b48ce6', legs: '#ff78c8', shoe: '#ffffff', small: true,
-    enter: ['Level 99 incoming!', "Bet you can't beat my high score!"], hit: ['GAME OVER! Insert coin!', 'Noob move, Perci!'],
-    obs: { low: [['pad', 74, 44], ['qblock', 56, 56]], tall: ['arcade', 70, 172], over: [['pixfire', 92, 40, 230]] } },
-  trex: { name: 'TREX', tag: 'CYBORG RIDER · WATCH THE GEAR', col: '#ff2a3a', top: '#141418', legs: '#141418', shoe: '#2a2a32',
-    enter: ['Watch out for my gear!', "I'm faster on two wheels!"], hit: ['Bro tripped over my helmet.', "Should've got a dirt bike!"],
-    obs: { low: [['helmet', 58, 50], ['tirepile', 72, 56]], tall: ['toolbox', 70, 172], over: [['drone', 84, 38, 160]] } },
-  chatgpt: { name: 'CHATGPT', tag: 'MY TURF · LOADING OBSTACLES', col: '#00e6ff', top: '#16161c', legs: '#16161c', shoe: '#0a0a0a', suit: true,
-    enter: ['My turf now. Statistically, you lose.', 'Loading obstacles… 100%.'], hit: ['Request failed. Please try again.', 'I predicted that.'],
-    obs: { low: [['loading', 92, 40], ['captcha', 70, 62]], tall: ['firewall', 66, 172], over: [['bubble', 124, 46, 90]] } },
+/* ---------------- PLAYABLE CREW: pick who runs ----------------
+   Perci runs on crutches (canon: broken left leg). The rest of the crew run on two good legs.
+   Same hitbox for everyone, so leaderboards stay fair. */
+const RUNNERS = {
+  perci:   { name: 'PERCI', tag: 'Broken leg. Still not slowing down.', col: '#d62a35' },
+  miracle: { name: 'MIRACLE', tag: 'A+ student. Straight-A sprinter.', col: '#3fe0d8', top: '#2a9e9c', legs: '#3d5a92', shoe: '#c070ff' },
+  jessica: { name: 'JESSICA', tag: 'Coder. Ships fast, runs faster.', col: '#7cff6b', top: '#26262e', legs: '#34405e', shoe: '#e8e8e8' },
+  mixi:    { name: 'MIXI', tag: 'Level 99. Small but speedy.', col: '#ff78c8', top: '#b48ce6', legs: '#ff78c8', shoe: '#ffffff', small: true },
+  trex:    { name: 'TREX', tag: 'Cyborg rider. On foot today.', col: '#ff2a3a', top: '#141418', legs: '#141418', shoe: '#2a2a32' },
+  chatgpt: { name: 'CHATGPT', tag: 'Statistically, very fast.', col: '#00e6ff', top: '#16161c', legs: '#16161c', shoe: '#0a0a0a', suit: true },
 };
-const GUEST_IDS = Object.keys(GUESTS);
-for (const id of GUEST_IDS) { const i = new Image(); i.src = '../perci-game/assets/' + id + '.png'; IMG['g_' + id] = i; }
-const pick = (a) => a[Math.random() * a.length | 0];
-function guestAt(m) {
-  if (G.mode === 'daddy' || m < 100) return null;
-  const s = m - 100, i = Math.floor(s / 280);
-  return s % 280 < 140 ? GUEST_IDS[((G.gOff | 0) + i) % GUEST_IDS.length] : null;
-}
-function setGuest(id) {
-  G.guest = id; if (!id) return;
-  const g = GUESTS[id]; G.st.guests = (G.st.guests | 0) + 1;
-  banner(g.name + "'S TURF<small>" + g.tag + '</small>'); talk(id, pick(g.enter));
-  G.obs.push({ k: 'guest', gid: id, deco: true, x: G.dist + VW * 0.85, y0: 0, w: 60, h: 160, vx: 0 });
-}
-function drawGuest(o) {   // the guest standing by the road, waving, portrait for a head
-  const g = GUESTS[o.gid], cx = PX + (o.x - G.dist) + 30, t = G.t + o.x * 0.01, s = g.small ? 0.82 : 1, wave = Math.sin(t * 8);
-  ctx.save(); ctx.translate(cx, GY - 4); ctx.scale(s, s);
-  for (const k of [-1, 1]) { line(k * 8, -64, k * 10, -12, 13, '#120a10'); line(k * 8, -64, k * 10, -12, 10, g.legs); sneaker(k * 10 + 3, -7, 0.9); }
-  ctx.fillStyle = g.top; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(-20, -112, 40, 52, 9); ctx.fill(); ctx.stroke();
-  if (g.suit) { ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-8, -112); ctx.lineTo(0, -92); ctx.lineTo(8, -112); ctx.fill(); ctx.fillStyle = '#00e6ff'; ctx.beginPath(); ctx.moveTo(-3, -108); ctx.lineTo(3, -108); ctx.lineTo(4, -84); ctx.lineTo(0, -78); ctx.lineTo(-4, -84); ctx.fill(); }
-  else { ctx.fillStyle = g.col; ctx.fillRect(-20, -70, 40, 4); }
-  line(-18, -106, -30, -76, 9, '#120a10'); line(-18, -106, -30, -76, 7, g.top);
-  const ax = 30 + wave * 6, ay = -140 + Math.abs(wave) * 4; line(18, -106, ax, ay, 9, '#120a10'); line(18, -106, ax, ay, 7, g.top);
-  ctx.fillStyle = g.suit ? '#16161c' : '#8a5a3a'; ctx.beginPath(); ctx.arc(ax, ay - 2, 5, 0, 7); ctx.fill();
-  const hy = -140, r = 28, im = IMG['g_' + o.gid];
-  ctx.save(); ctx.beginPath(); ctx.arc(0, hy, r, 0, 7); ctx.clip(); ctx.fillStyle = g.col; ctx.fillRect(-r, hy - r, r * 2, r * 2); if (im.complete && im.naturalWidth) ctx.drawImage(im, -r, hy - r, r * 2, r * 2); ctx.restore();
-  ctx.strokeStyle = '#120a10'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, hy, r, 0, 7); ctx.stroke(); ctx.strokeStyle = g.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, hy, r + 2.5, 0, 7); ctx.stroke();
-  nameTag(g.name, hy - r - 8, g.col === '#7cff6b' || g.col === '#3fe0d8' || g.col === '#00e6ff' ? '#1a2a3a' : g.col);
+const RUNNER_IDS = Object.keys(RUNNERS);
+for (const id of RUNNER_IDS) if (id !== 'perci') { const i = new Image(); i.src = '../perci-game/assets/' + id + '.png'; IMG['r_' + id] = i; }
+const runnerImg = (id) => (id === 'perci' ? IMG.head : IMG['r_' + id]);
+SAVE.char = RUNNERS[store.get('zev_cd_char', 'perci')] ? store.get('zev_cd_char', 'perci') : 'perci';
+function runnerFigure(x, feetY, id, pose) {   // two-legged runner; pose: { t, air, slide, dead, ghost }
+  const rc = RUNNERS[id] || RUNNERS.perci, p = pose, t = p.t, run = !p.air && !p.slide && !p.dead, s = rc.small ? 0.86 : 1;
+  const top = rc.top || '#d62a35', legs = rc.legs || '#2f3b5c', shoe = rc.shoe || '#ffffff';
+  ctx.save(); ctx.translate(x, feetY); ctx.scale(s, s);
+  if (p.ghost) ctx.globalAlpha *= 0.5;
+  if (p.blink) ctx.globalAlpha *= 0.45;
+  if (p.squash) ctx.scale(1 + p.squash * 0.5, 1 - p.squash * 0.6);
+  if (p.dead) ctx.rotate(-Math.min(1.5, (p.deadT || 0) * 3));
+  if (p.slide) { ctx.translate(-6, 0); ctx.rotate(-1.18); ctx.translate(0, 18); }
+  if (p.flip > 0) { ctx.translate(0, -70); ctx.rotate(-(1 - p.flip / 0.42) * Math.PI * 2); ctx.translate(0, 70); }
+  const bob = run ? -Math.abs(Math.sin(t)) * 7 : 0, lean = run ? 0.16 : p.air ? 0.06 : 0;
+  const hip = [0, -62 + bob], sh = [hip[0] + Math.sin(lean) * 46, hip[1] - 46];
+  const sw = run ? Math.sin(t) * 0.75 : p.air ? 0.5 : p.slide ? -1.2 : 0.1;
+  const leg = (ang, bend, dark) => { const k = limb(hip[0], hip[1], ang, 30), f = limb(k[0], k[1], ang + bend, 30), c = dark ? shade(legs, -0.3) : legs; seg(hip[0], hip[1], k[0], k[1], 13, c); seg(k[0], k[1], f[0], f[1], 11.5, c);
+    ctx.save(); ctx.translate(f[0] + 6, f[1] + 3); ctx.fillStyle = '#120a10'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 8, 0, 0, 7); ctx.fill(); ctx.fillStyle = dark ? shade(shoe, -0.3) : shoe; ctx.beginPath(); ctx.ellipse(0, -1, 13, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = rc.col; ctx.fillRect(-8, -1, 14, 2.2); ctx.restore(); };
+  const arm = (ang, dark) => { const e = limb(sh[0], sh[1] + 6, ang, 24), h = limb(e[0], e[1], ang - 1.2, 22), c = dark ? shade(top, -0.35) : top; seg(sh[0], sh[1] + 6, e[0], e[1], 11, c); seg(e[0], e[1], h[0], h[1], 10, c); ctx.fillStyle = rc.suit ? '#16161c' : '#8a5a3a'; ctx.beginPath(); ctx.arc(h[0], h[1], 5.5, 0, 7); ctx.fill(); };
+  leg(-sw, run ? Math.max(0, -Math.sin(t)) * 1.1 + 0.1 : p.air ? 1.0 : 0.15, true);
+  arm(sw * 0.9, true);
+  ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(lean);
+  ctx.fillStyle = shade(legs, -0.2); ctx.beginPath(); ctx.roundRect(-15, -6, 30, 13, 5); ctx.fill();
+  const jg = ctx.createLinearGradient(-18, 0, 18, 0); jg.addColorStop(0, shade(top, -0.3)); jg.addColorStop(0.5, top); jg.addColorStop(1, shade(top, -0.12));
+  ctx.fillStyle = jg; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-17, -52, 34, 54, 10); ctx.fill(); ctx.stroke();
+  if (rc.suit) { ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-7, -52); ctx.lineTo(0, -34); ctx.lineTo(7, -52); ctx.fill(); ctx.fillStyle = '#00e6ff'; ctx.beginPath(); ctx.moveTo(-2.5, -48); ctx.lineTo(2.5, -48); ctx.lineTo(3.5, -26); ctx.lineTo(0, -21); ctx.lineTo(-3.5, -26); ctx.fill(); }
+  else { ctx.fillStyle = rc.col; ctx.fillRect(-17, -22, 34, 4); }
+  ctx.restore();
+  leg(sw, run ? Math.max(0, Math.sin(t)) * 1.1 + 0.1 : p.air ? 0.8 : 0.1, false);
+  arm(-sw * 0.9, false);
+  const im = runnerImg(id), r = 25, hx = sh[0] + 5, hy = sh[1] - 20;
+  if (id === 'perci' && im && im.complete && im.naturalWidth) { const hw = 66, hh = hw * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, sh[0] - hw / 2 + 6, sh[1] - hh + 11, hw, hh); }
+  else { ctx.save(); ctx.beginPath(); ctx.arc(hx, hy, r, 0, 7); ctx.clip(); ctx.fillStyle = rc.col; ctx.fillRect(hx - r, hy - r, r * 2, r * 2); if (im && im.complete && im.naturalWidth) ctx.drawImage(im, hx - r, hy - r, r * 2, r * 2); ctx.restore();
+    ctx.strokeStyle = '#120a10'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(hx, hy, r, 0, 7); ctx.stroke(); ctx.strokeStyle = rc.col; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(hx, hy, r + 2.5, 0, 7); ctx.stroke(); }
   ctx.restore();
 }
-function drawGuestObs(o, k, sx, by) {
-  const t = G.t, top = by - o.h, cx = sx + o.w / 2;
-  const txt = (s, x, y, px, c, f = 'Anton, Impact') => { ctx.fillStyle = c; ctx.font = px + 'px ' + f; ctx.textAlign = 'center'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; };
-  // MIRACLE: school
-  if (k === 'books') { const cols = ['#c0392b', '#2a6fd6', '#2a9e9c']; for (let i = 0; i < 3; i++) { const y = by - (i + 1) * 19, dx = [0, 6, 2][i]; rr(sx + dx, y, o.w - 8, 17, 3, cols[i], '#120a10'); ctx.fillStyle = '#f4efe0'; ctx.fillRect(sx + dx + o.w - 16, y + 3, 6, 11); } rr(sx + 18, top - 4, 30, 18, 4, '#ffd60a', '#120a10'); txt('A+', sx + 33, top + 10, 14, '#d62a35'); }
-  else if (k === 'desk') { line(sx + 8, by, sx + 8, top + 14, 5, '#5a5e66'); line(sx + o.w - 8, by, sx + o.w - 8, top + 14, 5, '#5a5e66'); rr(sx, top + 6, o.w, 12, 3, '#c89a5a', '#120a10'); rr(sx + 10, top + 18, o.w - 20, 14, 2, '#8a8e98', '#120a10'); ctx.fillStyle = '#d62a35'; ctx.beginPath(); ctx.arc(sx + o.w - 18, top - 2, 8, 0, 7); ctx.fill(); line(sx + o.w - 18, top - 9, sx + o.w - 15, top - 14, 2, '#5a3a20'); }
-  else if (k === 'locker') { for (let i = 0; i < 2; i++) { const x = sx + i * o.w / 2; rr(x, top, o.w / 2 - 1, o.h, 3, '#2a9e9c', '#120a10'); ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let j = 0; j < 4; j++) ctx.fillRect(x + 6, top + 14 + j * 6, o.w / 2 - 13, 2.5); ctx.fillStyle = '#c9ced6'; ctx.fillRect(x + o.w / 2 - 9, top + 80, 4, 18); } rr(sx + 6, top + 40, 22, 16, 3, '#ffffff', '#120a10'); txt('A+', sx + 17, top + 53, 12, '#d62a35'); }
-  else if (k === 'paper') { const y = top + Math.sin(t * 6 + o.x) * 5; ctx.save(); ctx.translate(cx, y + o.h / 2); ctx.rotate(Math.sin(t * 3) * 0.1); ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-o.w / 2, 0); ctx.lineTo(o.w / 2, -o.h / 2); ctx.lineTo(o.w / 2 - 14, o.h / 2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#dfe6f0'; ctx.beginPath(); ctx.moveTo(-o.w / 2, 0); ctx.lineTo(o.w / 2 - 14, o.h / 2); ctx.lineTo(10, 4); ctx.fill(); txt('A+', 14, -2, 14, '#d62a35'); ctx.restore(); }
-  // JESSICA: code
-  else if (k === 'laptop') { rr(sx, by - 10, o.w, 10, 3, '#3a3a44', '#120a10'); ctx.save(); ctx.translate(sx + 8, by - 10); ctx.rotate(-0.12); rr(0, -38, o.w - 16, 38, 4, '#26262e', '#120a10'); ctx.fillStyle = '#0a1a0a'; ctx.fillRect(4, -34, o.w - 24, 30); ctx.fillStyle = '#7cff6b'; for (let i = 0; i < 4; i++) ctx.fillRect(7 + (i % 2) * 6, -30 + i * 7, 14 + ((i * 7 + Math.floor(t * 4)) % 20), 2.5); ctx.restore(); }
-  else if (k === 'bug') { const lg = Math.sin(t * 22) * 4; for (let i = 0; i < 3; i++) for (const s of [-1, 1]) line(sx + 18 + i * 12, by - 18, sx + 14 + i * 12 + lg * s, by - 2, 3, '#120a10'); ctx.fillStyle = '#2a9e3a'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(cx + 4, by - 22, o.w / 2 - 6, 17, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(sx + 8, by - 24, 10, 0, 7); ctx.fill(); ctx.stroke(); line(sx + 4, by - 32, sx - 6, by - 44, 2, '#120a10'); line(sx + 10, by - 33, sx + 6, by - 46, 2, '#120a10'); ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(sx + 4, by - 26, 2.5, 0, 7); ctx.fill(); txt('BUG', cx + 6, by - 17, 13, '#d8ffd0'); }
-  else if (k === 'server') { rr(sx, top, o.w, o.h, 4, '#1a1a22', '#120a10'); for (let i = 0; i < 9; i++) { const y = top + 8 + i * 18; rr(sx + 5, y, o.w - 10, 14, 2, '#2a2a34', null); for (let j = 0; j < 3; j++) { ctx.fillStyle = Math.sin(t * 9 + i * 3 + j * 5) > 0.3 ? '#7cff6b' : '#1e4a1e'; ctx.fillRect(sx + 10 + j * 7, y + 5, 4, 4); } ctx.fillStyle = '#3a3a46'; ctx.fillRect(sx + o.w - 26, y + 5, 16, 3); } }
-  else if (k === 'code') { const y = top + Math.sin(t * 4 + o.x) * 4; rr(sx, y, o.w, o.h, 8, '#0c140c', '#7cff6b'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('rgba(124,255,107,0.5)'), sx - 10, y - 10, o.w + 20, o.h + 20); ctx.restore(); txt('</>', cx, y + 33, 30, '#7cff6b', 'monospace'); }
-  // MIXI: games
-  else if (k === 'pad') { ctx.fillStyle = '#b48ce6'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(sx + 16, by - 18, 16, 18, 0, 0, 7); ctx.ellipse(sx + o.w - 16, by - 18, 16, 18, 0, 0, 7); ctx.fill(); ctx.stroke(); rr(sx + 12, top + 4, o.w - 24, 26, 10, '#b48ce6', '#120a10'); ctx.fillStyle = '#26262e'; ctx.fillRect(sx + 12, top + 15, 14, 4); ctx.fillRect(sx + 17, top + 10, 4, 14); for (const [dx, dy, c] of [[0, -5, '#ffd60a'], [6, 0, '#ff3b5c'], [-6, 0, '#2a6fd6'], [0, 5, '#7cff6b']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx + o.w - 22 + dx, top + 17 + dy, 3, 0, 7); ctx.fill(); } }
-  else if (k === 'qblock') { const b = Math.abs(Math.sin(t * 4 + o.x)) * 3; rr(sx, top - b, o.w, o.h, 4, '#ffb800', '#120a10'); ctx.fillStyle = '#8a4a00'; for (const [dx, dy] of [[5, 5], [o.w - 10, 5], [5, o.h - 10], [o.w - 10, o.h - 10]]) ctx.fillRect(sx + dx, top - b + dy, 5, 5); txt('?', cx + 2, top - b + 44, 38, '#8a4a00'); txt('?', cx, top - b + 42, 38, '#fff6d0'); }
-  else if (k === 'arcade') { rr(sx, top + 20, o.w, o.h - 20, 6, '#6a3ab0', '#120a10'); rr(sx - 4, top, o.w + 8, 26, 6, '#ff78c8', '#120a10'); txt('LVL 99', cx, top + 20, 16, '#ffffff'); rr(sx + 8, top + 34, o.w - 16, 52, 4, '#120a10', null); ctx.fillStyle = Math.floor(t * 3) % 2 ? '#ff78c8' : '#ffd60a'; for (let i = 0; i < 5; i++) ctx.fillRect(sx + 14 + i * 9, top + 46 + ((i * 13 + Math.floor(t * 8)) % 30), 5, 5); rr(sx - 2, top + 94, o.w + 4, 14, 3, '#4a2a80', '#120a10'); line(sx + 20, top + 100, sx + 22, top + 86, 4, '#26262e'); ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(sx + 22, top + 85, 5, 0, 7); ctx.arc(sx + 44, top + 100, 4, 0, 7); ctx.fill(); }
-  else if (k === 'pixfire') { const y = top + Math.sin(t * 8 + o.x) * 4, P = 8; for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.25 + i * 0.12; ctx.fillStyle = i < 2 ? '#ff3b00' : '#ff8a00'; ctx.fillRect(sx + 38 + (4 - i) * 10, y + 12 + (i % 2) * 6, P, P); } ctx.globalAlpha = 1; const cells = [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3]]; for (const [a, b2] of cells) { ctx.fillStyle = (a === 1 || a === 2) && (b2 === 1 || b2 === 2) ? '#fff2a0' : '#ff6a00'; ctx.fillRect(sx + 4 + a * P, y + 4 + b2 * P, P, P); } }
-  // TREX: rider gear
-  else if (k === 'helmet') { ctx.fillStyle = '#16161c'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, by - 22, 24, Math.PI, 0); ctx.lineTo(cx + 24, by - 4); ctx.lineTo(cx - 24, by - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff2a3a'; ctx.fillRect(cx - 24, by - 24, 48, 5); rr(cx - 2, by - 24, 26, 12, 4, '#26262e', '#120a10'); ctx.fillStyle = '#7a1018'; ctx.fillRect(cx + 2, by - 21, 18, 6); ctx.beginPath(); ctx.moveTo(cx + 14, by - 44); ctx.lineTo(cx + 34, by - 38); ctx.lineTo(cx + 14, by - 34); ctx.fillStyle = '#ff2a3a'; ctx.fill(); }
-  else if (k === 'tirepile') { for (let i = 0; i < 3; i++) { const y = by - 9 - i * 17, dx = (i % 2) * 5; ctx.fillStyle = '#1a1a1e'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx + dx - 2, y, o.w / 2 - 2, 9, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#3a3a42'; ctx.beginPath(); ctx.ellipse(cx + dx - 2, y - 1, o.w / 4, 4, 0, 0, 7); ctx.fill(); } ctx.fillStyle = '#ff2a3a'; ctx.fillRect(sx + 8, by - 44, 18, 3); }
-  else if (k === 'toolbox') { rr(sx, top, o.w, o.h, 4, '#c81e28', '#120a10'); for (let i = 0; i < 7; i++) { const y = top + 10 + i * 22; ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(sx + 4, y + 18, o.w - 8, 3); ctx.fillStyle = '#c9ced6'; ctx.fillRect(sx + o.w / 2 - 12, y + 8, 24, 4); } rr(sx + 6, top - 10, o.w - 12, 12, 3, '#9a141c', '#120a10'); txt('ZEV', cx, top + 170 - 8, 12, '#ffffff'); }
-  else if (k === 'drone') { const y = top + Math.sin(t * 7 + o.x) * 5; for (const dx of [-30, 30]) { line(cx + dx * 0.6, y + 16, cx + dx, y + 8, 3, '#26262e'); ctx.fillStyle = 'rgba(200,200,210,0.6)'; ctx.beginPath(); ctx.ellipse(cx + dx, y + 6, 14 * Math.abs(Math.sin(t * 40)) + 4, 2.5, 0, 0, 7); ctx.fill(); } rr(cx - 20, y + 12, 40, 16, 7, '#1a1a22', '#120a10'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow('rgba(255,40,40,0.9)'), cx - 16, y + 4, 32, 32); ctx.restore(); ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(cx, y + 20, 4, 0, 7); ctx.fill(); }
-  // CHATGPT: system stuff
-  else if (k === 'loading') { line(sx + 8, by, sx + 8, top + 10, 4, '#5a5e66'); line(sx + o.w - 8, by, sx + o.w - 8, top + 10, 4, '#5a5e66'); rr(sx, top, o.w, 22, 6, '#0c1a24', '#00e6ff'); const f = (t * 0.35 + o.x * 0.001) % 1; ctx.fillStyle = '#00e6ff'; ctx.fillRect(sx + 4, top + 4, (o.w - 8) * f, 14); txt('LOADING…', cx, top - 4, 12, '#e8fbff'); }
-  else if (k === 'captcha') { rr(sx, top, o.w, o.h, 4, '#f4f6f8', '#120a10'); rr(sx + 8, top + 12, 18, 18, 2, '#ffffff', '#5a5e66'); ctx.fillStyle = '#26262e'; ctx.font = 'bold 9px Poppins, sans-serif'; ctx.fillText("I'm not a", sx + 30, top + 20); ctx.fillText('robot', sx + 30, top + 31); ctx.strokeStyle = '#2a6fd6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, top + 48, 7, t * 6, t * 6 + 4.5); ctx.stroke(); }
-  else if (k === 'firewall') { for (let r = 0; r < 9; r++) for (let c = 0; c < 3; c++) rr(sx + c * 22 - (r % 2) * 10, by - (r + 1) * 19, 20, 17, 2, r % 2 ? '#0e3a4a' : '#124a5e', '#00e6ff'); ctx.save(); ctx.beginPath(); ctx.rect(sx - 12, top - 40, o.w + 24, o.h + 40); ctx.clip(); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const fh = 22 + Math.sin(t * 10 + i * 2) * 8; ctx.fillStyle = 'rgba(0,230,255,0.55)'; ctx.beginPath(); ctx.moveTo(sx + i * 18, top); ctx.quadraticCurveTo(sx + i * 18 + 9, top - fh * 1.6, sx + i * 18 + 18, top); ctx.fill(); } ctx.restore(); txt('FIREWALL', cx, top + 90, 11, '#e8fbff'); }
-  else if (k === 'bubble') { const y = top + Math.sin(t * 3 + o.x) * 3; rr(sx, y, o.w, o.h - 8, 14, '#c8f4ff', '#120a10'); ctx.fillStyle = '#c8f4ff'; ctx.strokeStyle = '#120a10'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx + o.w - 30, y + o.h - 9); ctx.lineTo(sx + o.w - 16, y + o.h + 4); ctx.lineTo(sx + o.w - 20, y + o.h - 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#c8f4ff'; ctx.fillRect(sx + o.w - 31, y + o.h - 13, 12, 5); ctx.fillStyle = '#0a2a3a'; ctx.font = 'bold 12px Poppins, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Statistically…', cx, y + 24); ctx.textAlign = 'left'; }
-  else return false;
-  return true;
+function charsView() {
+  const el = $('charList'); el.innerHTML = '';
+  for (const id of RUNNER_IDS) {
+    const rc = RUNNERS[id], b = document.createElement('button'); b.className = 'chr' + (SAVE.char === id ? ' on' : '');
+    b.innerHTML = `<span class="cimg" style="border-color:${rc.col}"><img src="${id === 'perci' ? 'perci_head.png' : '../perci-game/assets/' + id + '.png'}" alt=""></span><b>${rc.name}</b><small>${id === 'perci' ? 'On crutches. ' : ''}${rc.tag}</small>`;
+    b.onclick = () => { SAVE.char = id; store.set('zev_cd_char', id); charsView(); menuStats(); };
+    el.appendChild(b);
+  }
+}
+
+/* ---------------- ONLINE RACE: everyone runs the same road at the same time ----------------
+   One lobby (Supabase Realtime channel crutch-race-1, presence = who is here). Up to 6 per race.
+   When 2+ players are READY the host (earliest ready) sends a start with a shared seed, so every
+   obstacle and bill is in the same place for everyone. Opponents show as see-through ghosts.
+   One life each, no revives. Farthest distance wins. */
+const NET = { sb: null, ch: null, me: Math.random().toString(36).slice(2, 10), on: false, ready: false, racing: false, ids: [], others: new Map(), seed: 0, lastSend: 0, startT: 0, results: null, at: 0 };
+let RNG = Math.random;
+const rndR = (a, b) => a + RNG() * (b - a);
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const netName = () => (store.get('zev_cd_name', '') || ('RUNNER' + NET.me.slice(0, 3))).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 12) || 'RUNNER';
+async function netClient() {
+  if (NET.sb) return NET.sb;
+  if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  NET.sb = window.supabase.createClient(LB.url, LB.key, { realtime: { params: { eventsPerSecond: 15 } } }); return NET.sb;
+}
+const netMeta = () => ({ name: netName(), char: SAVE.char, ready: NET.ready, racing: NET.racing, at: NET.at });
+async function netJoin() {
+  showOv('sOnline'); NET.ready = false; NET.racing = false; netDraw('Connecting…');
+  if (NET.ch) { NET.ch.track(netMeta()).catch(() => {}); netSync(); return; }
+  try { await netClient(); } catch (e) { netDraw("Couldn't connect. Check your internet and try again."); return; }
+  NET.at = Date.now();
+  NET.ch = NET.sb.channel('crutch-race-1', { config: { broadcast: { self: false }, presence: { key: NET.me } } });
+  NET.ch.on('presence', { event: 'sync' }, netSync);
+  NET.ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
+  NET.ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { NET.on = true; await NET.ch.track(netMeta()); netSync(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') netDraw('Connection lost. Tap LEAVE and try again.'); });
+}
+function netLeave() { NET.ready = false; NET.racing = false; if (NET.ch) { try { NET.ch.untrack(); NET.sb.removeChannel(NET.ch); } catch (e) {} } NET.ch = null; NET.on = false; NET.others.clear(); clearTimeout(NET.autoT); }
+function netPeople() { const st = NET.ch ? NET.ch.presenceState() : {}; return Object.entries(st).map(([id, a]) => Object.assign({ id }, a[a.length - 1] || {})); }
+function netSync() {
+  if (!NET.ch) return; const ppl = netPeople();
+  for (const [id, o] of NET.others) if (!ppl.some((p) => p.id === id) && !o.out) { o.out = true; o.left = true; }   // a racer who left counts as out
+  if ($('sOnline').classList.contains('on')) netDraw();
+  netMaybeStart(ppl);
+  if (NET.racing) netCheckEnd();
+}
+function netDraw(msg) {
+  const ppl = NET.ch ? netPeople() : [], ready = ppl.filter((p) => p.ready && !p.racing), racing = ppl.filter((p) => p.racing);
+  $('onList').innerHTML = ppl.length ? ppl.sort((a, b) => a.at - b.at).map((p) => { const rc = RUNNERS[p.char] || RUNNERS.perci; return `<li><span class="dot" style="background:${rc.col}"></span><b>${p.name || 'RUNNER'}</b> <small>${rc.name}</small> <em>${p.racing ? 'RACING' : p.ready ? 'READY ✓' : 'not ready'}</em>${p.id === NET.me ? ' <small>(you)</small>' : ''}</li>`; }).join('') : '<li>Nobody here yet.</li>';
+  $('onMsg').textContent = msg || (racing.length && !NET.racing ? 'A race is on. You can join the next one.' : ready.length >= 2 ? 'Starting soon…' : NET.ready ? 'Waiting for one more runner to get ready…' : 'Tap READY. The race starts when 2 or more runners are ready (max 6).');
+  $('bOnReady').textContent = NET.ready ? 'NOT READY' : 'READY';
+  $('onName').value = netName(); $('onChar').textContent = RUNNERS[SAVE.char].name;
+}
+function netSend(m) { if (NET.ch && NET.on) NET.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: NET.me }, m) }); }
+function netMaybeStart(ppl) {
+  clearTimeout(NET.autoT); if (NET.racing) return;
+  const ready = ppl.filter((p) => p.ready && !p.racing).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  if (ready.length < 2 || ppl.some((p) => p.racing)) return;
+  if (ready[0].id !== NET.me) return;   // the host starts it
+  NET.autoT = setTimeout(() => { const ids = ready.slice(0, 6).map((p) => p.id), seed = (Math.random() * 2 ** 31) | 0, at = Date.now() + 3200; const m = { t: 'start', ids, seed, at }; netSend(m); netMsg(Object.assign({ from: NET.me }, m)); }, 1800);
+}
+function netMsg(m) {
+  if (!m) return;
+  if (m.t === 'start') { if (!m.ids.includes(NET.me) || NET.racing) return; NET.ids = m.ids; NET.seed = m.seed; NET.others.clear(); for (const id of m.ids) if (id !== NET.me) { const p = netPeople().find((x) => x.id === id) || {}; NET.others.set(id, { name: p.name || 'RUNNER', char: p.char || 'perci', m: 0, py: 0, air: false, slide: false, out: false, t: 0 }); } NET.racing = true; NET.ready = false; NET.results = null; if (NET.ch) NET.ch.track(netMeta()).catch(() => {}); setTimeout(() => startRun('online'), Math.max(0, m.at - Date.now() - 1800)); return; }
+  const o = NET.others.get(m.from); if (!o) return;
+  if (m.t === 'pos') { o.m = m.m; o.py = m.py; o.air = m.air; o.slide = m.slide; o.t = performance.now(); }
+  else if (m.t === 'out') { o.m = m.m; o.out = true; netCheckEnd(); }
+}
+function netTick() {   // send my position ~6 times a second while racing
+  if (G.mode !== 'online' || !NET.racing) return; const now = performance.now();
+  if (now - NET.lastSend > 160) { NET.lastSend = now; netSend({ t: 'pos', m: +meters().toFixed(1), py: Math.round(G.py), air: G.air, slide: G.slideT > 0 }); }
+}
+function netCheckEnd() {
+  if (!NET.racing || G.state !== 'over') return;
+  if ([...NET.others.values()].every((o) => o.out)) netResults(true);
+  else netResults(false);
+}
+function netResults(final) {
+  const rows = [{ name: netName() + ' (YOU)', char: SAVE.char, m: NET.myM || 0, out: true, me: true }, ...[...NET.others.values()].map((o) => ({ name: o.name, char: o.char, m: Math.floor(o.m), out: o.out, left: o.left }))].sort((a, b) => b.m - a.m);
+  const place = rows.findIndex((r) => r.me) + 1;
+  $('oOnline').style.display = ''; $('oOnline').innerHTML = `<b>${final ? (place === 1 ? '🏆 YOU WON THE RACE!' : 'YOU PLACED #' + place) : 'Waiting for the others to finish…'}</b><ol>${rows.map((r) => `<li${r.me ? ' class="me"' : ''}><span class="dot" style="background:${(RUNNERS[r.char] || RUNNERS.perci).col}"></span>${r.name} <b>${fmt(r.m)}m</b>${r.out ? '' : ' <small>still running…</small>'}${r.left ? ' <small>left</small>' : ''}</li>`).join('')}</ol>`;
+  if (final) { NET.racing = false; if (NET.ch) NET.ch.track(netMeta()).catch(() => {}); if (place === 1 && rows.length > 1) { SAVE.cash += 100; persist(); $('oOnline').innerHTML += '<small>Winner bonus: +$100</small>'; } }
+}
+function drawGhosts() {
+  if (G.mode !== 'online') return;
+  for (const [, o] of NET.others) {
+    if (o.out && o.m * 50 < G.dist - VW) continue;
+    const sx = PX + (o.m * 50 - G.dist); if (sx < -80 || sx > VW + 80) continue;
+    runnerFigure(sx, GY - o.py, o.char, { t: G.t * 11 + o.m * 0.3, air: o.air, slide: o.slide, dead: o.out, ghost: true });
+    ctx.save(); ctx.globalAlpha = 0.8; ctx.font = 'bold 12px Poppins'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(o.name, sx + 6, GY - o.py - 170); ctx.fillText(o.name, sx + 6, GY - o.py - 170); ctx.restore();
+  }
+}
+function netStandings() {
+  if (G.mode !== 'online') return '';
+  const me = meters(), all = [{ m: me, me: true }, ...[...NET.others.values()].map((o) => ({ m: o.m, out: o.out }))].sort((a, b) => b.m - a.m);
+  return '#' + (all.findIndex((r) => r.me) + 1) + ' of ' + all.length + ' · ' + all.filter((r) => !r.out).length + ' alive';
 }
 
 function drawSceneObs(o, k, sx, by) {
@@ -948,12 +1012,13 @@ const RUN_H = 140, SLIDE_H = 62;
 function startRun(mode) {
   audio(); if (AC && AC.state === 'suspended') AC.resume();
   Object.assign(G, { mode, dist: 0, cash: 0, bank: 0, t: 0, time: 60, hearts: 3, revives: 0, py: 0, vy: 0, air: false, dbl: false, slideT: 0, slamSlide: false, flipT: 0, inv: 1.2,
-    shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 700, st: { dodged: 0, hits: 0, got: 0, missed: 0, pows: 0, smashed: 0, dbl: 0, slides: 0 }, deadT: 0, shake: 0, firstPlane: false, guest: null, gOff: Math.random() * 5 | 0 });
-  if (owns('cd_shield')) G.shield = true;
-  if (headOn && (mode === 'endless' || mode === 'dark') && ZS() && ZS().use('cd_boost')) { G.dist = 500 * 50; G.nextAt = G.dist + 700; G.mile = 1; G.kicksT = 4; if (mode === 'endless') { G.zone = 0; } setTimeout(() => banner('HEAD START<small>500m + FRESH KICKS</small>'), 2000); }
+    shield: false, magnetT: 0, kicksT: 0, obs: [], bills: [], pows: [], parts: [], nextAt: 700, st: { dodged: 0, hits: 0, got: 0, missed: 0, pows: 0, smashed: 0, dbl: 0, slides: 0 }, deadT: 0, shake: 0, firstPlane: false });
+  RNG = mode === 'online' ? mulberry32(NET.seed) : Math.random; $('oOnline').style.display = 'none';
+  if (owns('cd_shield') && mode !== 'online') G.shield = true;
+  if (mode !== 'online' && headOn && (mode === 'endless' || mode === 'dark') && ZS() && ZS().use('cd_boost')) { G.dist = 500 * 50; G.nextAt = G.dist + 700; G.mile = 1; G.kicksT = 4; if (mode === 'endless') { G.zone = 0; } setTimeout(() => banner('HEAD START<small>500m + FRESH KICKS</small>'), 2000); }
   G.scene = G.prevScene = sceneAt(meters()); G.night = SCENES[G.scene].night; G.zoneT = 1; titleT = 0; evict([G.scene]);
   headOn = headOn && stock('cd_boost') > 0; headBtn();
-  G.speed = mode === 'time' ? 560 : mode === 'dark' ? 600 : 430;
+  G.speed = mode === 'time' ? 470 : mode === 'dark' ? 500 : 380;
   if (mode === 'daddy') { G.hearts = 3; setTimeout(() => G.state === 'run' && talk('k1', 'DADDY! Come play with us!'), 2600); }
   SAVE.mode = mode; persist(); showOv(null); hud(true); countdown(() => { G.state = 'run'; talk('gpt', mode === 'dark' ? "You're dreaming again, Perci. Run anyway." : mode === 'high' ? 'Cash Dash. Grab everything. Three hearts.' : mode === 'daddy' ? "Daddy time. Statistically, stepping on a Lego hurts more than the broken leg." : mode === 'time' ? 'Sixty seconds. Statistically, you should not be running.' : 'Statistically, you should not be running.'); });
   if (!musicOn && AC) { musicOn = true; nextBeat = AC.currentTime + 0.05; }
@@ -967,11 +1032,11 @@ function countdown(done) {
 const meters = () => G.dist / 50;
 function theme() { return G.scene || 'day'; }
 function addObs(type, x) {
-  const n = G.night, d = { type, x, y0: 0, vx: 0, seen: false, hit: false }, gt = guestAt(x / 50), S = gt ? GUESTS[gt].obs : SC_OBS[G.scene];
-  if (S) { const p = type === 'tall' ? S.tall : S[type][Math.random() * S[type].length | 0]; Object.assign(d, { k: p[0], w: p[1], h: p[2] }); if (type === 'over') Object.assign(d, { y0: 80, vx: OVER_VX[p[0]] || 0 }); if (p[3]) d.vx = p[3]; if (p[0] === 'tumble') d.vx = 90; G.obs.push(d); return d; }
-  if (type === 'low') Object.assign(d, n ? [{ k: 'hydrant', w: 40, h: 56 }, { k: 'trash', w: 54, h: 68 }, { k: 'cart', w: 70, h: 58 }][Math.random() * 3 | 0] : [{ k: 'bale', w: 72, h: 56 }, { k: 'cone', w: 38, h: 52 }, { k: 'mailbox', w: 42, h: 72 }][Math.random() * 3 | 0]);
+  const n = G.night, d = { type, x, y0: 0, vx: 0, seen: false, hit: false }, S = SC_OBS[G.mode === 'online' ? sceneAt(x / 50) : G.scene];
+  if (S) { const p = type === 'tall' ? S.tall : S[type][RNG() * S[type].length | 0]; Object.assign(d, { k: p[0], w: p[1], h: p[2] }); if (type === 'over') Object.assign(d, { y0: 80, vx: OVER_VX[p[0]] || 0 }); if (p[3]) d.vx = p[3]; if (p[0] === 'tumble') d.vx = 90; G.obs.push(d); return d; }
+  if (type === 'low') Object.assign(d, n ? [{ k: 'hydrant', w: 40, h: 56 }, { k: 'trash', w: 54, h: 68 }, { k: 'cart', w: 70, h: 58 }][RNG() * 3 | 0] : [{ k: 'bale', w: 72, h: 56 }, { k: 'cone', w: 38, h: 52 }, { k: 'mailbox', w: 42, h: 72 }][RNG() * 3 | 0]);
   if (type === 'tall') Object.assign(d, n ? { k: 'tires', w: 64, h: 172 } : { k: 'stack', w: 76, h: 172 });
-  if (type === 'over') Object.assign(d, (n || Math.random() < 0.5) ? { k: 'plane', w: 74, h: 40, y0: 80, vx: 150 } : (Math.random() < 0.5 ? { k: 'geese', w: 96, h: 40, y0: 82, vx: 90 } : { k: 'sign', w: 110, h: 44, y0: 80 }));
+  if (type === 'over') Object.assign(d, (n || RNG() < 0.5) ? { k: 'plane', w: 74, h: 40, y0: 80, vx: 150 } : (RNG() < 0.5 ? { k: 'geese', w: 96, h: 40, y0: 82, vx: 90 } : { k: 'sign', w: 110, h: 44, y0: 80 }));
   G.obs.push(d); return d;
 }
 function addBills(x, pattern, over) {
@@ -981,36 +1046,39 @@ function addBills(x, pattern, over) {
     if (pattern === 'arc') { const u = i / (n - 1); y = 60 + 130 * Math.sin(u * Math.PI); }
     if (pattern === 'high') y = 150;
     if (pattern === 'low') y = 22;
-    G.bills.push({ x: x + i * 46 - (pattern === 'arc' ? (n - 1) * 23 - (over ? over.w / 2 : 0) : 0), y, v: Math.random() < lucky ? 5 : 1, got: false, pull: false });
+    G.bills.push({ x: x + i * 46 - (pattern === 'arc' ? (n - 1) * 23 - (over ? over.w / 2 : 0) : 0), y, v: RNG() < lucky ? 5 : 1, got: false, pull: false });
   }
 }
+// match speed: starts gentle, ramps up the further you get
+function baseSpeed(m, t) { return Math.min(G.mode === 'dark' ? 1150 : 1080, G.mode === 'time' ? 470 + t * 9.5 : G.mode === 'dark' ? 500 + m * 0.5 : 380 + m * 0.42); }
+// difficulty: 0 at the start of a match, 1 by ~1500 m. Gaps shrink, combos and tall walls show up more as you go.
+const diffAt = (m) => Math.max(0, Math.min(1, m / 1500));
 function spawn() {
   if (G.mode === 'daddy') return spawnDaddy();
-  const m = meters(), sp = G.speed;
   while (G.nextAt < G.dist + VW + 300) {
-    const x = G.nextAt; let gap = sp * rnd(0.85, 1.6) * (1 - Math.min(0.25, m / 5000));
-    const r = Math.random(), early = m < 40 && G.mode === 'endless';
-    let type = early ? 'low' : r < 0.5 ? 'low' : r < 0.72 ? 'over' : 'tall';
+    const x = G.nextAt, m = x / 50, sp = baseSpeed(m, G.t), d = diffAt(G.mode === 'time' ? m * 1.6 : m); let gap = sp * rndR(1.2 - 0.3 * d, 2.1 - 0.5 * d);
+    const r = RNG(), early = m < 60 && G.mode === 'endless';
+    let type = early ? 'low' : r < 0.62 - 0.14 * d ? 'low' : r < 0.84 - 0.06 * d ? 'over' : 'tall';
     if (G.mode === 'dark' && r < 0.7 && !early) type = r < 0.42 ? 'over' : 'low';
     const o = addObs(type, x);
     if (type === 'over' && o.k === 'plane' && !G.firstPlane && G.mode !== 'high') { G.firstPlane = true; o.warn = true; }
     // bills
     const cashP = G.mode === 'high' ? 1 : 0.6;
-    if (Math.random() < cashP) {
+    if (RNG() < cashP) {
       if (type === 'low') addBills(x + o.w / 2, 'arc', null);
       else if (type === 'over') addBills(x - 60, 'low');
       else addBills(x + o.w + gap * 0.4, 'low');
     }
-    if (G.mode === 'high' && Math.random() < 0.7) addBills(x + gap * 0.5, Math.random() < 0.5 ? 'high' : 'low');
+    if (G.mode === 'high' && RNG() < 0.7) addBills(x + gap * 0.5, RNG() < 0.5 ? 'high' : 'low');
     // combo: something right after (needs quick follow-up)
-    if (m > 150 && type === 'low' && Math.random() < 0.25) { const o2 = addObs('over', x + o.w + sp * 0.62); gap = Math.max(gap, o2.x - x + sp * 0.9); }
+    if (m > 300 && type === 'low' && RNG() < 0.28 * d) { const o2 = addObs('over', x + o.w + sp * 0.62); gap = Math.max(gap, o2.x - x + sp * 0.9); }
     // power-ups
-    const anyOn = G.shield || G.magnetT > 0 || G.kicksT > 0 || G.pows.length;
-    if (m > 40 && !anyOn && Math.random() < (G.mode === 'high' ? 0.12 : 0.08)) {
-      const k = G.mode === 'dark' ? (Math.random() < 0.5 ? 'shield' : 'kicks') : ['shield', 'magnet', 'kicks'][Math.random() * 3 | 0];
+    const anyOn = G.shield || G.magnetT > 0 || G.kicksT > 0 || G.pows.length, pr = RNG(), pk = RNG();   // always draw, so online players stay on the same road
+    if (m > 40 && !anyOn && pr < (G.mode === 'high' ? 0.12 : 0.08)) {
+      const k = G.mode === 'dark' ? (pk < 0.5 ? 'shield' : 'kicks') : ['shield', 'magnet', 'kicks'][pk * 3 | 0];
       G.pows.push({ k, x: x + gap * 0.5, y: 110 });
     }
-    G.nextAt = x + Math.max(360, gap + o.w);
+    G.nextAt = x + Math.max(470 - 110 * d, gap + o.w);
   }
 }
 
@@ -1020,7 +1088,7 @@ const KID_LINES = { kidA: ['Watch me, Daddy!', 'Daddy! Race me!', "You've got th
 function spawnDaddy() {
   const m = meters(), sp = G.speed;
   while (G.nextAt < G.dist + VW + 300) {
-    const x = G.nextAt; let gap = sp * rnd(0.9, 1.6) * (1 - Math.min(0.22, m / 5000));
+    const dd = diffAt(m), x = G.nextAt; let gap = sp * rnd(1.2 - 0.3 * dd, 2.1 - 0.5 * dd);
     const r = Math.random(), early = m < 30; let d, type;
     if (early || r < 0.42) { type = 'low'; d = [{ k: 'blocks', w: 48, h: 46 }, { k: 'dino', w: 56, h: 50 }, { k: 'laundry', w: 80, h: 36 }, { k: 'ball', w: 44, h: 44 }, { k: 'truck', w: 60, h: 44, vx: 140 }, { k: 'legos', w: 74, h: 24 }][Math.random() * 6 | 0]; }
     else if (r < 0.7) { type = 'low'; d = Math.random() < 0.55 ? { k: 'kidA', w: 40, h: 128, vx: Math.random() < 0.45 ? 80 : 0 } : { k: 'kidB', w: 40, h: 98, vx: 22 }; d.kidTalk = Math.random() < 0.6; }
@@ -1030,7 +1098,7 @@ function spawnDaddy() {
     if (Math.random() < 0.6) { if (type === 'over') addBills(x - 60, 'low'); else if (type === 'low') addBills(x + o.w / 2, 'arc', null); else addBills(x + o.w + gap * 0.4, 'low'); }
     const anyOn = G.shield || G.magnetT > 0 || G.kicksT > 0 || G.pows.length;
     if (m > 40 && !anyOn && Math.random() < 0.08 * (owns('cd_power') ? 1.4 : 1)) G.pows.push({ k: ['shield', 'magnet', 'kicks'][Math.random() * 3 | 0], x: x + gap * 0.5, y: 110 });
-    G.nextAt = x + Math.max(380, gap + o.w);
+    G.nextAt = x + Math.max(480 - 100 * dd, gap + o.w);
   }
 }
 
@@ -1067,8 +1135,7 @@ function update(dt) {
   G.t += dt;
   const m0 = meters();
   // speed
-  const base = G.mode === 'time' ? 560 + G.t * 9 : G.mode === 'dark' ? 600 + m0 * 0.5 : 430 + m0 * 0.42;
-  G.speed = Math.min(G.mode === 'dark' ? 1150 : 1080, base) * (G.kicksT > 0 ? 1.55 : 1);
+  G.speed = baseSpeed(m0, G.t) * (G.kicksT > 0 ? 1.55 : 1);
   G.dist += G.speed * dt; G.phase = (G.phase + dt * (1.6 + G.speed / 500)) % 1;
   // timers
   if (G.mode === 'time') { G.time -= dt; if (G.time <= 0) { G.time = 0; return endRun('TIME!'); } }
@@ -1081,7 +1148,7 @@ function update(dt) {
   // zones (endless: dream every 600m)
   { const sc = sceneAt(m0); if (sc !== G.scene) setScene(sc, true); const [nx, left] = upNext(m0); if (left < 160) warm(nx); }
   G.zoneT = Math.min(1, G.zoneT + dt / 1.2);
-  { const gu = guestAt(m0); if (gu !== (G.guest || null)) setGuest(gu); }
+  netTick();
   spawn();
   // obstacles
   for (const o of G.obs) {
@@ -1142,7 +1209,7 @@ function crash(o) {
   if (G.mode === 'daddy') { G.hearts--; if (isKid(o)) o.giggle = 1.4; else o.fly = 1; if (G.hearts > 0) { G.inv = 1.5; floatTx(G.dist, G.py + 160, '-1 ♥', '#ff5a6a'); if (isKid(o)) talk(o.k === 'kidA' ? 'k1' : 'k2', o.k === 'kidA' ? 'HAHA! Daddy fell!' : 'AGAIN!'); else talk('perci', G.hearts === 1 ? 'Last bit of patience. Lock in.' : 'Who leaves a ' + o.k + ' in the hallway?!'); return; } }
   if (G.mode === 'high') { G.hearts--; o.fly = 1; if (G.hearts > 0) { G.inv = 1.4; floatTx(G.dist, G.py + 160, '-1 ♥', '#ff5a6a'); talk('perci', G.hearts === 1 ? 'Last heart. Lock in.' : 'Ow. My other leg.'); return; } }
   G.state = 'dead'; G.deadT = 0; G.vy = 600; G.air = true; hud(true);
-  if (G.mode === 'daddy') talk('k2', 'NAP TIME, DADDY!'); else if (G.guest) talk(G.guest, pick(GUESTS[G.guest].hit)); else talk('bp', ['F. See me after class.', 'Grounded. Literally.', 'That was a fail.'][Math.random() * 3 | 0]);
+  if (G.mode === 'daddy') talk('k2', 'NAP TIME, DADDY!'); else talk('bp', ['F. See me after class.', 'Grounded. Literally.', 'That was a fail.'][Math.random() * 3 | 0]);
   setTimeout(() => { if (G.state !== 'dead') return; if ((G.mode === 'endless' && G.revives < 1) || ((G.mode === 'endless' || G.mode === 'dark' || G.mode === 'daddy') && stock('cd_revive') > 0)) offerRevive(); else endRun(G.mode === 'daddy' ? 'NAP TIME' : 'WIPED OUT'); }, 900);
 }
 
@@ -1179,12 +1246,13 @@ function endRun(title) {
   $('oScore').textContent = md.name; $('oCash').textContent = '+$' + fmt(G.cash);
   $('oBest').textContent = md.unit === '$' ? '$' + fmt(SAVE.best[G.mode] | 0) : fmt(SAVE.best[G.mode] | 0) + 'm';
   lastCard = reportCard(); renderCard($('oCard'), lastCard);
-  offerPost(sc); showOv('sOver'); menuStats();
+  if (G.mode === 'online') { NET.myM = sc; netSend({ t: 'out', m: sc }); $('post').style.display = 'none'; $('bAgain').textContent = 'BACK TO THE LOBBY'; netCheckEnd(); } else { $('bAgain').textContent = 'RUN IT BACK'; offerPost(sc); }
+  showOv('sOver'); menuStats();
 }
 /* ---------------- BROKE-pilot report card ---------------- */
 const LETTERS = ['F', 'D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
 const letterFor = x => LETTERS[Math.max(0, Math.min(10, Math.round((isFinite(x) ? x : 0) * 10)))];
-const DIST_A = { endless: 3000, time: 1300, dark: 2000, daddy: 1500, high: 1500 };
+const DIST_A = { online: 3000, endless: 3000, time: 1300, dark: 2000, daddy: 1500, high: 1500 };
 let lastCard = null;
 function reportCard() {
   const st = G.st, min = Math.max(0.5, G.t / 60), m = Math.floor(meters()), daddy = G.mode === 'daddy';
@@ -1239,7 +1307,7 @@ const AWAY_MS = 300000; let awayAt = 0;
 function pause() { if (G.state !== 'run' && G.state !== 'count') return; G.state = 'paused'; $('pDist').textContent = G.mode === 'high' ? '$' + fmt(G.cash) : fmt(meters()) + 'm'; $('pCash').textContent = '$' + fmt(G.cash); showOv('sPause'); hud(true); }
 function resume() { showOv(null); countdown(() => { G.state = 'run'; }); }
 function snap() {
-  if (!['run', 'paused', 'count'].includes(G.state)) return;
+  if (!['run', 'paused', 'count'].includes(G.state) || G.mode === 'online') return;
   store.set('zev_cd_run', JSON.stringify({ t: Date.now(), mode: G.mode, dist: G.dist, cash: G.cash, time: G.time, hearts: G.hearts, revives: G.revives, night: G.night, zone: G.zone, mile: G.mile | 0, shield: G.shield, tt: G.t, st: G.st }));
 }
 function clearSnap() { store.set('zev_cd_run', ''); }
@@ -1266,7 +1334,7 @@ function floatTx(x, y, t, c) { G.parts.push({ x, y, vx: 0, vy: 90, life: 0.8, tx
 let talkT = null;
 const KID_NAME = { k1: 'REVI', k2: 'TUNKA' };
 function talk(who, txt) {
-  if (KID_NAME[who]) txt = KID_NAME[who] + ': ' + txt; if (GUESTS[who]) txt = GUESTS[who].name + ': ' + txt; $('talkImg').src = GUESTS[who] ? '../perci-game/assets/' + who + '_tok.png' : who === 'gpt' ? IMG.gpt.src : who === 'bp' ? IMG.bp.src : who === 'k1' ? IMG.k1.src : who === 'k2' ? IMG.k2.src : '../perci-game/assets/perci_tok.png'; $('talkTx').textContent = txt; $('talk').classList.add('on'); clearTimeout(talkT); talkT = setTimeout(() => $('talk').classList.remove('on'), 2600); }
+  if (KID_NAME[who]) txt = KID_NAME[who] + ': ' + txt; $('talkImg').src = who === 'gpt' ? IMG.gpt.src : who === 'bp' ? IMG.bp.src : who === 'k1' ? IMG.k1.src : who === 'k2' ? IMG.k2.src : '../perci-game/assets/perci_tok.png'; $('talkTx').textContent = txt; $('talk').classList.add('on'); clearTimeout(talkT); talkT = setTimeout(() => $('talk').classList.remove('on'), 2600); }
 let banT = null;
 function banner(html) { $('banner').innerHTML = html; $('banner').classList.add('on'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('on'), 1800); }
 let hintT = null;
@@ -1290,6 +1358,7 @@ function crutch(sx, sy, a, L, dark) {
 }
 function figure(x, feetY, ghost) {
   const J = jacket(), dead = G.state === 'dead' || G.state === 'over';
+  if (SAVE.char !== 'perci') return runnerFigure(x, feetY, SAVE.char, { t: G.phase * Math.PI * 2, air: G.air, slide: G.slideT > 0 && !G.air && !dead, dead, deadT: G.deadT, blink: !ghost && G.inv > 0 && G.kicksT <= 0 && !dead && Math.floor(G.t * 14) % 2, squash: ghost ? 0 : G.landT, flip: G.flipT });
   const sliding = G.slideT > 0 && !G.air && !dead, t = G.phase * Math.PI * 2, run = !G.air && !sliding && !dead;
   ctx.save(); ctx.translate(x, feetY);
   if (!ghost && G.inv > 0 && G.kicksT <= 0 && !dead && Math.floor(G.t * 14) % 2) ctx.globalAlpha = 0.45;
@@ -1375,9 +1444,8 @@ function drawObs(o) {
   if (o.fly) { ctx.translate(sx + o.w / 2, by - o.h / 2); ctx.rotate(o.fly * 9); ctx.translate(o.fly * 500, -o.fly * 400 + o.fly * o.fly * 500); ctx.translate(-(sx + o.w / 2), -(by - o.h / 2)); ctx.globalAlpha = Math.max(0, 1 - o.fly / 1.8); }
   if (o.k === 'kidA' || o.k === 'kidB') { ctx.restore(); return o.k === 'kidA' ? drawKidA(o) : drawKidB(o); }
   if (TOYS.has(o.k)) { drawToy(o, sx, by); ctx.restore(); return; }
-  if (o.k === 'guest') { ctx.restore(); return drawGuest(o); }
   const k = o.k;
-  if (drawGuestObs(o, k, sx, by) || drawSceneObs(o, k, sx, by)) {}
+  if (drawSceneObs(o, k, sx, by)) {}
   else if (k === 'bale' || k === 'stack') {
     const n = k === 'stack' ? 3 : 1, bh = o.h / n;
     for (let i = 0; i < n; i++) { const y = by - bh * (i + 1); rr(sx, y, o.w, bh - 2, 8, '#e3b649', '#8a6514'); ctx.fillStyle = '#c99a2e'; for (let j = 6; j < o.w - 4; j += 9) ctx.fillRect(sx + j, y + 5, 3, bh - 12); ctx.fillStyle = '#7a3f12'; ctx.fillRect(sx + o.w * 0.28, y, 4, bh - 2); ctx.fillRect(sx + o.w * 0.68, y, 4, bh - 2); }
@@ -1448,7 +1516,8 @@ function render(dt) {
   for (const b of G.bills) drawBill(b);
   for (const p of G.pows) drawPow(p);
   for (const o of G.obs) { if (!o.fly && !o.deco) { const sx = PX + (o.x - G.dist), w = o.w * (o.y0 > 0 ? 0.75 : 0.66); ctx.globalAlpha = o.y0 > 0 ? 0.55 : 0.9; ctx.drawImage(glow('rgba(0,0,0,0.6)'), sx + o.w / 2 - w, GY - 8, w * 2, 20); ctx.globalAlpha = 1; } drawObs(o); }
-  if (G.state !== 'title') drawPerci(PX, GY - G.py);
+  if (G.state !== 'title') { drawGhosts(); drawPerci(PX, GY - G.py); }
+  if (G.mode === 'online' && G.state !== 'title') { const st = netStandings(); ctx.save(); ctx.font = '22px Anton, Impact'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.fillStyle = '#7cff6b'; ctx.strokeText('🌐 ' + st, VW / 2, 92); ctx.fillText('🌐 ' + st, VW / 2, 92); ctx.restore(); }
   for (const p of G.parts) {
     const x = PX + (p.x - G.dist), y = GY - p.y;
     if (p.tx) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.font = '24px Anton, Impact'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#100814'; ctx.strokeText(p.tx, x, y); ctx.fillStyle = p.c; ctx.fillText(p.tx, x, y); ctx.textAlign = 'left'; }
@@ -1496,7 +1565,7 @@ let backTo = 'sTitle';
 function showOv(id) { document.querySelectorAll('.ov').forEach(o => o.classList.toggle('on', o.id === id)); }
 function menuStats() {
   const md = MODES[SAVE.mode] || MODES.endless, b = SAVE.best[SAVE.mode] | 0;
-  $('tBest').textContent = md.unit === '$' ? '$' + fmt(b) : fmt(b) + 'm'; $('tCash').textContent = '$' + fmt(SAVE.cash); $('tMode').textContent = md.name;
+  $('tBest').textContent = md.unit === '$' ? '$' + fmt(b) : fmt(b) + 'm'; $('tCash').textContent = '$' + fmt(SAVE.cash); $('tMode').textContent = md.name; $('tChar').textContent = RUNNERS[SAVE.char].name;
 }
 function modesScreen() {
   $('mList').innerHTML = '';
@@ -1505,7 +1574,7 @@ function modesScreen() {
     el.innerHTML = '<div class="ic"></div><div class="t"><b></b><small></small></div><div class="bs"></div>';
     el.querySelector('.ic').textContent = m.ic; el.querySelector('b').textContent = m.name; el.querySelector('small').textContent = m.desc;
     el.querySelector('.bs').textContent = b ? 'BEST ' + (m.unit === '$' ? '$' + fmt(b) : fmt(b) + 'm') : 'NEW';
-    el.onclick = () => startRun(id); $('mList').appendChild(el);
+    el.onclick = () => (id === 'online' ? (SAVE.mode = 'online', persist(), netJoin()) : startRun(id)); $('mList').appendChild(el);
   }
   showOv('sModes');
 }
@@ -1548,8 +1617,8 @@ async function postScore() {
 }
 let boardReq = 0;
 async function openBoard(mode) {
-  const req = ++boardReq; mode = mode || MODES[SAVE.mode].lb; showOv('sBoard'); $('tabs').innerHTML = '';
-  for (const [id, m] of Object.entries(MODES)) { const b = document.createElement('button'); b.className = 'btn sm' + (m.lb === mode ? '' : ' alt'); b.textContent = m.name; b.onclick = () => openBoard(m.lb); $('tabs').appendChild(b); }
+  const req = ++boardReq; mode = mode || MODES[SAVE.mode].lb || 'endless'; showOv('sBoard'); $('tabs').innerHTML = '';
+  for (const [id, m] of Object.entries(MODES)) { if (!m.lb) continue; const b = document.createElement('button'); b.className = 'btn sm' + (m.lb === mode ? '' : ' alt'); b.textContent = m.name; b.onclick = () => openBoard(m.lb); $('tabs').appendChild(b); }
   const unit = Object.values(MODES).find(m => m.lb === mode).unit;
   const draw = (rows, note) => { if (req !== boardReq) return; $('rows').innerHTML = ''; rows.slice(0, 20).forEach((r, i) => { const tr = document.createElement('tr'); for (const v of [i + 1, r.name, unit === '$' ? '$' + fmt(r.score) : fmt(r.score) + 'm']) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); } $('rows').appendChild(tr); }); $('boardNote').textContent = rows.length ? note : 'No scores yet. Be the first! ' + note; };
   draw([], 'Loading...');
@@ -1565,8 +1634,16 @@ async function share() {
 }
 
 /* ---------------- wire up ---------------- */
-$('bPlay').onclick = () => startRun(SAVE.mode in MODES ? SAVE.mode : 'endless');
+$('bPlay').onclick = () => (SAVE.mode === 'online' ? netJoin() : startRun(SAVE.mode in MODES ? SAVE.mode : 'endless'));
 $('bModes').onclick = modesScreen;
+$('bChar').onclick = () => { charsView(); showOv('sChars'); };
+$('bOnline').onclick = () => { SAVE.mode = 'online'; persist(); menuStats(); netJoin(); };
+$('bOnReady').onclick = () => { store.set('zev_cd_name', ($('onName').value || '').toUpperCase().slice(0, 12)); NET.ready = !NET.ready; if (NET.ch) NET.ch.track(netMeta()).catch(() => {}); netDraw(); };
+$('bOnChar').onclick = () => { charsView(); showOv('sChars'); NET.backTo = 'sOnline'; };
+$('bOnLeave').onclick = () => { netLeave(); SAVE.mode = 'endless'; persist(); menuStats(); showOv('sTitle'); };
+$('onName').addEventListener('change', () => { store.set('zev_cd_name', ($('onName').value || '').toUpperCase().slice(0, 12)); if (NET.ch) NET.ch.track(netMeta()).catch(() => {}); });
+$('bCharDone').onclick = () => { if (NET.backTo === 'sOnline') { NET.backTo = null; if (NET.ch) NET.ch.track(netMeta()).catch(() => {}); netJoin(); } else showOv('sTitle'); };
+addEventListener('pagehide', () => netLeave());
 $('bShop').onclick = () => shopScreen('sTitle');
 $('bStore').onclick = () => ZS() && ZS().open();
 $('bAcct').onclick = () => ZS() && ZS().account();
@@ -1592,7 +1669,7 @@ $('bQuit').onclick = quitRun;
 $('bRevive').onclick = () => revive(false);
 $('bToken').onclick = () => revive(true);
 $('bGiveUp').onclick = () => endRun('WIPED OUT');
-$('bAgain').onclick = () => startRun(G.mode);
+$('bAgain').onclick = () => (G.mode === 'online' ? netJoin() : startRun(G.mode));
 $('bShare').onclick = share;
 $('bCard').onclick = shareCard;
 $('bPost').onclick = postScore;

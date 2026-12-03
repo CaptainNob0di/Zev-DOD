@@ -74,6 +74,15 @@ h2{color:#ffd60a;font-size:32px;margin:6px 0;text-shadow:3px 3px 0 #100814}
 input{font:600 16px Poppins;padding:10px;border-radius:10px;border:3px solid #100814;width:200px;text-transform:uppercase}
 table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;border-bottom:1px solid #3a3150}td:first-child{color:#ffd60a;font-family:Anton,Impact;width:36px}td:last-child{text-align:right;font-family:Anton,Impact}
 a{color:#ffd60a}
+
+.charlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;width:min(520px,100%)}
+.chr{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:14px;border:3px solid #2a2440;background:#1c1530;color:#fff;cursor:pointer;font-family:inherit}
+.chr.on{border-color:#7cff6b;box-shadow:0 0 0 2px #7cff6b55}.chr b{font:20px Anton,Impact,sans-serif;letter-spacing:1px}.chr small{font-size:11px;color:#a79fc0;text-align:center;line-height:1.3}
+.chr .cimg{width:78px;height:78px;border-radius:50%;border:3px solid;overflow:hidden;background:#000;display:block}.chr .cimg img{width:100%;height:100%;object-fit:cover}
+.onrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.onrow input{flex:1;min-width:120px}
+.onlist{list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:6px}.onlist li{display:flex;gap:6px;align-items:center;background:#1c1530;border-radius:10px;padding:6px 10px}.onlist em{margin-left:auto;font-style:normal;font-size:12px;color:#7cff6b}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.onres{text-align:left}.onres ol{margin:6px 0 0;padding-left:20px}.onres li{margin:3px 0;display:list-item}.onres li.me{color:#7cff6b}
 </style>
 </head>
 <body>
@@ -92,13 +101,32 @@ a{color:#ffd60a}
   <img class="art" src="../games/crutch-art.jpg" alt="Crutch Dash">
   <div class="stat"><span>BEST <b id="tBest">0m</b></span><span>CASH <b id="tCash">$0</b></span></div>
   <button class="btn" id="bPlay">RUN: <span id="tMode">ENDLESS</span></button>
+  <button class="btn" id="bChar">RUNNER: <span id="tChar">PERCI</span></button>
   <button class="btn" id="bModes">MODES</button>
+  <button class="btn" id="bOnline">🌐 ONLINE RACE</button>
   <button class="btn" id="bStore">STORE 💎</button>
   <button class="btn" id="bShop">UPGRADES &amp; DRIP</button>
   <button class="btn alt" id="bHead" style="display:none">HEAD START: OFF</button>
   <button class="btn alt" id="bBoard">LEADERBOARD</button>
   <button class="btn alt" id="bHow">HOW TO PLAY</button>
   <div class="row"><button class="btn sm alt" id="bAcct">ACCOUNT / SIGN IN</button><button class="btn sm alt" id="bSnd">SOUND: ON</button><button class="btn sm alt" id="bBack">BACK TO GAMES</button></div>
+</section>
+
+<section class="ov" id="sChars">
+  <h2>PICK YOUR RUNNER</h2>
+  <div id="charList" class="charlist"></div>
+  <button class="btn" id="bCharDone">LET'S RUN</button>
+</section>
+
+<section class="ov" id="sOnline">
+  <h2>🌐 ONLINE RACE</h2>
+  <div class="panel" style="text-align:left">
+    <div class="onrow"><input id="onName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><button class="btn sm alt" id="bOnChar">RUNNER: <span id="onChar">PERCI</span></button></div>
+    <ul id="onList" class="onlist"></ul>
+    <div id="onMsg" style="font-size:13px;color:#a79fc0"></div>
+  </div>
+  <button class="btn" id="bOnReady">READY</button>
+  <button class="btn alt" id="bOnLeave">LEAVE</button>
 </section>
 
 <section class="ov" id="sHow">
@@ -113,7 +141,9 @@ a{color:#ffd60a}
     <b style="color:#ff5ac8">The Algorithm</b>: pulls every bill your way.<br>
     <b style="color:#ffd60a">Fresh kicks</b>: rocket dash, can't be touched.<br><br>
     Every 600m you fall asleep and the run turns into the <b>1987 Chicago dream</b>. Run far enough and you wake up back in Nebraska.<br><br>
-    Pick a <b>mode</b>: Endless, 60-Second Rush, Dream Run, Daddy Time or Cash Dash. Each has its own leaderboard.<br>
+    Pick your <b>runner</b>: Perci (on crutches), Miracle, Jessica, Mixi, Trex or ChatGPT. Same hitbox for everyone.<br>
+    Pick a <b>mode</b>: Endless, 60-Second Rush, Dream Run, Daddy Time or Cash Dash. Each has its own leaderboard. Every run starts easy and gets harder the farther you go.<br>
+    <b>ONLINE RACE</b>: race other players live on the same road. Tap READY; it starts when 2+ runners are ready. One life each, farthest wins.<br>
     Leave the game and you have <b>5 minutes</b> to come back before the run resets.
   </div>
   <button class="btn" data-back>BACK</button>
@@ -163,6 +193,7 @@ a{color:#ffd60a}
   <p class="big" id="oDist">0m</p>
   <div class="stat"><span>MODE <b id="oScore">ENDLESS</b></span><span>CASH <b id="oCash">+$0</b></span></div>
   <div class="stat"><span>BEST <b id="oBest">0m</b></span></div>
+  <div id="oOnline" class="panel onres" style="display:none"></div>
   <div id="oCard"></div>
   <button class="btn sm alt" id="bCard">SAVE REPORT CARD</button>
     <button class="btn" id="bAgain">RUN IT BACK</button>
@@ -176,6 +207,6 @@ a{color:#ffd60a}
 </section>
 
 <script src="../zev-store/zev-store.js?v=8"></script>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>
