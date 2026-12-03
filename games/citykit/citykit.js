@@ -511,10 +511,12 @@ export class CityAudio {
     const noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = 0.98 * b + 0.02 * (Math.random() * 2 - 1); d[i] = b * 6; }
     const loop = (f, q, g) => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; s.connect(fl); fl.connect(gg); gg.connect(master); s.start(); return gg; };
     this.hum = loop(180, 0.6, 0.18); this.crowd = loop(900, 1.2, 0.0); this.waves = loop(420, 0.4, 0.0);
+    const so = ac.createOscillator(), sg = ac.createGain(); so.type = 'triangle'; so.frequency.value = 700; sg.gain.value = 0; so.connect(sg); sg.connect(master); so.start(); this.sir = so; this.sirG = sg; this.sirV = 0;
     const o = ac.createOscillator(), og = ac.createGain(), of = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 48; of.type = 'lowpass'; of.frequency.value = 260; og.gain.value = 0; o.connect(of); of.connect(og); og.connect(master); o.start(); this.eng = o; this.engG = og;
   }
   toggle() { this.on = !this.on; localStorage.setItem('ck_sound', this.on ? '1' : '0'); if (this.ac) this.master.gain.value = this.on ? 0.55 : 0; else if (this.on) this.start(); return this.on; }
   blip(f0, f1, dur, type = 'square', vol = 0.06, delay = 0) { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02); }
+  siren(v) { this.sirV = v; }
   honk(dist = 10) { const v = Math.max(0.01, 0.09 * (1 - Math.min(1, dist / 60))); this.blip(392, 392, 0.32, 'square', v); this.blip(330, 330, 0.32, 'square', v * 0.8); }
   step() { this.blip(140 + Math.random() * 40, 60, 0.05, 'triangle', 0.035); }
   gull() { const f = 1400 + Math.random() * 500; this.blip(f, f * 0.6, 0.25, 'sine', 0.03); this.blip(f * 0.9, f * 0.5, 0.3, 'sine', 0.025, 0.3); }
@@ -527,6 +529,7 @@ export class CityAudio {
     this.crowd.gain.value += (Math.min(0.08, o.people * 0.012) - this.crowd.gain.value) * k;
     this.waves.gain.value += (o.beach * 0.22 - this.waves.gain.value) * k;
     if (o.beach > 0.3 && Math.random() < dt * 0.25) this.gull();
+    if (this.sir) { this.sirG.gain.value += (this.sirV * 0.07 - this.sirG.gain.value) * k; this.sir.frequency.value = 760 + Math.sin(this.t * Math.PI * 1.3) * 300; }
     if (Math.random() < dt * 0.05) this.honk(40 + Math.random() * 60);   // distant city honks
     if (o.walking) { this.stepT = (this.stepT || 0) + dt * o.walking; if (this.stepT > 0.34) { this.stepT = 0; this.step(); } }
   }
@@ -617,4 +620,89 @@ export function buildDealership(scene, city, x0, z0, B, opts = {}) {
   for (let k = 0; k < 7; k++) { const fx = x0 + 6 + k * ((B - 12) / 6), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4), M('#cccccc')); pole.position.set(fx, 2.3, z0 + 1); g.add(pole);
     const fsh = new THREE.Shape(); fsh.moveTo(0, 0); fsh.quadraticCurveTo(0.9, 0.2, 0.75, 2.6); fsh.quadraticCurveTo(0.2, 2.9, 0, 2.8); fsh.closePath(); const fl = new THREE.Mesh(new THREE.ShapeGeometry(fsh), M(fc[k % 4], 0.7, 0, { side: THREE.DoubleSide })); fl.position.set(fx, 1.4, z0 + 1); fl.rotation.y = Math.PI / 2; g.add(fl); }
   return { group: g, stalls, display, door: { x: cx, z: sz0 - 1.5 }, front: { x: cx, z: z0 - 4 }, showroom: { x0: cx - sw / 2, x1: cx + sw / 2, z0: sz0, z1: sz1 } };
+}
+
+/* ---------------- police + wanted level (shared) ----------------
+   Officers patrol sidewalks, patrol cars drive with light bars. Crimes add stars (0-5). While wanted, officers run you down
+   and patrol cars chase (more units at higher stars, extra cars spawn at 3+). From 2 stars officers fire stun-tasers
+   (you freeze for a moment). Caught = BUSTED (onBusted callback). Stars drop one at a time when no cop has seen you
+   for a while (longer at higher stars). Officers only ever arrest. */
+const PD_LOOK = { skin: 1, hair: 'fade', top: 'jacket', topCol: '#1b2a4a', pants: '#1b2a4a', shoes: '#0b0b0d', cap: true, capCol: '#1b2a4a', chain: false };
+export function makeCopCar(label = 'POLICE') {
+  const c = makeCar('sedan', '#f4f4f4');
+  // black lower doors + hood stripe, light bar, POLICE text on the doors
+  const P = PROFILES.sedan, W = P[1], belt = P[6];
+  const black = new THREE.MeshStandardMaterial({ color: '#111216', roughness: 0.4, metalness: 0.4 });
+  for (const sx of [-1, 1]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.38, 2.1), black); d.position.set(sx * (W / 2 + 0.035), 0.62, -0.05); c.body.add(d);
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.32), new THREE.MeshBasicMaterial({ map: textTex(label, 512, 96, 'rgba(0,0,0,0)', '#111216', '900 70px Impact, Anton, sans-serif'), transparent: true })); t.position.set(sx * (W / 2 + 0.05), 0.83, -0.05); t.rotation.y = sx * Math.PI / 2; c.body.add(t); }
+  const bar = new THREE.Group(); bar.position.set(0, P[14] + 0.1, -0.35); c.body.add(bar);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.32), black); bar.add(base);
+  const red = new THREE.MeshStandardMaterial({ color: '#ff1a2a', emissive: '#ff1a2a', emissiveIntensity: 0.2 }), blue = new THREE.MeshStandardMaterial({ color: '#1a5aff', emissive: '#1a5aff', emissiveIntensity: 0.2 });
+  const L = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.13, 0.3), red); L.position.set(-0.3, 0.1, 0); bar.add(L); const Rr = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.13, 0.3), blue); Rr.position.set(0.3, 0.1, 0); bar.add(Rr);
+  c.lights = { red, blue }; c.isCop = true; return c;
+}
+export class Police {
+  constructor(scene, city, opts = {}) {
+    this.scene = scene; this.city = city; this.opts = opts; this.stars = 0; this.heat = 0; this.unseen = 0; this.cool = 0; this.officers = []; this.cars = []; this.t = 0; this.taser = []; this.stun = 0; this.arrestT = 0; this.label = opts.label || 'POLICE';
+    for (let i = 0; i < (opts.foot ?? 6); i++) this.addOfficer(city.randomSidewalk());
+    for (let i = 0; i < (opts.cars ?? 3); i++) this.addCar(city.randomRoadPoint(), true);
+  }
+  addOfficer(at) { const p = makePerson(PD_LOOK); const badge = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), new THREE.MeshStandardMaterial({ color: '#e8c14a', metalness: 1, roughness: 0.3 })); badge.position.set(-0.09, 0.5, 0.155); p.hips.add(badge); p.root.position.set(at.x, 0.25, at.z); this.scene.add(p.root); const o = { p, x: at.x, z: at.z, tx: at.x, tz: at.z, cd: 1 + Math.random() * 2, extra: false }; this.officers.push(o); return o; }
+  addCar(at, patrol, extra = false) { const c = makeCopCar(this.label); c.x = at.x; c.z = at.z; c.yaw = Math.random() * 6.28; this.scene.add(c.root); c.patrol = patrol; c.extra = extra; c.wp = this.city.randomRoadPoint(); this.cars.push(c); driveCar(c, { gas: 0, brake: 0, steer: 0 }, 0.001, this.city); return c; }
+  knock(o) { if (o.down > 0) return; o.down = 9; o.p.root.rotation.x = -Math.PI / 2; o.p.root.position.y = 0.45; }
+  crime(stars, why) { const before = this.stars; this.stars = Math.min(5, Math.max(this.stars, 0) + stars); this.unseen = 0; if (this.stars > before && this.opts.onCrime) this.opts.onCrime(this.stars, why); }
+  clear() { this.stars = 0; this.unseen = 0; for (const c of this.cars.filter((x) => x.extra)) this.scene.remove(c.root); this.cars = this.cars.filter((x) => !x.extra); for (const o of this.officers.filter((x) => x.extra)) this.scene.remove(o.p.root); this.officers = this.officers.filter((x) => !x.extra); }
+  // anything a player hits: returns {kind:'officer'|'car', unit} when x,z is within r of a police unit
+  hitTest(x, z, r = 0.8) { for (const o of this.officers) if (!(o.down > 0) && Math.hypot(o.x - x, o.z - z) < r) return { kind: 'officer', unit: o }; for (const c of this.cars) if (Math.hypot(c.x - x, c.z - z) < r + 1.4) return { kind: 'car', unit: c }; return null; }
+  // player: {x, z, inCar, car}; returns events {busted, tased, siren}
+  update(dt, player) {
+    this.t += dt; const C = this.city, ev = { siren: 0 }, W = this.stars;
+    this.stun = Math.max(0, this.stun - dt); this.cool = Math.max(0, this.cool - dt);
+    // light bars flash when chasing
+    for (const c of this.cars) { const on = W > 0 && (c.chasing || c.extra), ph = Math.sin(this.t * 14) > 0; c.lights.red.emissiveIntensity = on ? (ph ? 2.5 : 0.1) : 0.15; c.lights.blue.emissiveIntensity = on ? (ph ? 0.1 : 2.5) : 0.15; }
+    // reinforcements at 3+ stars
+    if (W >= 3 && this.cars.filter((c) => c.extra).length < W - 2 && Math.random() < dt * 0.4) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
+    if (W >= 2 && this.officers.filter((o) => o.extra).length < W && Math.random() < dt * 0.3) { let at; do at = C.randomSidewalk(); while (Math.hypot(at.x - player.x, at.z - player.z) < 45 || Math.hypot(at.x - player.x, at.z - player.z) > 90); const o = this.addOfficer(at); o.extra = true; }
+    let seen = false, near = 1e9;
+    // officers on foot
+    for (const o of this.officers) {
+      if (o.down > 0) { o.down -= dt; if (o.down <= 0) { if (o.extra) { this.scene.remove(o.p.root); o.gone = true; } else { o.p.root.rotation.x = 0; } } continue; }
+      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && d < 55 && !C.blocked(o.x, o.z, player.x, player.z);
+      if (sees) { seen = true; near = Math.min(near, d); }
+      let tx, tz, sp;
+      if (W > 0 && d < 80) { tx = player.x; tz = player.z; sp = 5.2; }
+      else { if (Math.hypot(o.tx - o.x, o.tz - o.z) < 1) { const s = C.randomSidewalk(); if (Math.hypot(s.x - o.x, s.z - o.z) < 60) { o.tx = s.x; o.tz = s.z; } } tx = o.tx; tz = o.tz; sp = 1.4; }
+      const mx = tx - o.x, mz = tz - o.z, md = Math.hypot(mx, mz) || 1, stop = W > 0 && d < 1.2;
+      if (!stop) { const p = { x: o.x + (mx / md) * sp * dt, z: o.z + (mz / md) * sp * dt }; C.collide(p, 0.35); o.x = p.x; o.z = p.z; }
+      o.p.root.position.set(o.x, C.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = Math.atan2(mx, mz); animPerson(o.p, stop ? 0 : sp, dt, W >= 2 && sees && d < 14);
+      // stun-taser from 2 stars
+      o.cd -= dt;
+      if (W >= 3 && sees && d < 40 && o.cd <= 0) { o.cd = (W >= 5 ? 0.7 : W >= 4 ? 1 : 1.4) + Math.random() * 0.8; const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx + (Math.random() - 0.5) * 1.1, 0, dz + (Math.random() - 0.5) * 1.1).normalize().multiplyScalar(34); const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff2a3a' : '#2a6aff' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1.6, dmg: 6 + W * 2 }); ev.shots = (ev.shots || 0) + 1; }
+      else if (W >= 1 && W < 3 && sees && d < 14 && d > 2 && o.cd <= 0 && !player.inCar) { o.cd = 2.2 + Math.random(); const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx, 0, dz).normalize().multiplyScalar(30); const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffe23a' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1 }); }
+    }
+    this.officers = this.officers.filter((o) => !o.gone);
+    for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
+    // patrol cars: wander between road points; chase when wanted
+    for (const c of this.cars) {
+      const target = W > 0 && (Math.hypot(player.x - c.x, player.z - c.z) < 140 || c.extra) ? player : c.wp; c.chasing = target === player;
+      if (!c.chasing && Math.hypot(c.wp.x - c.x, c.wp.z - c.z) < 8) c.wp = C.randomRoadPoint();
+      const want = Math.atan2(target.x - c.x, target.z - c.z), err = wrapA(want - c.yaw), d = Math.hypot(target.x - c.x, target.z - c.z);
+      const gas = c.chasing ? (d > 7 ? 1 : 0.2) : 0.45, brake = c.chasing && d < 5 ? 1 : 0;
+      c.stuck = (c.stuck || 0) + (Math.abs(c.speed) < 1 && gas > 0.3 ? dt : -dt); c.stuck = Math.max(0, c.stuck);
+      if (c.stuck > 1.5) { c.rev = 1.2; c.stuck = 0; } if (c.rev > 0) { c.rev -= dt; driveCar(c, { gas: 0, brake: 1, steer: -Math.sign(err) }, dt, C); }
+      else driveCar(c, { gas: c.chasing ? gas : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);
+      if (c.chasing) { const sees = !C.blocked(c.x, c.z, player.x, player.z); if (sees && d < 70) { seen = true; near = Math.min(near, d); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
+      if (player.inCar && player.car && d < 3.6) { const a = Math.atan2(player.car.x - c.x, player.car.z - c.z); player.car.x += Math.sin(a) * (3.6 - d) * 0.5; player.car.z += Math.cos(a) * (3.6 - d) * 0.5; player.car.speed *= 0.85; }
+    }
+    // arrest: an officer next to you on foot, or a cop car boxing in your stopped car
+    if (W > 0) {
+      const foot = !player.inCar && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
+      const boxed = player.inCar && Math.abs(player.car.speed) < 2 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
+      this.arrestT = foot || boxed ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 2);
+      if (this.arrestT > (foot ? 1.2 : 2.2)) { this.arrestT = 0; ev.busted = true; }
+      // losing them: stars drop when no cop has seen you for a while
+      this.unseen = seen ? 0 : this.unseen + dt; if (this.unseen > 6 + W * 3) { this.stars--; this.unseen = 0; if (!this.stars) this.clear(); ev.lost = true; }
+    }
+    ev.seen = seen; ev.near = near; ev.arrest = this.arrestT; return ev;
+  }
 }
