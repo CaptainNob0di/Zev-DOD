@@ -35,3 +35,12 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
   scene's tiles are kept in memory (`evict`), and the next one is painted just before you reach it (`warm`).
   The menu background cycles through all of them.
 - **Touch buttons:** JUMP (left) and SLIDE (right). Tapping anywhere else still jumps.
+
+## Guest turfs (build 8)
+Every ~280 m (all modes except Daddy Time) a crew member takes over the road for 140 m: they wave from the roadside, talk trash, and every obstacle in the stretch is theirs. Order is shuffled each run.
+- MIRACLE (A+ student): textbook stacks, school desks, lockers, flying A+ paper planes.
+- JESSICA (coder): laptops, crawling BUGs, server racks, flying </> code blocks.
+- MIXI (level 99): controllers, ? blocks, arcade cabinets, pixel fireballs.
+- TREX (cyborg rider): MX helmets, tire piles, tool chests, red-eye drones.
+- CHATGPT: loading bars, "I am not a robot" checks, firewalls, "Statistically..." chat bubbles.
+Crash in a turf and that guest roasts you.
