@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>try{if(!/[?&]v=14/.test(location.search)&&location.protocol!=="file:")location.replace(location.pathname+"?v=14"+location.hash)}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<head><script>try{if(!/[?&]v=15/.test(location.search)&&location.protocol!=="file:")location.replace(location.pathname+"?v=15"+location.hash)}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -106,6 +106,27 @@ body.playing a.back{display:none}
 #hPhone.buzz{animation:buzz 1s infinite}@keyframes buzz{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(0)}}
 body:not(.playing) #phone,body:not(.playing) #phNote,body:not(.playing) #hPhone{display:none}#phNote .pk{opacity:.7;margin-left:6px;font-size:11px}body.touch #phNote .pk{display:none}#phone{z-index:44}
 #hPhone{background:rgba(14,10,24,.45);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:5px 9px;font-size:18px}
+
+/* v15 phone HUD: one tidy top strip, controls that never overlap, nothing blocking the road */
+@media (max-width:600px) and (min-height:501px){
+#map{width:100px;height:100px}#where{font-size:10px;max-width:110px;margin-top:3px}
+#topR{gap:5px}#topR>div{padding:4px 8px;font-size:12px}#net{display:none!important}#hMenu{padding:6px 10px;font-size:12px}
+#boardW{display:none!important}
+#chHud{left:118px;transform:none;top:calc(max(12px,env(safe-area-inset-top)) + 44px);max-width:calc(100vw - 130px);text-align:left;padding:4px 10px}
+#chName{font-size:15px}#chLine{font-size:11px}
+#gpsBar{left:118px;top:calc(max(12px,env(safe-area-inset-top)) + 44px);max-width:calc(100vw - 130px);padding:5px 10px 5px 6px;gap:8px}
+body:has(#chHud.on) #gpsBar{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
+#gpsA{width:32px;height:32px;flex-basis:32px;font-size:24px}#gpsBar b{font-size:15px}
+#ckHud{top:calc(max(12px,env(safe-area-inset-top)) + 146px)!important;width:120px!important}
+#ckTask{left:12px!important;transform:none!important;top:calc(max(12px,env(safe-area-inset-top)) + 200px)!important;font-size:11px!important;white-space:normal!important;max-width:55vw}
+#ckBar{left:auto!important;right:8px!important;bottom:auto!important;top:40%!important;transform:translateY(-50%)!important;flex-direction:column!important;gap:4px!important;opacity:.85}
+#ckBar .slot{width:46px!important;height:40px!important}
+#feed{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 190px);max-width:58vw}
+#tCar{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 180px);width:60px;height:60px}
+#tGas{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px)}
+#tBrake{right:106px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px)}
+#spd{font-size:18px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 4px)}
+}
 </style>
 </head>
 <body>
@@ -172,6 +193,6 @@ body:not(.playing) #phone,body:not(.playing) #phNote,body:not(.playing) #hPhone{
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=14"></script>
+<script type="module" src="game.js?v=15"></script>
 </body>
 </html>
