@@ -69,8 +69,6 @@ body.touch #bar{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 64px)}
 #tAct{display:none!important;left:50%;right:auto;transform:translateX(-50%);bottom:max(26px,calc(env(safe-area-inset-bottom) + 20px));width:auto;height:auto;padding:12px 18px;border-radius:14px;background:#ffd60a;color:#120a1c;border:3px solid #000;font:16px Anton,Impact;letter-spacing:1px;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
 body.playing.touch #tAct[style*="flex"]{display:flex!important}
 #actK{left:50%;bottom:max(110px,calc(env(safe-area-inset-bottom) + 104px));transform:translateX(-50%);font:16px Anton,Impact;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:2px solid #000;border-radius:10px;padding:6px 12px;display:none}
-body.custody #bar,body.custody #tPow,body.custody #powK,body.custody .ck-stick.fire{display:none!important}
-.charges{text-align:left;font-size:13px;margin:4px 0 8px;padding-left:18px}.charges b{color:#ffd60a}.warn{color:#ff5a5a;font-weight:800}#task.warn{color:#ff7a5a}
 #task{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 120px);transform:translateX(-50%);padding:6px 14px;font:800 12px Poppins;color:#7dff6a;display:none;white-space:nowrap}
 .shop{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(10,5,18,.72);padding:14px}
 .shop.on{display:flex}.sbox{width:min(560px,100%);max-height:100%;overflow:auto;background:#160c26;border:3px solid #ffd60a;border-radius:18px;padding:16px}
@@ -104,8 +102,6 @@ body.custody #bar,body.custody #tPow,body.custody #powK,body.custody .ck-stick.f
 #hPhone.buzz{animation:buzz 1s infinite}@keyframes buzz{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(0)}}
 body:not(.roam) #hPhone,body:not(.playing) #phone,body:not(.playing) #phNote{display:none}#phNote .pk{opacity:.7;margin-left:6px;font-size:11px}body.touch #phNote .pk{display:none}
 #phone{z-index:20}
-#stars{font:24px Anton,Impact;letter-spacing:2px;color:#ffd60a;text-shadow:0 2px 0 #000;margin-top:2px;min-height:6px}#stars i{color:rgba(255,255,255,.25);font-style:normal}#stars.flash{animation:sfl .5s infinite}@keyframes sfl{50%{opacity:.45}}#stars.arrest{color:#ff3a4a}
-#bigmsg{left:0;right:0;top:38%;text-align:center;font:clamp(60px,14vw,120px) Anton,Impact;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s}#bigmsg.on{opacity:1}
 .seg{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.seg button{flex:1;padding:9px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:800 13px Poppins;cursor:pointer}.seg button.sel{background:#ffd60a;color:#120a1c;border-color:#000}
 body.touch #feedB{display:none!important}
 body.touch .slot{width:56px;height:50px}
@@ -141,13 +137,13 @@ body.playing .wm{display:none}
  <div class="glass" id="vitals"><div class="row"><span id="lvlB"><span id="lvl">1</span></span>HOLD THE BLOCK</div>
   <div class="row">♥<div class="bar"><i id="hp"></i></div><span id="hpN">100</span></div>
   <div class="row">⛨<div class="bar"><i id="sh"></i></div><span id="shN">100</span></div></div></div>
-<div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="stars"></div><div id="wave">WAVE 0</div><div id="squad" style="font:800 10px Poppins;color:#22e6ff;margin-top:2px"></div></div>
+<div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div><div id="squad" style="font:800 10px Poppins;color:#22e6ff;margin-top:2px"></div></div>
 <div class="hud glass" id="scoreB"><button id="hPhone" aria-label="Phone">📱<i id="phBadge" style="display:none">1</i></button>⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
 <div id="phNote"></div>
 <div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div class="hud" id="feedB"><div id="feed"></div></div>
 <div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div><div class="hud" id="powK"></div>
-<div class="hud" id="hurt"></div><div class="hud" id="toast"></div><div class="hud" id="bigmsg"></div>
+<div class="hud" id="hurt"></div><div class="hud" id="toast"></div>
 <div class="hud" id="bar">
  <div class="slot glass on"><small>1</small><b>🔫</b><em>12/60</em></div>
  <div class="slot glass"><small>2</small><b>⚡</b><em>32/120</em></div>
@@ -160,7 +156,7 @@ body.playing .wm{display:none}
 <div class="scr on" id="title"><div class="box">
  <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
  <p class="sub">BROKE-pilot sent his BROKE-bots to take over the block. You and your partner hold it down for 3 minutes. Zap bots, grab drops, keep the civilians safe.</p>
- <span class="tag">MATURE 17+</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
+ <span class="tag">TEEN · CARTOON BLASTERS</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
  <input id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:4px 0;user-select:text">
  <button class="btn" id="bOnline">PLAY ONLINE (SQUAD MATCH)</button>
  <button class="btn alt" id="bPlay">PLAY: THE BLOCK (SOLO)</button>
@@ -174,7 +170,7 @@ body.playing .wm{display:none}
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
  <b>Same controls as Laser Tag.</b><br><b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim (or ← → to turn) · click fire · right-click or X zoom · <b>Space POWER</b> (Perci: rapid fire 4s · ChatGPT: LOG OUT dash) · C jump · R reload · 1/2/3 blasters · Q glitch bomb · F snack · Esc pause.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE. Right stick AIM (turns your view). The red <b>FIRE</b> stick above it: drag to shoot that way (it snaps onto a bot near there), hold the middle to shoot the closest bot, quick tap for a short burst. POWER button next to it. Aim assist and FIRE / AUTO mode are in the pause menu. Tap the top bar to switch blasters.<br>
- <b>Phone:</b> Tab, O or 📱. Job offers pop up at the top (Y accept, N decline, or tap them). Apps: Jobs, Missions, Calls (Rick brings your car, Nia sends an ammo drone, Jo and Toni deliver food), Map, Garage, Bank, Settings.<br><b>The Block (solo):</b> walk or drive around. <b>BLOCK ARMS</b> is the gun store: pistol, revolver, SMG, pump shotgun, assault rifle, sniper, minigun, grenade launcher, rocket launcher and a paintball gun, plus armor and ammo. Mouse wheel or 1-9 switch guns, tap the bottom bar on a phone. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b>, <b>TACO TOWER</b> and two <b>MAYBE CASTLE</b>s sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it, including people: they talk back. Traffic stops for you and honks if you stand in the road. City sound and NPC voices are in the pause menu. Zapping bots and jobs pay Block Cash.<br><b>Police:</b> crimes give you wanted stars (shooting at people, running people down, reckless driving, hitting cops). 1-2 ★ officers chase, tase and arrest you. 3+ ★ they shoot and more cops and cars join. Break line of sight to lose stars, pay them off at BLOCK PD, or call Attorney Lee on your phone. BUSTED = 10% fine.<br><b>Justice:</b> crimes go on your charge sheet. BUSTED = booking at BLOCK PD: post bail (court date in 4:00), see the judge now, or call Attorney Lee. At BLOCK COUNTY COURT Judge Harmon hears your plea: guilty = lighter sentence, not guilty = trial odds. Sentences: fine + community service, jail at BLOCK PD, or BLOCK STATE PRISON. Skip court, flee after serious crimes or escape = WARRANT (cops recognize you). In jail: hold E at the door to pick the lock when Officer Diaz isn't looking. In prison: follow the rules board, work laundry for less time, dig a tunnel in your cell at lockdown or climb the crates in the yard. Hold E in your bunk to sleep the time away.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
+ <b>Phone:</b> Tab, O or 📱. Job offers pop up at the top (Y accept, N decline, or tap them). Apps: Jobs, Missions, Calls (Rick brings your car, Nia sends an ammo drone, Jo and Toni deliver food), Map, Garage, Bank, Settings.<br><b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b>, <b>TACO TOWER</b> and two <b>MAYBE CASTLE</b>s sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it, including people: they talk back. Traffic stops for you and honks if you stand in the road. City sound and NPC voices are in the pause menu. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
  <button class="btn" id="bHelpX">GOT IT</button></div></div>
 <div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
  <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
@@ -185,6 +181,6 @@ body.playing .wm{display:none}
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=15"></script>
+<script type="module" src="game.js?v=11"></script>
 </body>
 </html>

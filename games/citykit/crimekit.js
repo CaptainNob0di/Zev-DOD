@@ -1,0 +1,472 @@
+/* ZEV Crime Kit: guns + gun store, police + wanted levels, booking, courthouse + judge, jail, prison, warrants, breakouts.
+   One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
+   ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
+          peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police } from './citykit.js';
+export function installCrime(ctx) {
+  const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
+  const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
+  const B_ARMS = ctx.blocks.arms, B_PD = ctx.blocks.pd, B_COURT = ctx.blocks.court, B_PRISON = ctx.blocks.prison;
+  const $ = (id) => document.getElementById(id), money = (n) => '$' + Math.round(n).toLocaleString();
+  const K = { hp: 100, sh: 0, dead: false, w: -1, cd: 0, reload: 0, spin: 0, service: null, goal: null, hurtT: -9 };
+  let mode = 'free', T = 0, state = 'play';
+  const PLACES = [];
+  function cash(n, why) { SAVE.cash = Math.max(0, SAVE.cash + n); save(); if (why) toast(`${n >= 0 ? '+' : '-'}$${Math.abs(n)} ${why}`, 1400); if (ctx.paintCash) ctx.paintCash(); }
+  function pay(n) { if (SAVE.cash < n) { toast('Not enough cash'); return false; } cash(-n); return true; }
+  function farSidewalk(from, min = 120) { let q, n = 0; do { q = city.randomSidewalk(); n++; } while (n < 50 && Math.hypot(q.x - from.x, q.z - from.z) < min); return q; }
+  const me = () => ctx.me();
+  /* ---------- DOM: HUD + shop panel ---------- */
+  const css = document.createElement('style'); css.textContent = `
+  #ckHud{position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 176px);z-index:11;width:150px;pointer-events:none;font:800 11px Poppins,sans-serif;color:#fff}
+  body:not(.playing) #ckHud,body:not(.playing) #ckBar,body:not(.playing) #ckTask,body:not(.playing) #ckAct,body:not(.playing) #ckCross,body:not(.playing) #ckBig{display:none!important}
+  #ckHud .bar{height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;margin:3px 0}#ckHud .bar i{display:block;height:100%}#ckHp{background:linear-gradient(90deg,#ff4d5e,#ff8a5a)}#ckSh{background:linear-gradient(90deg,#2aa8ff,#6fe0ff)}
+  #ckStars{font:22px Anton,Impact,sans-serif;letter-spacing:2px;color:#ffd60a;text-shadow:0 2px 0 #000}#ckStars i{color:rgba(255,255,255,.25);font-style:normal}#ckStars.flash{animation:ckf .5s infinite}@keyframes ckf{50%{opacity:.4}}#ckStars.arrest{color:#ff3a4a}
+  #ckTask{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:11;font:800 12px Poppins,sans-serif;color:#7dff6a;background:rgba(14,10,24,.55);border-radius:10px;padding:6px 12px;display:none;white-space:nowrap;pointer-events:none}#ckTask.warn{color:#ff7a5a}
+  #ckBar{position:fixed;left:50%;bottom:max(56px,calc(env(safe-area-inset-bottom) + 50px));transform:translateX(-50%);z-index:11;display:flex;gap:5px}
+  #ckBar .slot{width:52px;height:46px;border-radius:10px;background:rgba(14,10,24,.5);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 9px Poppins,sans-serif;cursor:pointer}#ckBar .slot.on{box-shadow:0 0 0 2px #ffd60a inset}#ckBar .slot b{font-size:18px;line-height:1}
+  #ckCross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;pointer-events:none;display:none}#ckCross:before,#ckCross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#ckCross:before{left:10px;top:0;width:2px;height:22px}#ckCross:after{top:10px;left:0;height:2px;width:22px}body.armed #ckCross{display:block}
+  #ckAct{position:fixed;left:50%;bottom:max(108px,calc(env(safe-area-inset-bottom) + 102px));transform:translateX(-50%);z-index:12;font:16px Anton,Impact,sans-serif;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:3px solid #000;border-radius:12px;padding:8px 14px;display:none;white-space:nowrap;cursor:pointer;user-select:none}
+  #ckBig{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:13;font:clamp(60px,14vw,120px) Anton,Impact,sans-serif;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s;pointer-events:none}#ckBig.on{opacity:1}
+  #ckHurt{position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
+  #ckShop{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(10,5,18,.72);padding:14px}#ckShop.on{display:flex}
+  #ckShop .sbox{width:min(560px,100%);max-height:100%;overflow:auto;background:#160c26;border:3px solid #ffd60a;border-radius:18px;padding:16px;color:#fff;font-family:Poppins,sans-serif}
+  #ckShop h2{font:32px Anton,Impact,sans-serif;color:#ffd60a;margin:0;letter-spacing:1px}#ckShop .hi{margin:4px 0 8px;font-size:13px;opacity:.9}#ckShop .cash{float:right;font:22px Anton,Impact;color:#7dff6a}
+  #ckShop .sr{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0}#ckShop .sr>div{flex:1}#ckShop .sr b{display:block;font:800 14px Poppins}#ckShop .sr small{opacity:.75;font-size:11px}
+  #ckShop .sr button{min-width:80px;padding:8px 10px;border-radius:10px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 12px Poppins;cursor:pointer}#ckShop .sr button:disabled{opacity:.45}
+  #ckShop h4{font:16px Anton,Impact;letter-spacing:1px;color:#22e6ff;margin:12px 0 4px}#ckShop .done{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;border:3px solid #000;background:#ffd60a;font:20px Anton,Impact;cursor:pointer}
+  .charges{text-align:left;font-size:13px;margin:4px 0 8px;padding-left:18px}.charges b{color:#ffd60a}.warn{color:#ff5a5a;font-weight:800}.dim{opacity:.7}
+  @media (max-height:500px){#ckHud{left:calc(max(12px,env(safe-area-inset-left)) + 150px);top:max(12px,env(safe-area-inset-top));width:130px}#ckStars{font-size:18px}}
+  body.custody #ckBar,body.unarmed .ck-stick.fire,body.custody .ck-stick.fire{display:none!important}`;
+  document.head.appendChild(css);
+  const hud = document.createElement('div'); hud.innerHTML = `<div id="ckHud"><div>♥ <span id="ckHpN">100</span></div><div class="bar"><i id="ckHp" style="width:100%"></i></div><div class="bar"><i id="ckSh" style="width:0%"></i></div><div id="ckStars"></div></div>
+   <div id="ckTask"></div><div id="ckBar"></div><div id="ckCross"></div><div id="ckAct"></div><div id="ckBig"></div><div id="ckHurt"></div>
+   <div id="ckShop"><div class="sbox"><span class="cash" id="ckCash"></span><h2 id="ckTitle"></h2><p class="hi" id="ckHi"></p><div id="ckRows"></div><button class="done" id="ckDone">DONE</button></div></div>`;
+  document.body.appendChild(hud);
+  const big = (t) => { $('ckBig').textContent = t; $('ckBig').classList.add('on'); setTimeout(() => $('ckBig').classList.remove('on'), 2200); };
+  /* ---------- guns (sold at the gun store) ---------- */
+  const WEAPONS = [
+    { id: 'pistol', gun: 1, icon: '🔫', name: '9mm Pistol', desc: 'Light, accurate, 15 rounds.', price: 300, ammoP: 30, dmg: 26, rate: 0.2, mag: 15, reserve: 90, spread: 0.01, range: 80, col: '#ffe08a' },
+    { id: 'revolver', gun: 1, icon: '🤠', name: 'Heavy Revolver', desc: 'Six shots that hit like a truck.', price: 650, ammoP: 40, dmg: 65, rate: 0.55, mag: 6, reserve: 36, spread: 0.006, range: 90, col: '#ffd36a' },
+    { id: 'smg', gun: 1, icon: '💨', name: 'Compact SMG', desc: 'Full-auto, sprays fast.', price: 900, ammoP: 50, dmg: 13, rate: 0.065, mag: 30, reserve: 180, spread: 0.035, range: 60, col: '#ffe08a', auto: true },
+    { id: 'shotgun', gun: 1, icon: '💥', name: 'Pump Shotgun', desc: '8 pellets a blast. Point blank king.', price: 1100, ammoP: 50, dmg: 15, pellets: 8, rate: 0.85, mag: 6, reserve: 36, spread: 0.09, range: 32, col: '#ffb85a' },
+    { id: 'rifle', gun: 1, icon: '🎖️', name: 'Assault Rifle', desc: 'Full-auto, steady, long range.', price: 1800, ammoP: 70, dmg: 21, rate: 0.1, mag: 30, reserve: 180, spread: 0.016, range: 110, col: '#ffe08a', auto: true },
+    { id: 'sniper', gun: 1, icon: '🎯', name: 'Sniper Rifle', desc: 'Scope zoom, one-shot most bots.', price: 2500, ammoP: 80, dmg: 160, rate: 1.3, mag: 5, reserve: 25, spread: 0.001, range: 220, col: '#fff2b0', zoom: true },
+    { id: 'minigun', gun: 1, icon: '🌀', name: 'Minigun', desc: 'Spins up, then shreds. 200 rounds.', price: 6000, ammoP: 200, dmg: 12, rate: 0.045, mag: 200, reserve: 400, spread: 0.05, range: 70, col: '#ffd36a', auto: true, spin: true },
+    { id: 'glauncher', gun: 1, icon: '🥚', name: 'Grenade Launcher', desc: 'Lobs bouncing grenades. Boom.', price: 4000, ammoP: 120, dmg: 130, rate: 0.9, mag: 6, reserve: 18, spread: 0, range: 60, col: '#7dff6a', explosive: 'lob' },
+    { id: 'rpg', gun: 1, icon: '🚀', name: 'Rocket Launcher', desc: 'One rocket, one huge explosion.', price: 7500, ammoP: 250, dmg: 240, rate: 1.6, mag: 1, reserve: 8, spread: 0, range: 120, col: '#ff7a3a', explosive: 'rocket' },
+    { id: 'paint', gun: 1, icon: '🎨', name: 'Paintball Gun', desc: 'Full-auto paint. Splats everything. Pure fun.', price: 150, ammoP: 15, dmg: 5, rate: 0.11, mag: 40, reserve: 200, spread: 0.02, range: 60, col: '#ff4fd8', auto: true, paint: true },
+  ];
+  SAVE.guns2 = SAVE.guns2 || {}; SAVE.pending = SAVE.pending || [];
+  const ownedG = (i) => !!SAVE.guns2[WEAPONS[i].id];
+  const AMMO = {}; WEAPONS.forEach((w) => (AMMO[w.id] = Object.assign({ mag: w.mag, res: w.reserve }, (SAVE.ammo2 || {})[w.id] || {})));
+  const loadout = () => WEAPONS.map((w, i) => i).filter(ownedG);
+  function muzzle() { const v = new THREE.Vector3(); const h = me().held; if (h) h.getWorldPosition(v); else v.set(pl.x, 1.4, pl.z); v.y += 0.05; return v; }
+  function holdGun() { const m = me(); if (m.held) { m.held.parent && m.held.parent.remove(m.held); m.held = null; } if (K.w >= 0 && mode === 'free') holdItem(m, makeGun(WEAPONS[K.w].id)); const armed = K.w >= 0 && mode === 'free'; document.body.classList.toggle('armed', armed); document.body.classList.toggle('unarmed', !armed); inp.fireStick = armed; }
+  function pickWeapon(i) { if (i >= 0 && !ownedG(i)) { toast(`Buy it at ${N.arms}`); return; } K.w = i; K.reload = 0; K.spin = 0; holdGun(); buildBar(); }
+  function cycle(dir) { const L = [-1, ...loadout()], k = L.indexOf(K.w); pickWeapon(L[(k + dir + L.length) % L.length]); }
+  function buildBar() { const L = loadout(); $('ckBar').innerHTML = `<div class="slot ${K.w < 0 ? 'on' : ''}" data-w="-1"><b>✋</b>FISTS</div>` + L.map((i, n) => `<div class="slot ${i === K.w ? 'on' : ''}" data-w="${i}"><b>${WEAPONS[i].icon}</b><em></em></div>`).join('');
+    $('ckBar').querySelectorAll('.slot').forEach((s) => { const f = (e) => { e.preventDefault(); e.stopPropagation(); pickWeapon(+s.dataset.w); }; s.addEventListener('touchstart', f, { passive: false }); s.addEventListener('click', f); }); }
+  const ray = new THREE.Raycaster();
+  function rayS(o, d, c, r) { const oc = new THREE.Vector3().subVectors(o, c), b = oc.dot(d), cc = oc.lengthSq() - r * r, h = b * b - cc; if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : null; }
+  const FX = [];
+  function burst(p, col, n = 10, sz = 0.12) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(sz, 6, 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(p); const v = new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8); scene.add(m); FX.push({ m, t: 0.5, life: 0.5, v }); } }
+  function tracer(a, b, col, w = 0.022, life = 0.05) { const d = new THREE.Vector3().subVectors(b, a), L = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(w, w, L, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); scene.add(m); FX.push({ m, t: life, life }); }
+  const GUNSND = { pistol: [420, 60, 0.12, 0.1, 'square'], revolver: [260, 40, 0.25, 0.14, 'square'], smg: [520, 80, 0.07, 0.07, 'square'], shotgun: [180, 30, 0.35, 0.16, 'sawtooth'], rifle: [380, 60, 0.1, 0.1, 'square'], sniper: [220, 30, 0.45, 0.16, 'sawtooth'], minigun: [600, 120, 0.05, 0.06, 'square'], glauncher: [200, 90, 0.2, 0.1, 'triangle'], rpg: [140, 60, 0.4, 0.12, 'sawtooth'], paint: [900, 500, 0.06, 0.05, 'sine'] };
+  function sound(id) { const s = GUNSND[id]; if (s) { audio.blip(s[0], s[1], s[2], s[4], s[3]); audio.blip(s[0] * 0.5, 40, s[2] * 0.8, 'sawtooth', s[3] * 0.8); } }
+  function fire() {
+    if (mode !== 'free' || K.w < 0 || ctx.inCar()) return; const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.cd > 0 || K.reload > 0) return;
+    if (A.mag <= 0) { reload(); return; }
+    A.mag--; K.cd = w.rate * (w.spin ? 1 + 3 * (1 - K.spin) : 1);
+    const mv = inp.move(), sp = w.spread * (Math.hypot(mv.x, mv.y) > 0.2 ? 1.6 : 1) * (w.spin ? 2 - K.spin : 1);
+    if (w.explosive) launch(w); else for (let k = 0; k < (w.pellets || 1); k++) shootRay(w, sp);
+    const mz = muzzle(); burst(mz, '#ffd36a', 3, 0.07); flashLight(mz); sound(w.id);
+    if (police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - pl.x, o.z - pl.z) < 35 && !city.blocked(o.x, o.z, pl.x, pl.z))) crime(1, 'Shots fired near a cop', 'shots');
+    for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - pl.x, q.z - pl.z) < 25) { q.flee = 4; const a = Math.random() * 6.28; q.tx = q.x + Math.cos(a) * 25; q.tz = q.z + Math.sin(a) * 25; }
+  }
+  function shootRay(w, sp) {
+    ray.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * sp * 2, (Math.random() - 0.5) * sp * 2), camera);
+    const o = ray.ray.origin, d = ray.ray.direction; let bt = w.range, hit = null;
+    // light aim assist toward people / cops in a narrow cone (helps on phones)
+    for (const t of [...ctx.peds(), ...police.officers]) { if (t.down > 0) continue; const c = new THREE.Vector3(t.x, 1.2, t.z), r = inp.touch ? 0.75 : 0.5; const tt = rayS(o, d, c, r); if (tt !== null && tt < bt) { bt = tt; hit = t; } }
+    const end = o.clone().addScaledVector(d, bt);
+    if (hit && city.blocked(pl.x, pl.z, hit.x, hit.z, 1.4)) { hit = null; }
+    tracer(muzzle(), end, w.col); burst(end, w.paint ? ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a'][Math.floor(Math.random() * 4)] : '#bbbbbb', w.paint ? 8 : 3, 0.06); if (w.paint) splat(end);
+    if (!hit) return;
+    hit.hp = (hit.hp ?? (police.officers.includes(hit) ? 60 : 30)) - w.dmg;
+    if (police.officers.includes(hit)) { if (hit.hp <= 0) { police.knock(hit); hit.hp = 60; crime(2, 'Took down an officer', 'cop' + Math.random()); } else crime(2, 'Shot at an officer', 'shotcop'); }
+    else { if (hit.hp <= 0) { knockPed(hit); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); } else { crime(1, 'Shot at a civilian', 'civ'); hit.flee = 4; } }
+  }
+  function reload() { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0 || A.mag === w.mag || A.res <= 0) return; K.reload = 1.1; audio.blip(300, 500, 0.2, 'triangle', 0.05); }
+  function knockPed(q) { if (q.down > 0) return; q.down = 10; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.45; if (chatter) chatter.bubble(q.p, 'Ow!', 1.2); }
+  function hurtMe(dmg) { if (K.dead) return; K.hurtT = T; const s = Math.min(K.sh, dmg); K.sh -= s; K.hp -= dmg - s; if (K.hp <= 0) { K.hp = 0; K.dead = true; down(); } }
+  function down() {
+    if (mode === 'jail' || mode === 'prison') { toast('Knocked out. Woke up in your cell.', 2200); setTimeout(() => { const c = mode === 'jail' ? JUSTICE.jailCells[0] : JUSTICE.prisonCells[0]; pl.x = c.cx; pl.z = c.cz + 0.5; K.hp = 100; K.dead = false; }, 2000); return; }
+    big('KNOCKED OUT'); if (ctx.inCar()) ctx.exitCar(); const bill = Math.min(SAVE.cash, 150); cash(-bill); police.clear();
+    setTimeout(() => { const s = ctx.spawn(); pl.x = s.x; pl.z = s.z; K.hp = 100; K.sh = 0; K.dead = false; toast(`Hospital bill ${money(bill)}`, 2200); if (ctx.moved) ctx.moved(); }, 2400);
+  }
+  /* ---------- police ---------- */
+  const police = new Police(scene, city, { label: N.pd.split(' ')[0] === 'DREAM' ? 'POLICE' : 'POLICE', foot: 8, cars: 4, onCrime: (n, why) => { toast(`${'★'.repeat(n)}  ${why}`, 1600); audio.blip(520, 380, 0.25, 'square', 0.06); } });
+  const crimeCD = {};
+  function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2; police.crime(n, why); addCharge(why, n); }
+  function makeGun(id) {
+    const g = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.4, metalness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8f98', roughness: 0.3, metalness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.7 }), olive = new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 0.6 });
+    const B = (w, h, d, m, x, y, z, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; g.add(b); return b; };
+    const C = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    if (id === 'pistol') { B(0.05, 0.07, 0.24, black, 0, 0.03, 0.08); B(0.045, 0.12, 0.06, black, 0, -0.05, 0, -0.2); }
+    else if (id === 'revolver') { C(0.02, 0.2, steel, 0, 0.04, 0.15); C(0.045, 0.06, steel, 0, 0.03, 0.04); B(0.045, 0.12, 0.06, wood, 0, -0.05, -0.02, -0.3); }
+    else if (id === 'smg') { B(0.06, 0.09, 0.34, black, 0, 0.03, 0.1); B(0.04, 0.16, 0.05, black, 0, -0.08, 0.12); B(0.045, 0.1, 0.05, black, 0, -0.04, -0.02, -0.2); C(0.015, 0.1, steel, 0, 0.04, 0.3); }
+    else if (id === 'shotgun') { C(0.022, 0.7, steel, 0, 0.05, 0.28); C(0.03, 0.22, wood, 0, 0.0, 0.32); B(0.05, 0.09, 0.26, wood, 0, 0.0, -0.12, 0.15); }
+    else if (id === 'rifle') { B(0.06, 0.1, 0.5, olive, 0, 0.03, 0.12); C(0.016, 0.24, black, 0, 0.04, 0.48); B(0.045, 0.16, 0.06, black, 0, -0.09, 0.16, 0.2); B(0.05, 0.1, 0.22, olive, 0, 0.0, -0.22); B(0.03, 0.05, 0.18, black, 0, 0.11, 0.12); }
+    else if (id === 'sniper') { B(0.05, 0.08, 0.6, black, 0, 0.03, 0.1); C(0.014, 0.4, black, 0, 0.04, 0.6); C(0.03, 0.26, black, 0, 0.12, 0.1); B(0.05, 0.1, 0.26, black, 0, 0.0, -0.3); }
+    else if (id === 'minigun') { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; C(0.014, 0.6, steel, Math.cos(a) * 0.05, 0.04 + Math.sin(a) * 0.05, 0.35); } C(0.08, 0.25, black, 0, 0.04, 0.0); B(0.05, 0.12, 0.08, black, 0, 0.12, 0.0); }
+    else if (id === 'glauncher') { C(0.055, 0.42, olive, 0, 0.05, 0.18); C(0.07, 0.14, black, 0, 0.05, -0.02); B(0.045, 0.13, 0.06, black, 0, -0.06, 0.0, -0.2); }
+    else if (id === 'rpg') { C(0.06, 1.0, olive, 0, 0.08, 0.15); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#7a7a6a' })); cone.rotation.x = Math.PI / 2; cone.position.set(0, 0.08, 0.75); g.add(cone); B(0.04, 0.12, 0.05, black, 0, -0.03, 0.05); }
+    else if (id === 'paint') { B(0.06, 0.1, 0.32, new THREE.MeshStandardMaterial({ color: '#ff4fd8', roughness: 0.4 }), 0, 0.03, 0.1); const hop = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#22e6ff', transparent: true, opacity: 0.8 })); hop.position.set(0, 0.15, 0.05); g.add(hop); B(0.04, 0.12, 0.05, black, 0, -0.07, 0.0, -0.2); C(0.018, 0.22, black, 0, 0.04, 0.34); }
+    g.rotation.x = -Math.PI / 2; g.position.y = -0.04; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
+  }
+  const PROJ = [];
+  function launch(w) {
+    const mz = muzzle(), f = new THREE.Vector3(); camera.getWorldDirection(f);
+    const m = new THREE.Mesh(w.explosive === 'rocket' ? new THREE.CylinderGeometry(0.07, 0.07, 0.5, 8) : new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshStandardMaterial({ color: w.explosive === 'rocket' ? '#555' : '#3a5a2a', emissive: w.col, emissiveIntensity: 0.6 }));
+    m.position.copy(mz); scene.add(m); const v = f.clone().multiplyScalar(w.explosive === 'rocket' ? 45 : 22); if (w.explosive === 'lob') v.y += 5;
+    PROJ.push({ m, v, w, t: w.explosive === 'rocket' ? 3 : 2.2, kind: w.explosive });
+  }
+  function explode(p, w) {
+    audio.blip(70, 30, 0.7, 'sawtooth', 0.14); burst(p, '#ff9a3a', 30, 0.25); burst(p, '#ffe08a', 16, 0.15); burst(p, '#444', 12, 0.3);
+    const fl = new THREE.PointLight('#ff9a3a', 60, 18); fl.position.copy(p).add(new THREE.Vector3(0, 1, 0)); scene.add(fl); setTimeout(() => scene.remove(fl), 160);
+    const R = w.explosive === 'rocket' ? 7 : 6;
+    if (ctx.explodeHits) ctx.explodeHits(p, R, w.dmg);
+    for (const c of ctx.peds()) if (!(c.down > 0) && Math.hypot(c.x - p.x, c.z - p.z) < R) { knockPed(c); crime(2, 'Explosion hurt people', 'boomciv'); }
+    for (const o of police.officers) if (!(o.down > 0) && Math.hypot(o.x - p.x, o.z - p.z) < R) { police.knock(o); crime(2, 'Blew up an officer', 'boomcop' + Math.random()); }
+    for (const c of [...ctx.traffic(), ...police.cars]) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < R + 1) { c.speed = 0; c.root.position.y = 0.3; setTimeout(() => (c.root.position.y = 0), 300); if (c.isCop) crime(2, 'Blew up a cop car', 'boomcar'); else crime(1, 'Blew up a car', 'boomcar2'); } }
+    const dme = Math.hypot(pl.x - p.x, pl.z - p.z); if (dme < R * 0.7) hurtMe(40 * (1 - dme / (R * 0.7)));
+  }
+  function tickProj(dt) {
+    for (let i = PROJ.length - 1; i >= 0; i--) { const P = PROJ[i]; P.t -= dt; if (P.kind === 'lob') P.v.y -= 16 * dt; P.m.position.addScaledVector(P.v, dt); const p = P.m.position;
+      if (P.kind === 'rocket') { P.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), P.v.clone().normalize()); burst(p, '#bbbbbb', 1, 0.12); }
+      if (P.kind === 'lob' && p.y < 0.3) { p.y = 0.3; P.v.y *= -0.45; P.v.x *= 0.6; P.v.z *= 0.6; }
+      let boom = P.t <= 0 || (P.kind === 'rocket' && (p.y < 0.2 || city.blocked(p.x - P.v.x * dt, p.z - P.v.z * dt, p.x, p.z, p.y)));
+      for (const c of ctx.peds()) if (!(c.down > 0) && Math.hypot(c.x - p.x, c.z - p.z) < 1 && p.y < 2) boom = true;
+      for (const o of police.officers) if (!(o.down > 0) && Math.hypot(o.x - p.x, o.z - p.z) < 1 && p.y < 2) boom = true;
+      if (P.kind === 'lob' && city.blocked(p.x - P.v.x * dt, p.z - P.v.z * dt, p.x, p.z, p.y)) { P.v.x *= -0.5; P.v.z *= -0.5; }
+      if (boom) { explode(p.clone(), P.w); scene.remove(P.m); PROJ.splice(i, 1); } }
+  }
+  const SPLATS = []; const splatGeo = new THREE.CircleGeometry(0.35, 12);
+  function splat(p) { const m = new THREE.Mesh(splatGeo, new THREE.MeshBasicMaterial({ color: ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a', '#ff7a3a'][Math.floor(Math.random() * 5)], transparent: true, opacity: 0.9, depthWrite: false })); m.position.set(p.x, Math.max(0.3, p.y), p.z); m.lookAt(camera.position); scene.add(m); SPLATS.push(m); if (SPLATS.length > 60) scene.remove(SPLATS.shift()); }
+  let flashL = null; function flashLight(p) { if (!flashL) { flashL = new THREE.PointLight('#ffcf7a', 0, 6); scene.add(flashL); } flashL.position.copy(p); flashL.intensity = 8; setTimeout(() => (flashL.intensity = 0), 40); }
+  
+  const ringGeo = new THREE.RingGeometry(1.1, 1.45, 36);
+  function placeRing(x, z, col) { const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.3, z); scene.add(r); return r; }
+  function sign(text, x, y, z, w, bg, fg, rotY = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.18), new THREE.MeshBasicMaterial({ map: textTex(text, 1024, 184, bg, fg), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m); return m; }
+  function tagSprite(text, bg, fg, w = 2.4) { const cw = Math.max(512, text.length * 24 + 40); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(text, cw, 96, bg, fg, '800 40px Poppins, sans-serif'), depthTest: true })); s.scale.set(w, w * 96 / cw, 1); return s; }
+  const STAFF = [];
+  function staff(look, x, z, yaw, label, walk) { const p = makePerson(look); p.root.position.set(x, 0.25, z); p.root.rotation.y = yaw; scene.add(p.root); if (label) { const t = tagSprite(label, '#120a1c', '#ffd60a', 2.6); t.position.y = 2.25; p.root.add(t); } const s = { p, x, z, yaw, walk, t: Math.random() * 10 }; STAFF.push(s); return s; }
+  // a storefront building: solid block with a glass shop window, awning, big sign, a clerk at the counter out front
+  function storefront(cx, z0, w, d, h, col, name, signCol, clerkLook, clerkName, kind, id) {
+    const z1 = z0 + d; city.building(cx, z0 + d / 2 + 2, w, d - 4, h, [col, '#bfe6ff', '#ffffff']);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.7, 3.2), new THREE.MeshPhysicalMaterial({ color: '#cfefff', transparent: true, opacity: 0.45, roughness: 0.05, emissive: '#ffe9b0', emissiveIntensity: 0.25 })); glass.position.set(cx, 1.9, z0 + 1.98); glass.rotation.y = Math.PI; scene.add(glass);
+    sign(name, cx, h + 1.6, z0 + 1.9, Math.min(w, 22), signCol, '#ffffff', Math.PI);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: signCol })); aw.position.set(cx, 3.9, z0 + 0.8); aw.rotation.x = -0.15; scene.add(aw);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: '#e8e2d6' })); counter.position.set(cx, 0.8, z0 + 0.6); counter.castShadow = true; scene.add(counter);
+    city.solid(cx - 2, z0 + 0.15, cx + 2, z0 + 1.05, 1.3, 'wall');
+    const c = staff(clerkLook, cx, z0 + 1.5, Math.PI, clerkName);
+    const P = { id, name, kind, x: cx, z: z0 - 1.6, clerk: c, ring: placeRing(cx, z0 - 1.6, signCol) }; PLACES.push(P); return P;
+  }
+  
+  const lotAt = () => null;
+  const severity = () => Math.min(15, SAVE.pending.reduce((a, c) => a + c.stars, 0));
+  const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false };
+  const JUMPSUIT = { top: 'tank', topCol: '#ff7a1a', topCol2: '#ffffff', pants: '#ff7a1a', shoes: '#f4f4f4', cap: false, chain: false };
+  const GUARD_LOOK = { skin: 2, hair: 'fade', top: 'jacket', topCol: '#6a6a5a', pants: '#3a3a30', shoes: '#111', cap: true, capCol: '#3a3a30', chain: false };
+  
+  /* ---------- buildings ---------- */
+  const barMat = new THREE.MeshStandardMaterial({ color: '#6a6e76', metalness: 0.8, roughness: 0.35 });
+  function cellRow(x0, z0, n, w, d, faceZ = -1) {   // n cells side by side, doors face -z (faceZ -1)
+    const cells = [], H = 3, wallM = new THREE.MeshStandardMaterial({ color: '#c9c4b8', roughness: 0.9 });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(n * w, 0.2, d), new THREE.MeshStandardMaterial({ color: '#8a8a86' })); slab.position.set(x0 + n * w / 2, 0.35, z0 + d / 2); scene.add(slab);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(n * w, H, 0.3), wallM); back.position.set(x0 + n * w / 2, H / 2 + 0.3, z0 + d); back.castShadow = true; scene.add(back); city.solid(x0, z0 + d - 0.15, x0 + n * w, z0 + d + 0.15, H, 'bldg');
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(n * w + 0.4, 0.25, d + 0.4), wallM); roof.position.set(x0 + n * w / 2, H + 0.45, z0 + d / 2); scene.add(roof);
+    for (let k = 0; k <= n; k++) { const sx = x0 + k * w, m = new THREE.Mesh(new THREE.BoxGeometry(0.3, H, d), wallM); m.position.set(sx, H / 2 + 0.3, z0 + d / 2); m.castShadow = true; scene.add(m); city.solid(sx - 0.15, z0, sx + 0.15, z0 + d, H, 'bldg'); }
+    for (let k = 0; k < n; k++) {
+      const cx = x0 + k * w + w / 2, door = new THREE.Group();
+      for (let b = 0; b < Math.floor(w / 0.32); b++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, H, 6), barMat); bar.position.set(x0 + k * w + 0.2 + b * 0.32, H / 2 + 0.3, z0); door.add(bar); }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), barMat); rail.position.set(cx, H * 0.55 + 0.3, z0); door.add(rail); scene.add(door);
+      const solid = city.solid(x0 + k * w, z0 - 0.15, x0 + (k + 1) * w, z0 + 0.15, H, 'cell');
+      const bunk = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.4, 0.9), new THREE.MeshStandardMaterial({ color: '#4a5a6a' })); bunk.position.set(cx, 0.65, z0 + d - 0.7); scene.add(bunk); city.solid(cx - w * 0.35, z0 + d - 1.15, cx + w * 0.35, z0 + d - 0.25, 0.9, 'wall');
+      const toilet = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.45, 10), new THREE.MeshStandardMaterial({ color: '#e8e8e8' })); toilet.position.set(cx + w * 0.32, 0.6, z0 + 0.9); scene.add(toilet);
+      cells.push({ cx, cz: z0 + d / 2, door, solid, open: false });
+    }
+    return cells;
+  }
+  function setDoor(c, open) { c.open = open; c.solid.h = open ? 0 : 3; c.door.position.x = open ? (c.cx > 0 ? 1 : -1) * 0 : 0; c.door.position.y = open ? 2.6 : 0; }
+  function buildJustice() {
+    // BLOCK COUNTY COURT on block (2,2): columns, steps, pediment, Judge Harmon on the steps
+    { const L = B_COURT, cx = L.x0 + 30, z0 = L.z0 + 6;
+      const P = storefront(cx, z0, 32, 26, 13, '#ece6da', N.court, '#3a2a1a', { skin: 0, hair: 'fade', hairCol: '#d8d8d8', top: 'suit', topCol: '#0b0b0d', pants: '#0b0b0d', shoes: '#0b0b0d', chain: false, cap: false }, 'JUDGE HARMON', 'court', 'court');
+      const stone = new THREE.MeshStandardMaterial({ color: '#efe9dd', roughness: 0.8 });
+      for (let k = 0; k < 8; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 10, 16), stone); c.position.set(cx - 14 + k * 4, 5.3, z0 + 2.6); c.castShadow = true; scene.add(c); }
+      for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(34 - k * 2, 0.3, 2.4 - k * 0.6), stone); st.position.set(cx, 0.4 + k * 0.3, z0 + 0.6 + k * 0.6); scene.add(st); }
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 34, 3), stone); ped.rotation.z = Math.PI / 2; ped.scale.set(1, 1, 3.2); ped.position.set(cx, 15.2, z0 + 3); scene.add(ped);
+      const scale = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), new THREE.MeshBasicMaterial({ map: textTex('⚖', 256, 100, '#ece6da', '#3a2a1a', '900 84px serif') })); scale.position.set(cx, 15, z0 + 0.4); scale.rotation.y = Math.PI; scene.add(scale);
+      city.building(L.x0 + 30, L.z0 + 48, 50, 16, 10, ['#d8d2c8', '#7cc4ec', '#fafafa']); JUSTICE.court = P; }
+    // JAIL cells behind BLOCK PD (block 3,3)
+    { const L = B_PD, x0 = L.x0 + 18, z0 = L.z0 + 38;
+      JUSTICE.jailCells = cellRow(x0, z0, 4, 6, 5);
+      sign(N.pd + ' · HOLDING', x0 + 12, 4.4, z0 - 0.2, 12, '#1b2a4a', '#ffffff', Math.PI);
+      JUSTICE.jailExit = { x: L.x0 + 4, z: L.z0 + 32 };
+      const g = makePerson(Object.assign({}, GUARD_LOOK, { topCol: '#1b2a4a', pants: '#1b2a4a', capCol: '#1b2a4a' })); scene.add(g.root); const t = tagSprite('OFFICER DIAZ', '#1b2a4a', '#ffffff', 2); t.position.y = 2.25; g.root.add(t);
+      JUSTICE.guardsJ.push({ p: g, x: x0, z: z0 - 2.2, x0, x1: x0 + 24, dir: 1, z: z0 - 2.2 }); }
+    // BLOCK STATE PRISON on block (4,4)
+    { const L = B_PRISON, x0 = L.x0 + 2, z0 = L.z0 + 2, S = city.B - 4, H = 6, wallM = new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.95 });
+      const yard = new THREE.Mesh(new THREE.BoxGeometry(S, 0.1, S), new THREE.MeshStandardMaterial({ color: '#b8ad98', roughness: 1 })); yard.position.set(x0 + S / 2, 0.3, z0 + S / 2); scene.add(yard);
+      const wall = (ax, az, bx, bz) => { const w = Math.hypot(bx - ax, bz - az), m = new THREE.Mesh(new THREE.BoxGeometry(ax === bx ? 1 : w, H, az === bz ? 1 : w), wallM); m.position.set((ax + bx) / 2, H / 2 + 0.3, (az + bz) / 2); m.castShadow = true; scene.add(m); city.solid(Math.min(ax, bx) - 0.5, Math.min(az, bz) - 0.5, Math.max(ax, bx) + 0.5, Math.max(az, bz) + 0.5, H, 'bldg');
+        const wire = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 6, 12), barMat); for (let k = 0; k < Math.floor(w / 1.2); k++) { const r = wire.clone(); const t = k / Math.floor(w / 1.2); r.position.set(ax + (bx - ax) * t, H + 0.65, az + (bz - az) * t); r.rotation.y = ax === bx ? 0 : Math.PI / 2; scene.add(r); } };
+      const gx = x0 + S / 2; wall(x0, z0, gx - 4, z0); wall(gx + 4, z0, x0 + S, z0); wall(x0, z0 + S, x0 + S, z0 + S); wall(x0, z0, x0, z0 + S); wall(x0 + S, z0, x0 + S, z0 + S);
+      const gate = new THREE.Group(); for (let b = 0; b < 24; b++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, H, 6), barMat); bar.position.set(gx - 4 + b / 3, H / 2 + 0.3, z0); gate.add(bar); } scene.add(gate);
+      const gateSolid = city.solid(gx - 4, z0 - 0.4, gx + 4, z0 + 0.4, H, 'cell');
+      sign(N.prison, gx, H + 2.2, z0 - 0.6, 18, '#3a3a30', '#ffffff', Math.PI);
+      // towers at the corners with tower guards
+      for (const [tx, tz] of [[x0, z0], [x0 + S, z0], [x0, z0 + S], [x0 + S, z0 + S]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 10, 2.4), wallM); leg.position.set(tx, 5.3, tz); scene.add(leg); const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.4), new THREE.MeshStandardMaterial({ color: '#6a6a5a' })); cab.position.set(tx, 11.4, tz); scene.add(cab); const g = makePerson(GUARD_LOOK); g.root.position.set(tx, 10.3, tz); scene.add(g.root); JUSTICE.guardsP.push({ p: g, x: tx, z: tz, tower: true }); }
+      // cell block along the back wall (6 cells, yours is the first)
+      JUSTICE.prisonCells = cellRow(x0 + 8, z0 + S - 9, 6, 6, 5);
+      sign('CELL BLOCK C', x0 + 26, 4.4, z0 + S - 9.2, 10, '#3a3a30', '#ffffff', Math.PI);
+      // laundry + rules board + hoop + benches
+      const lau = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 7), new THREE.MeshStandardMaterial({ color: '#c9c4b8' })); lau.position.set(x0 + S - 7, 2.3, z0 + 16); scene.add(lau); city.solid(x0 + S - 12, z0 + 12.5, x0 + S - 2, z0 + 19.5, 4, 'bldg'); sign('LAUNDRY', x0 + S - 7, 4.8, z0 + 12.4, 6, '#3a3a30', '#ffffff', Math.PI);
+      JUSTICE.laundryDoor = { x: x0 + S - 12.8, z: z0 + 16 }; JUSTICE.laundryBin = { x: x0 + 10, z: z0 + 30 };
+      const bin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: '#2a5a9a' })); bin.position.set(JUSTICE.laundryBin.x, 0.85, JUSTICE.laundryBin.z); scene.add(bin);
+      const rules = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.6), new THREE.MeshBasicMaterial({ map: rulesTex(), side: THREE.DoubleSide })); rules.position.set(x0 + 20, 2.6, z0 + 8); rules.rotation.y = Math.PI; scene.add(rules); const rp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), barMat); rp.position.set(x0 + 20, 1.2, z0 + 8.1); scene.add(rp);
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 6, 16), new THREE.MeshStandardMaterial({ color: '#ff6a1a' })); hoop.rotation.x = Math.PI / 2; hoop.position.set(x0 + 30, 3.1, z0 + 24); scene.add(hoop); const bb = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.1), new THREE.MeshStandardMaterial({ color: '#ffffff' })); bb.position.set(x0 + 30, 3.6, z0 + 24.5); scene.add(bb);
+      for (const [bx, bz] of [[x0 + 12, z0 + 20], [x0 + 40, z0 + 30]]) city.bench(bx, bz, 0);
+      // the weak spot: a stack of crates by the left wall you can climb
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.4), new THREE.MeshStandardMaterial({ color: '#8a6a3a' })); crate.position.set(x0 + 1.4, 1.5, z0 + 30); scene.add(crate); JUSTICE.climb = { x: x0 + 2.5, z: z0 + 30, out: { x: x0 - 3, z: z0 + 30 } };
+      JUSTICE.prison = { x0, z0, S, gate, gateSolid, gx, out: { x: gx, z: z0 - 6 }, tunnelOut: { x: x0 + 11, z: z0 + S + 4 } };
+      for (let k = 0; k < 3; k++) { const g = makePerson(GUARD_LOOK); scene.add(g.root); const t = tagSprite('C.O. ' + ['MARSH', 'OKAFOR', 'BELL'][k], '#3a3a30', '#ffffff', 2); t.position.y = 2.25; g.root.add(t); JUSTICE.guardsP.push({ p: g, x: x0 + 10 + k * 12, z: z0 + 20, tx: x0 + 10, tz: z0 + 20 }); }
+      for (let k = 0; k < 7; k++) { const p = makePerson(Object.assign({}, JUMPSUIT, { skin: k % 6, hair: ['fade', 'twists', 'bun', 'long', 'fade', 'ponytail', 'twists'][k], body: k % 3 === 2 ? 'female' : 'male' })); scene.add(p.root); JUSTICE.inmates.push({ p, x: x0 + 8 + k * 5, z: z0 + 25, tx: x0 + 8 + k * 5, tz: z0 + 25 }); }
+    }
+  }
+  function rulesTex() { const c = document.createElement('canvas'); c.width = 512; c.height = 308; const g = c.getContext('2d'); g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, 512, 308); g.fillStyle = '#3a3a30'; g.fillRect(0, 0, 512, 56); g.fillStyle = '#fff'; g.font = '900 36px Impact, sans-serif'; g.textAlign = 'center'; g.fillText('PRISON RULES', 256, 42); g.fillStyle = '#1a1a1a'; g.font = '700 22px Poppins, sans-serif'; g.textAlign = 'left';
+    ['1. LOCKDOWN = be in your cell.', '2. No fighting guards or inmates.', '3. Stay off the walls and fences.', '4. Work the laundry = less time.', '5. Break a rule = more time.'].forEach((t, i) => g.fillText(t, 22, 96 + i * 44)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+  
+  /* ---------- charges, warrant ---------- */
+  function addCharge(why, stars) { SAVE.pending.push({ why, stars, t: Date.now() }); if (SAVE.pending.length > 20) SAVE.pending.shift(); save(); }
+  function issueWarrant(why) { if (!SAVE.warrant) toast(`⚠ WARRANT ISSUED: ${why}`, 2600); SAVE.warrant = { why, t: Date.now() }; save(); }
+  function chargeSheet() { const L = SAVE.pending.map((c) => `<li>${c.why} <b>${'★'.repeat(c.stars)}</b></li>`).join(''); return L ? `<ul class="charges">${L}</ul>` : '<p class="dim">No charges.</p>'; }
+  
+  /* ---------- arrest + booking ---------- */
+  function arrest() {
+    if (ctx.inCar()) ctx.exitCar(); if (ctx.onArrest) ctx.onArrest();
+    police.clear(); big('BUSTED');
+    if (!SAVE.pending.length) addCharge('Resisting arrest', 1);
+    setTimeout(() => openPlace({ id: 'booking', name: 'BOOKING · ' + N.pd, kind: 'booking' }), 1200);
+  }
+  function wearJumpsuit(on) { ctx.wear(on ? JUMPSUIT : null); if (!on) holdGun(); }
+  function startCustody(kind, secs) {
+    if (ctx.inCar()) ctx.exitCar(); police.clear(); if (ctx.onArrest) ctx.onArrest(); K.service = null; mode = kind; SAVE.custody = { kind, left: secs }; save(); JUSTICE.digT = 0; JUSTICE.pickT = 0; JUSTICE.laundry = null;
+    wearJumpsuit(true);
+    if (kind === 'jail') { const c = JUSTICE.jailCells[0]; setDoor(c, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`JAIL: ${fmtT(secs)}. Wait it out, or pick the lock (E) when Officer Diaz isn't looking.`, 3600); }
+    else { const c = JUSTICE.prisonCells[0]; JUSTICE.phase = 'lockdown'; JUSTICE.phaseT = 20; setDoor(c, false); JUSTICE.prisonCells.forEach((x) => setDoor(x, false)); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`${N.prison}: ${fmtT(secs)}. Read the rules in the yard. Dig out (hold E in your cell) or do your time.`, 4200); }
+    K.hp = 100; K.dead = false; cam.init = false;
+  }
+  function release(how) {
+    const was = mode; mode = 'free'; SAVE.custody = null; save(); wearJumpsuit(false);
+    if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast('Released. Time served. Clean record.', 2600); }
+    JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false));
+  }
+  function escaped(kind) {
+    mode = 'free'; SAVE.custody = null; SAVE.priors++; addCharge(kind === 'prison' ? 'Prison break' : 'Escaped custody', kind === 'prison' ? 4 : 3); issueWarrant(kind === 'prison' ? 'Prison break' : 'Escaped custody'); save();
+    police.crime(kind === 'prison' ? 4 : 3, kind === 'prison' ? 'PRISON BREAK!' : 'JAILBREAK!'); big('ESCAPED');
+    wearJumpsuit(false);
+  }
+  const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  
+  /* ---------- court ---------- */
+  function sentenceFor(S, guilty) { const k = guilty ? 0.6 : 1; if (S <= 2) return { kind: 'service', fine: 75 * S, secs: 0 }; if (S <= 5) return { kind: 'jail', fine: 60 * S, secs: Math.round(S * 15 * k) }; return { kind: 'prison', fine: 80 * S, secs: Math.round(Math.min(300, S * 22) * k) }; }
+  function trial(plea) {
+    const S = severity() + (SAVE.warrant ? 1 : 0), odds = clamp(0.45 - S * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - SAVE.priors * 0.1, 0.05, 0.85);
+    audio.blip(180, 90, 0.18, 'square', 0.12); setTimeout(() => audio.blip(180, 90, 0.18, 'square', 0.12), 260);
+    if (plea === 'not' && Math.random() < odds) { SAVE.pending = []; SAVE.warrant = null; SAVE.court = null; JUSTICE.lawyer = false; save(); chatter.say(JUSTICE.court.clerk.p, 'Not guilty. You are free to go.'); toast('NOT GUILTY! Case dismissed.', 2600); closeShop(); if (mode === 'court') { mode = 'free'; } return; }
+    const sen = sentenceFor(S, plea === 'guilty'); JUSTICE.lawyer = false; SAVE.court = null; SAVE.warrant = null;
+    cash(-Math.min(SAVE.cash, sen.fine)); chatter.say(JUSTICE.court.clerk.p, sen.kind === 'service' ? 'Guilty. Community service.' : sen.kind === 'jail' ? `Guilty. ${fmtT(sen.secs)} in county jail.` : `Guilty. ${fmtT(sen.secs)} in Block State Prison.`);
+    closeShop(); mode = 'free';
+    if (sen.kind === 'service') { SAVE.pending = []; save(); startService(); toast(`GUILTY: fine ${money(sen.fine)} + community service (pick up 6 bags of trash)`, 3200); }
+    else { SAVE.pending = []; save(); startCustody(sen.kind, sen.secs); }
+  }
+  function startService() { const bits = []; for (let k = 0; k < 6; k++) { const q = farSidewalk(JUSTICE.court, 20 + k * 10); const m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.6 })); m.scale.y = 0.8; m.position.set(q.x, 0.6, q.z); scene.add(m); bits.push({ m, x: q.x, z: q.z }); } K.service = { bits, got: 0 }; }
+  
+  /* ---------- per frame ---------- */
+  function justiceTick(dt) {
+    const custody = mode === 'jail' || mode === 'prison'; document.body.classList.toggle('custody', custody);
+    // court date
+    if (SAVE.court && !custody && Date.now() > SAVE.court.due) { SAVE.court = null; addCharge('Failure to appear in court', 2); issueWarrant('Failure to appear'); }
+    // warrant: cops recognize you
+    if (SAVE.warrant && !custody && !police.stars) for (const o of police.officers) { if (o.down > 0) continue; const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (d < (ctx.inCar() ? 10 : 18) && !city.blocked(o.x, o.z, pl.x, pl.z)) { police.crime(2, 'Officer recognized you: WARRANT'); chatter.say(o.p, 'Hey! You got a warrant!'); break; } }
+    for (const g of JUSTICE.guardsJ) { g.x += g.dir * 1.3 * dt; if (g.x > g.x1) g.dir = -1; if (g.x < g.x0) g.dir = 1; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = g.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(g.p, 1.3, dt); }
+    const P = JUSTICE.prison;
+    for (const g of JUSTICE.guardsP) { if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; } if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } const a = Math.atan2(g.tx - g.x, g.tz - g.z); g.x += Math.sin(a) * 1.2 * dt; g.z += Math.cos(a) * 1.2 * dt; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = a; animPerson(g.p, 1.2, dt); }
+    for (const m of JUSTICE.inmates) { if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; continue; } m.p.root.visible = true; if (Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); } const a = Math.atan2(m.tx - m.x, m.tz - m.z); m.x += Math.sin(a) * 1 * dt; m.z += Math.cos(a) * 1 * dt; m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, 1, dt); }
+    if (!custody) { JUSTICE.status = SAVE.warrant ? `⚠ WARRANT · ${SAVE.warrant.why}` : SAVE.court ? `⚖ COURT DATE · ${fmtT(Math.max(0, (SAVE.court.due - Date.now()) / 1000))} · ${N.court}` : ''; return; }
+    // serving time (hold SERVE in your bunk to sleep it off 6x faster)
+    const C = SAVE.custody, fast = JUSTICE.fast && inCell() ? 6 : 1; C.left -= dt * fast; if (Math.random() < dt) save();
+    if (C.left <= 0) return release('served');
+    if (mode === 'jail') {
+      const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0], watching = Math.hypot(g.x - c.cx, g.z - c.cz) < 6;
+      if (c.open) { if (Math.hypot(pl.x - c.cx, pl.z - c.cz) > 25) return escaped('jail'); if (watching && Math.hypot(g.x - pl.x, g.z - pl.z) < 5) { chatter.say(g.p, 'Back in your cell!'); C.left += 30; setDoor(c, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast('Caught! +0:30', 1800); } }
+      JUSTICE.status = `JAIL · ${fmtT(C.left)} left${c.open ? ' · DOOR OPEN, RUN!' : JUSTICE.pickT > 0 ? ` · picking lock ${Math.round(JUSTICE.pickT / 6 * 100)}%` : ' · hold E at the door to pick the lock · SERVE in bunk'}`;
+    } else {
+      JUSTICE.phaseT -= dt * fast; const cell = JUSTICE.prisonCells[0];
+      if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); toast(JUSTICE.phase === 'yard' ? 'YARD TIME: doors open' : 'LOCKDOWN: back to your cell!', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, JUSTICE.phase === 'yard')); JUSTICE.outside = 0; }
+      const inside = pl.x > P.x0 && pl.x < P.x0 + P.S && pl.z > P.z0 && pl.z < P.z0 + P.S;
+      if (!inside) return escaped('prison');
+      if (JUSTICE.phase === 'lockdown' && !inCell()) { JUSTICE.outside += dt; if (JUSTICE.outside > 8) { JUSTICE.outside = 0; C.left += 30; toast('RULE BROKEN: out of cell at lockdown. +0:30', 2200); pl.x = cell.cx; pl.z = cell.cz + 0.5; setDoor(cell, false); } }
+      if (JUSTICE.laundry) { const L = JUSTICE.laundry; const tgt = L.carrying ? JUSTICE.laundryDoor : JUSTICE.laundryBin; if (Math.hypot(tgt.x - pl.x, tgt.z - pl.z) < 2.2) { if (L.carrying) { L.n++; C.left = Math.max(1, C.left - 12); toast(`Laundry ${L.n}/4 · -0:12`); } L.carrying = !L.carrying; if (L.n >= 4) { JUSTICE.laundry = null; toast('Laundry shift done'); } } K.goal = { x: tgt.x, z: tgt.z }; }
+      JUSTICE.status = `PRISON · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT / 20 * 100)}%` : ''}${JUSTICE.laundry ? ` · laundry ${JUSTICE.laundry.n}/4` : ''}`;
+    }
+  }
+  function inCell() { const c = mode === 'jail' ? JUSTICE.jailCells[0] : JUSTICE.prisonCells[0]; return Math.abs(pl.x - c.cx) < 2.8 && pl.z > c.cz - 2.4 && pl.z < c.cz + 2.6; }
+  // hold-E actions in custody: pick lock (jail), dig tunnel (prison, lockdown, in cell), climb crates (yard)
+  function custodyHold(dt, holding) {
+    if (!holding) { JUSTICE.fast = false; return; }
+    if (mode === 'jail') { const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0]; if (c.open) return; if (Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) { if (Math.hypot(g.x - c.cx, g.z - c.cz) < 6) { if (JUSTICE.pickT > 0) { chatter.say(g.p, 'What are you doing with that lock?'); SAVE.custody.left += 20; toast('Caught picking the lock! +0:20'); } JUSTICE.pickT = 0; return; } JUSTICE.pickT += dt; if (JUSTICE.pickT >= 6) { setDoor(c, true); audio.blip(1200, 600, 0.2, 'square', 0.08); toast('Lock picked! Get out the back before Diaz sees you', 2400); JUSTICE.pickT = 0; } } else if (inCell()) JUSTICE.fast = true; return; }
+    if (mode === 'prison') {
+      if (Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2 && JUSTICE.phase === 'yard') { JUSTICE.climbT = (JUSTICE.climbT || 0) + dt; if (JUSTICE.climbT > 5) { JUSTICE.climbT = 0; pl.x = JUSTICE.climb.out.x; pl.z = JUSTICE.climb.out.z; toast('Over the wall!'); } return; }
+      if (inCell()) { if (JUSTICE.phase === 'lockdown') { const near = JUSTICE.guardsP.some((g) => !g.tower && Math.hypot(g.x - pl.x, g.z - pl.z) < 6); if (near) { if (JUSTICE.digT > 2) { SAVE.custody.left += 30; toast('A guard heard you digging! Tunnel found. +0:30'); JUSTICE.digT = 0; } return; } JUSTICE.digT += dt; if (JUSTICE.digT >= 20) { JUSTICE.digT = 0; pl.x = JUSTICE.prison.tunnelOut.x; pl.z = JUSTICE.prison.tunnelOut.z; toast('Through the tunnel!', 1500); } } else JUSTICE.fast = true; return; }
+      if (Math.hypot(pl.x - JUSTICE.laundryBin.x, pl.z - JUSTICE.laundryBin.z) < 2.5 && !JUSTICE.laundry) { JUSTICE.laundry = { n: 0, carrying: false }; toast('Laundry job: carry 4 bags to the laundry room (-0:12 each)'); }
+    }
+  }
+  function courtPanel(P) {
+    const custody = P.kind === 'booking', S = severity();
+    $('ckHi').textContent = custody ? 'Sgt. Reyes: "You are under arrest. Here are your charges."' : SAVE.pending.length || SAVE.warrant ? 'Judge Harmon: "This court is in session. How do you plead?"' : 'Judge Harmon: "No case against you today. Stay out of trouble."';
+    let h = `<h4>CHARGES ${S ? '· severity ' + S : ''}</h4>${chargeSheet()}${SAVE.warrant ? `<p class="warn">⚠ Warrant: ${SAVE.warrant.why}</p>` : ''}`;
+    if (custody) { h += row('Post bail and leave', `Court date in 4:00 at ${N.court}. Miss it = warrant.`, 150 + 100 * S, 'bail'); h += row('See the judge now', 'An officer takes you to court.', 0, 'tocourt', false, 'GO'); h += row('Call Attorney Lee', 'Better odds in court.', 300, 'hire', JUSTICE.lawyer, JUSTICE.lawyer ? 'HIRED' : null); }
+    else if (S || SAVE.warrant) { const sen = sentenceFor(S + (SAVE.warrant ? 1 : 0), true), odds = clamp(0.45 - (S + (SAVE.warrant ? 1 : 0)) * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - SAVE.priors * 0.1, 0.05, 0.85);
+      h += row('Hire Attorney Lee', '+30% odds of not guilty.', 300, 'hire', JUSTICE.lawyer, JUSTICE.lawyer ? 'HIRED' : null);
+      h += row('Plead GUILTY', `Lighter sentence: ${sen.kind === 'service' ? 'community service' : sen.kind + ' ' + fmtT(sen.secs)} + ${money(sen.fine)} fine.`, 0, 'guilty', false, 'GUILTY');
+      h += row('Plead NOT GUILTY', `Go to trial. ${Math.round(odds * 100)}% chance you walk. Lose = full sentence.`, 0, 'notguilty', false, 'TRIAL');
+      h += row('Hire Attorney Lee to recall your warrant', 'Warrant gone, charges stay.', 500, 'recall', !SAVE.warrant, SAVE.warrant ? null : 'NONE');
+      if (mode !== 'court') h += row('Walk away', 'Leave with your warrant / court date.', 0, 'leave', false, 'LEAVE'); }
+    return h;
+  }
+  
+  function courtAct(a) {
+    const S = severity();
+    if (a === 'bail') { if (!pay(150 + 100 * S)) return true; SAVE.court = { due: Date.now() + 240000 }; save(); closeShop(); const pd = PLACES.find((p) => p.id === 'pd'); pl.x = pd.x; pl.z = pd.z - 3; if (ctx.moved) ctx.moved(); toast('Bailed out. Court date in 4:00 at ' + N.court + '.', 3000); return true; }
+    if (a === 'tocourt') { closeShop(); mode = 'court'; pl.x = JUSTICE.court.x; pl.z = JUSTICE.court.z - 2; setTimeout(() => openPlace(JUSTICE.court), 900); toast('Escorted to ' + N.court, 1500); return true; }
+    if (a === 'hire') { if (pay(300)) { JUSTICE.lawyer = true; toast('Attorney Lee is on your case'); } return false; }
+    if (a === 'guilty') { trial('guilty'); return true; }
+    if (a === 'notguilty') { trial('not'); return true; }
+    if (a === 'leave') { closeShop(); return true; }
+    if (a === 'recall') { if (pay(500)) { SAVE.warrant = null; save(); toast('Warrant recalled'); } return false; }
+    return false;
+  }
+  /* ---------- the gun store + PD building ---------- */
+  function buildStores() {
+    { const L = B_ARMS, cx = L.x0 + 30, z0 = L.z0 + 4;
+      storefront(cx, z0, 28, 22, 9, '#3a3330', N.arms, '#b5121b', { skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, 'GUNSMITH: BIG DEE', 'arms', 'arms');
+      sign('GUNS · AMMO · ARMOR', cx, 5.3, z0 + 1.9, 15, '#b5121b', '#ffffff', Math.PI);
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 0.2), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 })); rack.position.set(cx, 2.1, z0 + 4.4); scene.add(rack);
+      WEAPONS.forEach((w, k) => { const gm = makeGun(w.id); gm.rotation.set(0, Math.PI / 2, 0); gm.scale.setScalar(2.2); gm.position.set(cx - 6 + (k % 5) * 3, 1.4 + Math.floor(k / 5) * 1.3, z0 + 4.2); scene.add(gm); });
+      for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.5, 2.2, z0 + 1.95); t.rotation.y = Math.PI; scene.add(t); }
+      city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']); }
+    { const L = B_PD; storefront(L.x0 + 30, L.z0 + 4, 30, 22, 11, '#d8dde6', N.pd, '#1b2a4a', { skin: 3, hair: 'bun', hairCol: '#1d1410', body: 'female', top: 'jacket', topCol: '#1b2a4a', pants: '#1b2a4a', cap: true, capCol: '#1b2a4a', chain: false }, 'DESK: SGT. REYES', 'pd', 'pd');
+      for (const sx of [-12, 12]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 8), new THREE.MeshStandardMaterial({ color: '#ccc' })); pole.position.set(L.x0 + 30 + sx, 4, L.z0 + 1); scene.add(pole); }
+  }
+  }
+  /* ---------- shop panel ---------- */
+  let SHOP = null;
+  function row(label, sub, price, act, disabled, btnText) { return `<div class="sr"><div><b>${label}</b><small>${sub}</small></div><button data-act="${act}" ${disabled ? 'disabled' : ''}>${btnText || money(price)}</button></div>`; }
+  function openPlace(P, focus) { SHOP = P; state = 'shop'; document.exitPointerLock?.(); if (P.clerk) chatter.say(P.clerk.p, { arms: 'Best selection in the city.', pd: police.stars ? 'Hands where I can see them.' : 'How can I help you?', court: 'This court is in session.' }[P.kind] || 'Hey.'); $('ckShop').classList.add('on'); draw(); }
+  function closeShop() { $('ckShop').classList.remove('on'); SHOP = null; state = 'play'; }
+  function draw() {
+    const P = SHOP; if (!P) return; let h = ''; $('ckTitle').textContent = P.name; $('ckCash').textContent = money(SAVE.cash);
+    if (P.kind === 'arms') {
+      $('ckHi').textContent = 'Big Dee: "Look, but buy."'; h += '<h4>GUNS</h4>';
+      WEAPONS.forEach((w, i) => { const own = ownedG(i); h += `<div class="sr"><div><b>${w.icon} ${w.name}</b><small>${w.desc} · dmg ${w.dmg}${w.pellets ? 'x' + w.pellets : ''} · ${w.mag} rds${w.auto ? ' · auto' : ''}</small></div>${own ? `<button data-act="arm:${i}">${K.w === i ? 'EQUIPPED' : 'EQUIP'}</button><button data-act="ammo:${i}">AMMO ${money(w.ammoP)}</button>` : `<button data-act="buyg:${i}">${money(w.price)}</button>`}</div>`; });
+      h += '<h4>GEAR</h4>' + row('Body armor', 'Armor to 100.', 250, 'armor', K.sh >= 100) + row('Full ammo, every gun', 'Refills everything you own.', 300, 'ammoall') + row('First aid kit', 'Health back to 100.', 60, 'heal', K.hp >= 100);
+    } else if (P.kind === 'pd') {
+      $('ckHi').textContent = police.stars ? `Sgt. Reyes: "${police.stars} star${police.stars > 1 ? 's' : ''} on you. Pay up and we call it even."` : SAVE.warrant ? 'Sgt. Reyes: "You have a warrant. Take it up with the judge."' : 'Sgt. Reyes: "Clean record today. Keep it that way."';
+      h += row('Pay off your wanted level', `${police.stars} ★ · $100 per star`, 100 * police.stars, 'payfine', !police.stars, police.stars ? null : 'CLEAN');
+      h += row('Turn yourself in', 'Go before the judge now (clears a warrant if you win or serve).', 0, 'surrender', !(SAVE.pending.length || SAVE.warrant), 'SURRENDER');
+      h += `<h4>HOW IT WORKS</h4><p class="dim" style="font-size:12px">1-2 ★ officers chase, tase and arrest. 3+ ★ they shoot and more units join. Lose them by staying out of sight. BUSTED = booking here, then bail or court. Skip court, flee after serious crimes or escape custody = WARRANT.</p>`;
+    } else if (P.kind === 'court' || P.kind === 'booking') h += courtPanel(P);
+    $('ckRows').innerHTML = h; $('ckRows').querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act)));
+  }
+  function act(a) {
+    if (SHOP && (SHOP.kind === 'court' || SHOP.kind === 'booking') && courtAct(a)) return;
+    if (a.startsWith('buyg:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.price)) { SAVE.guns2[w.id] = true; save(); AMMO[w.id] = { mag: w.mag, res: w.reserve }; pickWeapon(i); toast(`${w.name} is yours`); } }
+    else if (a.startsWith('arm:')) pickWeapon(+a.slice(4));
+    else if (a.startsWith('ammo:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.ammoP)) { AMMO[w.id] = { mag: w.mag, res: w.reserve }; toast(`${w.name}: ammo full`); } }
+    else if (a === 'armor' && pay(250)) { K.sh = 100; toast('Body armor on'); }
+    else if (a === 'heal' && pay(60)) { K.hp = 100; toast('Patched up'); }
+    else if (a === 'ammoall' && pay(300)) { WEAPONS.forEach((w, i) => { if (ownedG(i)) AMMO[w.id] = { mag: w.mag, res: w.reserve }; }); toast('All guns loaded'); }
+    else if (a === 'payfine' && pay(100 * police.stars)) { police.clear(); toast('Wanted level cleared'); }
+    else if (a === 'surrender') { closeShop(); police.clear(); mode = 'court'; pl.x = JUSTICE.court.x; pl.z = JUSTICE.court.z - 2; if (ctx.moved) ctx.moved(); setTimeout(() => openPlace(JUSTICE.court), 600); return; }
+    draw();
+  }
+  function shopExit() { if (SHOP && SHOP.kind === 'booking') return courtAct('tocourt'); if (SHOP && SHOP.kind === 'court' && mode === 'court') { toast('Make your plea'); return; } closeShop(); }
+  $('ckDone').onclick = shopExit;
+  /* ---------- prompts / interact ---------- */
+  function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
+  function label() {
+    if (state !== 'play') return '';
+    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = JUSTICE.jailCells[0]; if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) return 'HOLD: PICK LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (!JUSTICE.laundry && Math.hypot(pl.x - JUSTICE.laundryBin.x, pl.z - JUSTICE.laundryBin.z) < 2.5) return 'HOLD: LAUNDRY JOB'; return ''; }
+    if (ctx.inCar()) return ''; const P = nearPlace(); if (P) return P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
+    return '';
+  }
+  function interact() { if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; const P = nearPlace(); if (!P) return false; if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
+  { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
+  /* ---------- per frame ---------- */
+  let lastPlayerCar = null;
+  function tick(dt, playing) {
+    T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison');
+    if (!playing || state !== 'play') return;
+    const inCar = ctx.inCar(), car = ctx.car();
+    // firing (mouse / FIRE stick / tap), reload, minigun spin
+    K.cd -= dt; if (K.w >= 0) { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0) { K.reload -= dt; if (K.reload <= 0) { const n = Math.min(w.mag - A.mag, A.res); A.mag += n; A.res -= n; } }
+      const firing = !inCar && (inp.fire || !!inp.fs || inp.quick > 0); inp.quick = Math.max(0, inp.quick - dt); K.spin = clamp(K.spin + (w.spin && firing ? dt * 1.4 : -dt * 2), 0, 1); if (firing) { fire(); if (!w.auto && !inp.touch) inp.fire = false; } }
+    tickProj(dt);
+  for (const s of STAFF) { s.t += dt;
+      if (s.walk) { const W = s.walk; s.tx = s.tx ?? W.x1; const dx = s.tx - s.x; if (Math.abs(dx) < 0.3) { s.tx = s.tx === W.x1 ? W.x0 : W.x1; s.zz = W.z0 + Math.random() * (W.z1 - W.z0); } s.x += Math.sign(dx) * 1.2 * dt; s.z += ((s.zz ?? s.z) - s.z) * Math.min(1, dt); s.p.root.position.set(s.x, 0.3, s.z); s.p.root.rotation.y = Math.sign(dx) > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(s.p, 1.2, dt); }
+      else { const d = Math.hypot(pl.x - s.x, pl.z - s.z); if (d < 14) s.p.root.rotation.y += wrapA(Math.atan2(pl.x - s.x, pl.z - s.z) - s.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(s.p, 0, dt); s.p.hips.rotation.y = Math.sin(s.t * 1.3) * 0.08; if (s.bub) s.bub.visible = d < 22; } }
+    for (const P of PLACES) if (P.ring) P.ring.material.opacity = 0.55 + Math.sin(T * 4) * 0.3;
+    for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= dt; f.m.material.opacity = Math.max(0, f.t / f.life); if (f.v) { f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.t <= 0) { scene.remove(f.m); f.m.geometry.dispose(); FX.splice(i, 1); } }
+    // knocked-down people get back up
+    for (const q of ctx.peds()) if (q.down > 0) { q.down -= dt; if (q.down <= 0) { q.p.root.rotation.x = 0; q.flee = 3; } }
+    // driving crimes
+    if (inCar && car) { const sp = Math.abs(car.speed);
+      for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - car.x, q.z - car.z) < 1.9 && sp > 6) { knockPed(q); crime(1, 'Hit a pedestrian', 'hitped'); }
+      const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
+      for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 3.5 && sp > 9) crime(1, 'Reckless driving', 'reck'); }
+    // police
+    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car });
+    audio.siren(ev.siren); if (ev.dmg) hurtMe(ev.dmg); if (ev.tased) toast('TASED!', 700);
+    if (ev.lost) { toast(police.stars ? 'Losing them…' : 'You lost the cops', 1400); if (!police.stars && severity() >= 2) issueWarrant('Fled from police'); }
+    if (ev.busted) arrest();
+    K.stun = police.stun;
+    // justice + community service
+    justiceTick(dt); if (mode === 'jail' || mode === 'prison') custodyHold(dt, inp.k.has('KeyE') || K.heldBtn());
+    if (K.service) { const S = K.service; for (const b of S.bits) if (!b.got && Math.hypot(b.x - pl.x, b.z - pl.z) < 2.2) { b.got = true; scene.remove(b.m); S.got++; toast(`Trash ${S.got}/6`); } if (S.got >= 6) { K.service = null; toast('Community service done. Record clean.', 2400); } }
+    // HUD
+    const st = police.stars; $('ckStars').innerHTML = st ? '★'.repeat(st) + '<i>' + '★'.repeat(5 - st) + '</i>' : ''; $('ckStars').classList.toggle('flash', st > 0 && ev.seen); $('ckStars').classList.toggle('arrest', ev.arrest > 0.3);
+    $('ckHp').style.width = K.hp + '%'; $('ckSh').style.width = K.sh + '%'; $('ckHpN').textContent = Math.ceil(K.hp); $('ckHurt').style.opacity = clamp(1 - (T - K.hurtT) * 2, 0, 0.7);
+    $('ckBar').querySelectorAll('.slot').forEach((s) => { const i = +s.dataset.w, e = s.querySelector('em'); if (e && i >= 0) { const A = AMMO[WEAPONS[i].id]; e.textContent = `${A.mag}/${A.res}`; } });
+    const line = (mode === 'jail' || mode === 'prison') ? JUSTICE.status : K.service ? `COMMUNITY SERVICE · trash ${K.service.got}/6` : JUSTICE.status; $('ckTask').style.display = line ? 'block' : 'none'; if (line) $('ckTask').textContent = line; $('ckTask').classList.toggle('warn', !!SAVE.warrant || mode !== 'free');
+    const lab = label(); $('ckAct').style.display = lab ? 'block' : 'none'; $('ckAct').textContent = (inp.touch ? '' : 'E: ') + lab;
+    if (Math.random() < dt * 0.2) { SAVE.ammo2 = AMMO; save(); }
+  }
+  function onKey(c) {
+    if (state === 'shop') { if (c === 'Escape' || c === 'KeyE') shopExit(); return true; }
+    if (mode !== 'free') return ['KeyE', 'KeyF', 'Space', 'KeyG'].includes(c);   // custody: no cars, no dash
+    if (c === 'KeyE' && interact()) return true;
+    if (/^Digit[0-9]$/.test(c)) { const n = +c.slice(-1); if (n === 0) pickWeapon(-1); else { const L = loadout(); if (L[n - 1] !== undefined) pickWeapon(L[n - 1]); } return true; }
+    if (c === 'KeyR' && K.w >= 0) { reload(); return true; }
+    return false;
+  }
+  addEventListener('wheel', (e) => { if (state === 'play' && mode === 'free' && ctx.playing && ctx.playing()) cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+  function dots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'arms' ? '#b5121b' : P.kind === 'pd' ? '#2a6aff' : '#d8c090', r: 6 })); d.push({ x: JUSTICE.prison.gx, z: JUSTICE.prison.z0 + 20, c: '#ff7a1a', r: 6 }); if (police.stars) { for (const c of police.cars) d.push({ x: c.x, z: c.z, c: Math.sin(T * 12) > 0 ? '#ff2a3a' : '#2a6aff', r: 4 }); for (const o of police.officers) d.push({ x: o.x, z: o.z, c: '#2a6aff', r: 3 }); } if (K.goal) d.push({ x: K.goal.x, z: K.goal.z, c: '#7dff6a', r: 6 }); if (K.service) for (const b of K.service.bits) if (!b.got) d.push({ x: b.x, z: b.z, c: '#7dff6a', r: 4 }); return d; }
+  /* ---------- build + resume ---------- */
+  buildStores(); buildJustice(); buildBar(); holdGun();
+  function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
+  return { tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+    aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
+    get mode() { return mode; }, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
+}
