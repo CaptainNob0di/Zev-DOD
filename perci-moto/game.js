@@ -835,8 +835,8 @@ function frame(now) {
 function show(id) { document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.id === id)); paintCash(); }
 function closeAll() { for (const id of ['mPause', 'mGps', 'mResult']) $(id).classList.remove('on'); }
 function setHud(on) { $('hud').classList.toggle('on', on); document.body.classList.toggle('playing', on); }
-function play() { audio(); closeAll(); show('none'); setHud(true); state = 'play'; last = performance.now(); camPos.set(P.x - 8, P.y + 4, P.z); }
-function toTitle() { clearAct(); closeAll(); setHud(false); state = 'title'; engineSound(false, 0, 0); show('sTitle'); }
+function play() { audio(); closeAll(); show('none'); setHud(true); state = 'play'; if (window.CREW) window.CREW.joinLobby(); last = performance.now(); camPos.set(P.x - 8, P.y + 4, P.z); }
+function toTitle() { clearAct(); closeAll(); setHud(false); state = 'title'; if (window.CREW) window.CREW.leaveLobby(); engineSound(false, 0, 0); show('sTitle'); }
 let garageFrom = 'title';
 function openGarage() { garageFrom = state === 'play' || state === 'menu' ? 'play' : 'title'; closeAll(); setHud(false); state = 'garage'; engineSound(false, 0, 0); gIdx = Math.max(0, VORDER.indexOf(S.veh)); gTab = 'up'; garage(); show('sGarage'); }
 $('bGarageBack').onclick = () => { makePlayerModel(); if (garageFrom === 'play') play(); else { state = 'title'; show('sTitle'); } };

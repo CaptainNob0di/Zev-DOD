@@ -30,3 +30,10 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Round leafy trees, real palm fronds, soft 3D clouds.
 - Smooth bikes/ATVs (extruded tanks, fenders, tube frames, exhaust, silencer) and capsule riders with full-face helmets and goggles.
 - GRAPHICS toggle still switches to a lighter mode for older phones.
+
+## Online city lobby (v6)
+- One public lobby (Realtime channel `moto-lobby-1`), max 15 riders. PLAY joins automatically; quitting to the title leaves.
+- Membership = Supabase presence (oldest 15 by join time). A 16th rider sees LOBBY FULL, rides solo and retries every 30 s.
+- Positions broadcast ~6/s while moving, every 2 s when parked (keeps Realtime traffic down).
+- Voice: optional, parent PIN, proximity only. Peer connections open only with riders within ~85 m and close past ~115 m. Any rider can be muted from the LOBBY list.
+- Private crew codes were removed (one lobby for now).
