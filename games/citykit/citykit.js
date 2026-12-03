@@ -409,3 +409,105 @@ export class PreviewStage {
   update(dt) { if (!this.g.visible) return; this.t += dt; this.p.root.rotation.y = Math.sin(this.t * 0.6) * 0.9; animPerson(this.p, 0, dt, false, false);
     const wide = innerWidth > 700, c = this.g.position; this.camera.position.set(c.x + (wide ? 0.85 : 0), c.y + 1.35, c.z + 3.0); this.camera.lookAt(c.x + (wide ? 0.85 : 0), c.y + (wide ? 1.0 : 0.5), c.z); }
 }
+
+/* ---------------- traffic: cars follow lanes, turn at intersections, stop for people and cars, honk when stuck ---------------- */
+export class Traffic {
+  constructor(scene, city, n = 14, seed = 3) {
+    this.city = city; this.cars = []; const R = rng(seed), models = Object.keys(CAR_MODELS), cols = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc', '#ff78c8'];
+    for (let i = 0; i < n; i++) {
+      const c = makeCar(models[i % models.length], cols[Math.floor(R() * cols.length)]); scene.add(c.root);
+      c.ax = R() < 0.5 ? 'x' : 'z'; c.road = 1 + Math.floor(R() * (city.N - 1)); c.dir = R() < 0.5 ? 1 : -1; c.s = city.roadC(0) + 30 + R() * (city.SIZE - 60);
+      c.cruise = 8 + R() * 5; c.speed = c.cruise; c.stuck = 0; c.lastX = null; this.place(c, 0); this.cars.push(c);
+    }
+  }
+  lane(c) { return this.city.roadC(c.road) + (c.ax === 'x' ? -1 : 1) * c.dir * 3.6; }
+  place(c, dt) {
+    const want = c.ax === 'x' ? (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (c.dir > 0 ? 0 : Math.PI);
+    c.yaw = dt ? c.yaw + wrapA(want - c.yaw) * Math.min(1, dt * 6) : want;
+    if (c.ax === 'x') { c.x = c.s; c.z = dt ? lerp(c.z, this.lane(c), Math.min(1, dt * 3)) : this.lane(c); } else { c.z = c.s; c.x = dt ? lerp(c.x, this.lane(c), Math.min(1, dt * 3)) : this.lane(c); }
+    c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.yaw;
+  }
+  // obstacles: [{x,z}] (players on foot, the player's car, NPCs on the road). Returns cars that honked this frame.
+  update(dt, obstacles = []) {
+    const C = this.city, lo = C.roadC(0) + 10, hi = C.roadC(C.N) - 10, honks = [];
+    for (const c of this.cars) {
+      const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+      const ahead = (x, z, len = 11, wid = 2.3) => { const dx = x - c.x, dz = z - c.z, f = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); return f > 0.5 && f < len && side < wid; };
+      let want = c.cruise; for (const o of obstacles) if (ahead(o.x, o.z)) want = 0;
+      for (const o of this.cars) if (o !== c && ahead(o.x, o.z, 9)) want = Math.min(want, Math.max(0, o.speed - 1));
+      c.speed = lerp(c.speed, want, 1 - Math.exp(-dt * (want < c.speed ? 5 : 1.2)));
+      c.stuck = want < 0.5 && obstacles.some((o) => ahead(o.x, o.z)) ? c.stuck + dt : 0;
+      if (c.stuck > 1.6) { c.stuck = -2.5; honks.push(c); }
+      const prev = c.s; c.s += c.dir * c.speed * dt;
+      // crossing an intersection: maybe turn onto the cross street
+      for (let k = 0; k <= C.N; k++) { const rc = C.roadC(k), lanePos = rc + (c.ax === 'x' ? 1 : -1) * 0; if ((prev - rc) * (c.s - rc) <= 0 && prev !== c.s) {
+        if (Math.random() < 0.35 && k > 0 && k < C.N) { const cross = this.lane(c); c.ax = c.ax === 'x' ? 'z' : 'x'; c.road = k; c.s = cross; c.dir = Math.random() < 0.5 ? 1 : -1; if (c.s < lo + 5 || c.s > hi - 5) c.dir = c.s < 0 ? 1 : -1; break; } } }
+      if (c.s > hi) { c.dir = -1; c.s = hi; } if (c.s < lo) { c.dir = 1; c.s = lo; }
+      this.place(c, dt); c.spin += c.speed * dt / 0.38; c.wheels.forEach((w) => w.children.forEach((m) => (m.rotation.x = c.spin)));
+    }
+    return honks;
+  }
+}
+
+/* ---------------- city sound: synthesized ambience (no audio files) ----------------
+   City hum, nearby engine drone that follows the closest car, honks, footsteps on the street, gulls + waves near the beach,
+   distant crowd murmur. start() must run from a tap or click. */
+export class CityAudio {
+  constructor() { this.on = localStorage.getItem('ck_sound') !== '0'; this.ac = null; this.t = 0; }
+  start() {
+    if (this.ac || !this.on) return; try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const ac = this.ac, master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination); this.master = master;
+    const noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = noise.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = 0.98 * b + 0.02 * (Math.random() * 2 - 1); d[i] = b * 6; }
+    const loop = (f, q, g) => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const gg = ac.createGain(); gg.gain.value = g; s.connect(fl); fl.connect(gg); gg.connect(master); s.start(); return gg; };
+    this.hum = loop(180, 0.6, 0.18); this.crowd = loop(900, 1.2, 0.0); this.waves = loop(420, 0.4, 0.0);
+    const o = ac.createOscillator(), og = ac.createGain(), of = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 48; of.type = 'lowpass'; of.frequency.value = 260; og.gain.value = 0; o.connect(of); of.connect(og); og.connect(master); o.start(); this.eng = o; this.engG = og;
+  }
+  toggle() { this.on = !this.on; localStorage.setItem('ck_sound', this.on ? '1' : '0'); if (this.ac) this.master.gain.value = this.on ? 0.55 : 0; else if (this.on) this.start(); return this.on; }
+  blip(f0, f1, dur, type = 'square', vol = 0.06, delay = 0) { if (!this.ac || !this.on) return; const ac = this.ac, t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02); }
+  honk(dist = 10) { const v = Math.max(0.01, 0.09 * (1 - Math.min(1, dist / 60))); this.blip(392, 392, 0.32, 'square', v); this.blip(330, 330, 0.32, 'square', v * 0.8); }
+  step() { this.blip(140 + Math.random() * 40, 60, 0.05, 'triangle', 0.035); }
+  gull() { const f = 1400 + Math.random() * 500; this.blip(f, f * 0.6, 0.25, 'sine', 0.03); this.blip(f * 0.9, f * 0.5, 0.3, 'sine', 0.025, 0.3); }
+  // listener: {x,z}; carDist: distance to the closest moving car; carSpeed; beach: 0..1; people: count nearby; mySpeed: player car speed (m/s) or 0
+  update(dt, o) {
+    if (!this.ac || !this.on) return; this.t += dt; const k = Math.min(1, dt * 3);
+    const near = Math.max(0, 1 - o.carDist / 30), mine = o.mySpeed || 0;
+    this.engG.gain.value += ((mine > 0.5 ? 0.12 : near * 0.07) - this.engG.gain.value) * k;
+    this.eng.frequency.value += ((mine > 0.5 ? 45 + mine * 3.2 : 40 + o.carSpeed * 2.5) - this.eng.frequency.value) * k;
+    this.crowd.gain.value += (Math.min(0.08, o.people * 0.012) - this.crowd.gain.value) * k;
+    this.waves.gain.value += (o.beach * 0.22 - this.waves.gain.value) * k;
+    if (o.beach > 0.3 && Math.random() < dt * 0.25) this.gull();
+    if (Math.random() < dt * 0.05) this.honk(40 + Math.random() * 60);   // distant city honks
+    if (o.walking) { this.stepT = (this.stepT || 0) + dt * o.walking; if (this.stepT > 0.34) { this.stepT = 0; this.step(); } }
+  }
+}
+
+/* ---------------- talking NPCs: speech bubbles + optional browser voices ----------------
+   People near you say things on their own, pairs chat with each other, and you can talk to someone (E / TALK).
+   Voices use the browser's speech synthesis when the player turns NPC VOICES on (off by default). */
+export class Chatter {
+  constructor(lines) { this.lines = lines; this.voices = localStorage.getItem('ck_voices') === '1'; this.cool = 0; this.active = []; }
+  toggleVoices() { this.voices = !this.voices; localStorage.setItem('ck_voices', this.voices ? '1' : '0'); if (!this.voices) try { speechSynthesis.cancel(); } catch (e) {} return this.voices; }
+  bubble(person, text, secs = 3.2) {
+    if (person._bub) { person.root.remove(person._bub); }
+    const cw = Math.min(1100, Math.max(420, text.length * 22 + 60)), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(text, cw, 110, '#ffffff', '#120a1c', '700 38px Poppins, sans-serif'), depthTest: false }));
+    s.scale.set(cw / 260, 110 / 260, 1); s.position.y = 2.45; s.renderOrder = 9; person.root.add(s); person._bub = s; this.active.push({ person, t: secs });
+  }
+  say(person, text, opts = {}) {
+    this.bubble(person, text, opts.secs || Math.max(2.4, text.length * 0.07));
+    if (this.voices && 'speechSynthesis' in window) try { const u = new SpeechSynthesisUtterance(text); u.rate = 1 + ((person.phase || 0) % 0.4) - 0.2; u.pitch = person.look && person.look.body === 'female' ? 1.35 : 0.85 + ((person.phase || 0) % 0.3); u.volume = opts.vol ?? 0.8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+  }
+  pick(kind) { const L = this.lines[kind] || this.lines.idle; return L[Math.floor(Math.random() * L.length)]; }
+  // people: [{p (person), x, z}] ; player {x,z}
+  update(dt, people, player, ctx = 'idle') {
+    for (let i = this.active.length - 1; i >= 0; i--) { const a = this.active[i]; a.t -= dt; if (a.t <= 0) { if (a.person._bub) { a.person.root.remove(a.person._bub); a.person._bub = null; } this.active.splice(i, 1); } }
+    this.cool -= dt; if (this.cool > 0) return;
+    // someone close to you says something
+    let best = null, bd = 9; for (const q of people) { const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd && !q.p._bub) { bd = d; best = q; } }
+    if (best && Math.random() < 0.5) { this.say(best.p, this.pick(ctx === 'danger' ? 'danger' : 'greet'), { vol: 0.6 }); this.cool = 5 + Math.random() * 4; return; }
+    // two people near each other chat
+    for (let t = 0; t < 6; t++) { const a = people[Math.floor(Math.random() * people.length)]; if (!a || Math.hypot(a.x - player.x, a.z - player.z) > 40) continue;
+      const b = people.find((q) => q !== a && Math.hypot(q.x - a.x, q.z - a.z) < 6); if (b) { const conv = this.lines.convo[Math.floor(Math.random() * this.lines.convo.length)]; this.bubble(a.p, conv[0]); setTimeout(() => this.bubble(b.p, conv[1]), 1800); this.cool = 4 + Math.random() * 3; return; } }
+    this.cool = 2;
+  }
+  nearest(people, player, r = 3) { let best = null, bd = r; for (const q of people) { const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) { bd = d; best = q; } } return best; }
+}

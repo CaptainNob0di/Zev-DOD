@@ -1,7 +1,7 @@
 /* PERCI SHORTI: HOLD THE BLOCK (website game, desktop + phone browsers)
    Third-person blaster match on the boardwalk side of the city. BROKE-pilot sent his BROKE-bots to take the block.
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
-import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS } from '../games/citykit/citykit.js';
+import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS, Traffic, CityAudio, Chatter } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
@@ -11,9 +11,19 @@ injectCss(CREATOR_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 // blocks (1,2) HQ + Zap Shack, (3,1) Burger Blast + Taco Tower and (2,3) Block Motors are kept clear for the shops
-const SHOP_BLOCKS = ['1,2', '3,1', '2,3'];
+const SHOP_BLOCKS = ['1,2', '3,1', '2,3', '1,4', '4,2'];   // + two Maybe Castle restaurants
 const city = makeCity(scene, { blocks: 5, block: 60, road: 16, seed: 11, special: (i, j) => SHOP_BLOCKS.includes(i + ',' + j) });
 const cam = new ThirdCam(camera, city);
+/* traffic, city sound and talking people (shared city kit) */
+const traffic = new Traffic(scene, city, 14, 5);
+const audio = new CityAudio();
+const chatter = new Chatter({
+  greet: ['Nice day on the block.', 'You hear the Zap Shack restocked?', 'Watch out for those BROKE-bots.', 'Taco Tower got a deal today!', 'Block Motors got new rides.', 'Hey, I seen you on the news!', 'Keep the block safe out there.', 'Is that a Beam Rifle? Fancy.', 'My cousin works at Burger Blast.', 'Maybe Castle sliders hit different.', 'Meet me at Maybe Castle.', 'Don\'t jaywalk, okay?'],
+  danger: ['Bots! Run!', 'Get down!', 'Somebody stop those bots!', 'Not again, BROKE-pilot!', 'Hold the block!'],
+  talk: ['What\'s good?', 'Just tryna get a burger.', 'BROKE-pilot gave my car a D minus.', 'You ever drive the Neon GT? Fast!', 'Rick tried to sell me a car three times today.', 'The beach is nice this time of day.', 'Hold it down for us, okay?', 'Dez at HQ says you\'re the real deal.', 'I saw a drone over the boardwalk.', 'Nia at the Zap Shack is the best.'],
+  convo: [['You going to the beach later?', 'Only if the bots ain\'t there.'], ['Burger Blast or Taco Tower?', 'Both. Obviously.'], ['Maybe Castle tonight?', 'Maybe. Ha!'], ['How many sliders you get?', 'Twelve. Don\'t judge.'], ['Did you see that car fly by?', 'Yeah, a Thunder Muscle.'], ['My phone keeps glitching.', 'Blame BROKE-pilot.'], ['Rick sold me a hatch.', 'The free one? Nice.'], ['Traffic is crazy today.', 'Every day, man.']],
+});
+const people = () => [...CIVS, ...(typeof STAFF !== 'undefined' ? STAFF : [])];
 const inp = new Input($('cv'), { onKey, fire: true, aimLabel: 'AIM' }); inp.keyTurn = true; inp.qTurn = false; inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.7);
 
@@ -332,6 +342,14 @@ function update(dt) {
     c.p.root.position.set(c.x, city.groundAt(c.x, c.z), c.z); c.p.root.rotation.y = Math.atan2(dx, dz); animPerson(c.p, sp, dt);
   }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= dt; f.m.material.opacity = Math.max(0, f.t / f.life); if (f.v) { f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.t <= 0) { scene.remove(f.m); f.m.geometry.dispose(); FX.splice(i, 1); } }
+  // traffic stops for you, your car, bots and the lot staff; honks when you stand in the road
+  const obs = [{ x: pl.x, z: pl.z }, ...BOTS.filter((b) => b.alive && b.kind !== 'drone').map((b) => ({ x: b.x, z: b.z }))];
+  for (const c of traffic.update(dt, DRV.car ? [] : obs)) audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z));
+  if (DRV.car) for (const c of traffic.cars) { const d = Math.hypot(c.x - DRV.car.x, c.z - DRV.car.z); if (d < 3.4) { const a = Math.atan2(DRV.car.x - c.x, DRV.car.z - c.z); DRV.car.x += Math.sin(a) * (3.4 - d); DRV.car.z += Math.cos(a) * (3.4 - d); if (Math.abs(DRV.car.speed) > 4) { audio.blip(90, 40, 0.25, 'sawtooth', 0.1); audio.honk(3); } DRV.car.speed *= -0.3; } }
+  { let cd = 1e9, cs = 0; for (const c of traffic.cars) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
+    const beach = clamp(1 - (pl.x - (city.roadC(0) + city.B * 0.75)) / 50, 0, 1), crowd = CIVS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length;
+    const mvm = inp.move(); audio.update(dt, { carDist: cd, carSpeed: cs, beach, people: crowd, mySpeed: DRV.car ? Math.abs(DRV.car.speed) : 0, walking: !DRV.car && pl.ground && !pl.dead ? Math.hypot(mvm.x, mvm.y) : 0 }); }
+  chatter.update(dt, people(), pl, BOTS.some((b) => b.alive && Math.hypot(b.x - pl.x, b.z - pl.z) < 30) ? 'danger' : 'idle');
   follow(pl.x, pl.z);
   if (mode !== 'match') roamTick(dt);
   map.draw(pl.x, pl.z, cam.yaw, [...(mode !== 'match' ? roamDots() : []), ...BOTS.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z, c: '#ff2a3a', r: 3 })), ...(NET.on ? [...NET.peers.values()].map((q) => ({ x: q.x, z: q.z, c: '#22e6ff', r: 4 })) : [{ x: ally.x, z: ally.z, c: '#22e6ff', r: 3 }]), ...DROPS.map((d) => ({ x: d.x, z: d.z, c: DROP_KIND[d.kind], r: 2 }))]);
@@ -375,6 +393,9 @@ document.querySelectorAll('#setAssist button').forEach((b) => (b.onclick = () =>
 document.querySelectorAll('#setFire button').forEach((b) => (b.onclick = () => { fireMode = b.dataset.v; SAVE.fireMode = fireMode; save(); syncSet(); }));
 function syncSet() { document.querySelectorAll('#setAssist button').forEach((b) => b.classList.toggle('sel', +b.dataset.v === aimAssist)); document.querySelectorAll('#setFire button').forEach((b) => b.classList.toggle('sel', b.dataset.v === fireMode)); }
 syncSet();
+$('setSound').onclick = () => { audio.start(); const on = audio.toggle(); $('setSound').textContent = 'CITY SOUND: ' + (on ? 'ON' : 'OFF'); };
+$('setVoices').onclick = () => { const on = chatter.toggleVoices(); $('setVoices').textContent = 'NPC VOICES: ' + (on ? 'ON' : 'OFF'); };
+$('setSound').textContent = 'CITY SOUND: ' + (audio.on ? 'ON' : 'OFF'); $('setVoices').textContent = 'NPC VOICES: ' + (chatter.voices ? 'ON' : 'OFF');
 inp.tap($('tRel'), reload); inp.tap($('tNade'), throwNade);
 document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (state !== 'play') return; if (i < 3) { if (NET.on || owned(i)) { pl.w = i; pl.reload = 0; swapGun(); } else toast('Buy it at the Zap Shack'); } else if (i === 3) throwNade(); else eatSnack(); }));
 $('best').textContent = SAVE.best;
@@ -431,6 +452,18 @@ function buildBlock() {
   // BURGER BLAST + TACO TOWER on block (3,1)
   const B = lotAt(3, 1); storefront(B.x0 + 16, B.z0 + 4, 24, 20, 8, '#f6c27a', 'BURGER BLAST', '#e23a3a', Object.assign({ skin: 4, hair: 'long', hairCol: '#b0302a', body: 'female' }, UNIFORM.burger), 'CASHIER: JO', 'food', 'burger');
   storefront(B.x0 + 44, B.z0 + 4, 22, 20, 8, '#7fd6c8', 'TACO TOWER', '#2a9d8f', Object.assign({ skin: 1, hair: 'twists', hl: '#ff78c8' }, UNIFORM.taco), 'CASHIER: MANNY', 'food', 'taco');
+  // MAYBE CASTLE x2: white-and-purple castle restaurants with turrets and battlements
+  const crewLooks = [{ skin: 2, hair: 'bun', hairCol: '#1d1410', body: 'female' }, { skin: 5, hair: 'fade' }];
+  [[1, 4, 'castle1', 'CREW: TONI'], [4, 2, 'castle2', 'CREW: RAY']].forEach(([i, j, id, nm], k) => {
+    const L = lotAt(i, j), cx = L.x0 + 30, z0 = L.z0 + 4;
+    const P = storefront(cx, z0, 26, 20, 7, '#f4f2ff', 'MAYBE CASTLE', '#6a3ad6', Object.assign({}, crewLooks[k], { top: 'tank', topCol: '#6a3ad6', topCol2: '#ffd60a', pants: '#1c1c22', cap: true, capCol: '#ffd60a', chain: false }), nm, 'food', id);
+    const wallM = new THREE.MeshStandardMaterial({ color: '#f4f2ff', roughness: 0.7 }), roofM = new THREE.MeshStandardMaterial({ color: '#6a3ad6', roughness: 0.5 }), goldM = new THREE.MeshStandardMaterial({ color: '#ffd60a', metalness: 0.6, roughness: 0.3 });
+    for (let x = -12; x <= 12; x += 2.4) for (const zz of [z0 + 4.2, z0 + 19.8]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 0.6), wallM); m.position.set(cx + x, 7.5, zz); m.castShadow = true; scene.add(m); }   // battlements
+    for (const sx of [-13.5, 13.5]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.2, 11, 16), wallM); t.position.set(cx + sx, 5.5, z0 + 4.2); t.castShadow = true; scene.add(t); const r = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.6, 16), roofM); r.position.set(cx + sx, 12.8, z0 + 4.2); scene.add(r); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshStandardMaterial({ color: '#ffd60a', side: THREE.DoubleSide })); f.position.set(cx + sx + 0.6, 15.2, z0 + 4.2); scene.add(f); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4), goldM); pole.position.set(cx + sx, 14.9, z0 + 4.2); scene.add(pole); city.solid(cx + sx - 2, z0 + 2.2, cx + sx + 2, z0 + 6.2, 11, 'bldg'); }
+    const tag = sign('SLIDERS · FRIES · SHAKES', cx, 5.4, z0 + 1.9, 14, '#ffd60a', '#3a1a7a', Math.PI);
+    for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz);
+    city.building(L.x0 + 30, L.z0 + 46, 50, 18, 12, ['#7fd6c8', '#5aa9d6', '#f4f4f4']);
+  });
   for (const L of [A, B]) { city.building(L.x0 + 30, L.z0 + 48, 50, 18, 14 + (L.i % 2) * 8, ['#b39ddb', '#7cc4ec', '#fafafa']); for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz); }
 }
 const P_TRUCK = { x: 0, z: 0 };
@@ -473,6 +506,7 @@ const MOTORS = { x: 0, z: 0 };
 /* ---------- shop panel ---------- */
 let SHOP = null;
 function openPlace(P, focus) {
+  if (P.clerk) chatter.say(P.clerk.p, { gun: 'Welcome to the Zap Shack!', food: P.id === 'taco' ? 'Welcome to Taco Tower!' : P.id.startsWith('castle') ? 'Welcome to Maybe Castle!' : 'Welcome to Burger Blast!', cars: "Lookin' for a ride? I got you!", hq: 'Glad you came. We got work.' }[P.kind] || 'Hey!');
   SHOP = P; state = 'shop'; document.exitPointerLock?.(); $('shop').classList.add('on'); document.body.classList.remove('playing'); shopDraw(focus); sound('pick');
 }
 function closeShop() { $('shop').classList.remove('on'); SHOP = null; state = 'play'; show('game'); }
@@ -491,11 +525,8 @@ function shopDraw(focus) {
     h += row(`Overcharge Lv ${SAVE.up.dmg}/3`, '+20% damage, every blaster.', 900 * (SAVE.up.dmg + 1), 'upDmg', SAVE.up.dmg >= 3, SAVE.up.dmg >= 3 ? 'MAX' : null);
     h += `<h4>JOB</h4>` + row('Restock the Zap Shack', 'Carry 4 crates from the truck to the counter. Pays $120.', 0, 'jobCrates', !!JOB, JOB ? 'ON A JOB' : 'START');
   } else if (P.kind === 'food') {
-    const taco = P.id === 'taco';
-    $('shopHi').textContent = taco ? 'Manny: "Tacos heal the soul. And your health bar."' : 'Jo: "Order up! What can I get you?"';
-    h += taco ? row('Taco plate', '+1 snack (F = +50 HP).', 12, 'snack1') + row('Burrito bowl combo', '+2 snacks, +30 shield.', 30, 'combo') + row('Horchata', 'Move 25% faster for 60 s.', 18, 'boost')
-              : row('Blast Burger', '+1 snack (F = +50 HP).', 15, 'snack1') + row('Double Blast combo', '+2 snacks, +30 shield.', 35, 'combo') + row('Lightning shake', 'Move 25% faster for 60 s.', 20, 'boost');
-    h += row('Eat here now', 'Full health right away.', taco ? 22 : 25, 'heal', pl.hp >= 100);
+    const M = menuOf(P); $('shopHi').textContent = M.hi;
+    for (const [n, d, pr, act] of M.items) h += row(n, d, pr, act, act === 'heal' && pl.hp >= 100);
     h += `<h4>JOB</h4>` + row('Delivery shift', 'Take 3 orders to houses around the block. $45 each + speed tips. Drive or walk.', 0, 'jobDeliver', !!JOB, JOB ? 'ON A JOB' : 'START');
   } else if (P.kind === 'cars') {
     $('shopHi').textContent = focus ? `Rick: "Ooh, the ${CAR_MODELS[focus].name}. Great choice."` : 'Rick: "Every car on this lot runs. Pick one!"';
@@ -514,6 +545,13 @@ function shopDraw(focus) {
   $('shopRows').innerHTML = h;
   $('shopRows').querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => shopAct(b.dataset.act)));
 }
+const MENUS = {
+  burger: { hi: 'Jo: "Order up! What can I get you?"', items: [['Blast Burger', '+1 snack (F = +50 HP).', 15, 'snack1'], ['Double Blast combo', '+2 snacks, +30 shield.', 35, 'combo'], ['Lightning shake', 'Move 25% faster for 60 s.', 20, 'boost'], ['Eat here now', 'Full health right away.', 25, 'heal']] },
+  taco: { hi: 'Manny: "Tacos heal the soul. And your health bar."', items: [['Taco plate', '+1 snack (F = +50 HP).', 12, 'snack1'], ['Burrito bowl combo', '+2 snacks, +30 shield.', 30, 'combo'], ['Horchata', 'Move 25% faster for 60 s.', 18, 'boost'], ['Eat here now', 'Full health right away.', 22, 'heal']] },
+  castle: { hi: 'Crew: "Welcome to Maybe Castle! Maybe you\'re hungry?"', items: [['Sack of Maybe Sliders', '4 sliders = +1 snack.', 10, 'snack1'], ['Crave Crate', '+3 snacks, +20 shield.', 40, 'crate'], ['Castle fries', '+25 HP right now.', 6, 'fries'], ['Royal shake', 'Move 25% faster for 60 s.', 16, 'boost'], ['Eat here now', 'Full health right away.', 20, 'heal']] },
+};
+const menuOf = (P) => MENUS[P.id.startsWith('castle') ? 'castle' : P.id];
+const priceOf = (act) => (menuOf(SHOP).items.find((it) => it[3] === act) || [0, 0, 0])[2];
 function pay(n) { if (SAVE.cash < n) { toast('Not enough Block Cash'); sound('enemy'); return false; } cash(-n); return true; }
 function shopAct(a) {
   if (a === 'gun1' && pay(400)) { SAVE.guns[1] = true; save(); toast('Zapper SMG is yours (slot 2)'); }
@@ -523,10 +561,12 @@ function shopAct(a) {
   else if (a === 'shield' && pay(50)) { pl.sh = 100; toast('Shield charged'); }
   else if (a === 'upMag' && pay(600 * (SAVE.up.mag + 1))) { SAVE.up.mag++; save(); applyUpgrades(); toast('Extended mags!'); }
   else if (a === 'upDmg' && pay(900 * (SAVE.up.dmg + 1))) { SAVE.up.dmg++; save(); applyUpgrades(); toast('Overcharged!'); }
-  else if (a === 'snack1' && pay(SHOP.id === 'taco' ? 12 : 15)) { pl.snacks++; toast('+1 snack'); }
-  else if (a === 'combo' && pay(SHOP.id === 'taco' ? 30 : 35)) { pl.snacks += 2; pl.sh = Math.min(100, pl.sh + 30); toast('+2 snacks +30 shield'); }
-  else if (a === 'boost' && pay(SHOP.id === 'taco' ? 18 : 20)) { pl.boost = 60; toast('Speed boost 60 s'); }
-  else if (a === 'heal' && pay(SHOP.id === 'taco' ? 22 : 25)) { pl.hp = 100; toast('Full health'); }
+  else if (a === 'snack1' && pay(priceOf(a))) { pl.snacks++; toast('+1 snack'); }
+  else if (a === 'crate' && pay(priceOf(a))) { pl.snacks += 3; pl.sh = Math.min(100, pl.sh + 20); toast('Crave Crate: +3 snacks +20 shield'); }
+  else if (a === 'fries' && pay(priceOf(a))) { pl.hp = Math.min(100, pl.hp + 25); toast('+25 HP'); }
+  else if (a === 'combo' && pay(priceOf(a))) { pl.snacks += 2; pl.sh = Math.min(100, pl.sh + 30); toast('+2 snacks +30 shield'); }
+  else if (a === 'boost' && pay(priceOf(a))) { pl.boost = 60; toast('Speed boost 60 s'); }
+  else if (a === 'heal' && pay(priceOf(a))) { pl.hp = 100; toast('Full health'); }
   else if (a === 'jobCrates') { closeShop(); return startCrates(); }
   else if (a === 'jobDeliver') { const P = SHOP; closeShop(); return startDelivery(P); }
   else if (a.startsWith('buy:')) { const k = a.slice(4), M = CAR_MODELS[k]; if (pay(M.price || 600)) { SAVE.cars.push(k); SAVE.car = k; save(); toast(`SOLD! The ${M.name} is yours`, 2200); closeShop(); return rollOut(k, true); } }
@@ -633,6 +673,7 @@ function interact() {
   if (DRV.car) return carToggle();
   const P = nearPlace(); if (P) { openPlace(P); return true; }
   const lc = nearLotCar(); if (lc) { openPlace(PLACES.find((p) => p.id === 'motors'), lc.model); return true; }
+  const q = chatter.nearest(people().filter((x) => !PLACES.some((P) => P.clerk === x)), pl, 2.8); if (q) { chatter.say(q.p, chatter.pick('talk')); q.p.root.rotation.y = Math.atan2(pl.x - q.x, pl.z - q.z); q.flee = 0; q.tx = q.x; q.tz = q.z; return true; }
   if (carToggle()) return true;
   return false;
 }
@@ -642,6 +683,7 @@ function actLabel() {
   const P = nearPlace(); if (P) return P.kind === 'cars' ? 'TALK TO RICK' : P.kind === 'hq' ? 'MISSIONS' : 'SHOP';
   const lc = nearLotCar(); if (lc) return `${CAR_MODELS[lc.model].name.toUpperCase()} · ${money(lc.price)}`;
   if (DRV.mine && Math.hypot(DRV.mine.x - pl.x, DRV.mine.z - pl.z) < 4.5) return 'DRIVE';
+  if (chatter.nearest(CIVS, pl, 2.8)) return 'TALK';
   return '';
 }
 function roamTick(dt) {
@@ -658,7 +700,7 @@ function roamTick(dt) {
 }
 let ROAM_GOAL = null;
 function roamDeath() { toast('KNOCKED OUT! -$50. Back at Block HQ', 2600); cash(-50); if (MISSION) { feed('Dez', 'Mission failed', '#ff5a5a'); endMission(false); } setTimeout(() => { const hq = PLACES.find((p) => p.id === 'hq'); Object.assign(pl, { x: hq.x, z: hq.z - 4, hp: 100, sh: 60, dead: false }); }, 2500); }
-function roamDots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'cars' ? '#ffd60a' : P.kind === 'gun' ? '#22c6ff' : P.kind === 'hq' ? '#e23a5a' : '#ff9a3a', r: 5 })); if (ROAM_GOAL) d.push({ x: ROAM_GOAL.x, z: ROAM_GOAL.z, c: '#7dff6a', r: 7 }); if (DRV.mine && !DRV.car) d.push({ x: DRV.mine.x, z: DRV.mine.z, c: '#ffffff', r: 4 }); return d; }
+function roamDots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'cars' ? '#ffd60a' : P.kind === 'gun' ? '#22c6ff' : P.kind === 'hq' ? '#e23a5a' : P.id.startsWith('castle') ? '#9b59ff' : '#ff9a3a', r: 5 })); if (ROAM_GOAL) d.push({ x: ROAM_GOAL.x, z: ROAM_GOAL.z, c: '#7dff6a', r: 7 }); if (DRV.mine && !DRV.car) d.push({ x: DRV.mine.x, z: DRV.mine.z, c: '#ffffff', r: 4 }); return d; }
 $('shopX').onclick = closeShop;
 inp.tap($('tAct'), () => interact());
 
@@ -717,6 +759,7 @@ function netTick(dt) {
   if (NET.host) NET.send({ t: 'st', mt: +matchT.toFixed(1), w: wave, b: BOTS.filter((b) => b.alive).map((b) => [b.id, b.kind === 'drone' ? 1 : b.kind === 'brute' ? 2 : 0, +b.x.toFixed(2), +b.z.toFixed(2), Math.round(b.hp), +b.yaw.toFixed(2)]) });
 }
 async function playOnline() {
+  audio.start();
   const n = $('inName').value.trim().slice(0, 14); if (n) { SAVE.name = n; save(); }
   $('bOnline').textContent = 'CONNECTING…';
   try { if (!NET.on) await netJoin(); } catch (e) { $('bOnline').textContent = 'PLAY ONLINE (SQUAD)'; toast('Could not reach the lobby. Try again.'); return; }
@@ -724,8 +767,8 @@ async function playOnline() {
   startMatch(); toast(NET.peers.size ? `Joined ${NET.peers.size} player${NET.peers.size > 1 ? 's' : ''}. Hold the block together!` : 'You are first in the squad. Friends join your match.', 2800);
 }
 $('bOnline').onclick = playOnline; $('inName').value = SAVE.name || '';
-$('bPlay').onclick = () => { if (NET.on) netLeave(); enterRoam(false); };
+$('bPlay').onclick = () => { audio.start(); if (NET.on) netLeave(); enterRoam(false); };
 $('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); if (DRV.car) carToggle(); endJob(); if (MISSION) endMission(false); mode = 'match'; document.body.classList.remove('roam'); state = 'title'; show('title'); };
 $('bAgain').onclick = () => { if (NET.on) startMatch(); else enterRoam(true); };
 addEventListener('pagehide', () => { if (NET.ch) try { NET.ch.untrack(); } catch (e) {} });
-window.HTB = { __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
+window.HTB = { __civs: CIVS, traffic, audio, chatter,  __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };

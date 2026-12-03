@@ -9,3 +9,4 @@ Open-world multiplayer city game (website only: desktop and phone browsers). Use
 - **Controls = Laser Tag:** twin sticks on phones (MOVE / LOOK), one steady move speed, Space / DASH button (LOG OUT-style blink, 6 s cooldown), C jump, ← → turn.
 - **Character creator:** new players build their character (Male / Female body + every style option, live 3D preview) before entering the city; Menu → Edit your character reopens it. Creator code is shared in `games/citykit/citykit.js` (`styleEditor`, `PreviewStage`, `STYLE_OPTS`).
 - **Dream Motors:** fully stocked lot (every model in 3 paints, 15 cars, price tags) with salespeople Big Mike and Keisha. Walk up to either and press E / CAR to buy, swap or paint cars.
+- **City sound + talking people:** shared `CityAudio` / `Chatter`. Peds and salespeople talk, E / CAR near someone makes them answer, traffic honks when stopped near you. Menu: CITY SOUND, NPC VOICES.

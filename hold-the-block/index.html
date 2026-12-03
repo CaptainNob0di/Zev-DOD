@@ -142,16 +142,17 @@ body.playing .wm{display:none}
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
  <b>Same controls as Laser Tag.</b><br><b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim (or ← → to turn) · click fire · right-click or X zoom · <b>Space POWER</b> (Perci: rapid fire 4s · ChatGPT: LOG OUT dash) · C jump · R reload · 1/2/3 blasters · Q glitch bomb · F snack · Esc pause.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE. Right stick AIM (turns your view). The red <b>FIRE</b> stick above it: drag to shoot that way (it snaps onto a bot near there), hold the middle to shoot the closest bot, quick tap for a short burst. POWER button next to it. Aim assist and FIRE / AUTO mode are in the pause menu. Tap the top bar to switch blasters.<br>
- <b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b> and <b>TACO TOWER</b> sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
+ <b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b>, <b>TACO TOWER</b> and two <b>MAYBE CASTLE</b>s sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it, including people: they talk back. Traffic stops for you and honks if you stand in the road. City sound and NPC voices are in the pause menu. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
  <button class="btn" id="bHelpX">GOT IT</button></div></div>
 <div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
  <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
  <p class="sub" style="margin:4px 0">Aim assist</p><div class="seg" id="setAssist"><button data-v="1">OFF</button><button data-v="2">LIGHT</button><button data-v="3">STRONG</button></div>
  <p class="sub" style="margin:4px 0">Fire mode (phones)</p><div class="seg" id="setFire"><button data-v="stick">FIRE STICK</button><button data-v="auto">AUTO</button></div>
+ <div class="seg"><button id="setSound">CITY SOUND: ON</button><button id="setVoices">NPC VOICES: OFF</button></div>
  <button class="btn" id="bResume">RESUME</button><button class="btn dim" id="bQuit">QUIT TO MENU</button></div></div>
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=9"></script>
 </body>
 </html>
