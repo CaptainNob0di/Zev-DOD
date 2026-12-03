@@ -1,12 +1,19 @@
-# Perci Shorti Kids: Dirt Bike Crew
+# Perci Shorti Kids: Dirt Bike Crew (website)
 
-Kids game (website). Clean content only: no weed words or items, ever.
+Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: no weed words or items, ever.
 
-- **Riders:** Trex, Revi, Tunka (portraits `trex.png`, `revi.png`, `tunka.png`) + CREATE (skin, hair, hair color, normal or cyborg eye, top, bottoms, shoes, robot arms/legs, helmet colors, name). Everyone wears a helmet.
-- **Rides:** Mini Bike (free), Trail 125, Quad 90 (ATV), Moto 250, Beast ATV, Neon Cyber-X (`VEH` in game.js).
-- **Garage:** 5 upgrades x 5 levels (engine, tires, suspension, nitro, air control), paint (body, design color, 9 designs, rims, number plate).
-- **Races:** 5 tracks vs Trex/Revi/Tunka + ROBO-RIDER AI (`TRACKS`). Top 3 unlocks the next track.
-- **Jobs:** Pizza Delivery, Mail Run, Stunt Show, Light Delivery (`JOBS`). **Free Ride** in every world.
-- **Money:** Bike Bucks, pretend only, saved on the device (`localStorage` key `moto_save_v1`). Nothing costs real money.
-- **Voice chat (`voice.js`):** private 5-character room codes only, max 6 people, parent PIN (stored hashed on the device) unlocks voice for 12 hours. Audio is peer-to-peer WebRTC (STUN only, no TURN server yet, so some cellular networks may not connect); Supabase Realtime only relays setup messages on channel `moto-voice-<CODE>`. Nothing is recorded.
-- Terrain is procedural from a seed (`buildTerrain`); physics is a rigid body with two wheel contacts (`step`).
+- **City (`buildCity` in game.js):** blocky Roblox-style world. Neighborhood with Perci's house (garage pad) on the west,
+  downtown in the middle (Pizza shop, Post Office, Hardware store), shops, a green park with the mega ramp, the MX dirt
+  park (east), and the hills north of the city (Grandma's house). Street humps, MX tabletops and kickers (`addRamp`),
+  coins everywhere (respawn after 90 s).
+- **Riding (`physics`):** arcade bike physics. Stick or GAS/BRAKE, HOP, NITRO (upgrade). In the air GAS flips forward,
+  BRAKE flips back. Landing tilted too far = wipeout and respawn on the spot. Flips pay $20 ($45 in the Stunt Show).
+- **Races (`RACES`):** glowing yellow pads. Ring checkpoints, 3 AI riders (the other two kids + ROBO-RIDER). Top 3 unlocks the next race.
+- **Jobs (`JOBS`):** blue pads. Pizza Delivery, Mail Run, Stunt Show, Light Delivery (to Grandma's). Pizza/lights break on hard landings.
+- **Garage:** green pad at Perci's house, or from the pause menu. 6 rides (mini bike, 3 dirt bikes, 2 ATVs), 5 upgrades, paint + 9 designs.
+- **Riders:** Trex, Revi, Tunka (portraits `trex.png`, `revi.png`, `tunka.png`) or CREATE your own. Everyone wears a helmet.
+- **Money:** Bike Bucks, pretend only, saved on the device (`localStorage` `moto_save_v1`). Nothing costs real money.
+- **Crew rooms (`crew.js`):** private 5-character codes, up to 8 riders, parent PIN (hashed on the device) unlocks for 12 h.
+  Friends appear in your city with name tags (positions over Supabase Realtime channel `moto-crew-<CODE>`). Voice is
+  opt-in per person, peer-to-peer WebRTC (STUN only, no TURN yet, so some cell networks may not connect). No text chat. Nothing recorded.
+- Debug handle for tests: `window.__moto`.

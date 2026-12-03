@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14092a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Perci Shorti Kids: Dirt Bike Crew | Zev DOD</title>
-<meta name="description" content="Perci Shorti Kids: Dirt Bike Crew. Ride dirt bikes, mini bikes and ATVs with Trex, Revi and Tunka. Race, do jobs for cash, upgrade and paint your rides in the garage, and voice chat with your crew.">
+<meta name="description" content="Perci Shorti Kids: Dirt Bike Crew. Ride dirt bikes, mini bikes and ATVs around an open city with Trex, Revi and Tunka. Races, jobs, a garage full of upgrades and paint, and private crew rooms to ride and voice chat with friends.">
 <link rel="icon" href="trex.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
@@ -15,35 +15,29 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--ink);color:#fff;font-family:Poppins,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
-.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow-y:auto;touch-action:pan-y;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(180deg,rgba(20,9,42,.86),rgba(20,9,42,.94));z-index:5}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow-y:auto;touch-action:pan-y;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(180deg,rgba(20,9,42,.78),rgba(20,9,42,.94));z-index:6}
 .scr.on{display:flex}
+#sTitle{background:linear-gradient(180deg,rgba(20,9,42,.55),rgba(20,9,42,.2) 45%,rgba(20,9,42,.75))}
 h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:1px;margin:0}
-h1{font-size:clamp(38px,8vw,70px);line-height:.95;text-align:center;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 #000}
+h1{font-size:clamp(40px,8vw,74px);line-height:.95;text-align:center;color:var(--gold);text-shadow:4px 4px 0 var(--red),8px 8px 0 #000}
 h2{font-size:30px;color:var(--gold);text-shadow:3px 3px 0 #000;margin:4px 0 10px;text-align:center}
 .kids{font-family:Anton,Impact;font-size:20px;letter-spacing:3px;background:var(--red);padding:2px 14px;border:3px solid #000;transform:rotate(-2deg);display:inline-block;margin-bottom:8px}
-.btn{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:1px;background:var(--gold);color:var(--ink);border:4px solid #000;border-radius:14px;padding:10px 22px;min-height:50px;box-shadow:4px 4px 0 #000;cursor:pointer}
+.btn{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:1px;background:var(--gold);color:var(--ink);border:4px solid #000;border-radius:14px;padding:10px 22px;min-height:50px;box-shadow:4px 4px 0 #000;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
-.btn.alt{background:#fff}.btn.red{background:var(--red);color:#fff}.btn.cy{background:var(--cyan)}
+.btn.alt{background:#fff}.btn.red{background:var(--red);color:#fff}.btn.cy{background:var(--cyan)}.btn.gr{background:#7cff6b}
 .btn.sm{font-size:17px;padding:6px 14px;min-height:42px}
 .btn:disabled{opacity:.45}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(520px,94vw);margin-top:14px}
-.menu .btn{font-size:26px;min-height:70px}
-.cash{font-family:Anton,Impact;font-size:24px;color:#7cff6b;text-shadow:2px 2px 0 #000}
+.menu .btn{font-size:24px;min-height:64px}
+.menu .play{grid-column:1/-1;font-size:34px;min-height:76px;background:#7cff6b}
+.cash{font-family:Anton,Impact;font-size:24px;color:#7cff6b;text-shadow:2px 2px 0 #000;white-space:nowrap}
 .cash small{font-family:Poppins;font-size:11px;color:#cbbbe8;text-shadow:none}
-.top{position:sticky;top:0;width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;z-index:2}
+.top{position:sticky;top:0;width:100%;max-width:960px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;z-index:2}
 .muted{color:#cbbbe8;font-size:13px;text-align:center}
 .tabs{display:flex;gap:8px;justify-content:center;margin:4px 0 12px;flex-wrap:wrap}
 .tabs button{font-family:Anton;font-size:19px;background:var(--card);color:#fff;border:3px solid var(--line);border-radius:12px;padding:6px 16px;min-height:44px;cursor:pointer}
 .tabs button.sel{background:var(--cyan);color:var(--ink);border-color:#000}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;width:min(900px,96vw)}
-.card{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px;position:relative}
-.card h3{font-size:22px}
-.card .sub{font-size:13px;color:#cbbbe8}
-.card .pay{font-family:Anton;color:#7cff6b;font-size:18px}
-.card.lock{opacity:.55}
-.card .btn{margin-top:auto}
-.pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#000;color:var(--gold)}
 .riders{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;width:min(760px,96vw)}
 .rider{background:var(--card);border:4px solid var(--line);border-radius:18px;padding:10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;color:#fff}
 .rider img,.rider canvas{width:110px;height:110px;border-radius:50%;background:#0c0618;border:3px solid #000}
@@ -51,11 +45,11 @@ h2{font-size:30px;color:var(--gold);text-shadow:3px 3px 0 #000;margin:4px 0 10px
 .rider small{font-size:12px;color:#cbbbe8}
 .rider.sel{border-color:var(--gold);box-shadow:0 0 0 3px #000,0 0 22px rgba(255,214,10,.5)}
 .garage{display:flex;flex-wrap:wrap;gap:14px;width:min(960px,96vw);justify-content:center}
-.gview{flex:1 1 360px;max-width:520px;background:radial-gradient(ellipse at 50% 80%,#3a2a60,#140a28);border:3px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:10px}
-.gview canvas{width:100%;max-width:460px;aspect-ratio:16/10}
+.gview{flex:1 1 340px;max-width:520px;background:radial-gradient(ellipse at 50% 80%,#3a2a60,#140a28);border:3px solid var(--line);border-radius:18px;display:flex;flex-direction:column;align-items:center;padding:10px;gap:6px}
+.gview canvas{width:100%;max-width:460px;aspect-ratio:16/10;border-radius:12px}
 .gpanel{flex:1 1 320px;max-width:440px;display:flex;flex-direction:column;gap:8px}
 .up{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 10px}
-.up b{font-family:Anton;font-weight:400;font-size:18px;min-width:96px}
+.up b{font-family:Anton;font-weight:400;font-size:18px}
 .pips{display:flex;gap:3px;flex:1}.pips i{flex:1;height:10px;border-radius:3px;background:#3c2a62}.pips i.on{background:var(--cyan)}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
 .sw{width:38px;height:38px;border-radius:10px;border:3px solid #000;cursor:pointer;padding:0}
@@ -63,77 +57,76 @@ h2{font-size:30px;color:var(--gold);text-shadow:3px 3px 0 #000;margin:4px 0 10px
 .design{font-family:Anton;font-size:15px;background:var(--card);color:#fff;border:3px solid var(--line);border-radius:10px;padding:6px 10px;min-height:42px;cursor:pointer}
 .design.sel{border-color:var(--gold);color:var(--gold)}
 .lab{font-family:Anton;font-size:16px;letter-spacing:1px;color:var(--gold);margin-top:4px}
-input[type=text],input[type=password],input[inputmode]{font:700 20px Poppins;padding:10px 12px;border-radius:12px;border:3px solid #000;width:100%;max-width:320px;text-align:center}
-/* in-game HUD */
+input[type=text],input[type=password]{font:700 20px Poppins;padding:10px 12px;border-radius:12px;border:3px solid #000;width:100%;max-width:320px;text-align:center}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+/* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:3}
 #hud.on{display:block}
-.hbar{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.hbox{font-family:Anton;font-size:20px;background:rgba(20,9,42,.8);border:3px solid #000;border-radius:12px;padding:4px 12px;letter-spacing:1px}
+.hl{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.hbox{font-family:Anton;font-size:20px;background:rgba(20,9,42,.82);border:3px solid #000;border-radius:12px;padding:4px 12px;letter-spacing:1px}
 .hbox small{font-family:Poppins;font-size:11px;color:#cbbbe8;display:block;line-height:1}
-#hudBtns{display:flex;gap:6px;pointer-events:auto}
-.ib{width:46px;height:46px;border-radius:12px;border:3px solid #000;background:rgba(255,255,255,.9);font:20px Anton;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.hr{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:10px;display:flex;gap:6px;align-items:flex-start;pointer-events:auto}
+#mini{width:118px;height:118px;border-radius:50%;border:3px solid #000;background:#2a5a2a;box-shadow:3px 3px 0 #000}
+.ib{width:46px;height:46px;border-radius:12px;border:3px solid #000;background:rgba(255,255,255,.92);font:17px Anton;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;pointer-events:auto}
 .ib.on{background:#7cff6b}
-.pedal{position:absolute;opacity:.88;bottom:calc(env(safe-area-inset-bottom) + 14px);width:clamp(96px,22vw,140px);height:clamp(96px,22vw,140px);border-radius:24px;border:4px solid #000;font:22px Anton;color:var(--ink);pointer-events:auto;box-shadow:5px 5px 0 #000;letter-spacing:1px;touch-action:none}
-.pedal.down{transform:translate(3px,3px);box-shadow:2px 2px 0 #000;filter:brightness(1.15)}
-#pBrake{left:14px;background:#ff8a8a}#pGas{right:14px;background:#7cff6b}
-#pNitro{right:calc(clamp(96px,22vw,140px) + 28px);width:84px;height:84px;border-radius:50%;background:var(--cyan);font-size:18px;display:none}
+#stick{position:absolute;left:calc(env(safe-area-inset-left) + 18px);bottom:calc(env(safe-area-inset-bottom) + 18px);width:150px;height:150px;border-radius:50%;background:rgba(20,9,42,.35);border:4px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.9);border:4px solid #000;pointer-events:none}
+.pad{position:absolute;border:4px solid #000;font:20px Anton;color:var(--ink);pointer-events:auto;box-shadow:4px 4px 0 #000;letter-spacing:1px;touch-action:none;opacity:.92;border-radius:50%}
+.pad.down{transform:translate(3px,3px);box-shadow:1px 1px 0 #000;filter:brightness(1.15)}
+#pGas{right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 70px);width:104px;height:104px;background:#7cff6b}
+#pBrake{right:calc(env(safe-area-inset-right) + 132px);bottom:calc(env(safe-area-inset-bottom) + 18px);width:84px;height:84px;background:#ff8a8a;font-size:17px}
+#pHop{right:calc(env(safe-area-inset-right) + 28px);bottom:calc(env(safe-area-inset-bottom) + 186px);width:70px;height:70px;background:#fff;font-size:17px}
+#pNitro{right:calc(env(safe-area-inset-right) + 128px);bottom:calc(env(safe-area-inset-bottom) + 118px);width:70px;height:70px;background:var(--cyan);font-size:14px;display:none}
 #pNitro.on{display:block}
-#meter{position:absolute;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:2px;font-family:Anton;font-size:14px}
-#meter .mb{width:180px;height:12px;border-radius:6px;background:#000;border:2px solid #000;overflow:hidden}#meter .mb i{display:block;height:100%;background:#ffb347}
-#toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-family:Anton;font-size:clamp(34px,7vw,64px);color:var(--gold);text-shadow:4px 4px 0 #000,0 0 20px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap;text-align:center}
-#rot{position:fixed;inset:auto 10px calc(env(safe-area-inset-bottom) + 150px);text-align:center;font-size:13px;color:#fff;background:rgba(0,0,0,.55);border-radius:10px;padding:6px;display:none;z-index:4;pointer-events:none}
-@media (orientation:portrait){#hud.on~#rot{display:block}}
-/* voice */
-#vc{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:9;display:none;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+#act{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);pointer-events:auto;display:none;max-width:56vw;text-align:center;font-size:18px}
+#act.on{display:inline-flex}
+#meter{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:2px;font-family:Anton;font-size:14px;text-shadow:2px 2px 0 #000}
+#meter .mb{width:170px;height:12px;border-radius:6px;background:#000;border:2px solid #000;overflow:hidden}#meter .mb i{display:block;height:100%;background:#ffb347}
+#toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-family:Anton;font-size:clamp(30px,6vw,58px);color:var(--gold);text-shadow:4px 4px 0 #000;opacity:0;transition:opacity .2s;white-space:nowrap;text-align:center}
+#hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);font:700 13px Poppins;background:rgba(20,9,42,.8);border-radius:10px;padding:5px 10px;max-width:60vw;text-align:center}
+#hint:empty{display:none}
+@media (max-height:440px){#stick{width:124px;height:124px}#knob{width:54px;height:54px;margin:-27px 0 0 -27px}#pGas{width:92px;height:92px;bottom:calc(env(safe-area-inset-bottom) + 56px)}#pHop{bottom:calc(env(safe-area-inset-bottom) + 158px);width:60px;height:60px}#mini{width:96px;height:96px}}
+#vc{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:9;display:none;pointer-events:none}
 #vc.on{display:flex}
-#vc .vbar{pointer-events:auto;display:flex;gap:6px;align-items:center;background:rgba(20,9,42,.92);border:3px solid #000;border-radius:999px;padding:4px 6px 4px 12px;font:700 13px Poppins}
-#vc .who{display:flex;gap:4px}
-#vc .who span{font:12px Anton;letter-spacing:.5px;background:#3c2a62;border-radius:999px;padding:3px 8px;border:2px solid transparent}
+#vc .vbar{pointer-events:auto;display:flex;gap:6px;align-items:center;background:rgba(20,9,42,.92);border:3px solid #000;border-radius:999px;padding:3px 4px 3px 12px;font:700 13px Poppins}
+#vc .who{display:flex;gap:4px;max-width:34vw;overflow:hidden}
+#vc .who span{font:12px Anton;letter-spacing:.5px;background:#3c2a62;border-radius:999px;padding:3px 8px;border:2px solid transparent;white-space:nowrap}
 #vc .who span.talk{border-color:#7cff6b;box-shadow:0 0 10px #7cff6b}
-#vc .who span.muted{opacity:.5;text-decoration:line-through}
-body.playing #vc{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
+#vc .ib{width:38px;height:38px;font-size:13px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 .modal.on{display:flex}
-.mbox{background:var(--card);border:4px solid #000;border-radius:18px;padding:18px;width:min(440px,96vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;box-shadow:6px 6px 0 #000}
+.mbox{background:var(--card);border:4px solid #000;border-radius:18px;padding:18px;width:min(460px,96vw);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;box-shadow:6px 6px 0 #000}
 .code{font-family:Anton;font-size:46px;letter-spacing:8px;color:var(--gold);background:#000;border-radius:12px;padding:4px 18px}
 .err{color:#ff8a8a;font-weight:700;font-size:13px;min-height:1.2em}
-.res{font-family:Anton;font-size:64px;color:var(--gold);text-shadow:4px 4px 0 var(--red),7px 7px 0 #000;line-height:1}
-.editor{display:flex;flex-wrap:wrap;gap:14px;width:min(900px,96vw);justify-content:center}
-.editor .gpanel{max-width:520px}
-.opts{display:flex;flex-wrap:wrap;gap:6px}
-@media (max-height:520px) and (orientation:landscape){h1{font-size:46px}.menu{grid-template-columns:repeat(4,minmax(0,1fr));width:min(820px,96vw);margin-top:10px}.menu .btn{font-size:21px;min-height:58px}.kids{font-size:16px}#sTitle .muted{margin-top:6px}}
+.res{font-family:Anton;font-size:56px;color:var(--gold);text-shadow:4px 4px 0 var(--red),7px 7px 0 #000;line-height:1}
+.gps{display:flex;flex-direction:column;gap:8px;width:100%}
+.gps button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#2c1d4e;color:#fff;border:3px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;font:700 13px Poppins;min-height:48px}
+.gps button b{font:18px Anton;letter-spacing:.5px;display:block}
+.gps button span{font-size:12px;color:#7cff6b;white-space:nowrap}
+.gps button.lock{opacity:.5}
+@media (max-height:520px) and (orientation:landscape){h1{font-size:46px}.menu{grid-template-columns:repeat(4,minmax(0,1fr));width:min(820px,96vw);margin-top:10px}.menu .play{grid-column:auto;font-size:24px;min-height:58px}.menu .btn{font-size:20px;min-height:58px}.kids{font-size:16px}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 
-<!-- TITLE -->
 <section class="scr on" id="sTitle">
   <div class="top"><a class="btn sm alt" href="../games/">&larr; GAMES</a><div class="cash" id="tCash"></div></div>
   <div style="flex:1;min-height:6px"></div>
   <span class="kids">PERCI SHORTI KIDS</span>
   <h1>DIRT BIKE<br>CREW</h1>
-  <p class="muted" style="max-width:420px;margin:10px 0 0">Race, work jobs for cash, then build your dream ride in the garage. Dirt bikes, mini bikes and ATVs.</p>
+  <p class="muted" style="max-width:440px;margin:10px 0 0;color:#fff;text-shadow:1px 1px 0 #000">Ride anywhere in the open city. Race, work jobs for Bike Bucks, then build your dream ride in the garage.</p>
   <div class="menu">
-    <button class="btn" id="bRide">RIDE</button>
+    <button class="btn play" id="bPlay">RIDE THE CITY</button>
     <button class="btn cy" id="bGarage">GARAGE</button>
     <button class="btn alt" id="bRiders">RIDERS</button>
-    <button class="btn red" id="bVoice">VOICE CHAT</button>
+    <button class="btn red" id="bCrew">CREW</button>
   </div>
   <div class="row" style="margin-top:12px"><button class="btn sm alt" id="bSound">SOUND: ON</button></div>
   <div style="flex:1;min-height:6px"></div>
-  <p class="muted" style="font-size:11px">Bike Bucks are pretend game money. Nothing here costs real money.</p>
+  <p class="muted" style="font-size:11px;color:#fff">Bike Bucks are pretend game money. Nothing here costs real money.</p>
 </section>
 
-<!-- RIDE: races + jobs -->
-<section class="scr" id="sRide">
-  <div class="top"><button class="btn sm alt" data-back>&larr; BACK</button><div class="cash" id="rCash"></div></div>
-  <h2>WHERE TO?</h2>
-  <div class="tabs" id="rideTabs"><button data-t="race" class="sel">RACES</button><button data-t="job">JOBS</button><button data-t="free">FREE RIDE</button></div>
-  <div class="grid" id="rideList"></div>
-</section>
-
-<!-- RIDERS -->
 <section class="scr" id="sRiders">
   <div class="top"><button class="btn sm alt" data-back>&larr; BACK</button><div class="cash" id="cCash"></div></div>
   <h2>PICK YOUR RIDER</h2>
@@ -141,27 +134,25 @@ body.playing #vc{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
   <p class="muted" style="margin-top:10px">Make your own rider with CREATE. Everyone wears a helmet. Safety first, then send it.</p>
 </section>
 
-<!-- CREATE A CHARACTER -->
 <section class="scr" id="sCreate">
   <div class="top"><button class="btn sm alt" id="bCreateBack">&larr; BACK</button><span></span></div>
   <h2>CREATE A RIDER</h2>
-  <div class="editor">
-    <div class="gview"><canvas id="ccv" width="560" height="350" aria-label="Your rider on a bike"></canvas><input type="text" id="cName" maxlength="12" placeholder="RIDER NAME" aria-label="Rider name"></div>
+  <div class="garage">
+    <div class="gview"><canvas id="ccv" width="640" height="400" aria-label="Your rider"></canvas><input type="text" id="cName" maxlength="12" placeholder="RIDER NAME" aria-label="Rider name"></div>
     <div class="gpanel" id="cPanel"></div>
   </div>
   <div class="row" style="margin-top:12px"><button class="btn" id="bCreateSave">SAVE RIDER</button></div>
 </section>
 
-<!-- GARAGE -->
 <section class="scr" id="sGarage">
-  <div class="top"><button class="btn sm alt" data-back>&larr; BACK</button><div class="cash" id="gCash"></div></div>
+  <div class="top"><button class="btn sm alt" id="bGarageBack">&larr; BACK</button><div class="cash" id="gCash"></div></div>
   <h2>GARAGE</h2>
   <div class="tabs" id="vehTabs"></div>
   <div class="garage">
     <div class="gview">
       <canvas id="gcv" width="640" height="400" aria-label="Your ride"></canvas>
       <div class="row"><button class="btn sm alt" id="gPrev" aria-label="Previous ride">&larr;</button><div style="text-align:center;min-width:170px"><h3 id="gName" style="font-size:26px"></h3><div class="muted" id="gDesc"></div></div><button class="btn sm alt" id="gNext" aria-label="Next ride">&rarr;</button></div>
-      <div class="row" style="margin-top:8px" id="gBuyRow"></div>
+      <div class="row" id="gBuyRow"></div>
     </div>
     <div class="gpanel">
       <div class="tabs" id="gTabs"><button data-t="up" class="sel">UPGRADES</button><button data-t="paint">PAINT</button></div>
@@ -170,39 +161,29 @@ body.playing #vc{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
   </div>
 </section>
 
-<!-- RESULTS -->
-<section class="scr" id="sResult">
-  <div style="flex:1"></div>
-  <div class="res" id="resBig">1ST!</div>
-  <p id="resLine" style="font-size:18px;font-weight:800;text-align:center;margin:10px 0 4px"></p>
-  <div class="cash" id="resCash" style="font-size:34px"></div>
-  <p class="muted" id="resSub"></p>
-  <div class="row" style="margin-top:10px"><button class="btn" id="resAgain">RIDE AGAIN</button><button class="btn cy" id="resNext">NEXT</button><button class="btn alt" id="resGarage">GARAGE</button><button class="btn alt" id="resMenu">MENU</button></div>
-  <div style="flex:1"></div>
-</section>
-
-<!-- HUD -->
 <div id="hud">
-  <div class="hbar">
-    <div class="row" style="justify-content:flex-start"><div class="hbox" id="hMain">0:00</div><div class="hbox" id="hSub" style="display:none"></div></div>
-    <div id="hudBtns"><button class="ib" id="hReset" aria-label="Reset to checkpoint">&#8635;</button><button class="ib" id="hMic" aria-label="Voice chat" style="display:none">MIC</button><button class="ib" id="hPause" aria-label="Pause">II</button></div>
-  </div>
+  <div class="hl"><div class="hbox" id="hMain"></div><div class="hbox" id="hSub" style="display:none"></div></div>
+  <div class="hr"><button class="ib" id="hGps" aria-label="Map and places">MAP</button><button class="ib" id="hPause" aria-label="Pause">II</button><canvas id="mini" width="236" height="236" aria-label="Mini map"></canvas></div>
   <div id="meter"><span id="meterLab">PIZZA</span><div class="mb"><i id="meterBar" style="width:100%"></i></div></div>
+  <div id="hint"></div>
   <div id="toast"></div>
-  <button class="pedal" id="pBrake" aria-label="Brake and lean back">BRAKE</button>
-  <button class="pedal" id="pNitro" aria-label="Nitro boost">NITRO</button>
-  <button class="pedal" id="pGas" aria-label="Gas and lean forward">GAS</button>
+  <div id="stick" aria-label="Steer"><div id="knob"></div></div>
+  <button class="pad" id="pHop" aria-label="Hop">HOP</button>
+  <button class="pad" id="pNitro" aria-label="Nitro">NITRO</button>
+  <button class="pad" id="pBrake" aria-label="Brake">BRAKE</button>
+  <button class="pad" id="pGas" aria-label="Gas">GAS</button>
+  <button class="btn gr" id="act"></button>
 </div>
-<div id="rot">Turn your phone sideways for the best view.</div>
 
-<!-- PAUSE -->
-<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn" id="pResume">KEEP RIDING</button><button class="btn alt" id="pRestart">RESTART</button><button class="btn alt" id="pQuit">QUIT</button><p class="muted">Gas = go + lean forward in the air. Brake = stop + lean back. Keyboard: arrows or W/S, Shift for nitro.</p></div></div>
-
-<!-- VOICE CHAT -->
+<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
+  <p class="muted">Stick or GAS / BRAKE to ride. In the air: GAS flips forward, BRAKE flips back. HOP to jump. Keyboard: WASD or arrows, Space = hop, Shift = nitro.</p></div></div>
+<div class="modal" id="mGps"><div class="mbox"><h2>WHERE TO?</h2><p class="muted">Pick a place and follow the yellow arrow.</p><div class="gps" id="gpsList"></div><button class="btn alt sm" id="gpsClose">CLOSE</button></div></div>
+<div class="modal" id="mResult"><div class="mbox"><div class="res" id="resBig">1ST!</div><p id="resLine" style="font-size:17px;font-weight:800;margin:4px 0"></p><div class="cash" id="resCash" style="font-size:34px"></div><p class="muted" id="resSub"></p>
+  <div class="row"><button class="btn gr" id="resGo">KEEP RIDING</button><button class="btn" id="resAgain">TRY AGAIN</button><button class="btn cy" id="resGarage">GARAGE</button></div></div></div>
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
-<div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Mute my mic">MIC</button><button class="ib" id="vcOpen" aria-label="Voice chat settings">&#8942;</button></div></div>
+<div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script src="game.js?v=1"></script>
-<script src="voice.js?v=1"></script>
+<script type="module" src="game.js?v=2"></script>
+<script src="crew.js?v=2"></script>
 </body>
 </html>
