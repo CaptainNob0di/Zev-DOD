@@ -580,7 +580,7 @@ function makePlayerModel() {
   stats = vehStats(S.veh); P.nitro = stats.nitro;
   if (window.CREW) window.CREW.setLook({ rider: rider(), vid: S.veh, paint: S.vehs[S.veh].paint });
 }
-function placePlayer(x, z, yaw) { if (P.foot) { if (walker) scene.remove(walker); walker = null; P.foot = false; BIKE = null; } P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.gear = 1; P.rpm = 0; P.shiftT = P.boostT = P.charge = 0; P.trick = null; P.done = []; P.airT = 0; }
+function placePlayer(x, z, yaw) { if (P.foot) { if (JOB) endWork(true); if (walker) scene.remove(walker); walker = null; P.foot = false; BIKE = null; if (model && model.rider) model.rider.visible = true; } P.x = x; P.z = z; P.yaw = yaw; P.y = groundAt(x, z); P.lastG = P.y; P.speed = 0; P.vy = 0; P.pitch = 0; P.pitchV = 0; P.ground = true; P.crash = 0; P.spin = 0; P.gear = 1; P.rpm = 0; P.shiftT = P.boostT = P.charge = 0; P.trick = null; P.done = []; P.airT = 0; }
 const inp = { gas: 0, brake: 0, nitro: 0, hop: 0, hopHeld: 0, trick: 0, jx: 0, jy: 0, kx: 0 };
 const GR = 24;
 let freeze = 0;
@@ -914,13 +914,13 @@ function hud() {
   // pads
   nearPad = null; if (!A) for (const p of PADS) if (p.g.visible && Math.hypot(P.x - p.x, P.z - p.z) < 5) nearPad = p;
   if (P.foot) nearPad = null; const door = nearDoor();
-  const act = $('act'); act.classList.toggle('on', !!(nearPad || door)); if (door) act.textContent = 'GO INTO ' + door.store.name + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']'); else if (nearPad) act.textContent = (nearPad.kind === 'garage' ? 'OPEN GARAGE' : 'START ' + nearPad.name) + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']');
+  const act = $('act'); act.classList.toggle('on', !!(nearPad || door || (JOB && JOB.prompt))); if (JOB) { if (JOB.prompt) act.textContent = JOB.prompt; } else if (door) act.textContent = 'GO INTO ' + door.store.name + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']'); else if (nearPad) act.textContent = (nearPad.kind === 'garage' ? 'OPEN GARAGE' : 'START ' + nearPad.name) + (mobile ? '' : '  [' + keyName(BIND.start[0]) + ']');
   $('pExit').textContent = P.foot ? 'RIDE' : 'OFF';
   $('hint').textContent = !A && !nearPad && !G.target && hudT < 12 ? (mobile ? 'Ride to a glowing pad to start a race or job. Tap MAP to find places.' : 'Ride to a glowing pad to start a race or job. Press ' + keyName(BIND.map[0]) + ' for the map.') : nearPad && nearPad.def ? nearPad.def.blurb : '';
   if (toastT > 0) { toastT -= 1 / 60; if (toastT <= 0) $('toast').style.opacity = 0; }
 }
 let hudT = 0;
-$('act').onclick = () => { const dr = nearDoor(); if (dr) { audio(); openStore(dr.store); return; } if (!nearPad) return; audio(); if (nearPad.kind === 'garage') openGarage(); else if (nearPad.kind === 'race') startRace(nearPad.def); else startJob(nearPad.def); };
+$('act').onclick = () => { if (JOB) return; const dr = nearDoor(); if (dr) { audio(); openStore(dr.store); return; } if (!nearPad) return; audio(); if (nearPad.kind === 'garage') openGarage(); else if (nearPad.kind === 'race') startRace(nearPad.def); else startJob(nearPad.def); };
 function gpsList() {
   const el = $('gpsList'); el.innerHTML = '';
   const add = (name, sub, right, x, z, lock) => { const b = document.createElement('button'); if (lock) b.className = 'lock'; b.innerHTML = `<div><b>${name}</b>${sub}</div><span>${right}</span>`; b.onclick = () => { if (lock) return; G.target = [x, z]; $('mGps').classList.remove('on'); state = 'play'; toast('FOLLOW THE ARROW'); }; el.appendChild(b); };
@@ -977,7 +977,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
   try {
     if (state === 'play') {
-      hudT += dt; pollPad(); if (!window.__shot) { if (P.foot) walkPhysics(dt); else physics(dt); } updateAct(dt);
+      hudT += dt; pollPad(); if (!window.__shot) { if (P.foot) { walkPhysics(dt); updateWork(dt); } else physics(dt); } updateAct(dt);
       perf.n++; perf.t += dt; if (perf.t > 4) { const f = perf.n / perf.t; perf.n = perf.t = 0; if (f < 30 && perf.step < 2) { perf.step++; if (perf.step === 1) renderer.setPixelRatio(1); else { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); } } }
       if (!P.foot) { model.root.position.set(P.x, P.y, P.z); model.root.rotation.set(P.lean, P.yaw, P.pitch); model.wheels.forEach((w) => (w.rotation.z = -P.wheel)); trickPose();
       model.shadow.position.set(P.x, groundAt(P.x, P.z) + 0.05, P.z); } model.shadow.visible = !renderer.shadowMap.enabled || P.y - groundAt(P.x, P.z) > 1.5;
@@ -1181,16 +1181,17 @@ function updateTraffic(dt) {
 let walker = null, BIKE = null;
 function toggleFoot() {
   if (state !== 'play' || G.act || P.crash > 0) { if (G.act) popTxt('FINISH THE JOB FIRST'); return; }
+  if (JOB) { endWork(false, 'SHIFT ENDED'); }
   if (!P.foot) {
     if (!P.ground || Math.abs(P.speed) > 2.5) { popTxt('STOP FIRST'); return; }
     BIKE = { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch };
     const d = rider(); if (walker) scene.remove(walker);
     walker = buildWalker({ skin: d.skin, hair: d.hair === 'afro' || d.hair === 'puffs' ? 'afro' : d.hair === 'braids' || d.hair === 'locs' || d.hair === 'twists' || d.hair === 'ponytail' ? 'long' : 'short', hairCol: d.hairCol, top: d.shirt, pants: d.pants, shoes: d.shoes, kid: true });
-    scene.add(walker); P.foot = true; P.x += Math.sin(P.yaw) * 1.4; P.z += Math.cos(P.yaw) * 1.4; P.speed = 0; P.lean = 0; P.pitch = 0;
+    scene.add(walker); P.foot = true; if (model.rider) model.rider.visible = false; P.x += Math.sin(P.yaw) * 1.4; P.z += Math.cos(P.yaw) * 1.4; P.speed = 0; P.lean = 0; P.pitch = 0;
     engineSound(false, 0, 0); popTxt('ON FOOT · ' + keyName(BIND.exit[0]) + ' NEAR YOUR RIDE TO HOP ON');
   } else {
     if (Math.hypot(P.x - BIKE.x, P.z - BIKE.z) > 4) { popTxt('WALK BACK TO YOUR RIDE'); G.target = [BIKE.x, BIKE.z]; return; }
-    scene.remove(walker); walker = null; P.foot = false; P.x = BIKE.x; P.z = BIKE.z; P.y = BIKE.y; P.yaw = BIKE.yaw; P.speed = 0; P.ground = true; BIKE = null; G.target = null; popTxt("LET'S RIDE!");
+    scene.remove(walker); walker = null; P.foot = false; if (model.rider) model.rider.visible = true; P.x = BIKE.x; P.z = BIKE.z; P.y = BIKE.y; P.yaw = BIKE.yaw; P.speed = 0; P.ground = true; BIKE = null; G.target = null; popTxt("LET'S RIDE!");
   }
 }
 function walkPhysics(dt) {
@@ -1208,87 +1209,133 @@ function walkPhysics(dt) {
 }
 function nearDoor() { if (!P.foot) return null; for (const d of DOORS) if (Math.hypot(P.x - d.x, P.z - d.z) < 4) return d; return null; }
 
-/* ---------- store shifts (mini jobs) ---------- */
-let shop = null;
+/* ---------- store shifts: real, physical work in the world (walk, carry, hold to fill / scrub) ---------- */
+let shop = null, JOB = null;
 function openStore(s) {
-  state = 'menu'; engineSound(false, 0, 0); shop = { s, t: 0, pay: 0, n: 0, done: false };
-  const box = $('stBox');
-  box.innerHTML = `<h2 style="color:${s.col === '#14092a' ? '#00e6ff' : s.col}">${s.name}</h2><p class="muted">${s.kind === 'shop' ? 'Rides, upgrades and paint — or work a shift.' : 'Now hiring!'}</p>
-    <div class="row"><button class="btn gr" id="stWork">WORK A SHIFT: ${s.job}</button></div><p class="muted" style="margin:0">${s.blurb}</p>
-    ${s.kind === 'gas' ? `<div class="row"><button class="btn cy" id="stNitro">REFILL NITRO · $15</button></div>` : ''}${s.kind === 'shop' ? '<div class="row"><button class="btn cy" id="stGarage">OPEN SHOWROOM</button></div>' : ''}
-    <div class="row"><button class="btn alt" id="stLeave">LEAVE STORE</button></div>`;
+  state = 'menu'; engineSound(false, 0, 0); shop = { s };
+  const box = $('stBox'), how = { gas: 'Grab the nozzle at the pump, walk it to the car and HOLD to fill. Stop on the exact amount, then hang it back up.', grocery: 'Carry the boxes from the delivery truck to the store door.', food: 'Grab a tray at the window and walk it out to the right car.', scoops: 'Grab a cone at the window and walk it out to the right customer.', shop: 'Walk to each muddy bike and HOLD to scrub it clean.' }[s.kind];
+  box.innerHTML = `<h2 style="color:${s.col === '#14092a' ? '#00e6ff' : s.col}">${s.name}</h2><p class="muted">${s.kind === 'shop' ? 'Rides, upgrades and paint. Or work a shift.' : 'Now hiring!'}</p>
+    <div class="row"><button class="btn gr" id="stWork">START SHIFT: ${s.job}</button></div><p class="muted" style="margin:0">${how} Use <b>${mobile ? 'the action button' : keyName(BIND.start[0])}</b> to grab, drop and hold.</p>
+    ${s.kind === 'gas' ? '<div class="row"><button class="btn cy" id="stNitro">REFILL NITRO · $15</button></div>' : ''}${s.kind === 'shop' ? '<div class="row"><button class="btn cy" id="stGarage">OPEN SHOWROOM</button></div>' : ''}
+    <div class="row"><button class="btn alt" id="stLeave">LEAVE</button></div>`;
   $('mStore').classList.add('on');
   $('stLeave').onclick = closeStore;
-  $('stWork').onclick = () => startShift(s);
+  $('stWork').onclick = () => { closeStore(); startWork(s); };
   if ($('stNitro')) $('stNitro').onclick = () => { if (!stats.nitro) return popMsg('Your ride has no nitro yet. Buy it in the garage.'); if (S.money < 15) return popMsg('Not enough Bike Bucks.'); addMoney(-15); P.nitro = stats.nitro; popMsg('Nitro full!'); };
-  if ($('stGarage')) $('stGarage').onclick = () => { $('mStore').classList.remove('on'); shop = null; state = 'play'; openGarage(); };
+  if ($('stGarage')) $('stGarage').onclick = () => { closeStore(); openGarage(); };
 }
 function popMsg(t) { const el = document.createElement('p'); el.className = 'err'; el.textContent = t; $('stBox').appendChild(el); setTimeout(() => el.remove(), 2200); }
-function closeStore() { if (shop && shop.timer) clearInterval(shop.timer); shop = null; $('mStore').classList.remove('on'); state = 'play'; last = performance.now(); }
-function shiftDone() {
-  const s = shop.s, pay = Math.round(shop.pay); clearInterval(shop.timer); shop.done = true; addMoney(pay);
-  $('stBox').innerHTML = `<h2>SHIFT OVER!</h2><div class="code">+$${pay}</div><p class="muted">${s.name} · ${shop.n} ${s.kind === 'gas' ? 'cars filled' : s.kind === 'grocery' ? 'items bagged' : s.kind === 'shop' ? 'bikes cleaned' : 'orders served'}</p><div class="row"><button class="btn gr" id="stAgain">WORK AGAIN</button><button class="btn alt" id="stLeave">LEAVE STORE</button></div>`;
-  $('stAgain').onclick = () => startShift(s); $('stLeave').onclick = closeStore; SFX.buy();
+function closeStore() { shop = null; $('mStore').classList.remove('on'); state = 'play'; last = performance.now(); }
+addEventListener('keydown', (e) => { if (!shop) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeStore(); } });
+
+// world helpers for jobs
+function jobMarker(color) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.2, 28), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); ring.rotation.x = -PI / 2; ring.position.y = 0.09; g.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 1.5; g.add(beam);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 4), new THREE.MeshBasicMaterial({ color })); arrow.rotation.x = PI; arrow.position.y = 3.4; g.add(arrow); g.userData.arrow = arrow;
+  scene.add(g); return g;
 }
-function shiftHud(extra) { return `<div class="shud"><span>⏱ <b id="shT">${Math.ceil(shop.time - shop.t)}</b>s</span><span>💵 $<b id="shP">${Math.round(shop.pay)}</b></span>${extra || ''}</div>`; }
-function tickShift(render) { shop.timer = setInterval(() => { shop.t += 0.1; const te = $('shT'); if (te) te.textContent = Math.max(0, Math.ceil(shop.time - shop.t)); render && render(); if (shop.t >= shop.time) shiftDone(); }, 100); }
-const earn = (n, why) => { shop.pay += n; shop.n++; const pe = $('shP'); if (pe) pe.textContent = Math.round(shop.pay); const f = $('shFx'); if (f) { f.textContent = why || '+$' + n; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } SFX.ring(); };
-function startShift(s) {
-  if (shop && shop.timer) clearInterval(shop.timer);
-  shop = { s, t: 0, pay: 0, n: 0, time: s.kind === 'gas' ? 45 : 40 }; const box = $('stBox');
-  if (s.kind === 'gas') {   // hold PUMP; stop on the amount the driver asked for
-    const car = () => { shop.want = (5 + Math.floor(Math.random() * 36)) + [0, 0.25, 0.5, 0.75][Math.random() * 4 | 0]; shop.cur = 0; shop.on = false; };
-    car();
-    const draw = () => { $('gWant').textContent = '$' + shop.want.toFixed(2); $('gCur').textContent = '$' + shop.cur.toFixed(2); $('gBar').style.width = Math.min(100, shop.cur / shop.want * 100) + '%'; };
-    box.innerHTML = `<h2>${s.job}</h2>${shiftHud()}<p class="muted">The driver wants exactly this much gas. Hold PUMP (or SPACE) and let go right on it. It slows down near the end.</p>
-      <div class="gpump"><div>DRIVER WANTS <b id="gWant"></b></div><div class="gdisp" id="gCur">$0.00</div><div class="gbarw"><i id="gBar"></i></div></div><div id="shFx" class="shfx"></div>
-      <button class="btn gr big" id="gPump">HOLD TO PUMP</button>`;
-    const on = (e) => { e && e.preventDefault(); shop.on = true; }, off = (e) => { e && e.preventDefault(); if (!shop.on) return; shop.on = false; if (shop.cur <= 0) return; const diff = Math.abs(shop.cur - shop.want); const pay = diff < 0.15 ? 14 : diff < 0.6 ? 10 : diff < 2 ? 6 : 2; earn(pay, diff < 0.15 ? 'PERFECT! +$' + pay : diff < 0.6 ? 'CLOSE! +$' + pay : '+$' + pay); car(); draw(); };
-    const pb = $('gPump'); pb.addEventListener('pointerdown', on); pb.addEventListener('pointerup', off); pb.addEventListener('pointerleave', off);
-    shop.key = (e, down) => { if (e.code === 'Space') { e.preventDefault(); if (down && !e.repeat) on(); else if (!down) off(); } };
-    draw(); tickShift(() => { if (shop.on) { const left = shop.want - shop.cur; shop.cur += (left > 3 ? 6 : left > 0.6 ? 1.6 : 0.5) * 0.1 * (left > 0 ? 1 : 0.6); } draw(); });
-  } else if (s.kind === 'grocery') {   // pick the right bag
-    const ITEMS = [['🥛', 'COLD'], ['🧀', 'COLD'], ['🍦', 'COLD'], ['🧃', 'COLD'], ['🥫', 'HEAVY'], ['🍉', 'HEAVY'], ['🥔', 'HEAVY'], ['🍍', 'HEAVY'], ['🍞', 'SOFT'], ['🥚', 'SOFT'], ['🍌', 'SOFT'], ['🍓', 'SOFT']];
-    const next = () => { shop.item = ITEMS[Math.random() * ITEMS.length | 0]; $('gItem').textContent = shop.item[0]; $('gItem').classList.remove('pop'); void $('gItem').offsetWidth; $('gItem').classList.add('pop'); };
-    box.innerHTML = `<h2>${s.job}</h2>${shiftHud()}<p class="muted">Cold stuff, heavy stuff, squishy stuff. Click the right bag (or press 1 / 2 / 3).</p><div class="gitem" id="gItem"></div><div id="shFx" class="shfx"></div>
-      <div class="row"><button class="btn cy" data-b="COLD">1 · ❄ COLD</button><button class="btn" data-b="HEAVY">2 · 🏋 HEAVY</button><button class="btn gr" data-b="SOFT">3 · 🥚 SOFT</button></div>`;
-    const pick = (b) => { if (b === shop.item[1]) earn(3, 'BAGGED! +$3'); else { const f = $('shFx'); f.textContent = 'WRONG BAG!'; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); SFX.beep(); } next(); };
-    box.querySelectorAll('[data-b]').forEach((el) => (el.onclick = () => pick(el.dataset.b)));
-    shop.key = (e, down) => { if (!down || e.repeat) return; const k = { Digit1: 'COLD', Digit2: 'HEAVY', Digit3: 'SOFT', Numpad1: 'COLD', Numpad2: 'HEAVY', Numpad3: 'SOFT' }[e.code]; if (k) pick(k); };
-    next(); tickShift();
-  } else if (s.kind === 'food' || s.kind === 'scoops') {   // build the order in the right order
-    const ING = s.kind === 'food' ? [['🍔', 'PATTY'], ['🧀', 'CHEESE'], ['🥬', 'LETTUCE'], ['🍅', 'TOMATO'], ['🥓', 'BACON']] : [['🍓', 'STRAWBERRY'], ['🍫', 'CHOCOLATE'], ['🍦', 'VANILLA'], ['🍋', 'LEMON'], ['🫐', 'BLUEBERRY']];
-    const newOrder = () => { const n = 2 + Math.floor(Math.random() * 3); shop.order = Array.from({ length: n }, () => Math.random() * ING.length | 0); shop.built = []; shop.ot = shop.t; drawO(); };
-    const drawO = () => { $('fTicket').innerHTML = shop.order.map((i, k) => `<span class="${k < shop.built.length ? 'ok' : ''}">${ING[i][0]}</span>`).join(s.kind === 'food' ? '' : ''); $('fBuild').innerHTML = (s.kind === 'food' ? '🍞' : '🍦') + shop.built.map((i) => ING[i][0]).join('') + (s.kind === 'food' ? '' : ''); };
-    box.innerHTML = `<h2>${s.job}</h2>${shiftHud()}<p class="muted">Match the ticket from left to right (or press 1–5). Fast orders tip more.</p>
-      <div class="fticket">ORDER: <span id="fTicket"></span></div><div class="fbuild" id="fBuild"></div><div id="shFx" class="shfx"></div>
-      <div class="row">${ING.map((g, i) => `<button class="btn sm ${i % 2 ? 'cy' : ''}" data-i="${i}">${i + 1} · ${g[0]} ${g[1]}</button>`).join('')}</div>`;
-    const add = (i) => { if (shop.order[shop.built.length] === i) { shop.built.push(i); if (shop.built.length === shop.order.length) { const fast = shop.t - shop.ot < 5 ? 4 : 0; earn(6 + shop.order.length * 2 + fast, (fast ? 'SPEEDY! ' : 'ORDER UP! ') + '+$' + (6 + shop.order.length * 2 + fast)); newOrder(); return; } } else { shop.built = []; const f = $('shFx'); f.textContent = 'OOPS, START OVER'; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); SFX.beep(); } drawO(); };
-    box.querySelectorAll('[data-i]').forEach((el) => (el.onclick = () => add(+el.dataset.i)));
-    shop.key = (e, down) => { if (!down || e.repeat) return; const m = /^(Digit|Numpad)([1-5])$/.exec(e.code); if (m) add(+m[2] - 1); };
-    newOrder(); tickShift();
-  } else {   // ZEV MOTORS: click the mud spots off the bike
-    box.innerHTML = `<h2>${s.job}</h2>${shiftHud()}<p class="muted">Click every mud spot to scrub it off. Clean bike = paid.</p><div id="shFx" class="shfx"></div><canvas id="dCv" width="520" height="300" class="dcv"></canvas>`;
-    const cv = $('dCv'), g = cv.getContext('2d'); let spots = [];
-    const newBike = () => { shop.col = ['#d62a35', '#2a6fd6', '#2a9e5a', '#ffd60a', '#b48ce6'][Math.random() * 5 | 0]; spots = Array.from({ length: 6 + (Math.random() * 4 | 0) }, () => ({ x: 120 + Math.random() * 290, y: 90 + Math.random() * 150, r: 14 + Math.random() * 12, hp: 2 })); };
-    const draw = () => {
-      g.clearRect(0, 0, 520, 300); g.fillStyle = '#2a1f45'; g.fillRect(0, 0, 520, 300); g.fillStyle = '#3c2a62'; g.fillRect(0, 250, 520, 50);
-      g.lineWidth = 10; g.strokeStyle = '#16161a'; for (const x of [140, 390]) { g.beginPath(); g.arc(x, 220, 52, 0, 7); g.stroke(); g.fillStyle = '#c9ced6'; g.beginPath(); g.arc(x, 220, 12, 0, 7); g.fill(); }
-      g.strokeStyle = '#2a2a32'; g.lineWidth = 9; g.beginPath(); g.moveTo(140, 220); g.lineTo(250, 170); g.lineTo(390, 220); g.moveTo(250, 170); g.lineTo(350, 110); g.lineTo(390, 220); g.stroke();
-      g.fillStyle = shop.col; g.beginPath(); g.moveTo(200, 120); g.lineTo(330, 110); g.lineTo(360, 140); g.lineTo(240, 165); g.closePath(); g.fill(); g.beginPath(); g.moveTo(90, 125); g.lineTo(215, 130); g.lineTo(200, 150); g.lineTo(100, 150); g.fill();
-      g.fillStyle = '#141418'; g.fillRect(150, 112, 120, 14); g.strokeStyle = '#c9ced6'; g.lineWidth = 5; g.beginPath(); g.moveTo(350, 110); g.lineTo(330, 80); g.lineTo(360, 72); g.stroke();
-      for (const p of spots) { g.fillStyle = p.hp > 1 ? '#5a3a1e' : '#8a6a44'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(p.x - p.r * 0.3, p.y - p.r * 0.2, p.r * 0.35, 0, 7); g.fill(); }
-    };
-    cv.addEventListener('pointerdown', (e) => {
-      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * 520 / r.width, y = (e.clientY - r.top) * 300 / r.height;
-      for (const p of spots) if (Math.hypot(p.x - x, p.y - y) < p.r + 8) { p.hp--; SFX.hop(); }
-      spots = spots.filter((p) => p.hp > 0); if (!spots.length) { earn(10, 'SPARKLING! +$10'); newBike(); } draw();
+function propFor(kind) {
+  const g = new THREE.Group();
+  if (kind === 'box') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.55), smat2('#b8874e', 0.9)); g.add(b); const t = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.08), smat2('#d8c8a0', 0.6)); g.add(t); }
+  else if (kind === 'tray') { const t = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.42), smat2('#d62a35', 0.5)); g.add(t); const bun = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, PI * 2, 0, PI / 2), smat2('#d89a4a', 0.6)); bun.position.set(0.1, 0.06, 0); g.add(bun); const fr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.1), smat2('#d62a35', 0.6)); fr.position.set(-0.15, 0.1, 0.08); g.add(fr); const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.2, 10), smat2('#f4f4f4', 0.5)); cup.position.set(-0.16, 0.12, -0.1); g.add(cup); }
+  else if (kind === 'cone') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 12), smat2('#d8a04a', 0.7)); c.rotation.x = PI; g.add(c); const sc = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), smat2(['#ff9ac8', '#6a3a1a', '#fff6d0', '#a87aff'][Math.random() * 4 | 0], 0.6)); sc.position.y = 0.17; g.add(sc); }
+  else if (kind === 'nozzle') { const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.08), smat2('#16161c', 0.5)); g.add(h); const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 8), smat2('#c9ced6', 0.3)); sp.rotation.z = PI / 2; sp.position.set(0.16, 0.08, 0); g.add(sp); }
+  else if (kind === 'sponge') { const s = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.14), smat2('#ffd60a', 0.9)); g.add(s); }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
+}
+function holdProp(kind) { dropProp(); if (!walker) return; const p = propFor(kind); p.position.set(0.42, 1.18, 0); walker.add(p); JOB.prop = p; JOB.carry = kind; }
+function dropProp() { if (JOB && JOB.prop && JOB.prop.parent) JOB.prop.parent.remove(JOB.prop); if (JOB) { JOB.prop = null; JOB.carry = null; } }
+function driveCar(m, from, to, t) { const k = t * t * (3 - 2 * t); m.position.set(lerp(from[0], to[0], k), 0, lerp(from[1], to[1], k)); }
+function jobAdd(n, why) { JOB.pay += n; JOB.n++; popTxt(why + ' +$' + n); SFX.ring(); }
+
+function startWork(s) {
+  if (JOB) endWork(true);
+  if (!P.foot) toggleFoot();
+  const z = s.z, extras = [];
+  JOB = { s, z, t: 0, time: 75, pay: 0, n: 0, step: '', press: 0, holdT: 0, extras, mk: jobMarker('#7cff6b'), prompt: '' };
+  if (s.kind === 'gas') {
+    JOB.goal = 5; JOB.pumps = [z - 6, z + 6].map((pz) => ({ pz, car: null }));
+    const newCar = (pm) => { const cols = ['#2a6fd6', '#f4f4f4', '#26262e', '#ffd60a', '#2a9e5a', '#d62a35']; const m = buildCar(cols[Math.random() * cols.length | 0], ['sedan', 'suv', 'pickup'][Math.random() * 3 | 0]); m.rotation.y = PI / 2; scene.add(m); extras.push(m); pm.car = { m, t: 0, phase: 'in', want: 8 + Math.floor(Math.random() * 30) + [0, 0.25, 0.5, 0.75][Math.random() * 4 | 0], cur: 0 }; };
+    JOB.newCar = newCar; newCar(JOB.pumps[0]); JOB.step = 'grab'; JOB.cur = JOB.pumps[0];
+  } else if (s.kind === 'grocery') {
+    JOB.goal = 6; const truck = buildCar('#f4f4f4', 'van'); truck.position.set(-258, 0, z + 19); truck.rotation.y = 0; scene.add(truck); extras.push(truck);
+    const lg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), new THREE.MeshBasicMaterial({ map: textTex('FRESH MART', 256, 64, '#2a9e5a', '#ffffff') })); lg.position.set(-258, 1.25, z + 19.96); truck.add(lg); lg.position.set(0, 1.25, 0.96);
+    JOB.stack = []; for (let i = 0; i < 6; i++) { const b = propFor('box'); b.position.set(-261.4 - (i % 2) * 0.6, 0.23 + Math.floor(i / 2) * 0.46, z + 18.6 + (i % 3) * 0.2); scene.add(b); extras.push(b); JOB.stack.push(b); }
+    JOB.step = 'pick';
+  } else if (s.kind === 'food' || s.kind === 'scoops') {
+    JOB.goal = 6; JOB.custs = [];
+    const spots = s.kind === 'food' ? [-12, -6, 6, 12].map((dz) => [-260.5, z + dz]) : [[-259, z - 12], [-259, z + 12], [-265, z - 18], [-265, z + 18]];
+    spots.forEach(([x, zz], i) => {
+      let m; const col = ['#2a6fd6', '#d62a35', '#2a9e5a', '#b48ce6'][i];
+      if (s.kind === 'food') { m = buildCar(col, ['sedan', 'suv', 'van', 'pickup'][i]); m.position.set(x - 1.5, 0, zz); m.rotation.y = 0; }
+      else { m = buildWalker({ skin: SKINS[i], hair: ['afro', 'cap', 'long', 'short'][i], hairCol: HAIRS[i], top: col, pants: BOTTOMS[i], kid: i % 2 === 0 }); m.position.set(x, 0, zz); m.rotation.y = PI;
+        const tb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.4), smat2('#c89a5a', 0.8)); tb.position.set(x - 1.2, 0.8, zz); scene.add(tb); extras.push(tb); const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 6), smat2('#6a6e78', 0.5)); lg.position.set(x - 1.2, 0.4, zz); scene.add(lg); extras.push(lg); }
+      scene.add(m); extras.push(m);
+      const tag = label(['BLUE', 'RED', 'GREEN', 'PURPLE'][i], col, 0.55); tag.position.set(x, s.kind === 'food' ? 2.6 : 2.7, zz); scene.add(tag); extras.push(tag);
+      JOB.custs.push({ x: x + (s.kind === 'food' ? 0.6 : 0.9), z: zz, col, name: ['BLUE', 'RED', 'GREEN', 'PURPLE'][i] });
     });
-    shop.key = null; newBike(); draw(); tickShift();
+    JOB.step = 'pick';
+  } else {   // ZEV MOTORS bike wash
+    JOB.goal = 4; JOB.bikes = [];
+    for (let i = 0; i < 4; i++) {
+      const m = buildVehicle(['mini', 'trail', 'moto', 'trail'][i], { body: ['#2a6fd6', '#d62a35', '#2a9e5a', '#ffd60a'][i], accent: '#ffffff', design: 'stripes', rims: '#c9ced6', num: 3 + i }, null);
+      const bx = -261, bz = z - 15 + i * 10; m.root.position.set(bx, 0, bz); m.root.rotation.y = PI / 2; scene.add(m.root); extras.push(m.root);
+      const mud = []; for (let k = 0; k < 9; k++) { const sp = new THREE.Mesh(SPH, smat2('#5a3a1e', 1)); sp.scale.setScalar(0.14 + Math.random() * 0.12); sp.position.set(-0.8 + Math.random() * 1.6, 0.4 + Math.random() * 0.7, (Math.random() - 0.5) * 0.45); m.body.add(sp); mud.push(sp); }
+      JOB.bikes.push({ x: bx + 1.3, z: bz, mud, clean: 0, done: false });
+    }
+    JOB.step = 'scrub'; holdProp('sponge');
   }
+  $('jobHud').classList.add('on'); toast(s.job + '!');
 }
-addEventListener('keydown', (e) => { if (!shop) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeStore(); return; } e.stopImmediatePropagation(); if (shop.key && !shop.done) shop.key(e, true); });
-addEventListener('keyup', (e) => { if (shop && shop.key && !shop.done) shop.key(e, false); });
+function endWork(quiet, why) {
+  if (!JOB) return; const pay = Math.round(JOB.pay + (JOB.n >= JOB.goal ? 15 : 0));
+  dropProp(); for (const m of JOB.extras) scene.remove(m); scene.remove(JOB.mk); $('jobHud').classList.remove('on');
+  if (pay > 0) addMoney(pay);
+  if (!quiet) toast((why || (JOB.n >= JOB.goal ? 'SHIFT COMPLETE!' : 'SHIFT OVER!')) + ' +$' + pay + (JOB.n >= JOB.goal ? ' (incl. $15 bonus)' : ''));
+  JOB = null; $('act').classList.remove('on');
+}
+function near(x, z, r = 1.7) { return Math.hypot(P.x - x, P.z - z) < r; }
+function updateWork(dt) {
+  const J = JOB; if (!J || !P.foot) return;
+  J.t += dt; const useHeld = held('start') || inp.useT, press = J.press; J.press = 0;
+  let tx = null, tz = null; J.prompt = '';
+  if (Math.hypot(P.x - -270, P.z - J.z) > 75) return endWork(false, 'YOU LEFT WORK');
+  if (J.t >= J.time) return endWork(false);
+  const k = keyName(BIND.start[0]), HOLD = mobile ? 'HOLD THE BUTTON' : 'HOLD ' + k, TAP = mobile ? 'TAP' : 'PRESS ' + k;
+  if (J.s.kind === 'gas') {
+    for (const pm of J.pumps) if (pm.car) { const c = pm.car; c.t = Math.min(1, c.t + dt / 2.5);
+      if (c.phase === 'in') driveCar(c.m, [-236, pm.pz + 3.4], [-259.2, pm.pz], c.t); else if (c.phase === 'out') { driveCar(c.m, [-259.2, pm.pz], [-236, pm.pz - 3.4], c.t); if (c.t >= 1) { scene.remove(c.m); pm.car = null; } } }
+    const pm = J.cur, c = pm && pm.car;
+    if (!pm.car && !J.pumps.some((p) => p.car && p.car.phase !== 'out')) { J.cur = J.pumps[J.n % 2]; if (!J.cur.car) J.newCar(J.cur); J.step = 'grab'; }
+    if (J.step === 'grab') { tx = -263.3; tz = pm.pz + 1.2; J.say = 'Grab the nozzle at the pump'; if (near(tx, tz)) { J.prompt = TAP + ' TO GRAB THE NOZZLE'; if (press) { holdProp('nozzle'); J.step = 'fill'; SFX.hop(); } } }
+    else if (J.step === 'fill' && c) { tx = -261.4; tz = pm.pz - 1.0; J.say = c.t < 1 ? 'Wait for the car to pull in' : `Fill it: driver wants $${c.want.toFixed(2)} · now $${c.cur.toFixed(2)}`;
+      if (near(tx, tz, 1.9) && c.t >= 1) { J.prompt = `${HOLD} TO PUMP · $${c.cur.toFixed(2)} / $${c.want.toFixed(2)}`;
+        if (useHeld) { const left = c.want - c.cur; c.cur += (left > 3 ? 6 : left > 0.6 ? 1.6 : 0.6) * dt; J.filling = true; }
+        else if (J.filling && c.cur > 0) { J.filling = false; const diff = Math.abs(c.cur - c.want); if (c.cur >= c.want - 0.6) { const pay = diff < 0.15 ? 14 : diff < 0.6 ? 10 : diff < 2 ? 6 : 3; jobAdd(pay, diff < 0.15 ? 'PERFECT FILL!' : diff < 0.6 ? 'CLOSE!' : c.cur > c.want ? 'OVERFILLED' : 'FILLED'); J.step = 'hang'; } } } }
+    else if (J.step === 'hang') { tx = -263.3; tz = pm.pz + 1.2; J.say = 'Hang the nozzle back up'; if (near(tx, tz)) { J.prompt = TAP + ' TO HANG IT UP'; if (press) { dropProp(); c.phase = 'out'; c.t = 0; J.step = 'next'; SFX.hop(); if (J.n >= J.goal) return endWork(false); const nx = J.pumps[(J.n) % 2]; if (!nx.car) J.newCar(nx); J.cur = nx; } } }
+    else { J.step = 'grab'; }
+  } else if (J.s.kind === 'grocery') {
+    if (J.step === 'pick') { tx = -261.8; tz = J.z + 18.8; J.say = `Grab a box from the truck (${J.stack.length} left)`; if (near(tx, tz, 2)) { J.prompt = TAP + ' TO PICK UP A BOX'; if (press && J.stack.length) { const b = J.stack.pop(); scene.remove(b); holdProp('box'); J.step = 'drop'; SFX.hop(); } } }
+    else { tx = -271.6; tz = J.z; J.say = 'Carry it to the store door'; if (near(tx, tz, 2)) { J.prompt = TAP + ' TO DROP IT OFF'; if (press) { dropProp(); jobAdd(6, 'DELIVERED'); J.step = J.stack.length ? 'pick' : 'done'; if (!J.stack.length) return endWork(false); } } }
+  } else if (J.s.kind === 'food' || J.s.kind === 'scoops') {
+    if (J.step === 'pick') { tx = -271.6; tz = J.z; J.say = 'Grab the next order at the window'; if (near(tx, tz, 2)) { J.prompt = TAP + ' TO GRAB THE ORDER'; if (press) { holdProp(J.s.kind === 'food' ? 'tray' : 'cone'); J.who = J.custs[Math.random() * J.custs.length | 0]; J.pt = J.t; J.step = 'drop'; SFX.hop(); } } }
+    else { const w = J.who; tx = w.x; tz = w.z; J.say = `Take it to the ${w.name} ${J.s.kind === 'food' ? 'car' : 'customer'}`; if (near(tx, tz, 2)) { J.prompt = TAP + ' TO HAND IT OVER'; if (press) { dropProp(); const fast = J.t - J.pt < 9 ? 4 : 0; jobAdd(7 + fast, fast ? 'SPEEDY SERVICE!' : 'ORDER UP!'); J.step = 'pick'; if (J.n >= J.goal) return endWork(false); } } }
+    // wrong customer hint
+    if (J.step === 'drop' && press) for (const c of J.custs) if (c !== J.who && near(c.x, c.z, 2)) popTxt('WRONG ONE! THIS GOES TO ' + J.who.name);
+  } else {
+    const b = J.bikes.find((x) => !x.done); if (!b) return endWork(false);
+    tx = b.x; tz = b.z; J.say = `Scrub the muddy bikes (${J.bikes.filter((x) => x.done).length}/4 clean)`;
+    if (near(tx, tz, 1.9)) { J.prompt = `${HOLD} TO SCRUB · ${Math.round(b.clean * 100)}%`;
+      if (useHeld) { b.clean = Math.min(1, b.clean + dt / 2.6); const keep = Math.ceil(b.mud.length * (1 - b.clean)); b.mud.forEach((m, i) => (m.visible = i < keep)); if (J.prop) J.prop.position.y = 1.18 + Math.sin(J.t * 30) * 0.06; if (Math.random() < dt * 20) emit(b.x - 1, 0.9, b.z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 2, (Math.random() - 0.5) * 2, 0.6, '#dff4ff');
+        if (b.clean >= 1) { b.done = true; jobAdd(9, 'SPARKLING!'); } } }
+  }
+  if (tx !== null) { J.mk.visible = true; J.mk.position.set(tx, groundAt(tx, tz), tz); J.mk.userData.arrow.position.y = 3.2 + Math.sin(J.t * 4) * 0.2; J.mk.userData.arrow.rotation.y = J.t * 2; } else J.mk.visible = false;
+  G.target = tx !== null && !near(tx, tz, 6) ? [tx, tz] : null;
+  $('jobHud').innerHTML = `<b>${J.s.job}</b> · ⏱ ${Math.max(0, Math.ceil(J.time - J.t))}s · 💵 $${Math.round(J.pay)} · ${J.n}/${J.goal}<br><span>${J.say || ''}</span>`;
+  if (walker && J.carry) { const a = walker.userData.arms; if (a) { a[0].rotation.z = 1.15; a[1].rotation.z = 1.15; } }
+}
 
 /* ================= MENUS ================= */
 function show(id) { document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.id === id)); paintCash(); }
@@ -1432,6 +1479,7 @@ function pad(id, key) {
 }
 pad('pGas', 'gas'); pad('pBrake', 'brake'); pad('pNitro', 'nitro'); pad('pHop', 'hop');
 $('pExit').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); toggleFoot(); });
+$('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.press = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('act').addEventListener(ev, () => { inp.useT = 0; }));
 (() => {   // jump hold (charge), trick, gears
   const hp = $('pHop'); hp.addEventListener('pointerdown', () => { inp.hopHeld = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => hp.addEventListener(ev, () => { inp.hopHeld = 0; }));
   const tp = $('pTrick'); tp.addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); inp.trick = 1; tp.classList.add('down'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => tp.addEventListener(ev, () => tp.classList.remove('down'))); tp.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1489,7 +1537,7 @@ addEventListener('keydown', (e) => {
   if (acts.includes('gearmode')) gearMode();
   if (acts.includes('map')) $('hGps').onclick();
   if (acts.includes('hide')) document.body.classList.toggle('nokeys');
-  if (acts.includes('start') && (nearPad || nearDoor())) $('act').onclick();
+  if (acts.includes('start')) { if (JOB) JOB.press = 1; else if (nearPad || nearDoor()) $('act').onclick(); }
   if (acts.includes('exit')) toggleFoot();
 });
 addEventListener('keyup', (e) => { keysDown.delete(e.code); if (!GP.on) syncHeld(); });
@@ -1505,7 +1553,7 @@ function pollPad() {
   GP.on = 1; const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), v = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0), was = (i) => GP.prev[i];
   const ax = gp.axes[0] || 0; inp.jx = Math.abs(ax) < 0.15 ? 0 : ax;
   inp.gas = Math.max(v(7), held('gas') ? 1 : 0); inp.brake = Math.max(v(6), held('brake') ? 1 : 0); inp.nitro = b(1) || held('nitro') ? 1 : 0; inp.hopHeld = b(0) || held('hop') ? 1 : 0;
-  if (b(0) && !was(0)) inp.hop = 1; if ((b(2) && !was(2)) || (b(3) && !was(3))) inp.trick = 1;
+  if (b(0) && !was(0)) inp.hop = 1; if ((b(2) && !was(2)) || (b(3) && !was(3))) { inp.trick = 1; if (JOB) JOB.press = 1; } if (P.foot) inp.useT = b(2) || b(3) ? 1 : 0;
   if (b(5) && !was(5)) shiftGear(1, false); if (b(4) && !was(4)) shiftGear(-1, false); if (b(10) && !was(10)) gearMode();
   if (b(9) && !was(9) && state === 'play') $('hPause').onclick(); if (b(8) && !was(8) && state === 'play') $('hGps').onclick(); if (b(12) && !was(12) && (nearPad || nearDoor())) $('act').onclick(); if (b(13) && !was(13)) toggleFoot();
   GP.prev = gp.buttons.map((x) => x.pressed);
@@ -1516,5 +1564,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 buildCity(); buildTown(); makePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));

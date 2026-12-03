@@ -52,6 +52,7 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 
 ## v10: town life
 - West side stores along the x=-240 road: GAS N GO, FRESH MART, BURGER BLAST, ZEV MOTORS (showroom + garage), SUNNY SCOOPS, FUEL STOP. All on the MAP list.
-- Get off your ride (C / OFF button), walk (W A S D, SHIFT runs, SPACE jumps), walk into a store (ENTER) and work a shift: pump attendant (stop on the exact $), bagging (cold/heavy/soft), grill cook and scooper (match the ticket), bike detailer (scrub the mud). Gas stations also refill nitro for $15.
+- Get off your ride (C / OFF button; the rider leaves the bike), walk (W A S D, SHIFT runs, SPACE jumps), walk into a store (ENTER) and start a shift. Gas stations also refill nitro for $15.
+- Shifts are physical work in the world (v11), using ENTER (or the action button) to grab / drop / hold: PUMP ATTENDANT (grab nozzle, walk to the car, hold to fill to the exact $, hang it up), BAG BOY/GIRL (carry 6 boxes from the delivery truck to the door), GRILL COOK (carry trays from the window to the right car), SCOOPER (carry cones to the right customer), BIKE DETAILER (hold to scrub 4 muddy bikes). 75 s; finishing all tasks adds a $15 bonus. Walking 75 m away or hopping on your ride ends the shift and pays what you earned.
 - Traffic: 18 cars (10 on LOW) drive the road grid in lanes, stop for you, people and each other, honk, and knock you down if you hit them fast.
 - People: ~42 pedestrians walk the sidewalks and in front of stores, and jump out of the way of fast riders.
