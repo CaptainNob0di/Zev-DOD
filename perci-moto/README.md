@@ -71,3 +71,11 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Shopping: pick an item off a shelf, carry it to the register and pay (saved in S.bag). Leaving without paying puts it back. ENERGY DRINK / NITRO CANISTER refill nitro. Food you order is handed to you: press ENTER to eat.
 - Indoor shifts: SHELF STOCKER, STOCK THE COOLERS, MOVE PARTS BOXES, MOVE TIRES (carry), MOP / SWEEP spills, CLEAN THE TABLES, MECHANIC (hold), GRILL COOK (fridge > grill, take it off when brown, not burnt > prep > pickup window). Outdoor shifts are still there (pumps, truck, car hop, cone runner, bike detailer).
 - v15 store fixes: indoor camera stays behind you and inside the walls (shortens + lifts in tight spots, snaps in when you walk in, looks in through the glass at the doorway); no see-through gaps beside the door; floor raised above the lot (no flicker); walking slides along shelves and walls; far-away store interiors, display bikes and staff are hidden (faster on phones); on foot the touch controls are just WALK / BACK / JUMP / RIDE.
+
+## v16: parts, repairs, deliveries, job offers, driving assist
+- ZEV PARTS (east side, z 120, between the ZEV SPORTS shops): buy engine parts (air filter, race pipe, big carb, race cam, big bore kit, mini turbo), race chain, race tires, pro shocks, big brakes. They go in your bag (S.partsBag).
+- ZEV SPORTS service: install bagged parts on your current ride ($50 labor), engine swaps (Stage 1 / Stage 2 / Race), repairs and free nitro top-up. Parts, stage and condition all feed vehStats (partMods).
+- Wear: crashes -7%, hard bonks -2%. Under 60% the ride loses up to 25% power until repaired. Condition shows next to MPH under 90%.
+- Delivery places: every house has an address (e.g. 134 PINE AVE), plus Grandma, MX park gate, hilltop lookout and every store. Pizza and Light Delivery now go to many addresses (Grandma sometimes).
+- Job offers slide in at the top every 35-65 s while riding: food, package routes (2-4 stops), parts runs, Grandma groceries, ice cream (melts). ACCEPT (Y) / DECLINE (N), 15 s to decide. Pickup first, then each stop pays as you drop off; finishing adds speed/care bonuses.
+- DRIVING ASSIST (pause menu, on by default): sharper, grippier turns, slows you into tight corners, keeps you straight in your lane, levels the bike in the air and forgives rough landings.

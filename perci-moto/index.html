@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>var BUILD="15";try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(location.pathname+"?v="+BUILD+location.hash)}}catch(e){}
+<head><script>var BUILD="16";try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(location.pathname+"?v="+BUILD+location.hash)}}catch(e){}
 /* auto-update: if a newer build is live (ver.txt), jump to it. Phones keep old pages cached for a while. Bump BUILD, ver.txt and the ?v= on the scripts together. */
 try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(/^\d+$/.test(v)&&+v>+BUILD)location.replace(location.pathname+"?v="+v+location.hash)}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
@@ -192,6 +192,17 @@ body:not(.touch) #act{bottom:84px}
 #jobHud{font:600 13px Poppins;background:rgba(14,15,19,.82);border:1px solid rgba(255,255,255,.25);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #keys{background:rgba(14,15,19,.72);border:1px solid rgba(255,255,255,.2);border-radius:8px}
 body.onfoot #hud #pTrick,body.onfoot #hud #pNitro,body.onfoot #hud #gearbox{display:none!important}
+
+/* job offers: slide down from the top, same glass look as the HUD */
+#offer{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,1.2,.4,1),opacity .3s;opacity:0;z-index:12;display:flex;align-items:center;gap:10px;width:min(560px,94vw);padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,rgba(28,30,36,.9),rgba(10,11,14,.9));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 28px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#f2f2f4;overflow:hidden;pointer-events:auto}
+#offer.on{transform:translate(-50%,0);opacity:1}
+#offer .oi{font-size:26px}#offer .ot{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}#offer .ot b{font:600 13px Poppins;letter-spacing:1px;color:#7cff6b}#offer .ot span{font:600 12px Poppins;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#offer .ot small{font:500 11px Poppins;opacity:.65}
+#offer .op{font:600 20px Poppins;color:#ffd60a}
+#offer .ob{display:flex;flex-direction:column;gap:4px}#offer .ob button{font:600 11px Poppins;letter-spacing:1px;border-radius:7px;padding:6px 10px;cursor:pointer;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff}#offer #ofYes{background:#2a9e5a;border-color:#7cff6b}
+#offer kbd{font:600 10px Poppins;background:rgba(0,0,0,.4);border-radius:4px;padding:1px 4px;margin-left:4px}
+#offer .ott{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#7cff6b;transition:width .2s linear}
+.mh{margin:6px 0 0;font:18px Anton;letter-spacing:1px}.mh small{font:600 11px Poppins;opacity:.7;margin-left:6px}.mgrp{font:600 11px Poppins;letter-spacing:2px;opacity:.75;margin-top:6px;width:100%;text-align:left}
+.condbar{width:100%;height:8px;border-radius:4px;background:#000;overflow:hidden}.condbar i{display:block;height:100%}
 </style>
 </head>
 <body>
@@ -280,7 +291,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 
 <div class="modal" id="mStore"><div class="mbox" id="stBox"></div></div>
 <div class="modal" id="mKeys"><div class="mbox" id="kBox"></div></div>
-<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn alt" id="pSpawn">SPAWN POINTS</button><button class="btn alt" id="pKeys">CONTROLS</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
+<div class="modal" id="mPause"><div class="mbox"><h2>PAUSED</h2><button class="btn gr" id="pResume">KEEP RIDING</button><button class="btn alt" id="pAssist">DRIVING ASSIST: ON</button><button class="btn alt" id="pSpawn">SPAWN POINTS</button><button class="btn alt" id="pKeys">CONTROLS</button><button class="btn cy" id="pGarage">GARAGE</button><button class="btn alt" id="pHome">BACK TO PERCI'S HOUSE</button><button class="btn alt" id="pQuit">MAIN MENU</button>
   <p class="muted">Stick or GAS / BRAKE to ride. In the air: GAS flips forward, BRAKE flips back, and TRICK does a trick (steer left = whip, right = tabletop, brake = 360, gas = scrub, nothing = bar hop). Chain tricks for combos. Hold HOP to charge a bigger jump. Tap the gear box for AUTO or MANUAL gears: in MANUAL, shift up near the top of the rev bar for a PERFECT SHIFT boost. Keyboard: WASD or arrows, Space = hop (hold to charge), F = trick, Z / X = shift down / up, G = gear mode, Shift = nitro.</p></div></div>
 <div class="modal" id="mGps"><div class="mbox"><h2>WHERE TO?</h2><p class="muted">Pick a place and follow the yellow arrow.</p><div class="gps" id="gpsList"></div><button class="btn alt sm" id="gpsClose">CLOSE</button></div></div>
 <div class="modal" id="mResult"><div class="mbox"><div class="res" id="resBig">1ST!</div><p id="resLine" style="font-size:17px;font-weight:800;margin:4px 0"></p><div class="cash" id="resCash" style="font-size:34px"></div><p class="muted" id="resSub"></p>
@@ -288,9 +299,10 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
 <div id="keys"></div>
 <div id="jobHud"></div>
+<div id="offer"></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=15"></script>
-<script src="crew.js?v=15"></script>
+<script type="module" src="game.js?v=16"></script>
+<script src="crew.js?v=16"></script>
 </body>
 </html>

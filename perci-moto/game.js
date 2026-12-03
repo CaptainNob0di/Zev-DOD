@@ -38,8 +38,32 @@ const UPCOST = [150, 320, 600, 1000, 1600];
 const upCost = (vid, lv) => Math.round(UPCOST[lv] * VEH[vid].tier / 10) * 10;
 function vehStats(vid) {
   const v = VEH[vid], lv = (S.vehs[vid] && S.vehs[vid].lv) || LV0;
-  return { ...v, top: v.top * (1 + 0.1 * lv.engine), accel: v.accel * (1 + 0.12 * lv.engine), turn: v.turn * (1 + 0.05 * lv.tires), climb: 1 + 0.12 * lv.tires, flip: v.flip * (1 + 0.12 * lv.air), soft: 1 + 0.25 * lv.susp, nitro: lv.nitro ? 1 + lv.nitro * 0.8 : 0 };
+  const pm = partMods(S.vehs[vid]);
+  return { ...v, top: v.top * (1 + 0.1 * lv.engine) * pm.top, accel: v.accel * (1 + 0.12 * lv.engine) * pm.accel, turn: v.turn * (1 + 0.05 * lv.tires) * pm.turn, climb: 1 + 0.12 * lv.tires, flip: v.flip * (1 + 0.12 * lv.air), soft: (1 + 0.25 * lv.susp) * pm.soft, brake: pm.brake, nitro: lv.nitro ? 1 + lv.nitro * 0.8 : 0 };
 }
+/* ================= v16: PARTS, ENGINE STAGES, WEAR + REPAIRS ================= */
+const PARTS = {
+  intake:  { name: 'PERFORMANCE AIR FILTER', price: 150, grp: 'ENGINE', top: 1.03, accel: 1.04, desc: '+3% top speed, +4% acceleration' },
+  exhaust: { name: 'RACE PIPE + SILENCER', price: 300, grp: 'ENGINE', top: 1.04, accel: 1.06, desc: '+4% top speed, +6% acceleration' },
+  carb:    { name: 'BIG CARBURETOR', price: 450, grp: 'ENGINE', top: 1.05, accel: 1.08, desc: '+5% top speed, +8% acceleration' },
+  cam:     { name: 'RACE CAMSHAFT', price: 600, grp: 'ENGINE', top: 1.06, accel: 1.05, desc: '+6% top speed, +5% acceleration' },
+  bigbore: { name: 'BIG BORE KIT', price: 900, grp: 'ENGINE', top: 1.08, accel: 1.12, desc: '+8% top speed, +12% acceleration' },
+  turbo:   { name: 'MINI TURBO', price: 1500, grp: 'ENGINE', top: 1.1, accel: 1.15, desc: '+10% top speed, +15% acceleration' },
+  chain:   { name: 'RACE CHAIN + SPROCKETS', price: 250, grp: 'DRIVETRAIN', top: 0.98, accel: 1.08, desc: '+8% acceleration, -2% top speed' },
+  rtires:  { name: 'RACE KNOBBY TIRES', price: 350, grp: 'HANDLING', turn: 1.12, desc: '+12% grip in turns' },
+  shocks:  { name: 'PRO SHOCKS', price: 400, grp: 'HANDLING', soft: 1.3, desc: 'Softer, safer landings' },
+  brakes:  { name: 'BIG BRAKES', price: 200, grp: 'HANDLING', brake: 1.25, desc: 'Stop 25% harder' },
+};
+const STAGES = [{ name: 'STOCK ENGINE', price: 0, top: 1, accel: 1 }, { name: 'STAGE 1 ENGINE', price: 800, top: 1.1, accel: 1.1 }, { name: 'STAGE 2 ENGINE', price: 2000, top: 1.2, accel: 1.22 }, { name: 'RACE ENGINE', price: 4000, top: 1.32, accel: 1.35 }];
+function partMods(sv) {
+  const m = { top: 1, accel: 1, turn: 1, soft: 1, brake: 1 }; const st = STAGES[(sv && sv.stage) | 0] || STAGES[0]; m.top *= st.top; m.accel *= st.accel;
+  for (const id in (sv && sv.parts) || {}) { const p = PARTS[id]; if (!p) continue; for (const k of ['top', 'accel', 'turn', 'soft', 'brake']) if (p[k]) m[k] *= p[k]; }
+  const cond = sv && sv.cond != null ? sv.cond : 100, wear = cond >= 60 ? 1 : 0.75 + 0.25 * cond / 60; m.top *= wear; m.accel *= wear;
+  return m;
+}
+const condOf = (vid = S.veh) => { const sv = S.vehs[vid]; return sv && sv.cond != null ? sv.cond : 100; };
+function wear(n) { const sv = S.vehs[S.veh]; if (!sv) return; const before = condOf(); sv.cond = Math.max(0, before - n); save(); stats = vehStats(S.veh); if (before >= 60 && sv.cond < 60) setTimeout(() => popTxt('YOUR RIDE NEEDS A REPAIR · ZEV SPORTS'), 900); }
+
 const DESIGNS = [['solid', 'SOLID', 0], ['stripes', 'STRIPES', 0], ['flames', 'FLAMES', 250], ['checker', 'CHECKER', 200], ['camo', 'CAMO', 200], ['lightning', 'LIGHTNING', 300], ['dino', 'DINO', 300], ['galaxy', 'GALAXY', 500], ['zev', 'ZEV DOD', 400]];
 const PAL = ['#ff2a3a', '#ff8a1e', '#ffd60a', '#7cff6b', '#1aa88a', '#00e6ff', '#2a6ad6', '#7a3ae0', '#ff78c8', '#ffffff', '#8a8e98', '#121216'];
 const RIDERS = {
@@ -645,10 +669,10 @@ function physics(dt) {
   if (P.ground) {
     gearUpdate(dt, thr, top);
     // ---- realistic handling v9 ----
-    const kind = VEH[S.veh].kind, sp0 = Math.abs(P.speed), grip = surfGrip(P.x, P.z), tk = st.turn / 2.35;
+    const kind = VEH[S.veh].kind, sp0 = Math.abs(P.speed), grip = surfGrip(P.x, P.z), tk = st.turn / 2.35 * (S.assist ? 1.18 : 1);
     // drive: traction limited on dirt / grass (wheelspin), weight shifts back under power
     if (thr > 0) P.speed += st.accel * thr * dt * powerAt(thr, nitroOn) * (0.72 + 0.28 * grip);
-    else if (thr < 0) P.speed += (P.speed > 0.5 ? -st.accel * 2.0 * (0.6 + 0.4 * grip) : -st.accel * 0.6) * -thr * dt;
+    else if (thr < 0) P.speed += (P.speed > 0.5 ? -st.accel * 2.0 * (0.6 + 0.4 * grip) * (st.brake || 1) : -st.accel * 0.6) * -thr * dt;
     P.speed = Math.max(P.speed, -5);
     P.speed -= (P.speed * 0.07 + Math.sign(P.speed) * P.speed * P.speed * 0.0062) * dt + Math.sign(P.speed) * (thr === 0 ? 0.9 + P.gear * 0.22 : 0) * dt;   // aero drag (v²) + rolling + engine braking
     P.speed -= GR * Math.sin(P.pitch) * dt * 0.55 / st.climb;
@@ -657,7 +681,7 @@ function physics(dt) {
     let yawRate;
     if (kind !== 'atv') {
       // two wheels: the input asks for a lean angle, the bike rolls into it at a limited rate, and the lean decides the turn (g·tan(lean)/v)
-      const maxLean = (0.62 + 0.2 * grip) * (kind === 'mini' ? 0.92 : 1), lowW = clamp((sp0 - 2.5) / 6, 0, 1);
+      const maxLean = (0.62 + 0.2 * grip + (S.assist ? 0.06 : 0)) * (kind === 'mini' ? 0.92 : 1), lowW = clamp((sp0 - 2.5) / 6, 0, 1);
       const want = P.st * maxLean * lowW, roll = (kind === 'mini' ? 3.4 : 2.8) * tk;
       P.lean += clamp(want - P.lean, -roll * dt, roll * dt);
       const leanYaw = 9.8 * 1.65 * Math.tan(P.lean) / Math.max(sp0, 3), barYaw = Math.min(sp0, 6) * Math.tan(P.st * 0.6) / 1.35;
@@ -671,7 +695,7 @@ function physics(dt) {
       P.lean = lerp(P.lean, -P.st * 0.11 * clamp(sp0 / 10, 0, 1), dt * 5);
     }
     if (slide) yawRate *= 1.45;
-    P.yaw -= yawRate * Math.sign(P.speed || 1) * dt;
+    P.yaw -= yawRate * Math.sign(P.speed || 1) * dt; assistTurn(dt, sp0);
     if (slide) { P.speed -= P.speed * 0.35 * dt; P.slideT = (P.slideT || 0) + dt; if (P.slideT > 0.5) { P.slideT = 0; popTxt('SLIDE!'); } } else P.slideT = 0;
     if (inp.hop && freeze <= 0) { P.charge = Math.max(P.charge, 0.001); inp.hop = 0; }
     if (P.charge > 0) { if (inp.hopHeld && freeze <= 0) P.charge = Math.min(0.4, P.charge + dt); else { P.vy = 7.5 + P.charge * 9; P.ground = false; P.charge = 0; SFX.hop(); } }
@@ -682,7 +706,7 @@ function physics(dt) {
     if (inp.trick) { startTrick(steer, thr); inp.trick = 0; }
     if (P.trick) { P.trick.t += dt; if (P.trick.t >= P.trick.dur) finishTrick(); }
     // soft landing assist: when you are not mid-flip, the bike eases level with the ground below
-    if (Math.abs(P.pitchV) < 0.8 && Math.abs(P.spin) < PI && P.airT > 0.25) P.pitch += wrapA(slopeAt(P.x, P.z, P.yaw) - P.pitch) * Math.min(1, dt * 2.2);
+    if (Math.abs(P.pitchV) < 0.8 && Math.abs(P.spin) < PI && P.airT > 0.25) P.pitch += wrapA(slopeAt(P.x, P.z, P.yaw) - P.pitch) * Math.min(1, dt * (S.assist ? 4.5 : 2.2));   // assist levels you out harder
   }
   inp.hop = 0; inp.trick = 0;
   if (!nitroOn && stats.nitro) P.nitro = Math.min(stats.nitro, P.nitro + dt * 0.12);
@@ -690,7 +714,7 @@ function physics(dt) {
   const ox = P.x, oz = P.z;
   P.x += Math.cos(P.yaw) * P.speed * dt; P.z -= Math.sin(P.yaw) * P.speed * dt;
   P.x = clamp(P.x, BOUND.x0, BOUND.x1); P.z = clamp(P.z, BOUND.z0, BOUND.z1);
-  if (collide(P.x, P.z, P.y) || (P.ground && groundAt(P.x, P.z) > P.y + 0.75)) { P.x = ox; P.z = oz; if (Math.abs(P.speed) > 9) { toast('BONK!'); SFX.land(); } P.speed *= -0.25; }
+  if (collide(P.x, P.z, P.y) || (P.ground && groundAt(P.x, P.z) > P.y + 0.75)) { P.x = ox; P.z = oz; if (Math.abs(P.speed) > 9) { toast('BONK!'); SFX.land(); wear(2); } P.speed *= -0.25; }
   // vertical
   const g0 = groundAt(P.x, P.z);
   P.vy -= GR * dt; P.y += P.vy * dt;
@@ -711,7 +735,7 @@ function collide(x, z, y) {
 function landed(impact, g0) {
   const f = 0.75, slope = Math.atan2(groundAt(P.x + Math.cos(P.yaw) * f, P.z - Math.sin(P.yaw) * f) - groundAt(P.x - Math.cos(P.yaw) * f, P.z + Math.sin(P.yaw) * f), f * 2);
   const diff = Math.abs(wrapA(P.pitch - slope)), flips = Math.floor(Math.abs(P.spin) / (PI * 2) + 0.2);
-  if (diff > 1.05) { P.trick = null; P.done = []; crash(); return; }
+  if (diff > (S.assist ? 1.4 : 1.05)) { P.trick = null; P.done = []; crash(); return; }
   if (impact > 9) SFX.land();
   P.pitch = slope; P.pitchV = 0;
   if (flips > 0) { const pay = flips * (G.act && G.act.type === 'stunt' ? 45 : 20); bank(pay); toast((flips > 1 ? flips + 'X ' : '') + (P.spin > 0 ? 'BACKFLIP!' : 'FRONTFLIP!') + ' +$' + pay); SFX.flip(); }
@@ -728,7 +752,7 @@ function landed(impact, g0) {
   }
   P.spin = 0;
 }
-function crash() { P.trick = null; P.crash = 1.1; P.speed = 0; P.vy = 5; SFX.crash(); toast(['OOPS!', 'WIPEOUT!', 'BONK!'][Math.random() * 3 | 0]); if (G.act && G.act.fragile) G.act.cargo = Math.max(0, G.act.cargo - 20); }
+function crash() { wear(7); P.trick = null; P.crash = 1.1; P.speed = 0; P.vy = 5; SFX.crash(); toast(['OOPS!', 'WIPEOUT!', 'BONK!'][Math.random() * 3 | 0]); if (G.act && G.act.fragile) G.act.cargo = Math.max(0, G.act.cargo - 20); }
 
 /* ================= ACTIVITIES ================= */
 const RACES = [
@@ -816,8 +840,8 @@ function aiPos(a) {
 function startJob(def) {
   closeAll(); clearAct();
   const fronts = HOUSE_FRONTS.filter((h) => !h.perci);
-  if (def.id === 'pizza') { const d = fronts[Math.floor(Math.random() * fronts.length)]; const dist = Math.hypot(d.x - def.x, d.z - def.z); G.act = { type: 'pizza', def, dest: [d.x, d.z], time: 25 + dist / 8, t: 0, cargo: 100, fragile: 1, earned: 0 }; toast('DELIVER THE PIZZA!'); }
-  else if (def.id === 'lights') { const dist = Math.hypot(0 - def.x, 372 - def.z); G.act = { type: 'lights', def, dest: [0, 371], time: 30 + dist / 8, t: 0, cargo: 100, fragile: 1, earned: 0 }; toast("TO GRANDMA'S!"); }
+  if (def.id === 'pizza') { const d = pickPlace((p) => p.kind === 'house' && p.name !== "PERCI'S HOUSE"); const dist = Math.hypot(d.x - def.x, d.z - def.z); G.act = { type: 'pizza', def, to: d, dest: [d.x, d.z], time: 25 + dist / 8, t: 0, cargo: 100, fragile: 1, earned: 0 }; toast('PIZZA TO ' + d.name + '!'); }
+  else if (def.id === 'lights') { const to = Math.random() < 0.35 ? PLACES.find((p) => p.name === "GRANDMA'S HOUSE") : pickPlace((p) => p.kind === 'house' && p.name !== "PERCI'S HOUSE"), dist = Math.hypot(to.x - def.x, to.z - def.z); G.act = { type: 'lights', def, to, dest: [to.x, to.z], time: 30 + dist / 8, t: 0, cargo: 100, fragile: 1, earned: 0 }; toast('LIGHTS TO ' + to.name + '!'); }
   else if (def.id === 'mail') { const pick = [...fronts].sort(() => Math.random() - 0.5).slice(0, 5); G.act = { type: 'mail', def, stops: pick.map((h) => [h.x, h.z]), done: 0, time: 120, t: 0, earned: 0 }; toast('MAIL RUN!'); }
   else if (def.id === 'stunt') { G.act = { type: 'stunt', def, time: 60, t: 0, tips: 0, earned: 0 }; toast('SHOW TIME!'); }
   G.target = null;
@@ -840,6 +864,7 @@ function updateAct(dt) {
       a.m.root.position.set(p.x, y, p.z); a.m.root.rotation.set(0, p.yaw, Math.atan2(groundAt(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw)) - groundAt(p.x - Math.cos(p.yaw), p.z + Math.sin(p.yaw)), 2));
       a.m.wheels.forEach((w) => (w.rotation.z = -a.wheel)); a.m.shadow.position.set(p.x, y + 0.05, p.z);
     }
+  } else if (A.type === 'delivery') { return updateDelivery(A);
   } else if (A.type === 'pizza' || A.type === 'lights') {
     setDest(A.dest); G.target = A.dest;
     if (Math.hypot(P.x - A.dest[0], P.z - A.dest[1]) < 5) return finishJob(true);
@@ -865,11 +890,12 @@ function finishJob(ok) {
   else if (A.type === 'lights') { if (ok) { pay += Math.round(180 + A.cargo * 3 + Math.max(0, A.time - A.t) * 3); big = 'LIGHTS DELIVERED!'; line = "Grandma's house is glowing! Box " + Math.round(A.cargo) + '% safe.'; } else { pay += 20; big = A.cargo <= 0 ? 'BOX BROKE!' : "TIME'S UP!"; line = 'Take it easy on the landings.'; } }
   else if (A.type === 'mail') { if (A.done === A.stops.length) { pay += 100; line = 'Every house! +$100 bonus'; big = 'ALL DELIVERED!'; } else { line = A.done + ' of ' + A.stops.length + ' houses.'; big = 'MAIL DONE'; } }
   else if (A.type === 'stunt') { pay += A.tips; big = 'SHOW OVER!'; line = 'Tips from the crowd: $' + A.tips; }
+  else if (A.type === 'delivery') { const o = A.offer; if (ok) { const bonus = Math.round((A.fragile ? A.cargo * 0.4 : 0) + Math.max(0, A.time - A.t) * 1.5); pay += bonus; big = o.to.length > 1 ? 'ROUTE COMPLETE!' : 'DELIVERED!'; line = o.to.length + ' stop' + (o.to.length > 1 ? 's' : '') + ' done' + (bonus ? ' · +$' + bonus + ' speed' + (A.fragile ? ' + care' : '') + ' bonus' : ''); } else { big = A.cargo <= 0 ? (o.melt ? 'IT ALL MELTED!' : 'SMASHED!') : "TIME'S UP!"; line = A.stop + ' of ' + o.to.length + ' stops delivered.'; } addMoney(pay); return result(big, line, pay, o.title, null); }
   addMoney(pay); const def = A.def; result(big, line, pay, '', () => startJob(def));
 }
 let againFn = null;
 function result(big, line, pay, sub, again) {
-  againFn = again; clearAct(); $('resBig').textContent = big; $('resLine').textContent = line; $('resCash').textContent = '+$' + fmt(pay); $('resSub').textContent = sub; $('mResult').classList.add('on'); state = 'menu'; engineSound(false, 0, 0);
+  againFn = again; $('resAgain').style.display = again ? '' : 'none'; clearAct(); $('resBig').textContent = big; $('resLine').textContent = line; $('resCash').textContent = '+$' + fmt(pay); $('resSub').textContent = sub; $('mResult').classList.add('on'); state = 'menu'; engineSound(false, 0, 0);
 }
 const tfmt = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + Math.floor((t % 1) * 10);
 function refreshPads() { for (const p of PADS) if (p.kind === 'race') p.g.visible = p.idx < S.unlocked; }
@@ -904,10 +930,10 @@ const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 4), new THREE.Mes
 let nearPad = null;
 function hud() {
   const A = G.act, main = $('hMain'), sub = $('hSub');
-  if (!A) { main.innerHTML = '$' + fmt(S.money) + '<small>BIKE BUCKS</small>'; sub.style.display = ''; sub.innerHTML = Math.round(Math.abs(P.speed) * 2.237) + '<small>MPH</small>'; }
+  if (!A) { main.innerHTML = '$' + fmt(S.money) + '<small>BIKE BUCKS</small>'; sub.style.display = ''; sub.innerHTML = Math.round(Math.abs(P.speed) * 2.237) + '<small>MPH' + (condOf() < 90 ? ' · 🔧 ' + Math.round(condOf()) + '%' : '') + '</small>'; }
   else if (A.type === 'race') { const me = progress(), place = 1 + AIS.filter((a) => a.s > me).length; main.innerHTML = ['1ST', '2ND', '3RD', '4TH'][place - 1] + '<small>PLACE</small>'; sub.style.display = ''; sub.innerHTML = tfmt(A.t) + '<small>RING ' + Math.min(A.cpi + 1, A.cps.length) + ' / ' + A.cps.length + '</small>'; }
   else { const left = Math.max(0, A.time - A.t); main.innerHTML = Math.ceil(left) + 's<small>TIME LEFT</small>'; sub.style.display = ''; sub.innerHTML = A.type === 'mail' ? A.done + '/' + A.stops.length + '<small>HOUSES</small>' : A.type === 'stunt' ? '$' + (A.tips + (A.earned || 0)) + '<small>TIPS</small>' : Math.round(Math.hypot(P.x - A.dest[0], P.z - A.dest[1])) + 'm<small>TO GO</small>'; }
-  const m = $('meter'); if (A && A.fragile) { m.style.display = 'flex'; $('meterLab').textContent = A.type === 'pizza' ? 'PIZZA' : 'LIGHTS BOX'; $('meterBar').style.width = A.cargo + '%'; } else m.style.display = 'none';
+  const m = $('meter'); if (A && A.fragile) { m.style.display = 'flex'; $('meterLab').textContent = A.type === 'pizza' ? 'PIZZA' : A.type === 'delivery' ? A.offer.item : 'LIGHTS BOX'; $('meterBar').style.width = A.cargo + '%'; } else m.style.display = 'none';
   $('pNitro').classList.toggle('on', !!stats.nitro); $('pNitro').textContent = stats.nitro ? 'NITRO ' + Math.round(P.nitro / stats.nitro * 100) + '%' : '';
   $('gN').textContent = P.gear; $('gMode').textContent = S.gear === 'auto' ? 'AUTO' : 'MANUAL'; $('gearbox').classList.toggle('man', S.gear === 'manual');
   const rb = $('rpmBar'); rb.style.width = Math.round(clamp(P.rpm, 0, 1) * 100) + '%'; rb.classList.toggle('red', P.rpm > 0.93);
@@ -928,7 +954,8 @@ function gpsList() {
   add("PERCI'S GARAGE", 'Upgrades + paint', 'GARAGE', PERCI.x, PERCI.z);
   RACES.forEach((r, i) => { const b = S.best[r.id]; add('RACE: ' + r.name, r.blurb, i < S.unlocked ? (b ? 'BEST ' + ['1ST', '2ND', '3RD', '4TH'][b.place - 1] : '1st $' + r.pay[0]) : 'LOCKED', r.path[0][0], r.path[0][1], i >= S.unlocked); });
   JOBS.forEach((j) => add('JOB: ' + j.name, j.blurb, j.pay, j.x, j.z));
-  REPAIRS.forEach((r) => add(r.name + ' · ' + r.where, 'Repairs · upgrades · spawn point', 'REPAIR', 256, r.z));
+  REPAIRS.forEach((r) => add(r.name + ' · ' + r.where, 'Repairs · install parts · engine swaps · spawn', 'REPAIR', 256, r.z));
+  add('ZEV PARTS', 'Engine parts, tires, shocks, brakes', 'PARTS', 256, PARTS_STORE.z);
   STORES.forEach((st) => add(st.name, 'Walk in · job: ' + st.job, 'STORE', -256, st.z));
 }
 
@@ -988,7 +1015,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
   try {
     if (state === 'play') {
-      hudT += dt; pollPad(); if (!window.__shot) { if (P.foot) { walkPhysics(dt); updateWork(dt); storeTick(); } else physics(dt); } updateAct(dt);
+      hudT += dt; pollPad(); updateOffers(dt); if (!window.__shot) { if (P.foot) { walkPhysics(dt); updateWork(dt); storeTick(); } else physics(dt); } updateAct(dt);
       perf.n++; perf.t += dt; if (perf.t > 4) { const f = perf.n / perf.t; perf.n = perf.t = 0; if (f < 30 && perf.step < 2) { perf.step++; if (perf.step === 1) renderer.setPixelRatio(1); else { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); } } }
       if (model.rider) model.rider.visible = !P.foot;   // nobody sits on the bike while you walk
       if (!P.foot) { model.root.position.set(P.x, P.y, P.z); model.root.rotation.set(P.lean, P.yaw, P.pitch); model.wheels.forEach((w) => (w.rotation.z = -P.wheel)); trickPose();
@@ -1404,17 +1431,18 @@ function storeTick() {   // leaving with unpaid stuff puts it back; employees lo
 let shop = null, JOB = null;
 function openStore(s, talk) {
   state = 'menu'; engineSound(false, 0, 0); shop = { s };
-  const box = $('stBox'), jobs = STORE_JOBS[s.kind] || [], food = MENU_FOOD[s.kind], k = mobile ? 'the action button' : keyName(BIND.start[0]);
-  box.innerHTML = `<h2 style="color:${s.col === '#14092a' ? '#00e6ff' : s.col}">${s.name}${s.where ? ' · ' + s.where : ''}</h2><p class="muted">${talk ? talk.name + ' (' + talk.role.toLowerCase() + '): ' : ''}${food ? 'What can I get you? Or grab an apron, we are hiring!' : 'Need work? Pick a shift. Shelves are self-serve: carry it to the register to pay.'}</p>
+  const box = $('stBox'), jobs = STORE_JOBS[s.kind] || [], food = MENU_FOOD[s.kind], k = mobile ? 'the action button' : keyName(BIND.start[0]), ex = shopExtras(s);
+  box.innerHTML = `<h2 style="color:${s.col === '#14092a' ? '#00e6ff' : s.col}">${s.name}${s.where ? ' · ' + s.where : ''}</h2><p class="muted">${talk ? talk.name + ' (' + talk.role.toLowerCase() + '): ' : ''}${food ? 'What can I get you? Or grab an apron, we are hiring!' : s.kind === 'parts' ? 'Everything is behind the counter. What do you need?' : s.kind === 'repair' ? 'Bring it in! What are we working on?' : 'Need work? Pick a shift. Shelves are self-serve: carry it to the register to pay.'}</p>
+    ${ex ? ex.html : ''}
     ${food ? `<div class="splist">${food.map((id) => `<button class="btn alt" data-buy="${id}"><b>${ITEMS[id].name} · $${ITEMS[id].price}</b><small>Eat it right here</small></button>`).join('')}</div>` : ''}
     <h3 style="margin:6px 0 0;font:18px Anton;letter-spacing:1px">WORK A SHIFT</h3><div class="splist">${jobs.map(([id, n, d]) => `<button class="btn gr" data-job="${id}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
     <p class="muted" style="margin:0;font-size:11px">Use ${k} to grab, drop and hold. 75 seconds. Finish every task for a $15 bonus.</p>
-    <div class="row">${s.kind === 'repair' ? '<button class="btn cy" id="rpFix">FREE FIX + TUNE</button>' : ''}${s.kind === 'shop' || s.kind === 'repair' ? '<button class="btn cy" id="stGarage">UPGRADES + PAINT</button>' : ''}${s.kind === 'gas' || s.kind === 'shop' || s.kind === 'repair' ? `<button class="btn ${S.spawn === s.id ? 'gr' : 'alt'}" id="stSpawn">${S.spawn === s.id ? 'YOUR SPAWN ✓' : 'SPAWN HERE'}</button>` : ''}<button class="btn alt" id="stLeave">BYE!</button></div>`;
+    <div class="row">${s.kind === 'shop' || s.kind === 'repair' ? '<button class="btn cy" id="stGarage">UPGRADES + PAINT</button>' : ''}${s.kind === 'gas' || s.kind === 'shop' || s.kind === 'repair' ? `<button class="btn ${S.spawn === s.id ? 'gr' : 'alt'}" id="stSpawn">${S.spawn === s.id ? 'YOUR SPAWN ✓' : 'SPAWN HERE'}</button>` : ''}<button class="btn alt" id="stLeave">BYE!</button></div>`;
   $('mStore').classList.add('on');
   $('stLeave').onclick = closeStore;
   box.querySelectorAll('[data-job]').forEach((b) => (b.onclick = () => { closeStore(); startWork(s, b.dataset.job); }));
   box.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => buyFood(b.dataset.buy)));
-  if ($('rpFix')) $('rpFix').onclick = () => { if (stats.nitro) P.nitro = stats.nitro; popMsg('All fixed! Nitro full, tires aired up.'); SFX.buy(); };
+  if (ex) ex.bind(() => openStore(s, talk));
   if ($('stGarage')) $('stGarage').onclick = () => { closeStore(); openGarage(); };
   if ($('stSpawn')) $('stSpawn').onclick = () => { S.spawn = s.id; save(); openStore(s, talk); };
 }
@@ -1624,6 +1652,124 @@ function spawnView(from) {
 }
 let spawned = false;
 
+
+/* ================= ZEV PARTS store (east side, between the two ZEV SPORTS shops) ================= */
+const PARTS_STORE = { id: 'zparts', name: 'ZEV PARTS', where: '', kind: 'parts', z: 120, col: '#ffd60a', sign: '#14092a' };
+STORE_JOBS.parts = [['parts', 'MOVE PARTS BOXES', 'Carry parts boxes from the back room to the shelves.'], ['mop', 'SWEEP THE FLOOR', 'Hold to sweep up the oil spots.']];
+function buildPartsStore() {
+  const r = PARTS_STORE, z = r.z, g = new THREE.Group(); scene.add(g);
+  const lot = new THREE.Mesh(new THREE.BoxGeometry(49, 0.06, 56), surf(smat2('#8a8a90', 0.9), 'asphalt')); lot.position.set(273.5, 0.03, z); lot.receiveShadow = true; g.add(lot);
+  const bx = 286, bw = 22, bd = 28, bh = 6.5;
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.4, 1.0, bd + 0.4), smat2(r.col, 0.5)); trim.position.set(bx, bh + 0.5, z); g.add(trim);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(bd * 0.7, bd * 0.16), new THREE.MeshBasicMaterial({ map: signTex(r.name, r.col, r.sign) })); sg.position.set(bx - bw / 2 - 0.25, bh + 0.5, z); sg.rotation.y = -PI / 2; g.add(sg);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 9, 8), smat2('#6a6e78', 0.4)); pole.position.set(252, 4.5, z - 22); g.add(pole); solid(252, z - 22, 0.8, 0.8, 9);
+  const ps = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.4, 6), smat2(r.col, 0.5)); ps.position.set(252, 9.5, z - 22); g.add(ps);
+  for (const side of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2), new THREE.MeshBasicMaterial({ map: signTex(r.name, r.col, r.sign) })); pl.position.set(252 + side * 0.26, 9.5, z - 22); pl.rotation.y = side * PI / 2; g.add(pl); }
+  const I = shell(r, 275, -1, z, bw, bd, bh, '#2a2a32');
+  counter(I, 4, 9, 5, '#ffd60a', '#16161c'); register(I, 4, 8); employee(I, 5.2, 10, 'PARTS PRO', '#ffd60a', 2.8);
+  for (const [u, v] of [[11, -9], [11, -3], [11, 3]]) {   // parts shelves (boxes, pipes, tires)
+    I.bx(u, v, 0.95, 7, 0.9, 1.9, '#3a3a42', true);
+    for (let tier = 0; tier < 3; tier++) for (const side of [-1, 1]) for (let k = 0; k < 13; k++) I.bx(u - 3.2 + k * 0.5, v + side * 0.5, 0.42 + tier * 0.6, 0.38, 0.16, 0.3, ['#ffd60a', '#d62a35', '#2a6fd6', '#c9ced6', '#16161c'][(k + tier) % 5]);
+  }
+  for (let k = 0; k < 6; k++) I.bx(20.8, -10 + k * 1.2, 1.6, 0.3, 0.9, 0.9, '#16161c');   // tires on the back wall
+  I.pallet = I.L(19, 10); I.drops = [[9.2, -7.6], [12.8, -4.4], [9.2, -1.6], [12.8, 1.6], [9.2, 4.4]].map(([u, v]) => I.L(u, v));
+  I.spots = [[7, -6], [14, 0], [8, 6], [17, -12]].map(([u, v]) => I.L(u, v));
+  INSIDE_LOOPS.push([I.L(7, -6), I.L(15, -6), I.L(15, 6), I.L(7, 6)]);
+  finishShell(I);
+}
+// extra blocks inside the store menu: the parts catalog (ZEV PARTS) and the shop work (ZEV SPORTS)
+function shopExtras(s) {
+  const sv = S.vehs[S.veh]; sv.parts = sv.parts || {}; S.partsBag = S.partsBag || {};
+  if (s.kind === 'parts') {
+    const groups = {}; for (const [id, p] of Object.entries(PARTS)) (groups[p.grp] = groups[p.grp] || []).push([id, p]);
+    const html = '<h3 class="mh">PARTS CATALOG <small>Buy here, install at ZEV SPORTS</small></h3>' + Object.entries(groups).map(([gname, list]) => `<div class="mgrp">${gname}</div><div class="splist">${list.map(([id, p]) => { const own = S.partsBag[id] | 0, on = !!sv.parts[id]; return `<button class="btn ${on ? 'gr' : 'alt'}" data-part="${id}"><b>${p.name} · $${p.price}</b><small>${p.desc}${on ? ' · INSTALLED ON YOUR ' + VEH[S.veh].name : own ? ' · IN YOUR BAG (' + own + ')' : ''}</small></button>`; }).join('')}</div>`).join('');
+    return { html, bind: (re) => $('stBox').querySelectorAll('[data-part]').forEach((b) => (b.onclick = () => { const p = PARTS[b.dataset.part]; if (S.money < p.price) return popMsg('Not enough Bike Bucks.'); addMoney(-p.price); S.partsBag[b.dataset.part] = (S.partsBag[b.dataset.part] | 0) + 1; save(); SFX.buy(); re(); popMsg('Bought ' + p.name + '. Install it at ZEV SPORTS.'); })) };
+  }
+  if (s.kind === 'repair') {
+    const cond = condOf(), cost = Math.ceil((100 - cond) * 3), bag = Object.entries(S.partsBag).filter(([id, n]) => n > 0 && PARTS[id]), stage = sv.stage | 0, nx = STAGES[stage + 1];
+    const html = `<h3 class="mh">SERVICE FOR YOUR ${VEH[S.veh].name} <small>Condition ${Math.round(cond)}%</small></h3>
+      <div class="condbar"><i style="width:${cond}%;background:${cond < 60 ? '#ff4d4d' : cond < 85 ? '#ffd60a' : '#7cff6b'}"></i></div>
+      <div class="splist"><button class="btn ${cond >= 99.5 ? 'alt' : 'gr'}" id="rpRepair"><b>${cond >= 99.5 ? 'NO REPAIRS NEEDED' : 'REPAIR TO 100% · $' + cost}</b><small>Crashes wear your ride down. Under 60% it loses power.</small></button>
+      <button class="btn alt" id="rpNitro"><b>NITRO TOP-UP · FREE</b><small>Fill your nitro tank</small></button></div>
+      <div class="mgrp">INSTALL PARTS ($50 labor each)</div><div class="splist">${bag.length ? bag.map(([id, n]) => `<button class="btn ${sv.parts[id] ? 'alt' : 'cy'}" data-inst="${id}"><b>${PARTS[id].name} (${n})</b><small>${sv.parts[id] ? 'Already on this ride' : PARTS[id].desc}</small></button>`).join('') : '<p class="muted" style="margin:0">No parts in your bag. Buy some at ZEV PARTS next door.</p>'}</div>
+      <div class="mgrp">ENGINE SWAP · now: ${STAGES[stage].name}</div><div class="splist">${nx ? `<button class="btn cy" id="rpStage"><b>UPGRADE TO ${nx.name} · $${nx.price}</b><small>+${Math.round((nx.top / STAGES[stage].top - 1) * 100)}% top speed, +${Math.round((nx.accel / STAGES[stage].accel - 1) * 100)}% acceleration</small></button>` : '<p class="muted" style="margin:0">Maxed out: race engine installed.</p>'}</div>
+      ${Object.keys(sv.parts).length ? `<p class="muted" style="margin:0;font-size:11px">Installed: ${Object.keys(sv.parts).map((id) => PARTS[id] && PARTS[id].name).filter(Boolean).join(', ')}</p>` : ''}`;
+    return { html, bind: (re) => {
+      $('rpRepair').onclick = () => { if (cond >= 99.5) return; if (S.money < cost) return popMsg('Not enough Bike Bucks.'); addMoney(-cost); sv.cond = 100; save(); stats = vehStats(S.veh); SFX.buy(); re(); popMsg('Good as new!'); };
+      $('rpNitro').onclick = () => { if (stats.nitro) P.nitro = stats.nitro; popMsg(stats.nitro ? 'Nitro full!' : 'Your ride has no nitro yet (garage upgrade).'); };
+      $('stBox').querySelectorAll('[data-inst]').forEach((b) => (b.onclick = () => { const id = b.dataset.inst; if (sv.parts[id]) return popMsg('Already installed on this ride.'); if (S.money < 50) return popMsg('Labor is $50.'); addMoney(-50); S.partsBag[id]--; sv.parts[id] = 1; save(); stats = vehStats(S.veh); SFX.buy(); re(); popMsg(PARTS[id].name + ' installed!'); }));
+      if ($('rpStage')) $('rpStage').onclick = () => { if (S.money < nx.price) return popMsg('Not enough Bike Bucks.'); addMoney(-nx.price); sv.stage = stage + 1; save(); stats = vehStats(S.veh); SFX.buy(); re(); popMsg(nx.name + ' installed. Feel that?'); };
+    } };
+  }
+  return null;
+}
+
+/* ================= DELIVERY PLACES + JOB OFFERS (pop up at the top: accept or decline) ================= */
+const STREETS = ['OAK', 'MAPLE', 'PINE', 'ELM', 'CEDAR', 'BIRCH', 'ASPEN'], PLACES = [];
+function makePlaces() {
+  HOUSE_FRONTS.forEach((h, i) => {
+    const rz = R.reduce((a, r) => (Math.abs(h.z - r) < Math.abs(h.z - a) ? r : a), R[0]), rx = R.reduce((a, r) => (Math.abs(h.x - r) < Math.abs(h.x - a) ? r : a), R[0]);
+    const onAve = Math.abs(h.z - rz) < Math.abs(h.x - rx), name = (100 + ((Math.abs(Math.round(h.x)) * 7 + Math.abs(Math.round(h.z)) * 3) % 880)) + ' ' + (onAve ? STREETS[R.indexOf(rz)] + ' AVE' : STREETS[R.indexOf(rx)] + ' ST');
+    PLACES.push({ name: h.perci ? "PERCI'S HOUSE" : name, x: h.x, z: h.z, kind: 'house' });
+  });
+  PLACES.push({ name: "GRANDMA'S HOUSE", x: 0, z: 371, kind: 'house' }, { name: 'MX PARK GATE', x: 185, z: -14, kind: 'spot' }, { name: 'HILLTOP LOOKOUT', x: 130, z: 372, kind: 'spot' });
+  for (const s of [...STORES, PARTS_STORE, ...REPAIRS]) PLACES.push({ name: s.name + (s.where ? ' · ' + s.where : ''), x: s.kind === 'repair' || s.kind === 'parts' ? 252 : -252, z: s.z, kind: 'store', s });
+}
+const pickPlace = (f) => { const l = PLACES.filter(f); return l[Math.random() * l.length | 0]; };
+let OFFER = null, offerT = 25;
+function makeOffer() {
+  const store = (id) => PLACES.find((p) => p.s && p.s.id === id), houses = (p) => p.kind === 'house';
+  const kinds = [
+    () => ({ icon: '🍔', title: 'FOOD DELIVERY', item: 'HOT FOOD', from: store(Math.random() < 0.5 ? 'burger' : 'scoops'), stops: 1 + (Math.random() * 2 | 0), fragile: true, base: 60 }),
+    () => ({ icon: '📦', title: 'PACKAGE ROUTE', item: 'PACKAGES', from: store(['mart', 'gas1', 'gas2', 'motors'][Math.random() * 4 | 0]), stops: 2 + (Math.random() * 3 | 0), fragile: false, base: 45 }),
+    () => ({ icon: '🔧', title: 'PARTS RUN', item: 'PARTS BOX', from: store('zparts'), to: [store(Math.random() < 0.5 ? 'fix1' : 'fix2')], fragile: false, base: 90 }),
+    () => ({ icon: '🛒', title: "GRANDMA'S GROCERIES", item: 'GROCERIES', from: store('mart'), to: [PLACES.find((p) => p.name === "GRANDMA'S HOUSE")], fragile: true, base: 110 }),
+    () => ({ icon: '🍦', title: 'ICE CREAM RUN', item: 'ICE CREAM', from: store('scoops'), stops: 2 + (Math.random() * 2 | 0), fragile: true, base: 55, melt: true }),
+  ];
+  const o = kinds[Math.random() * kinds.length | 0]();
+  if (!o.to) { const used = new Set(); o.to = []; while (o.to.length < o.stops) { const h = pickPlace(houses); if (!used.has(h.name)) { used.add(h.name); o.to.push(h); } } }
+  let dist = Math.hypot(o.from.x - P.x, o.from.z - P.z), px = o.from.x, pz = o.from.z; for (const t of o.to) { dist += Math.hypot(t.x - px, t.z - pz); px = t.x; pz = t.z; }
+  o.dist = dist; o.pay = Math.round(o.base * o.to.length + dist * 0.35); o.time = Math.round(30 + dist / 7 + o.to.length * 8); o.ttl = 15;
+  return o;
+}
+function showOffer(o) {
+  OFFER = o; const el = $('offer'), k = (a) => (mobile ? '' : ' <kbd>' + keyName(BIND[a][0]) + '</kbd>');
+  el.innerHTML = `<div class="oi">${o.icon}</div><div class="ot"><b>${o.title}${o.to.length > 1 ? ' · ' + o.to.length + ' STOPS' : ''}</b><span>${o.from.name} → ${o.to.length > 1 ? o.to.map((t) => t.name).join(' → ') : o.to[0].name}</span><small>${Math.round(o.dist)} m · ${o.time}s${o.fragile ? ' · handle with care' : ''}</small></div><div class="op">$${o.pay}</div><div class="ob"><button id="ofYes">ACCEPT${k('accept')}</button><button id="ofNo">DECLINE${k('decline')}</button></div><i class="ott"></i>`;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); SFX.ring();
+  $('ofYes').onclick = acceptOffer; $('ofNo').onclick = declineOffer;
+}
+function hideOffer() { $('offer').classList.remove('on'); OFFER = null; offerT = 35 + Math.random() * 30; }
+function declineOffer() { if (!OFFER) return; hideOffer(); }
+function acceptOffer() {
+  const o = OFFER; if (!o) return; hideOffer();
+  if (G.act || JOB) return popTxt('FINISH YOUR CURRENT JOB FIRST');
+  if (P.foot) toggleFoot();
+  G.act = { type: 'delivery', def: { id: 'delivery' }, offer: o, phase: 'pickup', stop: 0, dest: [o.from.x, o.from.z], time: o.time, t: 0, cargo: 100, fragile: o.fragile ? 1 : 0, earned: 0 };
+  toast('PICK UP AT ' + o.from.name);
+}
+function updateOffers(dt) {
+  if (state !== 'play') return;
+  if (OFFER) { OFFER.ttl -= dt; const bar = $('offer').querySelector('.ott'); if (bar) bar.style.width = Math.max(0, OFFER.ttl / 15 * 100) + '%'; if (OFFER.ttl <= 0 || G.act || JOB || shop) hideOffer(); return; }
+  if (G.act || JOB || P.foot || CART) return;
+  offerT -= dt; if (offerT <= 0) showOffer(makeOffer());
+}
+function updateDelivery(A) {
+  const o = A.offer; if (o.melt) A.cargo = Math.max(0, A.cargo - 0.6 / 60);
+  if (A.phase === 'pickup') { A.dest = [o.from.x, o.from.z]; if (Math.hypot(P.x - A.dest[0], P.z - A.dest[1]) < 6) { A.phase = 'drop'; popTxt('PICKED UP ' + o.item + '!'); SFX.coin(); } }
+  else { const t = o.to[A.stop]; A.dest = [t.x, t.z]; if (Math.hypot(P.x - t.x, P.z - t.z) < 6) { const per = Math.round(o.pay / o.to.length); A.earned += per; A.stop++; popTxt('DROPPED OFF AT ' + t.name + ' +$' + per); SFX.coin(); if (A.stop >= o.to.length) return finishJob(true); } }
+  setDest(A.dest); G.target = A.dest;
+  if (A.cargo <= 0 || A.t >= A.time) return finishJob(false);
+}
+
+/* ================= DRIVING ASSIST (turns + jumps), on by default ================= */
+if (S.assist == null) S.assist = true;
+function onRoadAxis(x, z) { return Math.abs(x) <= 250 && Math.abs(z) <= 250 && (R.some((r) => Math.abs(x - r) < 7) || R.some((r) => Math.abs(z - r) < 7)); }
+function assistTurn(dt, sp0) {   // keeps you in your lane on straights and slows you into sharp turns
+  if (!S.assist || !P.ground || P.foot) return;
+  if (Math.abs(P.st || 0) > 0.55 && sp0 > 17) P.speed -= (sp0 - 17) * 1.1 * Math.abs(P.st) * dt;
+  if (Math.abs(P.st || 0) < 0.08 && sp0 > 4 && onRoadAxis(P.x, P.z)) { const snap = Math.round(P.yaw / (PI / 2)) * (PI / 2), d = wrapA(snap - P.yaw); if (Math.abs(d) < 0.3) P.yaw += d * Math.min(1, dt * 1.8); }
+}
+
 /* ================= MENUS ================= */
 function show(id) { document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.id === id)); paintCash(); }
 function closeAll() { for (const id of ['mPause', 'mGps', 'mResult']) $(id).classList.remove('on'); }
@@ -1641,7 +1787,7 @@ document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { mak
 $('bSound').onclick = () => { S.snd = S.snd ? 0 : 1; save(); $('bSound').textContent = 'SOUND: ' + (S.snd ? 'ON' : 'OFF'); if (!S.snd && eng) eng.g.gain.value = 0; };
 $('bSound').textContent = 'SOUND: ' + (S.snd ? 'ON' : 'OFF');
 $('bGfx').textContent = 'GRAPHICS: ' + (HI ? 'HIGH' : 'FAST'); $('bGfx').onclick = () => { localStorage.setItem('moto_gfx', HI ? 'fast' : 'high'); location.reload(); };
-$('hPause').onclick = () => { if (state !== 'play') return; state = 'menu'; $('mPause').classList.add('on'); engineSound(false, 0, 0); };
+$('hPause').onclick = () => { $('pAssist').textContent = 'DRIVING ASSIST: ' + (S.assist ? 'ON' : 'OFF'); if (state !== 'play') return; state = 'menu'; $('mPause').classList.add('on'); engineSound(false, 0, 0); };
 $('pResume').onclick = () => { closeAll(); state = 'play'; last = performance.now(); };
 $('pGarage').onclick = () => { clearAct(); openGarage(); };
 $('pHome').onclick = () => { clearAct(); placePlayer(PERCI.x, PERCI.z - 4, PI / 2); closeAll(); state = 'play'; };
@@ -1784,9 +1930,9 @@ $('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.pres
 })();
 /* ---------- remappable keyboard (website controls): every action has 2 keys, saved in this browser ---------- */
 const ACTIONS = [['gas', 'GAS'], ['brake', 'BRAKE / REVERSE'], ['left', 'STEER LEFT'], ['right', 'STEER RIGHT'], ['hop', 'JUMP (hold = bigger)'], ['trick', 'TRICK'], ['nitro', 'NITRO'],
-  ['exit', 'GET OFF / ON YOUR RIDE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
+  ['accept', 'ACCEPT JOB OFFER'], ['decline', 'DECLINE JOB OFFER'], ['exit', 'GET OFF / ON YOUR RIDE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
 const BIND0 = { gas: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], hop: ['Space', ''], trick: ['KeyF', ''], nitro: ['ShiftLeft', 'ShiftRight'],
-  exit: ['KeyC', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
+  accept: ['KeyY', ''], decline: ['KeyN', ''], exit: ['KeyC', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
 let BIND = (() => { try { const b = JSON.parse(localStorage.getItem('moto_keys_v1')); if (b) return Object.assign(JSON.parse(JSON.stringify(BIND0)), b); } catch (e) {} return JSON.parse(JSON.stringify(BIND0)); })();
 const keyName = (c) => !c ? '—' : c === 'Space' ? 'SPACE' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Arrow') ? { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[c] : c.startsWith('Numpad') ? 'NUM ' + c.slice(6) : c.replace(/(Left|Right)$/, ' $1').toUpperCase();
 const actOf = (code) => ACTIONS.map((x) => x[0]).filter((x) => BIND[x].includes(code));
@@ -1826,11 +1972,13 @@ addEventListener('keydown', (e) => {
   if (acts.includes('hide')) document.body.classList.toggle('nokeys');
   if (acts.includes('start')) { if (JOB) JOB.press = 1; else if (storeUse()) {} else if (nearPad || nearDoor()) $('act').onclick(); }
   if (acts.includes('exit')) toggleFoot();
+  if (acts.includes('accept') && OFFER) acceptOffer(); if (acts.includes('decline') && OFFER) declineOffer();
 });
 addEventListener('keyup', (e) => { keysDown.delete(e.code); if (!GP.on) syncHeld(); });
 addEventListener('blur', () => { keysDown.clear(); syncHeld(); });
 $('pKeys').onclick = () => openKeys('pause'); $('bKeys').onclick = () => openKeys('title');
 $('pSpawn').onclick = () => spawnView('pause');
+$('pAssist').onclick = () => { S.assist = !S.assist; save(); $('pAssist').textContent = 'DRIVING ASSIST: ' + (S.assist ? 'ON' : 'OFF'); };
 keyLegend();
 
 /* ---------- game controller (Xbox / PlayStation pads in any modern browser) ---------- */
@@ -1849,8 +1997,8 @@ function pollPad() {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') $('hPause').onclick(); });
 
 /* ================= START ================= */
-buildCity(); buildTown(); buildRepairs(); furnishStores(); makeSpawns(); makePeds(); makeInsidePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
+buildCity(); buildTown(); buildRepairs(); buildPartsStore(); furnishStores(); makePlaces(); makeSpawns(); makePeds(); makeInsidePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));
