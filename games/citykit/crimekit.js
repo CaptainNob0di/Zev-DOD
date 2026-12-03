@@ -35,7 +35,7 @@ export function installCrime(ctx) {
   #ckShop .sr button{min-width:80px;padding:8px 10px;border-radius:10px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 12px Poppins;cursor:pointer}#ckShop .sr button:disabled{opacity:.45}
   #ckShop h4{font:16px Anton,Impact;letter-spacing:1px;color:#22e6ff;margin:12px 0 4px}#ckShop .done{display:block;width:100%;margin-top:10px;padding:12px;border-radius:14px;border:3px solid #000;background:#ffd60a;font:20px Anton,Impact;cursor:pointer}
   .charges{text-align:left;font-size:13px;margin:4px 0 8px;padding-left:18px}.charges b{color:#ffd60a}.warn{color:#ff5a5a;font-weight:800}.dim{opacity:.7}
-  @media (max-height:500px){#ckHud{left:calc(max(12px,env(safe-area-inset-left)) + 150px);top:max(12px,env(safe-area-inset-top));width:130px}#ckStars{font-size:18px}}
+  @media (max-height:500px){#ckHud{left:calc(max(12px,env(safe-area-inset-left)) + 150px);top:max(12px,env(safe-area-inset-top));width:130px}body:has(#gpsBar.on) #ckHud{top:calc(max(12px,env(safe-area-inset-top)) + 58px)}#ckStars{font-size:18px}}
   body.custody #ckBar,body.unarmed .ck-stick.fire,body.custody .ck-stick.fire{display:none!important}`;
   document.head.appendChild(css);
   const hud = document.createElement('div'); hud.innerHTML = `<div id="ckHud"><div>♥ <span id="ckHpN">100</span></div><div class="bar"><i id="ckHp" style="width:100%"></i></div><div class="bar"><i id="ckSh" style="width:0%"></i></div><div id="ckStars"></div></div>
@@ -462,7 +462,7 @@ export function installCrime(ctx) {
     return false;
   }
   addEventListener('wheel', (e) => { if (state === 'play' && mode === 'free' && ctx.playing && ctx.playing()) cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
-  function dots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'arms' ? '#b5121b' : P.kind === 'pd' ? '#2a6aff' : '#d8c090', r: 6 })); d.push({ x: JUSTICE.prison.gx, z: JUSTICE.prison.z0 + 20, c: '#ff7a1a', r: 6 }); if (police.stars) { for (const c of police.cars) d.push({ x: c.x, z: c.z, c: Math.sin(T * 12) > 0 ? '#ff2a3a' : '#2a6aff', r: 4 }); for (const o of police.officers) d.push({ x: o.x, z: o.z, c: '#2a6aff', r: 3 }); } if (K.goal) d.push({ x: K.goal.x, z: K.goal.z, c: '#7dff6a', r: 6 }); if (K.service) for (const b of K.service.bits) if (!b.got) d.push({ x: b.x, z: b.z, c: '#7dff6a', r: 4 }); return d; }
+  function dots() { const d = PLACES.filter((P) => P.kind !== 'booking').map((P) => ({ x: P.x, z: P.z, c: P.kind === 'arms' ? '#b5121b' : P.kind === 'pd' ? '#2a6aff' : '#d8c090', r: 7, icon: P.kind === 'arms' ? '🔫' : P.kind === 'pd' ? '🚓' : '⚖️', name: P.kind === 'arms' ? N.arms : P.kind === 'pd' ? N.pd : N.court })); d.push({ x: JUSTICE.prison.gx, z: JUSTICE.prison.z0 + 20, c: '#ff7a1a', r: 7, icon: '⛓️', name: N.prison }); if (police.stars) { for (const c of police.cars) d.push({ x: c.x, z: c.z, c: Math.sin(T * 12) > 0 ? '#ff2a3a' : '#2a6aff', r: 4 }); for (const o of police.officers) d.push({ x: o.x, z: o.z, c: '#2a6aff', r: 3 }); } if (K.goal) d.push({ x: K.goal.x, z: K.goal.z, c: '#7dff6a', r: 6 }); if (K.service) for (const b of K.service.bits) if (!b.got) d.push({ x: b.x, z: b.z, c: '#7dff6a', r: 4 }); return d; }
   /* ---------- build + resume ---------- */
   buildStores(); buildJustice(); buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }

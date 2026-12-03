@@ -6,6 +6,7 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
+import { GPS, feet } from '../games/citykit/gps.js';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
@@ -116,7 +117,7 @@ function showCh() { $('chHud').classList.add('on'); }
 function finishCh(ok, msg) { const pay = ok ? CH.pay : 0; if (CH.rider) { const r = CH.rider; r.root.visible = true; setTimeout(() => scene.remove(r.root), 4000); CH.rider = null; } if (ok) { SAVE.cash += pay; SAVE.done++; SAVE.stats.earned += pay; SAVE.stats[CH.job ? 'jobs' : 'challenges']++; save(); } toast(ok ? `${msg || CH.name + ' DONE'} +$${pay}` : msg || 'CHALLENGE FAILED', 2400); clearCh(); paintCash(); }
 function updateCh(dt) {
   if (!CH) return; CH.t += dt; let line = '';
-  if (CH.kind === 'race') { const q = CH.pts[CH.i]; CH.objs[CH.i].rotation.y += dt; const d = Math.hypot(q.x - (pl.car ? myCar.x : pl.x), q.z - (pl.car ? myCar.z : pl.z)); if (d < 6) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i >= CH.pts.length) { const t = CH.t; const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = 400 + Math.max(0, Math.round((120 - t) * 5)); finishCh(true, `RACE ${t.toFixed(1)}s`); return; } CH.objs[CH.i].visible = true; } line = `CHECKPOINT ${CH.i + 1}/8 · ${CH.t.toFixed(1)}s · ${Math.round(d)}m`; target = q; }
+  if (CH.kind === 'race') { const q = CH.pts[CH.i]; target = q; CH.objs[CH.i].rotation.y += dt; const d = Math.hypot(q.x - (pl.car ? myCar.x : pl.x), q.z - (pl.car ? myCar.z : pl.z)); if (d < 6) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i >= CH.pts.length) { const t = CH.t; const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = 400 + Math.max(0, Math.round((120 - t) * 5)); finishCh(true, `RACE ${t.toFixed(1)}s`); return; } CH.objs[CH.i].visible = true; } line = `CHECKPOINT ${CH.i + 1}/8 · ${CH.t.toFixed(1)}s · ${Math.round(d)}m`; target = q; }
   else if (CH.kind === 'delivery') { const left = CH.limit - CH.t; if (left <= 0) return finishCh(false, 'TOO SLOW!'); const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z;
     if (!CH.have) { CH.box.rotation.y += dt; target = CH.from; if (Math.hypot(CH.from.x - px, CH.from.z - pz) < 3) { CH.have = true; CH.box.visible = false; CH.goal.visible = true; beep(660); toast('Got it! Deliver to the blue spot'); } }
     else { target = CH.to; if (Math.hypot(CH.to.x - px, CH.to.z - pz) < 3.2) { CH.pay = 300 + Math.round(left * 4); return finishCh(true, 'DELIVERED'); } }
@@ -283,12 +284,17 @@ function update(dt) {
   // HUD
   follow(pl.x, pl.z);
   const dots = [...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
-  if (target) dots.push({ x: target.x, z: target.z, c: '#7dff6a', r: 7 });
-  if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 4 });
+  if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
-  map.draw(pl.x, pl.z, cam.yaw, dots);
+  dots[dots.findIndex((d) => d.x === DEALER.x && d.z === DEALER.z)] = { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 7, icon: '🚗' };
+  // GPS: challenge target > crime objective (court date, community service) > your own waypoint
+  const nav = navTick(dt);
+  if (gps.dest) dots.push({ x: gps.dest.x, z: gps.dest.z, c: '#c86bff', r: 8, edge: true, ring: true, icon: '📍' });
+  map.s += ((pl.car ? 0.36 - Math.min(0.12, Math.abs(myCar.speed) * 0.004) : 0.55) - map.s) * Math.min(1, dt * 2);
+  map.draw(pl.x, pl.z, cam.yaw, dots, { route: (g, s) => gps.drawRoute(g, s, Math.max(3, 9 * s)) });
+  paintNav(nav);
   const here = DISTRICTS.find((d) => pl.x > d.L.x0 - 8 && pl.x < d.L.x1 + 8 && pl.z > d.L.z0 - 8 && pl.z < d.L.z1 + 8);
-  $('where').textContent = here ? `${here.name}${TURF[here.id] ? ' · ' + TURF[here.id].crew.replace(/^SOLO-/, '') : ' · unclaimed'}` : 'Dream City';
+  $('where').innerHTML = `<b>${gps.name(gps.snap(pl.x, pl.z))}</b><br>${here ? `${here.name}${TURF[here.id] ? ' · ' + TURF[here.id].crew.replace(/^SOLO-/, '') : ' · unclaimed'}` : 'Dream City'}`;
   document.body.classList.toggle('driving', !!pl.car);
 }
 
@@ -331,7 +337,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Map')}${app('garage', '🚗', 'Garage')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">ACCEPT</button><button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -349,7 +355,10 @@ function phDraw() {
   } else if (PH.app === 'call') {
     h = `<div class="pcall"><div class="pav">${CALL.who[0]}</div><b>${CALL.who}</b><small>${CALL.text}</small><div class="prow"><button class="pbtn no" data-app="calls">HANG UP</button></div></div>`;
   } else if (PH.app === 'map') {
-    h = '<h4>MAP</h4><canvas id="phMap" width="460" height="460" style="width:100%;border-radius:14px;background:#d9d4c8"></canvas><div class="pfoot">🟡 Dream Motors · 🔴 Dream Arms · 🔵 PD · 🟤 Court · 🟠 Prison · 🟢 job · 🔷 your car</div>';
+    const nv = gps.info; MAPV.follow = MAPV.follow ?? true;
+    h = `<h4>MAPS</h4><div class="pmapw"><canvas id="phMap" width="520" height="560"></canvas><div class="pmz"><button data-mz="1">＋</button><button data-mz="-1">－</button><button data-mz="0">◎</button></div></div>`
+      + (nv ? `<div class="pcard cur pnav2"><b>${nv.arrow} ${nv.text}</b><small>${nv.sub} · ${feet(nv.dist)} · ${Math.max(1, Math.round(nv.eta / 60))} min</small><div class="prow"><button class="pbtn no" data-gps="clear">END ROUTE</button></div></div>` : '<div class="pfoot" style="margin:4px 0 8px">Tap the map to drop a pin and get directions.</div>')
+      + '<div class="pdest">' + DESTS().map((d, k) => `<button class="pbtn" data-gps="${k}">${d.icon} ${d.name}</button>`).join('') + '</div>';
   } else if (PH.app === 'garage') {
     h = '<h4>GARAGE</h4>' + SAVE.cars.map((k) => `<div class="pfr"><div><b>${CAR_MODELS[k].name}</b><small>${SAVE.car === k ? 'Current ride' : ''}</small></div><button class="pbtn yes" data-car="${k}">CALL IT</button></div>`).join('') + '<div class="pfoot">Buy more at Dream Motors.</div>';
   } else if (PH.app === 'bank') {
@@ -360,7 +369,7 @@ function phDraw() {
       + `<div class="pcard"><small>Warrant</small><b style="color:${SAVE.warrant ? '#ff6b6b' : '#7cff6b'}">${SAVE.warrant ? 'ACTIVE · ' + SAVE.warrant.why : 'None'}</b>${SAVE.court ? `<small>Court date in ${Math.max(0, Math.ceil((SAVE.court.due - Date.now()) / 1000))} s. Go to the courthouse.</small>` : ''}</div>`
       + `<div class="pcard"><small>Pending charges</small>${(SAVE.pending || []).length ? (SAVE.pending || []).map((c) => `<b>${c.why || c}</b>`).join('') : '<b>None</b>'}<small>Priors: ${SAVE.priors || 0}</small></div><div class="pfoot">Call Attorney Lee to recall a warrant, or Sgt. Reyes to pay a 1-2 star fine.</div>`;
   } else if (PH.app === 'settings') {
-    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
+    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
@@ -370,24 +379,85 @@ function phDraw() {
   el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); if (pl.car) enterExit(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
-  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else { phToggle(false); panel('menu'); return; } phDraw(); }));
-  if (PH.app === 'map') drawBigMap();
+  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
+  el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
+  el.querySelectorAll('[data-gps]').forEach((b) => (b.onclick = () => { const v = b.dataset.gps; if (v === 'clear') { WP = null; gps.clear(); } else { const d = DESTS()[+v]; setPin(d.x, d.z, d.name); } phDraw(); }));
+  if (PH.app === 'map') { drawBigMap(); mapInput(); }
 }
+/* ---------- GPS + MAPS ---------- */
+const gps = new GPS(scene, city, { col: '#c86bff', voice: SAVE.gpsVoice !== false });
+let WP = null;   // your own pin (from the Maps app)
+const MAPV = { cx: 0, cz: 0, z: 1.4, follow: true };
+function DESTS() {
+  const P = (k) => ck.PLACES.find((p) => p.kind === k), L = [];
+  if (gps.dest && !WP) L.push({ icon: '🎯', name: 'Objective', x: gps.dest.x, z: gps.dest.z });
+  L.push({ icon: '🚗', name: 'Dream Motors', x: DEALER.x, z: DEALER.z }, { icon: '🔫', name: 'Dream Arms', x: P('arms').x, z: P('arms').z }, { icon: '🚓', name: 'Dream City PD', x: P('pd').x, z: P('pd').z }, { icon: '⚖️', name: 'Courthouse', x: P('court').x, z: P('court').z });
+  if (myCar && !pl.car) L.push({ icon: '🚘', name: 'Your car', x: myCar.x, z: myCar.z, car: true });
+  const open = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; if (open) L.push({ icon: '🏴', name: 'Nearest turf', x: open.x, z: open.z });
+  if (COINS.length) { const c = COINS.slice().sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; L.push({ icon: '🪙', name: 'Nearest coin', x: c.x, z: c.z }); }
+  L.push({ icon: '🌴', name: 'The beach', x: city.roadC(0) - 20, z: 0 });
+  return L;
+}
+function setPin(x, z, label) { const s = gps.snap(x, z); WP = { x: s.d < 12 ? x : s.x, z: s.d < 12 ? z : s.z, label: label || gps.name(s) }; gps.t = 0; toast(`GPS: ${WP.label}`, 1200); beep(990); }
+function navTick(dt) {
+  const goal = ck.custody() ? null : WP ? WP : target ? { x: target.x, z: target.z, label: CH ? CH.name : 'Target' } : ck.K.goal ? { x: ck.K.goal.x, z: ck.K.goal.z, label: 'Objective' } : null;
+  if (!goal) { gps.clear(); return null; }
+  gps.set(goal, goal.label); const sp = pl.car ? Math.abs(myCar.speed) : 5.5, nav = gps.update(dt, { x: pl.car ? myCar.x : pl.x, z: pl.car ? myCar.z : pl.z }, sp, T);
+  if (goal === WP && nav && nav.dist < 10) { toast(`You have arrived · ${WP.label}`, 2000); WP = null; gps.clear(); }
+  return nav;
+}
+function paintNav(nav) {
+  const el = $('gpsBar'); if (!nav || state !== 'play') { el.classList.remove('on'); return; }
+  el.classList.add('on'); el.classList.toggle('soon', nav.turn !== 'arrive' && nav.near < 45);
+  $('gpsA').textContent = nav.arrow; $('gpsT').textContent = nav.text; $('gpsS').textContent = nav.sub; $('gpsE').textContent = `${feet(nav.dist)} · ${Math.max(1, Math.round(nav.eta / 60))} min`;
+}
+function paintMapCard() { const c = document.querySelector('.pnav2'); if (c && gps.info) { c.querySelector('b').textContent = `${gps.info.arrow} ${gps.info.text}`; c.querySelector('small').textContent = `${gps.info.sub} · ${feet(gps.info.dist)} · ${Math.max(1, Math.round(gps.info.eta / 60))} min`; } else if (!!c !== !!gps.info) phDraw(); }
 function drawBigMap() {
-  const cv = $('phMap'); if (!cv) return; const g = cv.getContext('2d'), Wd = cv.width, s = Wd / (city.SIZE + 40), o = -city.SIZE / 2 - 20, X = (x) => (x - o) * s;
-  g.fillStyle = '#d9d4c8'; g.fillRect(0, 0, Wd, Wd); g.fillStyle = '#2f8fc4'; g.fillRect(0, 0, X(city.roadC(0) + city.RW * 0.4), Wd);
-  g.fillStyle = '#5f6268'; for (const x of city.roadsX) g.fillRect(X(x - city.RW / 2), 0, city.RW * s, Wd); for (const z of city.roadsZ) g.fillRect(0, X(z - city.RW / 2), Wd, city.RW * s);
-  g.fillStyle = '#ffffff'; for (const b of city.solids) if (b.tag === 'bldg') g.fillRect(X(b.x0), X(b.z0), (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
-  for (const d of DISTRICTS) if (TURF[d.id]) { g.fillStyle = TURF[d.id].col; g.globalAlpha = 0.35; g.fillRect(X(d.L.x0), X(d.L.z0), (d.L.x1 - d.L.x0) * s, (d.L.z1 - d.L.z0) * s); g.globalAlpha = 1; }
-  const dots = [{ x: DEALER.x, z: DEALER.z, c: '#ffd60a' }, ...ck.dots()]; if (target) dots.push({ x: target.x, z: target.z, c: '#7dff6a' }); if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff' });
-  for (const d of dots) { g.fillStyle = d.c; g.beginPath(); g.arc(X(d.x), X(d.z), 7, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); }
-  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X(pl.x), X(pl.z), 9, 0, 7); g.fill(); g.strokeStyle = '#000'; g.stroke();
+  const cv = $('phMap'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, z = MAPV.z;
+  if (MAPV.follow) { MAPV.cx = pl.car ? myCar.x : pl.x; MAPV.cz = pl.car ? myCar.z : pl.z; }
+  const X = (x) => (x - MAPV.cx) * z + W / 2, Y = (v) => (v - MAPV.cz) * z + H / 2;
+  g.fillStyle = '#e4ded0'; g.fillRect(0, 0, W, H); g.fillStyle = '#3a9ad0'; g.fillRect(0, 0, X(city.roadC(0) - city.RW * 0.2), H);
+  g.fillStyle = '#f1d9a0'; g.fillRect(X(city.roadC(0) - city.RW * 0.2 - 40), 0, 40 * z, H);
+  for (const d of DISTRICTS) { const o = TURF[d.id]; g.fillStyle = o ? o.col : '#cfc8b6'; g.globalAlpha = o ? 0.32 : 0.35; g.fillRect(X(d.L.x0), Y(d.L.z0), (d.L.x1 - d.L.x0) * z, (d.L.z1 - d.L.z0) * z); } g.globalAlpha = 1;
+  g.fillStyle = '#ffffff'; for (const b of city.solids) if (b.tag === 'bldg') g.fillRect(X(b.x0), Y(b.z0), (b.x1 - b.x0) * z, (b.z1 - b.z0) * z);
+  g.fillStyle = '#6a6d74'; for (const x of city.roadsX) g.fillRect(X(x - city.RW / 2), Y(city.roadC(0) - 10), city.RW * z, (city.SIZE) * z); for (const v of city.roadsZ) g.fillRect(X(city.roadC(0) - 10), Y(v - city.RW / 2), city.SIZE * z, city.RW * z);
+  g.strokeStyle = 'rgba(255,214,10,.7)'; g.lineWidth = 1; g.setLineDash([6, 6]); g.beginPath(); for (const x of city.roadsX) { g.moveTo(X(x), Y(city.roadC(0))); g.lineTo(X(x), Y(city.roadC(city.N))); } for (const v of city.roadsZ) { g.moveTo(X(city.roadC(0)), Y(v)); g.lineTo(X(city.roadC(city.N)), Y(v)); } g.stroke(); g.setLineDash([]);
+  // route
+  g.save(); g.translate(W / 2 - MAPV.cx * z, H / 2 - MAPV.cz * z); gps.drawRoute(g, z, 7); g.restore();
+  // street names
+  g.font = `700 ${Math.round(11 + z * 3)}px Poppins, sans-serif`; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3; g.textAlign = 'center'; g.textBaseline = 'middle';
+  city.roadsX.forEach((x, i) => { const sx = X(x), sy = H * 0.5 + ((i % 2) ? 90 : -90); if (sx < -20 || sx > W + 20) return; g.save(); g.translate(sx, sy); g.rotate(-Math.PI / 2); g.strokeText(gps.names.x[i], 0, 0); g.fillText(gps.names.x[i], 0, 0); g.restore(); });
+  city.roadsZ.forEach((v, j) => { const sy = Y(v), sx = W * 0.5 + ((j % 2) ? 110 : -110); if (sy < -20 || sy > H + 20) return; g.strokeText(gps.names.z[j], sx, sy); g.fillText(gps.names.z[j], sx, sy); });
+  if (z > 1.2) { g.font = `800 ${Math.round(9 + z * 3)}px Poppins, sans-serif`; for (const d of DISTRICTS) { const sx = X((d.L.x0 + d.L.x1) / 2), sy = Y((d.L.z0 + d.L.z1) / 2); if (sx < 0 || sx > W || sy < 0 || sy > H) continue; g.fillStyle = 'rgba(18,10,28,.75)'; g.fillText(d.name.toUpperCase(), sx, sy); } }
+  // places
+  const pois = [{ x: DEALER.x, z: DEALER.z, c: '#ffd60a', icon: '🚗', name: 'Dream Motors' }, ...ck.dots().filter((d) => d.icon)];
+  if (myCar && !pl.car) pois.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', icon: '🚘', name: 'Your car' });
+  for (const o of OTHERS.values()) { g.fillStyle = o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8'; g.beginPath(); g.arc(X(o.x), Y(o.z), 6, 0, 7); g.fill(); }
+  for (const d of pois) { const sx = X(d.x), sy = Y(d.z); g.fillStyle = d.c; g.beginPath(); g.arc(sx, sy, 15, 0, 7); g.fill(); g.strokeStyle = '#120a1c'; g.lineWidth = 3; g.stroke(); g.font = '16px sans-serif'; g.fillStyle = '#000'; g.fillText(d.icon, sx, sy + 1);
+    if (z > 0.6 && d.name) { g.font = '800 12px Poppins, sans-serif'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(d.name, sx, sy + 26); g.fillStyle = '#120a1c'; g.fillText(d.name, sx, sy + 26); } }
+  if (gps.dest) { const sx = X(gps.dest.x), sy = Y(gps.dest.z); g.fillStyle = '#c86bff'; g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy - 22, 12, Math.PI * 0.8, Math.PI * 2.2); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(sx, sy - 22, 4.5, 0, 7); g.fill(); }
+  // you: heading arrow
+  const yaw = pl.car ? myCar.yaw : cam.yaw, sx = X(pl.car ? myCar.x : pl.x), sy = Y(pl.car ? myCar.z : pl.z);
+  g.save(); g.translate(sx, sy); g.fillStyle = 'rgba(66,160,255,.25)'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.rotate(-yaw + Math.PI); g.fillStyle = '#2a7bff'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -13); g.lineTo(10, 10); g.lineTo(0, 5); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.fillStyle = 'rgba(18,10,28,.7)'; g.fillRect(0, H - 26, W, 26); g.fillStyle = '#fff'; g.font = '700 13px Poppins, sans-serif'; g.textAlign = 'left'; g.fillText(`📍 ${gps.name(gps.snap(pl.x, pl.z))}`, 10, H - 13); g.textAlign = 'center';
+}
+function mapInput() {
+  const cv = $('phMap'); if (!cv || cv._wired) return; cv._wired = true; const ptr = new Map(); let moved = 0, pinch = 0;
+  const toCanvas = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+  cv.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, toCanvas(e)); moved = 0; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  cv.addEventListener('pointermove', (e) => { if (!ptr.has(e.pointerId)) return; e.preventDefault(); const p = toCanvas(e), o = ptr.get(e.pointerId);
+    if (ptr.size === 2) { ptr.set(e.pointerId, p); const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) MAPV.z = clamp(MAPV.z * d / pinch, 0.25, 2.6); pinch = d; moved = 99; return; }
+    const dx = p.x - o.x, dy = p.y - o.y; moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { MAPV.follow = false; MAPV.cx -= dx / MAPV.z; MAPV.cz -= dy / MAPV.z; } ptr.set(e.pointerId, p); });
+  const up = (e) => { if (!ptr.has(e.pointerId)) return; const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (ptr.size) return;
+    if (moved < 8) { const wx = (p.x - cv.width / 2) / MAPV.z + MAPV.cx, wz = (p.y - cv.height / 2) / MAPV.z + MAPV.cz; const hit = DESTS().find((d) => Math.hypot(d.x - wx, d.z - wz) < 22 / MAPV.z); hit ? setPin(hit.x, hit.z, hit.name) : setPin(wx, wz); phDraw(); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); MAPV.z = clamp(MAPV.z * (e.deltaY > 0 ? 0.88 : 1.14), 0.25, 2.6); }, { passive: false });
 }
 function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { drawBigMap(); if (PH.drawT <= 0) { PH.drawT = 0.5; paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
@@ -458,4 +528,4 @@ function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f =
 paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };

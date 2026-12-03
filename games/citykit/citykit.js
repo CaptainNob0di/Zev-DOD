@@ -413,18 +413,25 @@ export class ThirdCam {
 /* ---------------- minimap (canvas) ---------------- */
 export class Minimap {
   constructor(canvas, city, scale = 0.55) { this.cv = canvas; this.g = canvas.getContext('2d'); this.city = city; this.s = scale; }
-  draw(px, pz, yaw, dots = []) {
-    const g = this.g, W = this.cv.width, H = this.cv.height, s = this.s, c = this.city;
+  // opts: { route(g, s) draws in world space (GPS line), labels: [{x,z,t}] }. Dots with edge:true stick to the rim when off-map.
+  draw(px, pz, yaw, dots = [], opts = {}) {
+    const g = this.g, W = this.cv.width, H = this.cv.height, s = this.s, c = this.city, Rr = W / 2 - 10;
     g.save(); g.clearRect(0, 0, W, H); g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#d9d4c8'; g.fillRect(0, 0, W, H);
     g.translate(W / 2, H / 2); g.rotate(yaw + Math.PI); g.translate(-px * s, -pz * s);
     g.fillStyle = '#2f8fc4'; g.fillRect((c.roadC(0) - 900) * s, (c.roadC(0) - 900) * s, 900 * s + c.RW * 0.4 * s, (c.SIZE + 1800) * s);
     g.fillStyle = '#5f6268'; for (const x of c.roadsX) g.fillRect((x - c.RW / 2) * s, c.roadC(0) * s - 50, c.RW * s, c.SIZE * s + 100); for (const z of c.roadsZ) g.fillRect(c.roadC(0) * s - 50, (z - c.RW / 2) * s, c.SIZE * s + 100, c.RW * s);
     g.fillStyle = '#ffffff'; for (const b of c.solids) if (b.tag === 'bldg') g.fillRect(b.x0 * s, b.z0 * s, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
-    for (const d of dots) { g.fillStyle = d.c; g.beginPath(); g.arc(d.x * s, d.z * s, (d.r || 3) / 1, 0, Math.PI * 2); g.fill(); }
+    if (opts.route) opts.route(g, s);
+    for (const d of dots) { let x = d.x * s, z = d.z * s; const dx = x - px * s, dz = z - pz * s, L = Math.hypot(dx, dz); if (d.edge && L > Rr) { x = px * s + dx / L * Rr; z = pz * s + dz / L * Rr; } else if (!d.edge && L > W) continue;
+      g.fillStyle = d.c; g.beginPath(); g.arc(x, z, d.r || 3, 0, Math.PI * 2); g.fill(); if (d.ring) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+      if (d.icon) { g.save(); g.translate(x, z); g.rotate(-(yaw + Math.PI)); g.font = `${(d.r || 3) * 1.7}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d.icon, 0, 1); g.restore(); } }
     g.restore();
     g.fillStyle = '#ffd60a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2, H / 2 - 8); g.lineTo(W / 2 + 6, H / 2 + 6); g.lineTo(W / 2 - 6, H / 2 + 6); g.closePath(); g.fill(); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
+    // north marker rides the rim
+    const na = yaw + Math.PI - Math.PI / 2, nx = W / 2 + Math.cos(na) * (W / 2 - 12), nz = H / 2 + Math.sin(na) * (W / 2 - 12);
+    g.fillStyle = '#120a1c'; g.beginPath(); g.arc(nx, nz, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '900 14px Poppins, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, nz + 1);
   }
 }
 
