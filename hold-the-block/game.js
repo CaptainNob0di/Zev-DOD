@@ -1,7 +1,7 @@
 /* PERCI SHORTI: HOLD THE BLOCK (website game, desktop + phone browsers)
    Third-person blaster match on the boardwalk side of the city. BROKE-pilot sent his BROKE-bots to take the block.
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
-import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex } from '../games/citykit/citykit.js';
+import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
@@ -10,7 +10,9 @@ const save = () => localStorage.setItem(SAVE_K, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
-const city = makeCity(scene, { blocks: 5, block: 60, road: 16, seed: 11 });
+// blocks (1,2) HQ + Zap Shack, (3,1) Burger Blast + Taco Tower and (2,3) Block Motors are kept clear for the shops
+const SHOP_BLOCKS = ['1,2', '3,1', '2,3'];
+const city = makeCity(scene, { blocks: 5, block: 60, road: 16, seed: 11, special: (i, j) => SHOP_BLOCKS.includes(i + ',' + j) });
 const cam = new ThirdCam(camera, city);
 const inp = new Input($('cv'), { onKey, fire: true, aimLabel: 'AIM' }); inp.keyTurn = true; inp.qTurn = false; inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.7);
@@ -97,12 +99,12 @@ function toast(t, ms = 1600) { const e = $('toast'); e.textContent = t; e.classL
 function hud() {
   const w = WEAPONS[pl.w];
   $('hp').style.width = pl.hp + '%'; $('sh').style.width = pl.sh + '%'; $('hpN').textContent = Math.ceil(pl.hp); $('shN').textContent = Math.ceil(pl.sh);
-  const m = Math.max(0, Math.ceil(matchT)); $('timer').textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const m = Math.max(0, Math.ceil(matchT)); $('timer').textContent = mode === 'match' ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : money(SAVE.cash);
   $('score').textContent = pl.score; $('lvl').textContent = 1 + Math.floor(pl.kills / 5);
   document.querySelectorAll('.slot').forEach((s, i) => { s.classList.toggle('on', i === pl.w); const a = s.querySelector('em'); if (i < 3) a.textContent = `${pl.ammo[i]}/${pl.res[i]}`; else if (i === 3) a.textContent = pl.nades; else a.textContent = pl.snacks; });
   $('rel').style.display = pl.reload > 0 ? 'block' : 'none';
   const P = POWERS[SAVE.char]; $('tPow').innerHTML = pl.pcd > 0 ? `<b>${Math.ceil(pl.pcd)}</b>` : 'POWER'; $('tPow').classList.toggle('ready', !(pl.pcd > 0)); $('powK').textContent = pl.pcd > 0 ? `POWER ${Math.ceil(pl.pcd)}s` : `SPACE: ${P.name}`;
-  $('wave').textContent = 'WAVE ' + wave + ' · ' + BOTS.filter((b) => b.alive).length + ' BOTS';
+  $('wave').textContent = mode === 'match' ? 'WAVE ' + wave + ' · ' + BOTS.filter((b) => b.alive).length + ' BOTS' : MISSION ? MISSION.name : DRV.car ? Math.round(Math.abs(DRV.car.speed) * 2.237) + ' MPH' : 'THE BLOCK';
   $('cross').classList.toggle('zoom', !!(w.zoom && aiming()));
   $('hurt').style.opacity = clamp(1 - (T - lastHurt) * 2, 0, 0.7);
 }
@@ -134,6 +136,7 @@ function usePower() {
 
 /* ---------- match flow ---------- */
 function startMatch() {
+  if (typeof DRV !== 'undefined' && DRV.car) carToggle(); mode = 'match'; if (typeof MISSION !== 'undefined' && MISSION) endMission(false);
   BOTS.forEach((b) => scene.remove(b.g)); BOTS.length = 0; DROPS.forEach((d) => scene.remove(d.m)); DROPS.length = 0;
   spawnHero();
   const s = city.lots[2]; pl.x = s.cx; pl.z = s.z0 - 4; pl.y = 0; pl.vy = 0; Object.assign(pl, { pcd: 0, rapid: 0, hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false });
@@ -150,6 +153,8 @@ function endMatch(won) {
   const best = pl.score > SAVE.best; if (best) SAVE.best = pl.score; if (won) SAVE.wins++; save();
   $('rTitle').textContent = won ? (NET.on ? 'SQUAD HELD THE BLOCK!' : 'BLOCK HELD!') : 'KNOCKED OUT'; $('rTitle').style.color = won ? '#7dff6a' : '#ff5a5a';
   $('rStats').innerHTML = `Score <b>${pl.score}</b>${best ? ' · NEW BEST' : ''}<br>Bots zapped <b>${pl.kills}</b> · Waves <b>${wave}</b><br>Best <b>${SAVE.best}</b> · Blocks held <b>${SAVE.wins}</b>`;
+  if (!NET.on) { const payout = (won ? 150 : 0) + pl.kills * 15; SAVE.cash += payout; save(); $('rStats').innerHTML += `<br>Block Cash earned <b>${money(payout + pl.kills * 10)}</b>`; }
+  $('bAgain').textContent = NET.on ? 'PLAY AGAIN' : 'BACK TO THE BLOCK';
   $('rGrade').textContent = pl.kills >= 30 ? 'A+' : pl.kills >= 20 ? 'A' : pl.kills >= 12 ? 'B' : pl.kills >= 6 ? 'C' : pl.kills >= 2 ? 'D' : 'F';
   show('over');
 }
@@ -196,23 +201,24 @@ function killBot(b, head, byId, byName) {
     if (!b.alive) return;
     b.alive = false; burst(new THREE.Vector3(b.x, 1, b.z), '#ff3a4a', 18, 0.14); scene.remove(b.g); sound('boom');
     const name = b.kind === 'drone' ? 'BROKE-drone' : b.kind === 'brute' ? 'BROKE-brute' : 'BROKE-bot';
-    if (byId === NET.me) { pl.kills++; pl.streak++; const pts = (b.kind === 'brute' ? 250 : b.kind === 'drone' ? 150 : 100) + (head ? 50 : 0); pl.score += pts; feed(myName(), name + (head ? ' (HEADSHOT)' : ''), '#ffd60a'); if (pl.streak === 3) toast('3 STREAK!'); if (pl.streak === 6) toast('UNSTOPPABLE!'); }
+    if (byId === NET.me) { if (!NET.on) { SAVE.cash += 10; save(); } pl.kills++; pl.streak++; const pts = (b.kind === 'brute' ? 250 : b.kind === 'drone' ? 150 : 100) + (head ? 50 : 0); pl.score += pts; feed(myName(), name + (head ? ' (HEADSHOT)' : ''), '#ffd60a'); if (pl.streak === 3) toast('3 STREAK!'); if (pl.streak === 6) toast('UNSTOPPABLE!'); }
     else feed(byName, name, '#22e6ff');
     const r = ((b.id * 9301 + 49297) % 233280) / 233280; drop(b.x, b.z, r < 0.45 ? 'ammo' : r < 0.65 ? 'snack' : r < 0.85 ? 'shield' : 'nade');
 }
 function reload() { const w = WEAPONS[pl.w]; if (pl.reload > 0 || pl.ammo[pl.w] === w.mag || pl.res[pl.w] <= 0) return; pl.reload = 1.1; sound('reload'); }
 function throwNade() { if (pl.nades <= 0) return; pl.nades--; const f = cam.forward(); const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#7dff6a', emissive: '#3aff2a', emissiveIntensity: 1 })); const p = muzzle(); m.position.copy(p); scene.add(m); NADES.push({ m, v: new THREE.Vector3(f.x * 16, 7 + Math.sin(cam.pitch) * -4, f.z * 16), t: 1.6 }); }
 function eatSnack() { if (pl.snacks <= 0 || pl.hp >= 100) return; pl.snacks--; pl.hp = Math.min(100, pl.hp + 50); toast('+50 HP (snack break)'); sound('pick'); }
-function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh, dmg); pl.sh -= s; pl.hp -= dmg - s; pl.streak = 0; if (pl.hp <= 0) { pl.hp = 0; pl.dead = true; if (NET.on) { toast('DOWN! Back in 5…', 4000); pl.score = Math.max(0, pl.score - 100); setTimeout(() => { if (state !== 'play') return; const sp = city.randomSidewalk(); Object.assign(pl, { x: sp.x, z: sp.z, hp: 100, sh: 50, dead: false }); toast('BACK IN'); }, 5000); } else setTimeout(() => endMatch(false), 900); } }
+function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh, dmg); pl.sh -= s; pl.hp -= dmg - s; pl.streak = 0; if (pl.hp <= 0) { pl.hp = 0; pl.dead = true; if (NET.on) { toast('DOWN! Back in 5…', 4000); pl.score = Math.max(0, pl.score - 100); setTimeout(() => { if (state !== 'play') return; const sp = city.randomSidewalk(); Object.assign(pl, { x: sp.x, z: sp.z, hp: 100, sh: 50, dead: false }); toast('BACK IN'); }, 5000); } else if (mode !== 'match') roamDeath(); else setTimeout(() => endMatch(false), 900); } }
 
 /* ---------- keys ---------- */
 function onKey(c) {
+  if (state === 'shop' && (c === 'Escape' || c === 'KeyE')) { closeShop(); return; }
   if (c === 'Escape' || c === 'KeyP') { if (state === 'play') { state = 'pause'; show('pause'); } else if (state === 'pause') { state = 'play'; show('game'); } return; }
-  if (state === 'title' && (c === 'Enter' || c === 'Space')) startMatch();
+  if (state === 'title' && (c === 'Enter' || c === 'Space')) enterRoam(false);
   if (state !== 'play') return;
-  if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { pl.w = +c.slice(-1) - 1; pl.reload = 0; swapGun(); }
-  if (c === 'Space') usePower();
-  if (c === 'KeyR') reload(); if (c === 'KeyQ' || c === 'KeyG') throwNade(); if (c === 'KeyF' || c === 'KeyE') eatSnack();
+  if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { const i = +c.slice(-1) - 1; if (NET.on || owned(i)) { pl.w = i; pl.reload = 0; swapGun(); } else toast('Buy it at the Zap Shack'); }
+  if (c === 'Space' && !DRV.car) usePower();
+  if (c === 'KeyR') reload(); if (c === 'KeyQ' || c === 'KeyG') throwNade(); if (c === 'KeyE') { if (!interact()) eatSnack(); } if (c === 'KeyF') eatSnack();
 }
 function swapGun() { if (me.held) me.held.parent.remove(me.held); holdItem(me, makeBlaster(WEAPONS[pl.w].col, pl.w === 2)); }
 
@@ -236,8 +242,8 @@ function update(dt) {
   T += dt;
   if (state !== 'play') return;
   const auth = !NET.on || NET.host; netTick(dt);
-  if (auth) { matchT -= dt; if (matchT <= 0) { if (NET.on) NET.send({ t: 'end' }); endMatch(true); return; }
-  waveT -= dt; if (waveT <= 0 && BOTS.filter((b) => b.alive).length < 3) { nextWave(); waveT = 6; } } else matchT -= dt;
+  if (auth && mode === 'match') { matchT -= dt; if (matchT <= 0) { if (NET.on) NET.send({ t: 'end' }); endMatch(true); return; }
+  waveT -= dt; if (waveT <= 0 && BOTS.filter((b) => b.alive).length < 3) { nextWave(); waveT = 6; } } else if (mode === 'match') matchT -= dt;
   const look = inp.takeLook(); const sensMul = (aiming() && WEAPONS[pl.w].zoom ? 0.4 : 1) * SAVE.sens;
   look.dx *= sensMul; look.dy *= sensMul;
   // Laser Tag sticks: AIM stick and FIRE stick turn the view (|x|^1.3 curve), Q/E and arrow keys turn on a keyboard
@@ -245,15 +251,16 @@ function update(dt) {
   pl.pcd = Math.max(0, (pl.pcd || 0) - dt); pl.rapid = Math.max(0, (pl.rapid || 0) - dt); inp.quick = Math.max(0, inp.quick - dt);
   if (aimAssist > 1 && turn) { const pk = assistPick(aimDir(), 0.12); if (pk) turn *= aimAssist === 3 ? 0.5 : 0.7; }   // friction over a target
   look.dx += turn * dt / 0.0032; look.dy += st.pitch * dt / 0.0032;
+  if (DRV.car) driveFrame(dt, look);
   // firing: FIRE stick drag = shoot that way (snaps onto a bot near it), hold the middle = closest bot, quick tap = short burst, AUTO mode fires at bots in front
   let tFire = false;
   if (inp.fs) { tFire = true; if (inp.fs.m > 0.15) { const pk = aimAssist > 1 ? assistPick(aimDir(), aimAssist === 3 ? 0.55 : 0.35) : null; if (pk) turnToward(pk.b, dt, 6); } else { const t0 = (lockT && lockT.alive && !city.blocked(pl.x, pl.z, lockT.x, lockT.z)) ? lockT : autoTarget(); lockT = t0; if (t0) turnToward(t0, dt, 9); else tFire = false; } }
   else if (inp.quick > 0) { const t0 = autoTarget(); if (t0) { turnToward(t0, dt, 10); tFire = true; } }
   else if (inp.touch && fireMode === 'auto' && !(inp.aim && inp.aim.m > 0.12)) { const t0 = (lockT && lockT.alive && !city.blocked(pl.x, pl.z, lockT.x, lockT.z)) ? lockT : autoTarget(aimDir(), 0.6); lockT = t0; if (t0) { turnToward(t0, dt, 6); tFire = true; } }
-  if (!pl.dead) {
+  if (!pl.dead && !DRV.car) {
     // movement relative to camera
     const mv = inp.move();
-    const sp = SPEED[SAVE.char] * 0.027;   // Laser Tag move speed per fighter, no sprint: stick push = speed
+    const sp = SPEED[SAVE.char] * 0.027 * (pl.boost > 0 ? 1.25 : 1);   // Laser Tag move speed per fighter, no sprint: stick push = speed
     const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
     const vx = (f.x * -mv.y + rx * -mv.x) * sp, vz = (f.z * -mv.y + rz * -mv.x) * sp;
     const p = { x: pl.x + vx * dt, z: pl.z + vz * dt }; city.collide(p, 0.4, pl.y); pl.x = p.x; pl.z = p.z;
@@ -271,7 +278,7 @@ function update(dt) {
     if (pl.reload > 0) { pl.reload -= dt; if (pl.reload <= 0) { const need = w.mag - pl.ammo[pl.w], n = Math.min(need, pl.res[pl.w]); pl.ammo[pl.w] += n; pl.res[pl.w] -= n; } }
     if (inp.fire || tFire) { fire(); if (!w.auto && !inp.touch) inp.fire = false; }
   }
-  cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : 4.4, side: 0.7, h: 1.55 });
+  if (!DRV.car) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : 4.4, side: 0.7, h: 1.55 });
   camera.fov = lerp(camera.fov, aiming() && WEAPONS[pl.w].zoom ? 30 : innerWidth < innerHeight ? 74 : 62, Math.min(1, dt * 10)); camera.updateProjectionMatrix();
   // ally AI: follows, shoots nearest bot in sight
   if (ally) ally.p.root.visible = !NET.on;
@@ -290,7 +297,7 @@ function update(dt) {
     if (!auth) { const k = 1 - Math.exp(-dt * 10); const ox = b.x, oz = b.z; b.x = lerp(b.x, b.tx, k); b.z = lerp(b.z, b.tz, k); b.yaw = b.tyaw ?? b.yaw; b.g.position.set(b.x, b.kind === 'drone' ? b.y + Math.sin(b.ph * 3) * 0.25 : city.groundAt(b.x, b.z), b.z); b.g.rotation.y = b.yaw; b.legs.forEach((l, k2) => (l.rotation.x = Math.sin(b.ph * 7 + k2 * Math.PI) * 0.5 * Math.min(1, Math.hypot(b.x - ox, b.z - oz) * 30))); b.bar.scale.x = Math.max(0.01, b.hp / b.max); b.bar.lookAt(camera.position); if (b.flash > 0) b.flash -= dt; continue; }
     const tg = nearestTarget(b), dx = tg.x - b.x, dz = tg.z - b.z, d = Math.hypot(dx, dz) || 1, see = d < 48 && !city.blocked(b.x, b.z, tg.x, tg.z);
     let mx = 0, mz = 0; const want = b.kind === 'brute' ? 6 : b.kind === 'drone' ? 10 : 13;
-    if (d > want || !see) { mx = dx / d; mz = dz / d; } else { mx = (-dz / d) * b.strafe * 0.6; mz = (dx / d) * b.strafe * 0.6; if (Math.random() < dt * 0.4) b.strafe *= -1; }
+    if (b.camp && (d > 45 || !see) && Math.hypot(b.x - b.camp.x, b.z - b.camp.z) < 4) { mx = 0; mz = 0; } else if (d > want || !see) { mx = dx / d; mz = dz / d; } else { mx = (-dz / d) * b.strafe * 0.6; mz = (dx / d) * b.strafe * 0.6; if (Math.random() < dt * 0.4) b.strafe *= -1; }
     const sp = b.kind === 'drone' ? 5 : b.kind === 'brute' ? 2.6 : 3.4;
     const p = { x: b.x + mx * sp * dt, z: b.z + mz * sp * dt }; if (b.kind !== 'drone') city.collide(p, 0.5 * b.s); b.vx = (p.x - b.x) / dt; b.vz = (p.z - b.z) / dt; b.x = p.x; b.z = p.z;
     b.yaw = Math.atan2(dx, dz); b.g.position.set(b.x, b.kind === 'drone' ? b.y + Math.sin(b.ph * 3) * 0.25 : city.groundAt(b.x, b.z), b.z); b.g.rotation.y = b.yaw;
@@ -326,7 +333,8 @@ function update(dt) {
   }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= dt; f.m.material.opacity = Math.max(0, f.t / f.life); if (f.v) { f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.t <= 0) { scene.remove(f.m); f.m.geometry.dispose(); FX.splice(i, 1); } }
   follow(pl.x, pl.z);
-  map.draw(pl.x, pl.z, cam.yaw, [...BOTS.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z, c: '#ff2a3a', r: 3 })), ...(NET.on ? [...NET.peers.values()].map((q) => ({ x: q.x, z: q.z, c: '#22e6ff', r: 4 })) : [{ x: ally.x, z: ally.z, c: '#22e6ff', r: 3 }]), ...DROPS.map((d) => ({ x: d.x, z: d.z, c: DROP_KIND[d.kind], r: 2 }))]);
+  if (mode !== 'match') roamTick(dt);
+  map.draw(pl.x, pl.z, cam.yaw, [...(mode !== 'match' ? roamDots() : []), ...BOTS.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z, c: '#ff2a3a', r: 3 })), ...(NET.on ? [...NET.peers.values()].map((q) => ({ x: q.x, z: q.z, c: '#22e6ff', r: 4 })) : [{ x: ally.x, z: ally.z, c: '#22e6ff', r: 3 }]), ...DROPS.map((d) => ({ x: d.x, z: d.z, c: DROP_KIND[d.kind], r: 2 }))]);
   hud();
 }
 
@@ -368,10 +376,291 @@ document.querySelectorAll('#setFire button').forEach((b) => (b.onclick = () => {
 function syncSet() { document.querySelectorAll('#setAssist button').forEach((b) => b.classList.toggle('sel', +b.dataset.v === aimAssist)); document.querySelectorAll('#setFire button').forEach((b) => b.classList.toggle('sel', b.dataset.v === fireMode)); }
 syncSet();
 inp.tap($('tRel'), reload); inp.tap($('tNade'), throwNade);
-document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (state !== 'play') return; if (i < 3) { pl.w = i; pl.reload = 0; swapGun(); } else if (i === 3) throwNade(); else eatSnack(); }));
+document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (state !== 'play') return; if (i < 3) { if (NET.on || owned(i)) { pl.w = i; pl.reload = 0; swapGun(); } else toast('Buy it at the Zap Shack'); } else if (i === 3) throwNade(); else eatSnack(); }));
 $('best').textContent = SAVE.best;
 spawnHero(); me.root.visible = ally.p.root.visible = true; me.root.position.set(0, 0, 0);
 requestAnimationFrame(frame);
+
+
+
+/* =====================================================================================================
+   THE BLOCK (free roam, solo): stores, a car lot, restaurants, jobs and missions, all paid in Block Cash.
+   - ZAP SHACK: blaster shop (Zapper SMG, Beam Rifle, ammo, glitch bombs, shield, upgrades) + crate restock job
+   - BLOCK MOTORS: fully stocked lot (every model, several paints, price tags), two salesmen, garage, drive your car
+   - BURGER BLAST / TACO TOWER: food that heals or boosts you, plus a delivery shift job (3-stop routes)
+   - BLOCK HQ: missions (Hold the Block 3:00 waves, Bot Bounty, Drone Swarm, Brute Boss)
+   ===================================================================================================== */
+let mode = 'match';   // 'match' (3:00 waves, also online squads), 'roam' (free roam), 'bounty' (mission bots, no clock)
+SAVE.cash = SAVE.cash ?? 250; SAVE.guns = SAVE.guns || [true, false, false]; SAVE.cars = SAVE.cars || []; SAVE.car = SAVE.car || null; SAVE.carCol = SAVE.carCol || {};
+SAVE.up = SAVE.up || { mag: 0, dmg: 0 };
+const cash = (n, why) => { SAVE.cash = Math.max(0, SAVE.cash + n); save(); if (why) toast(`${n >= 0 ? '+' : '-'}$${Math.abs(n)} ${why}`, 1400); };
+const money = (n) => '$' + Math.round(n).toLocaleString();
+const owned = (i) => !!SAVE.guns[i];
+// weapon upgrades from the Zap Shack apply to every blaster
+const BASE = WEAPONS.map((w) => ({ mag: w.mag, dmg: w.dmg }));
+function applyUpgrades() { WEAPONS.forEach((w, i) => { w.mag = Math.round(BASE[i].mag * (1 + 0.5 * SAVE.up.mag)); w.dmg = Math.round(BASE[i].dmg * (1 + 0.2 * SAVE.up.dmg)); }); }
+applyUpgrades();
+
+/* ---------- places ---------- */
+const lotAt = (i, j) => city.lots.find((L) => L.i === i && L.j === j);
+const PLACES = [];   // {id, name, kind, x, z, clerk, ring}
+const ringGeo = new THREE.RingGeometry(1.1, 1.45, 36);
+function placeRing(x, z, col) { const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.3, z); scene.add(r); return r; }
+function sign(text, x, y, z, w, bg, fg, rotY = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.18), new THREE.MeshBasicMaterial({ map: textTex(text, 1024, 184, bg, fg), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m); return m; }
+function tagSprite(text, bg, fg, w = 2.4) { const cw = Math.max(512, text.length * 24 + 40); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(text, cw, 96, bg, fg, '800 40px Poppins, sans-serif'), depthTest: true })); s.scale.set(w, w * 96 / cw, 1); return s; }
+const STAFF = [];
+function staff(look, x, z, yaw, label, walk) { const p = makePerson(look); p.root.position.set(x, 0.25, z); p.root.rotation.y = yaw; scene.add(p.root); if (label) { const t = tagSprite(label, '#120a1c', '#ffd60a', 2.6); t.position.y = 2.25; p.root.add(t); } const s = { p, x, z, yaw, walk, t: Math.random() * 10 }; STAFF.push(s); return s; }
+// a storefront building: solid block with a glass shop window, awning, big sign, a clerk at the counter out front
+function storefront(cx, z0, w, d, h, col, name, signCol, clerkLook, clerkName, kind, id) {
+  const z1 = z0 + d; city.building(cx, z0 + d / 2 + 2, w, d - 4, h, [col, '#bfe6ff', '#ffffff']);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.7, 3.2), new THREE.MeshPhysicalMaterial({ color: '#cfefff', transparent: true, opacity: 0.45, roughness: 0.05, emissive: '#ffe9b0', emissiveIntensity: 0.25 })); glass.position.set(cx, 1.9, z0 + 1.98); glass.rotation.y = Math.PI; scene.add(glass);
+  sign(name, cx, h + 1.6, z0 + 1.9, Math.min(w, 22), signCol, '#ffffff', Math.PI);
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: signCol })); aw.position.set(cx, 3.9, z0 + 0.8); aw.rotation.x = -0.15; scene.add(aw);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: '#e8e2d6' })); counter.position.set(cx, 0.8, z0 + 0.6); counter.castShadow = true; scene.add(counter);
+  city.solid(cx - 2, z0 + 0.15, cx + 2, z0 + 1.05, 1.3, 'wall');
+  const c = staff(clerkLook, cx, z0 + 1.5, Math.PI, clerkName);
+  const P = { id, name, kind, x: cx, z: z0 - 1.6, clerk: c, ring: placeRing(cx, z0 - 1.6, signCol) }; PLACES.push(P); return P;
+}
+const UNIFORM = { burger: { top: 'tank', topCol: '#e23a3a', topCol2: '#ffd60a', pants: '#1c1c22', cap: true, capCol: '#ffd60a', chain: false }, taco: { top: 'tank', topCol: '#2a9d8f', topCol2: '#ffb300', pants: '#2b3445', cap: true, capCol: '#ff78c8', chain: false }, gun: { top: 'jacket', topCol: '#22252c', pants: '#2b3445', cap: true, capCol: '#22e6ff', chain: true }, suit: { top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111111', cap: false, chain: true } };
+function buildBlock() {
+  // BLOCK HQ (mission board) + ZAP SHACK on block (1,2)
+  const A = lotAt(1, 2); storefront(A.x0 + 16, A.z0 + 4, 24, 22, 10, '#3a3550', 'BLOCK HQ', '#e23a5a', Object.assign({}, UNIFORM.suit, { skin: 0, hair: 'fade', top: 'jacket', topCol: '#e23a5a' }), 'MISSIONS: DEZ', 'hq', 'hq');
+  storefront(A.x0 + 44, A.z0 + 4, 22, 22, 9, '#2a2d36', 'ZAP SHACK', '#13a8d6', Object.assign({ skin: 3, hair: 'bun', hairCol: '#2a1a10', body: 'female' }, UNIFORM.gun), 'BLASTERS: NIA', 'gun', 'gun');
+  // the Zap Shack's delivery truck (crate restock job)
+  const truck = makeCarLike('#f4f4f4', A.x0 + 44, A.z0 - 12); P_TRUCK.x = A.x0 + 44; P_TRUCK.z = A.z0 - 9.5;
+  // BURGER BLAST + TACO TOWER on block (3,1)
+  const B = lotAt(3, 1); storefront(B.x0 + 16, B.z0 + 4, 24, 20, 8, '#f6c27a', 'BURGER BLAST', '#e23a3a', Object.assign({ skin: 4, hair: 'long', hairCol: '#b0302a', body: 'female' }, UNIFORM.burger), 'CASHIER: JO', 'food', 'burger');
+  storefront(B.x0 + 44, B.z0 + 4, 22, 20, 8, '#7fd6c8', 'TACO TOWER', '#2a9d8f', Object.assign({ skin: 1, hair: 'twists', hl: '#ff78c8' }, UNIFORM.taco), 'CASHIER: MANNY', 'food', 'taco');
+  for (const L of [A, B]) { city.building(L.x0 + 30, L.z0 + 48, 50, 18, 14 + (L.i % 2) * 8, ['#b39ddb', '#7cc4ec', '#fafafa']); for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz); }
+}
+const P_TRUCK = { x: 0, z: 0 };
+function makeCarLike(col, x, z) { const c = makeCar('suv', col); c.root.position.set(x, 0, z); c.root.rotation.y = Math.PI / 2; scene.add(c.root); city.solid(x - 2.6, z - 1.2, x + 2.6, z + 1.2, 1.6, 'car'); return c; }
+/* BLOCK MOTORS: a whole block of lot. Every model, several paints, price tags, bunting, sales office, two salesmen. */
+const LOT_CARS = [];
+function buildMotors(x0, z0, B) {
+  const g = new THREE.Group(); scene.add(g);
+  const pave = new THREE.Mesh(new THREE.BoxGeometry(B, 0.06, B), new THREE.MeshStandardMaterial({ color: '#3d4046', roughness: 0.9 })); pave.position.set(x0 + B / 2, 0.28, z0 + B / 2); pave.receiveShadow = true; g.add(pave);
+  const lineM = new THREE.MeshBasicMaterial({ color: '#f4f4f4' });
+  // sales office at the back with a glass front and a big sign
+  city.building(x0 + B / 2, z0 + B - 7, 26, 10, 6, ['#ffffff', '#8bd0f0', '#ffd60a']);
+  sign('BLOCK MOTORS', x0 + B / 2, 8.2, z0 + B - 12.1, 22, '#120a1c', '#ffd60a', Math.PI);
+  sign('NEW + USED · FREE TEST DRIVES', x0 + B / 2, 5.2, z0 + B - 12.1, 16, '#ffd60a', '#120a1c', Math.PI);
+  // bunting flags
+  const cols = ['#e23a5a', '#ffd60a', '#22e6ff', '#7dff6a'];
+  for (let k = 0; k < 4; k++) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6), new THREE.MeshStandardMaterial({ color: '#ddd' })); const px = x0 + 2 + (k % 2) * (B - 4), pz = z0 + 2 + Math.floor(k / 2) * (B - 16); pole.position.set(px, 3.3, pz); g.add(pole); }
+  for (let k = 0; k < 24; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 3), new THREE.MeshStandardMaterial({ color: cols[k % 4], side: THREE.DoubleSide })); f.rotation.x = Math.PI; f.position.set(x0 + 2 + k * (B - 4) / 23, 5.4 - Math.sin(k / 23 * Math.PI) * 0.8, z0 + 2); g.add(f); }
+  // three rows of stalls, fully stocked: every model in 2-3 paints
+  const PAINTS = { hatch: ['#e23a5a', '#22e6ff', '#ffd60a'], sedan: ['#2a6fd6', '#f2f2f2', '#2d2d34'], suv: ['#2d2d34', '#2a9d8f', '#c0c4cc'], muscle: ['#ffb300', '#e23a5a', '#111111'], sport: ['#9b59ff', '#ff78c8', '#7dff6a'] };
+  const models = Object.keys(CAR_MODELS); let n = 0;
+  for (let row = 0; row < 3; row++) for (let c = 0; c < 5; c++) {
+    const model = models[c], col = PAINTS[model][row % PAINTS[model].length], x = x0 + 7 + c * 11.5, z = z0 + 10 + row * 12;
+    for (const sx of [-2.2, 2.2]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 5.6), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x + sx * 1.3, 0.32, z); g.add(l); }
+    const car = makeCar(model, col); car.root.position.set(x, 0.3, z); car.root.rotation.y = row === 1 ? 0.35 : -0.35; scene.add(car.root);
+    city.solid(x - 1.3, z - 2.6, x + 1.3, z + 2.6, 1.5, 'car');
+    const M = CAR_MODELS[model], price = M.price || 600;
+    const tag = tagSprite(`${M.name} · ${money(price)}`, '#ffffff', '#120a1c', 3.4); tag.position.set(x, 3.0, z); scene.add(tag);
+    LOT_CARS.push({ model, col, x, z, price, car, tag }); n++;
+  }
+  // salesmen: Smooth Rick greets you at the entrance, Tasha walks the lot
+  const rick = staff(Object.assign({ skin: 2, hair: 'fade', eye: '#3a2010' }, UNIFORM.suit), x0 + B / 2, z0 + 3.2, Math.PI, 'SALES: SMOOTH RICK');
+  const bub = tagSprite("Lookin' for a ride? Step on up!", '#ffd60a', '#120a1c', 4.2); bub.position.y = 2.7; rick.p.root.add(bub); rick.bub = bub;
+  const tasha = staff(Object.assign({ skin: 4, hair: 'ponytail', hairCol: '#1d1410', body: 'female' }, UNIFORM.suit, { topCol: '#4a2a6a', pants: '#4a2a6a' }), x0 + 10, z0 + 16, 0, 'SALES: TASHA', { x0: x0 + 6, x1: x0 + B - 6, z0: z0 + 15.5, z1: z0 + 28 });
+  PLACES.push({ id: 'motors', name: 'BLOCK MOTORS', kind: 'cars', x: x0 + B / 2, z: z0 + 5.5, clerk: rick, ring: placeRing(x0 + B / 2, z0 + 5.5, '#ffd60a') });
+  MOTORS.x = x0 + B / 2; MOTORS.z = z0 - 4;   // where bought cars roll out (the street in front)
+}
+const MOTORS = { x: 0, z: 0 };
+
+/* ---------- shop panel ---------- */
+let SHOP = null;
+function openPlace(P, focus) {
+  SHOP = P; state = 'shop'; document.exitPointerLock?.(); $('shop').classList.add('on'); document.body.classList.remove('playing'); shopDraw(focus); sound('pick');
+}
+function closeShop() { $('shop').classList.remove('on'); SHOP = null; state = 'play'; show('game'); }
+function row(label, sub, price, act, disabled, btnText) { return `<div class="sr"><div><b>${label}</b><small>${sub}</small></div><button data-act="${act}" ${disabled ? 'disabled' : ''}>${btnText || money(price)}</button></div>`; }
+function shopDraw(focus) {
+  const P = SHOP; if (!P) return; let h = '';
+  $('shopTitle').textContent = P.name; $('shopCash').textContent = money(SAVE.cash);
+  if (P.kind === 'gun') {
+    $('shopHi').textContent = 'Nia: "Cartoon blasters only. Zap bots, not people."';
+    h += row('Zapper SMG', 'Full-auto, 32 shots. Slot 2.', 400, 'gun1', owned(1), owned(1) ? 'OWNED' : null);
+    h += row('Beam Rifle', 'Zoom + 70 dmg, 4 shots. Slot 3.', 1200, 'gun2', owned(2), owned(2) ? 'OWNED' : null);
+    h += row('Ammo refill', 'Fills every blaster you own.', 40, 'ammo');
+    h += row('3 glitch bombs', 'Q to throw.', 60, 'nades');
+    h += row('Shield charge', 'Shield back to 100.', 50, 'shield', pl.sh >= 100);
+    h += row(`Extended mags Lv ${SAVE.up.mag}/2`, '+50% shots per mag.', 600 * (SAVE.up.mag + 1), 'upMag', SAVE.up.mag >= 2, SAVE.up.mag >= 2 ? 'MAX' : null);
+    h += row(`Overcharge Lv ${SAVE.up.dmg}/3`, '+20% damage, every blaster.', 900 * (SAVE.up.dmg + 1), 'upDmg', SAVE.up.dmg >= 3, SAVE.up.dmg >= 3 ? 'MAX' : null);
+    h += `<h4>JOB</h4>` + row('Restock the Zap Shack', 'Carry 4 crates from the truck to the counter. Pays $120.', 0, 'jobCrates', !!JOB, JOB ? 'ON A JOB' : 'START');
+  } else if (P.kind === 'food') {
+    const taco = P.id === 'taco';
+    $('shopHi').textContent = taco ? 'Manny: "Tacos heal the soul. And your health bar."' : 'Jo: "Order up! What can I get you?"';
+    h += taco ? row('Taco plate', '+1 snack (F = +50 HP).', 12, 'snack1') + row('Burrito bowl combo', '+2 snacks, +30 shield.', 30, 'combo') + row('Horchata', 'Move 25% faster for 60 s.', 18, 'boost')
+              : row('Blast Burger', '+1 snack (F = +50 HP).', 15, 'snack1') + row('Double Blast combo', '+2 snacks, +30 shield.', 35, 'combo') + row('Lightning shake', 'Move 25% faster for 60 s.', 20, 'boost');
+    h += row('Eat here now', 'Full health right away.', taco ? 22 : 25, 'heal', pl.hp >= 100);
+    h += `<h4>JOB</h4>` + row('Delivery shift', 'Take 3 orders to houses around the block. $45 each + speed tips. Drive or walk.', 0, 'jobDeliver', !!JOB, JOB ? 'ON A JOB' : 'START');
+  } else if (P.kind === 'cars') {
+    $('shopHi').textContent = focus ? `Rick: "Ooh, the ${CAR_MODELS[focus].name}. Great choice."` : 'Rick: "Every car on this lot runs. Pick one!"';
+    for (const [k, M] of Object.entries(CAR_MODELS)) { const own = SAVE.cars.includes(k), price = M.price || 600;
+      h += `<div class="sr ${focus === k ? 'focus' : ''}"><div><b>${M.name}</b><small>Top ${Math.round(M.speed * 2.237)} mph · accel ${M.accel}</small></div>${own ? `<button data-act="drive:${k}">${SAVE.car === k && DRV.mine ? 'YOURS' : 'DRIVE'}</button>` : `<button data-act="buy:${k}">${money(price)}</button>`}</div>`; }
+    h += `<h4>PAINT YOUR CAR</h4><div class="paints">${['#e23a5a', '#2a6fd6', '#ffb300', '#9b59ff', '#111111', '#ffffff', '#2a9d8f', '#ff78c8'].map((c) => `<button data-act="paint:${c}" style="background:${c}"></button>`).join('')}</div>`;
+    h += row('Test drive', 'Take any car around the block free for 60 s.', 0, 'test', false, 'TEST DRIVE');
+  } else if (P.kind === 'hq') {
+    $('shopHi').textContent = 'Dez: "BROKE-pilot is pushing on the block. Pick a mission."';
+    h += row('HOLD THE BLOCK', '3:00 of waves right here. $150 + $15 per bot.', 0, 'mHold', false, 'START');
+    h += row('BOT BOUNTY', 'Clear 8 bots camped across the city. $300.', 0, 'mBounty', !!MISSION, 'START');
+    h += row('DRONE SWARM', '6 drones over the beach. $350.', 0, 'mDrones', !!MISSION, 'START');
+    h += row('BRUTE BOSS', 'A giant BROKE-brute and his crew. $600.', 0, 'mBoss', !!MISSION, 'START');
+    if (MISSION || JOB) h += row('Quit current mission / job', '', 0, 'quit', false, 'QUIT');
+  }
+  $('shopRows').innerHTML = h;
+  $('shopRows').querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => shopAct(b.dataset.act)));
+}
+function pay(n) { if (SAVE.cash < n) { toast('Not enough Block Cash'); sound('enemy'); return false; } cash(-n); return true; }
+function shopAct(a) {
+  if (a === 'gun1' && pay(400)) { SAVE.guns[1] = true; save(); toast('Zapper SMG is yours (slot 2)'); }
+  else if (a === 'gun2' && pay(1200)) { SAVE.guns[2] = true; save(); toast('Beam Rifle is yours (slot 3)'); }
+  else if (a === 'ammo' && pay(40)) { pl.res = WEAPONS.map((w) => w.reserve); pl.ammo = WEAPONS.map((w) => w.mag); toast('Ammo full'); }
+  else if (a === 'nades' && pay(60)) { pl.nades += 3; toast('+3 glitch bombs'); }
+  else if (a === 'shield' && pay(50)) { pl.sh = 100; toast('Shield charged'); }
+  else if (a === 'upMag' && pay(600 * (SAVE.up.mag + 1))) { SAVE.up.mag++; save(); applyUpgrades(); toast('Extended mags!'); }
+  else if (a === 'upDmg' && pay(900 * (SAVE.up.dmg + 1))) { SAVE.up.dmg++; save(); applyUpgrades(); toast('Overcharged!'); }
+  else if (a === 'snack1' && pay(SHOP.id === 'taco' ? 12 : 15)) { pl.snacks++; toast('+1 snack'); }
+  else if (a === 'combo' && pay(SHOP.id === 'taco' ? 30 : 35)) { pl.snacks += 2; pl.sh = Math.min(100, pl.sh + 30); toast('+2 snacks +30 shield'); }
+  else if (a === 'boost' && pay(SHOP.id === 'taco' ? 18 : 20)) { pl.boost = 60; toast('Speed boost 60 s'); }
+  else if (a === 'heal' && pay(SHOP.id === 'taco' ? 22 : 25)) { pl.hp = 100; toast('Full health'); }
+  else if (a === 'jobCrates') { closeShop(); return startCrates(); }
+  else if (a === 'jobDeliver') { const P = SHOP; closeShop(); return startDelivery(P); }
+  else if (a.startsWith('buy:')) { const k = a.slice(4), M = CAR_MODELS[k]; if (pay(M.price || 600)) { SAVE.cars.push(k); SAVE.car = k; save(); toast(`SOLD! The ${M.name} is yours`, 2200); closeShop(); return rollOut(k, true); } }
+  else if (a.startsWith('drive:')) { const k = a.slice(6); SAVE.car = k; save(); closeShop(); return rollOut(k, true); }
+  else if (a.startsWith('paint:')) { if (!SAVE.car) { toast('Buy a car first'); } else if (pay(100)) { SAVE.carCol[SAVE.car] = a.slice(6); save(); toast('Fresh paint ($100)'); if (DRV.mine) { const was = DRV.car === DRV.mine; rollOut(SAVE.car, was); } } }
+  else if (a === 'test') { const k = Object.keys(CAR_MODELS)[Math.floor(Math.random() * 5)]; closeShop(); rollOut(k, true, 60); return toast(`Test drive: ${CAR_MODELS[k].name} for 60 s`, 2000); }
+  else if (a === 'mHold') { closeShop(); return startMatch(); }
+  else if (a === 'mBounty') { closeShop(); return startBounty('bounty'); }
+  else if (a === 'mDrones') { closeShop(); return startBounty('drones'); }
+  else if (a === 'mBoss') { closeShop(); return startBounty('boss'); }
+  else if (a === 'quit') { endJob(false); endMission(false); }
+  shopDraw();
+}
+
+/* ---------- driving ---------- */
+const DRV = { car: null, mine: null, test: 0 };
+function rollOut(model, getIn, test = 0) {
+  if (DRV.mine) { scene.remove(DRV.mine.root); }
+  const c = makeCar(model, SAVE.carCol[model]); c.x = MOTORS.x; c.z = MOTORS.z; c.yaw = Math.PI / 2; scene.add(c.root); driveCar(c, { gas: 0, brake: 0, steer: 0 }, 0.001, city);
+  DRV.mine = c; DRV.test = test; DRV.testModel = test ? model : null;
+  if (getIn) { DRV.car = c; me.root.visible = false; }
+}
+function carToggle() {
+  if (DRV.car) { const c = DRV.car; DRV.car = null; me.root.visible = true; pl.x = c.x - Math.cos(c.yaw) * 2.2; pl.z = c.z + Math.sin(c.yaw) * 2.2; const p = { x: pl.x, z: pl.z }; city.collide(p, 0.4); pl.x = p.x; pl.z = p.z; return true; }
+  if (DRV.mine && Math.hypot(DRV.mine.x - pl.x, DRV.mine.z - pl.z) < 4.5) { DRV.car = DRV.mine; me.root.visible = false; return true; }
+  return false;
+}
+function driveFrame(dt, look) {
+  const c = DRV.car, mv = inp.move();
+  driveCar(c, { gas: Math.max(0, -mv.y), brake: Math.max(0, mv.y), steer: -mv.x, hand: inp.k.has('Space') }, dt, city);
+  pl.x = c.x; pl.z = c.z; pl.y = 0;
+  // run-over damage on bots, civilians jump clear
+  const sp = Math.abs(c.speed);
+  if (sp > 7) for (const b of BOTS) if (b.alive && b.kind !== 'drone' && Math.hypot(b.x - c.x, b.z - c.z) < 2.3) { hitBot(b, 60 + sp * 3, false, 'you'); c.speed *= 0.7; }
+  for (const q of CIVS) if (Math.hypot(q.x - c.x, q.z - c.z) < 4 && sp > 2) { q.flee = 2; const a = Math.atan2(q.x - c.x, q.z - c.z); q.x += Math.sin(a) * 5 * dt; q.z += Math.cos(a) * 5 * dt; }
+  if (Math.abs(look.dx) < 0.5) cam.yaw += wrapA(c.yaw - cam.yaw) * Math.min(1, dt * 2.5);
+  cam.update(c.x, 0, c.z, dt, look, { dist: 8.5 + sp * 0.08, side: 0, h: 2.6, level: 0.3 });
+  if (DRV.test > 0) { DRV.test -= dt; if (DRV.test <= 0) { toast('Test drive over. Like it? Buy it at Block Motors'); carToggle(); scene.remove(DRV.mine.root); DRV.mine = null; if (SAVE.car && SAVE.cars.includes(SAVE.car)) rollOut(SAVE.car, false); } }
+}
+
+/* ---------- jobs ---------- */
+let JOB = null; const JOB_OBJ = [];
+function beacon(x, z, col) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 20, z); scene.add(m); const r = placeRing(x, z, col); JOB_OBJ.push(m, r); return [m, r]; }
+function clearJobObjs() { JOB_OBJ.forEach((o) => scene.remove(o)); JOB_OBJ.length = 0; }
+function startCrates() {
+  JOB = { kind: 'crates', n: 0, carrying: false, pay: 120 }; beacon(P_TRUCK.x, P_TRUCK.z, '#ffd60a'); toast('Grab a crate from the truck', 2200);
+}
+function startDelivery(P) {
+  const stops = []; for (let k = 0; k < 3; k++) { let q, tries = 0; do { q = city.randomSidewalk(); tries++; } while (tries < 40 && (Math.hypot(q.x - P.x, q.z - P.z) < 60 || stops.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 40))); stops.push(q); }
+  JOB = { kind: 'deliver', from: P, stops, i: 0, t: 0, earned: 0 }; const [b] = beacon(stops[0].x, stops[0].z, '#7dff6a'); JOB.b = b; toast(`Order up! 3 deliveries for ${P.name}`, 2200);
+}
+const crateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: '#c8935a' }));
+function jobTick(dt) {
+  if (!JOB) return null; const px = pl.x, pz = pl.z;
+  if (JOB.kind === 'crates') {
+    const gun = PLACES.find((p) => p.id === 'gun');
+    if (!JOB.carrying && Math.hypot(P_TRUCK.x - px, P_TRUCK.z - pz) < 2.5 && !DRV.car) { JOB.carrying = true; me.arms[0].hand.add(crateMesh); crateMesh.position.set(0.15, -0.1, 0.2); clearJobObjs(); beacon(gun.x, gun.z, '#7dff6a'); sound('pick'); }
+    if (JOB.carrying && Math.hypot(gun.x - px, gun.z - pz) < 2.2) { JOB.carrying = false; crateMesh.parent?.remove(crateMesh); JOB.n++; clearJobObjs(); sound('pick'); if (JOB.n >= 4) { cash(JOB.pay, 'Zap Shack restocked'); return endJob(true); } beacon(P_TRUCK.x, P_TRUCK.z, '#ffd60a'); toast(`Crate ${JOB.n}/4 stocked`); }
+    return { line: JOB.carrying ? `CARRY THE CRATE IN (${JOB.n}/4)` : `GRAB A CRATE FROM THE TRUCK (${JOB.n}/4)`, x: JOB.carrying ? gun.x : P_TRUCK.x, z: JOB.carrying ? gun.z : P_TRUCK.z };
+  }
+  if (JOB.kind === 'deliver') {
+    JOB.t += dt; const s = JOB.stops[JOB.i], d = Math.hypot(s.x - px, s.z - pz);
+    if (d < 3) { const tip = Math.max(0, Math.round(40 - JOB.t)); const amt = 45 + tip; JOB.earned += amt; cash(amt, tip ? `delivery + $${tip} tip` : 'delivery'); JOB.i++; JOB.t = 0; clearJobObjs();
+      if (JOB.i >= JOB.stops.length) { toast(`Shift done: ${money(JOB.earned)}`, 2200); return endJob(true); } beacon(JOB.stops[JOB.i].x, JOB.stops[JOB.i].z, '#7dff6a'); }
+    const s2 = JOB.stops[JOB.i] || s; return { line: `DELIVERY ${JOB.i + 1}/3 · ${Math.round(Math.hypot(s2.x - px, s2.z - pz))}m · tip ${money(Math.max(0, 40 - JOB.t))}`, x: s2.x, z: s2.z };
+  }
+}
+function endJob() { if (!JOB) return; if (JOB.kind === 'crates') crateMesh.parent?.remove(crateMesh); JOB = null; clearJobObjs(); }
+
+/* ---------- missions ---------- */
+let MISSION = null;
+function startBounty(kind) {
+  BOTS.forEach((b) => scene.remove(b.g)); BOTS.length = 0;
+  let L; do { L = city.lots[Math.floor(Math.random() * city.lots.length)]; } while (L.i === 0 || Math.hypot(L.cx - pl.x, L.cz - pl.z) < 90);
+  const at = { x: L.x0 - 8, z: L.z0 + 20 }, plan = kind === 'drones' ? ['drone', 'drone', 'drone', 'drone', 'drone', 'drone'] : kind === 'boss' ? ['brute', 'bot', 'bot', 'bot', 'bot'] : ['bot', 'bot', 'bot', 'bot', 'bot', 'bot', 'brute', 'drone'];
+  plan.forEach((k, i) => { const b = spawnBot(k, undefined, at.x + Math.cos(i) * 6, at.z + Math.sin(i) * 6); b.camp = { x: b.x, z: b.z }; if (kind === 'boss' && i === 0) { b.hp = b.max = 600; b.g.scale.setScalar(1.6); b.boss = true; } });
+  MISSION = { kind, at, pay: kind === 'boss' ? 600 : kind === 'drones' ? 350 : 300, name: kind === 'boss' ? 'BRUTE BOSS' : kind === 'drones' ? 'DRONE SWARM' : 'BOT BOUNTY', n: plan.length };
+  mode = 'bounty'; beacon(at.x, at.z, '#ff2a3a'); toast(`${MISSION.name}: follow the red beam`, 2400); feed('Dez', MISSION.name + ' started', '#e23a5a');
+}
+function missionTick() {
+  if (!MISSION) return null; const left = BOTS.filter((b) => b.alive).length;
+  if (!left) { cash(MISSION.pay, MISSION.name + ' complete!'); endMission(true); return null; }
+  return { line: `${MISSION.name} · ${left}/${MISSION.n} LEFT`, x: MISSION.at.x, z: MISSION.at.z };
+}
+function endMission() { if (!MISSION) return; MISSION = null; mode = 'roam'; clearJobObjs(); if (JOB) { const j = JOB; JOB = null; if (j.kind === 'deliver') startDeliveryResume(j); else if (j.kind === 'crates') { JOB = j; beacon(P_TRUCK.x, P_TRUCK.z, '#ffd60a'); } } BOTS.forEach((b) => { if (b.alive) { b.alive = false; scene.remove(b.g); } }); BOTS.length = 0; }
+function startDeliveryResume(j) { JOB = j; beacon(j.stops[j.i].x, j.stops[j.i].z, '#7dff6a'); }
+
+/* ---------- roam start, interactions, per-frame ---------- */
+buildBlock(); { const L = lotAt(2, 3); buildMotors(L.x0, L.z0, city.B); }
+function enterRoam(fromMatch) {
+  BOTS.forEach((b) => scene.remove(b.g)); BOTS.length = 0; DROPS.forEach((d) => scene.remove(d.m)); DROPS.length = 0;
+  mode = 'roam'; MISSION = null;
+  if (!fromMatch) { spawnHero(); const hq = PLACES.find((p) => p.id === 'hq'); pl.x = hq.x; pl.z = hq.z - 4; pl.y = 0; Object.assign(pl, { pcd: 0, rapid: 0, hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false, boost: 0 }); cam.yaw = Math.PI; cam.init = false;
+    if (SAVE.car && SAVE.cars.includes(SAVE.car) && !DRV.mine) rollOut(SAVE.car, false); }
+  else { spawnHero(); }
+  ally.x = pl.x + 2; ally.z = pl.z - 2;
+  state = 'play'; show('game'); document.body.classList.add('roam');
+  toast(fromMatch ? 'Back on the block' : 'Welcome to the block. Shops, jobs and missions are on the map.', 2600);
+}
+function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
+function nearLotCar() { let best = null, bd = 3.6; for (const c of LOT_CARS) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } } return best; }
+function interact() {
+  if (state !== 'play' || mode === 'match') return false;
+  if (DRV.car) return carToggle();
+  const P = nearPlace(); if (P) { openPlace(P); return true; }
+  const lc = nearLotCar(); if (lc) { openPlace(PLACES.find((p) => p.id === 'motors'), lc.model); return true; }
+  if (carToggle()) return true;
+  return false;
+}
+function actLabel() {
+  if (mode === 'match' || state !== 'play') return '';
+  if (DRV.car) return 'GET OUT';
+  const P = nearPlace(); if (P) return P.kind === 'cars' ? 'TALK TO RICK' : P.kind === 'hq' ? 'MISSIONS' : 'SHOP';
+  const lc = nearLotCar(); if (lc) return `${CAR_MODELS[lc.model].name.toUpperCase()} · ${money(lc.price)}`;
+  if (DRV.mine && Math.hypot(DRV.mine.x - pl.x, DRV.mine.z - pl.z) < 4.5) return 'DRIVE';
+  return '';
+}
+function roamTick(dt) {
+  // staff idle / walk the lot; Rick turns to face you
+  for (const s of STAFF) { s.t += dt;
+    if (s.walk) { const W = s.walk; s.tx = s.tx ?? W.x1; const dx = s.tx - s.x; if (Math.abs(dx) < 0.3) { s.tx = s.tx === W.x1 ? W.x0 : W.x1; s.zz = W.z0 + Math.random() * (W.z1 - W.z0); } s.x += Math.sign(dx) * 1.2 * dt; s.z += ((s.zz ?? s.z) - s.z) * Math.min(1, dt); s.p.root.position.set(s.x, 0.3, s.z); s.p.root.rotation.y = Math.sign(dx) > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(s.p, 1.2, dt); }
+    else { const d = Math.hypot(pl.x - s.x, pl.z - s.z); if (d < 14) s.p.root.rotation.y += wrapA(Math.atan2(pl.x - s.x, pl.z - s.z) - s.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(s.p, 0, dt); s.p.hips.rotation.y = Math.sin(s.t * 1.3) * 0.08; if (s.bub) s.bub.visible = d < 22; } }
+  for (const P of PLACES) P.ring.material.opacity = 0.55 + Math.sin(T * 4) * 0.3;
+  for (const c of LOT_CARS) c.tag.visible = Math.hypot(c.x - pl.x, c.z - pl.z) < 30;
+  pl.boost = Math.max(0, (pl.boost || 0) - dt);
+  const j = jobTick(dt), m = missionTick(), goal = m || j;
+  $('task').style.display = goal ? 'block' : 'none'; if (goal) $('task').textContent = goal.line; ROAM_GOAL = goal;
+  const lab = actLabel(); $('tAct').style.display = lab && inp.touch ? 'flex' : 'none'; $('tAct').textContent = lab; $('actK').style.display = lab && !inp.touch ? 'block' : 'none'; $('actK').textContent = 'E: ' + lab;
+}
+let ROAM_GOAL = null;
+function roamDeath() { toast('KNOCKED OUT! -$50. Back at Block HQ', 2600); cash(-50); if (MISSION) { feed('Dez', 'Mission failed', '#ff5a5a'); endMission(false); } setTimeout(() => { const hq = PLACES.find((p) => p.id === 'hq'); Object.assign(pl, { x: hq.x, z: hq.z - 4, hp: 100, sh: 60, dead: false }); }, 2500); }
+function roamDots() { const d = PLACES.map((P) => ({ x: P.x, z: P.z, c: P.kind === 'cars' ? '#ffd60a' : P.kind === 'gun' ? '#22c6ff' : P.kind === 'hq' ? '#e23a5a' : '#ff9a3a', r: 5 })); if (ROAM_GOAL) d.push({ x: ROAM_GOAL.x, z: ROAM_GOAL.z, c: '#7dff6a', r: 7 }); if (DRV.mine && !DRV.car) d.push({ x: DRV.mine.x, z: DRV.mine.z, c: '#ffffff', r: 4 }); return d; }
+$('shopX').onclick = closeShop;
+inp.tap($('tAct'), () => interact());
 
 /* ---------- online squad (Supabase Realtime: presence + broadcast, channel htb-squad-1, max 8) ----------
    The oldest player in the lobby is the host: it runs the clock, waves and bots and sends their state 10x a second.
@@ -435,8 +724,8 @@ async function playOnline() {
   startMatch(); toast(NET.peers.size ? `Joined ${NET.peers.size} player${NET.peers.size > 1 ? 's' : ''}. Hold the block together!` : 'You are first in the squad. Friends join your match.', 2800);
 }
 $('bOnline').onclick = playOnline; $('inName').value = SAVE.name || '';
-$('bPlay').onclick = () => { if (NET.on) netLeave(); startMatch(); };
-$('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); state = 'title'; show('title'); };
-$('bAgain').onclick = () => { startMatch(); };
+$('bPlay').onclick = () => { if (NET.on) netLeave(); enterRoam(false); };
+$('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); if (DRV.car) carToggle(); endJob(); if (MISSION) endMission(false); mode = 'match'; document.body.classList.remove('roam'); state = 'title'; show('title'); };
+$('bAgain').onclick = () => { if (NET.on) startMatch(); else enterRoam(true); };
 addEventListener('pagehide', () => { if (NET.ch) try { NET.ch.untrack(); } catch (e) {} });
-window.HTB = { NET,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
+window.HTB = { __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };

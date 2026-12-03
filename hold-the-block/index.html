@@ -65,6 +65,17 @@ body.playing.touch .tbtn{display:flex}
 #tRel{right:180px;bottom:60px;width:52px;height:52px}#tNade{right:30px;bottom:330px;width:52px;height:52px}
 body.touch #bar{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 64px)}body.touch #cross{display:block}
 #powK{left:50%;bottom:max(80px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);font:800 11px Poppins;color:#ffd60a;text-shadow:0 1px 3px #000}body.touch #powK{display:none!important}
+
+#tAct{display:none!important;left:50%;right:auto;transform:translateX(-50%);bottom:max(26px,calc(env(safe-area-inset-bottom) + 20px));width:auto;height:auto;padding:12px 18px;border-radius:14px;background:#ffd60a;color:#120a1c;border:3px solid #000;font:16px Anton,Impact;letter-spacing:1px;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+body.playing.touch #tAct[style*="flex"]{display:flex!important}
+#actK{left:50%;bottom:max(110px,calc(env(safe-area-inset-bottom) + 104px));transform:translateX(-50%);font:16px Anton,Impact;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:2px solid #000;border-radius:10px;padding:6px 12px;display:none}
+#task{left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 120px);transform:translateX(-50%);padding:6px 14px;font:800 12px Poppins;color:#7dff6a;display:none;white-space:nowrap}
+.shop{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(10,5,18,.72);padding:14px}
+.shop.on{display:flex}.sbox{width:min(560px,100%);max-height:100%;overflow:auto;background:#160c26;border:3px solid #ffd60a;border-radius:18px;padding:16px}
+.shd{display:flex;align-items:flex-start;gap:10px}.shd h2{font:34px Anton;color:#ffd60a;margin:0;letter-spacing:1px}.shd p{margin:4px 0 8px;font-size:13px;opacity:.9}.scash{margin-left:auto;font:24px Anton;color:#7dff6a}
+.sr{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0}.sr.focus{outline:2px solid #ffd60a}.sr>div{flex:1}.sr b{display:block;font:800 14px Poppins}.sr small{opacity:.75;font-size:11px}
+.sr button{min-width:86px;padding:9px 10px;border-radius:10px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 13px Poppins;cursor:pointer}.sr button:disabled{opacity:.45;cursor:default}
+.sbox h4{font:16px Anton;letter-spacing:1px;color:#22e6ff;margin:12px 0 4px}.paints{display:flex;gap:6px;flex-wrap:wrap}.paints button{width:36px;height:36px;border-radius:10px;border:2px solid #fff;cursor:pointer}
 .seg{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.seg button{flex:1;padding:9px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:800 13px Poppins;cursor:pointer}.seg button.sel{background:#ffd60a;color:#120a1c;border-color:#000}
 body.touch #feedB{display:none!important}
 body.touch .slot{width:56px;height:50px}
@@ -112,25 +123,26 @@ body.playing .wm{display:none}
  <div class="slot glass"><small>Q</small><b>💣</b><em>3</em></div>
  <div class="slot glass"><small>F</small><b>🍔</b><em>2</em></div>
 </div>
-<div class="tbtn" id="tPow">POWER</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div>
+<div class="tbtn" id="tAct"></div><div class="hud" id="actK"></div><div class="hud glass" id="task"></div><div class="tbtn" id="tPow">POWER</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div>
 
 <div class="scr on" id="title"><div class="box">
  <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
  <p class="sub">BROKE-pilot sent his BROKE-bots to take over the block. You and your partner hold it down for 3 minutes. Zap bots, grab drops, keep the civilians safe.</p>
  <span class="tag">TEEN · CARTOON BLASTERS</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
  <input id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:4px 0;user-select:text">
- <button class="btn" id="bOnline">PLAY ONLINE (SQUAD)</button>
- <button class="btn alt" id="bPlay">PLAY SOLO</button>
+ <button class="btn" id="bOnline">PLAY ONLINE (SQUAD MATCH)</button>
+ <button class="btn alt" id="bPlay">PLAY: THE BLOCK (SOLO)</button>
  <button class="btn dim" id="bChars">CHOOSE OR CREATE CHARACTER</button>
  <button class="btn dim" id="bHelp">HOW TO PLAY</button>
  <p style="opacity:.7;font-size:13px">Best score: <b id="best">0</b></p>
 </div></div>
 <div class="creator" id="creator"><div class="cpanel"><h2>CREATE YOUR FIGHTER</h2><input id="crName" maxlength="14" placeholder="Fighter name" autocomplete="off"><div class="srow"><span>Power</span><div class="seg" id="crPower" style="margin:0;flex:1"><button data-v="rapid">LET'S GOOO! (rapid fire)</button><button data-v="dash">LOG OUT (dash)</button></div></div><div id="crRows"></div><button class="cbtn" id="crDone">SAVE FIGHTER</button></div></div>
+<div class="shop" id="shop"><div class="sbox"><div class="shd"><div><h2 id="shopTitle">SHOP</h2><p id="shopHi"></p></div><div class="scash" id="shopCash">$0</div></div><div id="shopRows"></div><button class="btn" id="shopX">DONE</button></div></div>
 <div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">Solo: the other one fights next to you. Online: your squad does.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
  <b>Same controls as Laser Tag.</b><br><b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim (or ← → to turn) · click fire · right-click or X zoom · <b>Space POWER</b> (Perci: rapid fire 4s · ChatGPT: LOG OUT dash) · C jump · R reload · 1/2/3 blasters · Q glitch bomb · F snack · Esc pause.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE. Right stick AIM (turns your view). The red <b>FIRE</b> stick above it: drag to shoot that way (it snaps onto a bot near there), hold the middle to shoot the closest bot, quick tap for a short burst. POWER button next to it. Aim assist and FIRE / AUTO mode are in the pause menu. Tap the top bar to switch blasters.<br>
- <b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
+ <b>The Block (solo):</b> walk or drive around. <b>ZAP SHACK</b> sells blasters, ammo and upgrades. <b>BLOCK MOTORS</b> has a full lot of cars and salesmen (walk up to a car to see it, talk to Rick to buy, E / GET OUT to drive). <b>BURGER BLAST</b> and <b>TACO TOWER</b> sell food and give delivery shifts. <b>BLOCK HQ</b> has missions. Press E (or the yellow button) near anything to use it. Zapping bots and jobs pay Block Cash.<br><b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
  <button class="btn" id="bHelpX">GOT IT</button></div></div>
 <div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
  <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
@@ -140,6 +152,6 @@ body.playing .wm{display:none}
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=7"></script>
 </body>
 </html>
