@@ -15,7 +15,7 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - **Money:** Bike Bucks, pretend only, saved on the device (`localStorage` `moto_save_v1`). Nothing costs real money.
 - **Crew rooms (`crew.js`):** private 5-character codes, up to 8 riders, parent PIN (hashed on the device) unlocks for 12 h.
   Friends appear in your city with name tags (positions over Supabase Realtime channel `moto-crew-<CODE>`). Voice is
-  opt-in per person, peer-to-peer WebRTC (STUN only, no TURN yet, so some cell networks may not connect). No text chat. Nothing recorded.
+  proximity chat (full volume within 18 m, fades to silent at 70 m, set by NEAR/FAR in crew.js), opt-in per person, peer-to-peer WebRTC (STUN only, no TURN yet, so some cell networks may not connect). No text chat. Nothing recorded.
 - **Look:** golden-hour sky dome, sun + light glows, palm-lined downtown, neon on the towers, street lights, soft shadows,
   glossy roads, chrome/metal bike parts, knobby tires + spoked rims, dust and nitro particles. GRAPHICS: HIGH / FAST toggle
   on the title screen (`moto_gfx`); HIGH auto-lightens (lower resolution, then no shadows) if a phone drops under 30 fps.

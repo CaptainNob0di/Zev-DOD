@@ -1,4 +1,5 @@
-/* Dirt Bike Crew: private crew rooms (see your friends riding in the city) + voice chat.
+/* Dirt Bike Crew: private crew rooms (see your friends riding in the city) + proximity voice chat.
+   - Voice is proximity based: you hear a friend at full volume within NEAR metres, fading out to silence at FAR metres.
    - Only people with the 5-character room code can join. No public room list, no text chat.
    - A parent PIN (set on this device, stored hashed) is needed to open crew rooms; it stays unlocked 12 hours.
    - Positions and voice setup messages go through a Supabase Realtime channel (moto-crew-<CODE>).
@@ -6,7 +7,8 @@
 (() => {
 'use strict';
 const SB_URL = 'https://gfxtobocpqagikouxqmp.supabase.co', SB_KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev';
-const MAX = 8, PIN_KEY = 'moto_pin_v1', UNLOCK_KEY = 'moto_voice_until';
+const MAX = 8, PIN_KEY = 'moto_pin_v1', UNLOCK_KEY = 'moto_voice_until', NEAR = 18, FAR = 70;
+let myPos = null;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const $ = (id) => document.getElementById(id);
 const box = $('vBox'), modal = $('mVoice');
@@ -62,7 +64,7 @@ function roomView(err) {
     <ul style="text-align:left;margin:0;padding-left:20px"><li><b>${esc(myName())} (you)</b>${voiceOn ? ' · voice on' : ''}</li>${list}</ul><div class="err">${err || ''}</div>
     <div class="row">${voiceOn ? `<button class="btn ${muted ? '' : 'cy'}" id="vM">${muted ? 'UNMUTE' : 'MUTE'}</button><button class="btn alt" id="vOff">VOICE OFF</button>` : '<button class="btn cy" id="vOn">TURN ON VOICE</button>'}</div>
     <div class="row"><button class="btn gr" data-x>KEEP RIDING</button><button class="btn red" id="vLeave">LEAVE CREW</button></div>
-    <p class="muted" style="font-size:11px">Voice works best when everyone is on Wi-Fi.</p>`);
+    <p class="muted" style="font-size:11px">Voice is proximity chat: ride close to a friend to hear them (they fade out after about 70 m). Works best on Wi-Fi. Headphones stop echo.</p>`);
   if ($('vM')) $('vM').onclick = () => { toggleMute(); roomView(); };
   if ($('vOff')) $('vOff').onclick = () => { voiceStop(); roomView(); };
   if ($('vOn')) $('vOn').onclick = async () => { const e = await voiceStart(); roomView(e); };
@@ -91,6 +93,7 @@ function member(id, name) {
   let p = crew.get(id);
   if (!p) { if (crew.size >= MAX - 1) return null; p = { name: 'RIDER', look: null, s: null, prev: null, t: 0, pc: null, audio: null, level: 0, muted: false, pending: [], voice: false }; crew.set(id, p); }
   if (name) p.name = cleanName(name);
+  p.seen = performance.now();
   return p;
 }
 async function onMsg(m) {
@@ -103,9 +106,10 @@ async function onMsg(m) {
       bar();
     } else if (m.t === 'look') { const p = member(m.from, m.name); if (p) p.look = m.look; }
     else if (m.t === 'p') { const p = member(m.from); if (!p) return; p.prev = p.s; p.s = m.s; p.t = performance.now(); }
+    else if (m.t === 'hb') { const p = crew.get(m.from); if (p) p.seen = performance.now(); else send({ t: 'here', to: m.from, name: myName(), look, voice: voiceOn }); }
     else if (m.t === 'von') { const p = member(m.from); if (!p) return; p.voice = true; if (voiceOn) { send({ t: 'von', to: m.from }); rtc(m.from); } bar(); }
     else if (m.t === 'voff') { const p = crew.get(m.from); if (p) { p.voice = false; closeRtc(p); bar(); } }
-    else if (m.t === 'offer') { const p = member(m.from); if (!p || !voiceOn) return; const pc = rtc(m.from, true); await pc.setRemoteDescription(m.sdp); const a = await pc.createAnswer(); await pc.setLocalDescription(a); send({ t: 'answer', to: m.from, sdp: pc.localDescription }); for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {}); }
+    else if (m.t === 'offer') { const p = member(m.from); if (!p || !voiceOn) return; const pc = rtc(m.from, true); await pc.setRemoteDescription(m.sdp); const a = await pc.createAnswer(); await pc.setLocalDescription(a); send({ t: 'answer', to: m.from, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }); for (const c of p.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {}); }
     else if (m.t === 'answer') { const p = crew.get(m.from); if (!p || !p.pc) return; await p.pc.setRemoteDescription(m.sdp); for (const c of p.pending.splice(0)) await p.pc.addIceCandidate(c).catch(() => {}); }
     else if (m.t === 'ice') { const p = crew.get(m.from); if (!p || !p.pc) return; if (p.pc.remoteDescription) await p.pc.addIceCandidate(m.c).catch(() => {}); else p.pending.push(m.c); }
     else if (m.t === 'mute') { const p = crew.get(m.from); if (p) { p.muted = !!m.on; bar(); } }
@@ -117,17 +121,31 @@ function rtc(id, answering) {
   if (p.pc) return p.pc;
   const pc = new RTCPeerConnection({ iceServers: ICE }); p.pc = pc;
   stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-  pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'ice', to: id, c: e.candidate }); };
-  pc.ontrack = (e) => { if (!p.audio) { p.audio = new Audio(); p.audio.autoplay = true; p.audio.setAttribute('playsinline', ''); document.body.appendChild(p.audio); } p.audio.srcObject = e.streams[0]; p.audio.play().catch(() => {}); watchLevel(p, e.streams[0]); };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') closeRtc(p); bar(); };
-  if (!answering && me < id) pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => send({ t: 'offer', to: id, sdp: pc.localDescription }));
+  pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'ice', to: id, c: e.candidate.toJSON() }); };
+  pc.ontrack = (e) => attachAudio(p, e.streams[0] || new MediaStream([e.track]));
+  pc.onconnectionstatechange = () => { p.state = pc.connectionState; if (pc.connectionState === 'failed') { closeRtc(p); setTimeout(() => { if (voiceOn && p.voice && crew.get(id) === p && !p.pc) rtc(id); }, 2500); } bar(); };
+  if (!answering && me < id) pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => send({ t: 'offer', to: id, sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }));
   return pc;
 }
-function closeRtc(p) { if (p.pc) { try { p.pc.close(); } catch (e) {} p.pc = null; } if (p.audio) { p.audio.srcObject = null; p.audio.remove(); p.audio = null; } p.pending = []; }
+function attachAudio(p, s) {
+  // a muted <audio> keeps the remote stream flowing (Chrome needs it); the sound itself goes through a gain node we can fade
+  if (!p.audio) { p.audio = new Audio(); p.audio.autoplay = true; p.audio.setAttribute('playsinline', ''); p.audio.muted = true; document.body.appendChild(p.audio); }
+  p.audio.srcObject = s; p.audio.play().catch(() => {});
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume().catch(() => {});
+    if (p.src) { try { p.src.disconnect(); } catch (e) {} }
+    p.src = actx.createMediaStreamSource(s); p.gain = p.gain || actx.createGain(); p.an = actx.createAnalyser(); p.an.fftSize = 256; p.buf = new Uint8Array(256);
+    p.src.connect(p.an); p.src.connect(p.gain); p.gain.connect(actx.destination); p.gain.gain.value = volFor(p);
+  } catch (e) { p.audio.muted = false; p.gain = null; }
+}
+function distTo(p) { if (!myPos || !p.s) return 9999; return Math.hypot(p.s.x - myPos.x, p.s.z - myPos.z, (p.s.y || 0) - (myPos.y || 0)); }
+function volFor(p) { const d = distTo(p); return d <= NEAR ? 1 : d >= FAR ? 0 : 1 - (d - NEAR) / (FAR - NEAR); }
+function closeRtc(p) { if (p.pc) { try { p.pc.close(); } catch (e) {} p.pc = null; } if (p.src) { try { p.src.disconnect(); } catch (e) {} p.src = null; } if (p.gain) { try { p.gain.disconnect(); } catch (e) {} p.gain = null; } if (p.audio) { p.audio.srcObject = null; p.audio.remove(); p.audio = null; } p.pending = []; p.level = 0; }
 async function voiceStart() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) return "This browser can't do voice. Try Safari or Chrome.";
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
   catch (e) { return 'Microphone was blocked. Turn it on in your browser settings.'; }
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
   voiceOn = true; muted = false; send({ t: 'von' });
   for (const [id, p] of crew) if (p.voice) rtc(id);
   bar(); return '';
@@ -140,9 +158,21 @@ function leave() {
 }
 function toggleMute() { if (!voiceOn) return open(); muted = !muted; stream.getAudioTracks().forEach((t) => (t.enabled = !muted)); send({ t: 'mute', on: muted }); bar(); }
 
-let actx = null; const meters = [];
-function watchLevel(p, s) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const src = actx.createMediaStreamSource(s), an = actx.createAnalyser(); an.fftSize = 256; src.connect(an); meters.push({ p, an, buf: new Uint8Array(an.fftSize) }); } catch (e) {} }
-function meter() { if (!room) return; for (const m of meters) { m.an.getByteTimeDomainData(m.buf); let v = 0; for (const x of m.buf) v = Math.max(v, Math.abs(x - 128)); m.p.level = v; } document.querySelectorAll('#vcWho span[data-id]').forEach((el) => { const p = crew.get(el.dataset.id); el.classList.toggle('talk', !!p && p.level > 12 && !p.muted); }); setTimeout(meter, 150); }
+let actx = null;
+
+let hbT = 0;
+function meter() {
+  if (!room) return; const now = performance.now();
+  if (now - hbT > 5000) { hbT = now; send({ t: 'hb' }); }
+  for (const [id, p] of [...crew]) if (now - (p.seen || now) > 20000) drop(id);   // gone without saying bye
+  for (const p of crew.values()) {
+    const v = volFor(p); p.vol = v;
+    if (p.gain && actx) p.gain.gain.setTargetAtTime(v, actx.currentTime, 0.15); else if (p.audio && !p.gain) p.audio.volume = v;
+    if (p.an) { p.an.getByteTimeDomainData(p.buf); let lv = 0; for (const x of p.buf) lv = Math.max(lv, Math.abs(x - 128)); p.level = lv; }
+  }
+  document.querySelectorAll('#vcWho span[data-id]').forEach((el) => { const p = crew.get(el.dataset.id); if (!p) return; el.classList.toggle('talk', p.level > 10 && !p.muted && p.vol > 0.05); el.style.opacity = !p.voice ? 0.5 : 0.45 + 0.55 * (p.vol || 0); el.title = p.voice ? (p.vol > 0 ? 'Close enough to hear' : 'Too far away to hear') : 'Voice off'; });
+  setTimeout(meter, 150);
+}
 function bar() {
   const vc = $('vc'); vc.classList.toggle('on', !!room); if (!room) return;
   $('vcRoom').textContent = room;
@@ -157,7 +187,9 @@ let lastSend = 0;
 window.CREW = {
   open, inRoom: () => !!room,
   setLook(l) { look = l; if (room) send({ t: 'look', name: myName(), look }); },
-  sendPos(s) { const now = performance.now(); if (!room || now - lastSend < 110) return; lastSend = now; send({ t: 'p', s }); },
+  sendPos(s) { myPos = s; const now = performance.now(); if (!room || now - lastSend < 110) return; lastSend = now; send({ t: 'p', s }); },
+  near: (p) => (p ? volFor(p) : 0),
+  _debug: () => [...crew.values()].map((p) => ({ name: p.name, voice: p.voice, state: p.pc && p.pc.connectionState, level: p.level, vol: p.vol, dist: Math.round(distTo(p)) })),
   others: () => crew,
 };
 })();
