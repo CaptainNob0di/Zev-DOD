@@ -5,3 +5,4 @@ Open-world multiplayer city game (website only: desktop and phone browsers). Use
 - **Challenges:** Turf Takeover, Street Race, Delivery Rush, Coin Hunt. Money is Dream Cash (localStorage `dct_save_v1`).
 - **Cars:** 5 models at Dream Motors (center block), plus paint in the garage. E / CAR button gets in and out, or calls your car over.
 - Test hook: `window.DCT`.
+- Cover art: `games/dream-art.jpg` (all three covers come from `games/art/make_new_art.py`).

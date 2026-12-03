@@ -126,16 +126,19 @@
     const c = L.grid[y][x]; if (!c || c.k !== 'mir') return; if (c.lock) { buzz(); return; }
     hist.push([x, y]); c.m = c.m === '/' ? '\\' : '/'; c.flip = anim; moves++; click();
     lit = trace(L); if (lit.end === 'broke') buzz();
-    if (lit.win) { won = true; setTimeout(winScreen, 650); chime(); }
+    if (lit.win) { won = true; if (race) { RACE.doneAt = Date.now(); } setTimeout(winScreen, 650); chime(); }
+    raceSend();
   }
   cv.addEventListener('pointerdown', (e) => tap(e.clientX, e.clientY));
   function undo() { if (won || !hist.length) return; const [x, y] = hist.pop(); const c = L.grid[y][x]; c.m = c.m === '/' ? '\\' : '/'; c.flip = anim; moves = Math.max(0, moves - 1); lit = trace(L); }
   addEventListener('keydown', (e) => { if (e.code === 'KeyZ' || e.code === 'Backspace') undo(); if (e.code === 'KeyR') load(levelNo, daily); if (e.code === 'Enter' && $('win').classList.contains('on')) $('bNext').click(); });
 
   /* ---------- flow ---------- */
-  function load(n, isDaily) { daily = !!isDaily; levelNo = n; const seed = daily ? +new Date().toISOString().slice(0, 10).replace(/-/g, '') : n; L = gen(daily ? 34 : n, seed); moves = 0; hist = []; won = false; lit = trace(L); t0 = performance.now(); layout(); $('lvl').textContent = daily ? 'DAILY' : 'LEVEL ' + n; show(null); }
+  function load(n, isDaily, raceRound) { race = raceRound || 0; daily = !!isDaily; levelNo = n; const seed = race ? race % 100000 + 777 : daily ? +new Date().toISOString().slice(0, 10).replace(/-/g, '') : n; L = gen(race ? 14 + (race % 4) * 6 : daily ? 34 : n, seed); moves = 0; hist = []; won = false; lit = trace(L); t0 = performance.now(); layout(); $('lvl').textContent = race ? 'ONLINE RACE' : daily ? 'DAILY' : 'LEVEL ' + n; show(null); document.body.classList.toggle('racing', !!race); raceSend(); }
   function grade() { const over = moves - L.par; return over <= 0 ? 'A+' : over <= 2 ? 'A' : over <= 4 ? 'B' : over <= 7 ? 'C' : 'D'; }
   function winScreen() {
+    if (race) return raceWin();
+    $('bRetry').style.display = '';
     const gr = grade(), secs = Math.round((performance.now() - t0) / 1000);
     if (daily) { SAVE.daily[new Date().toISOString().slice(0, 10)] = gr; } else { const prev = SAVE.best[levelNo]; if (!prev || 'A+ A B C D'.split(' ').indexOf(gr) < 'A+ A B C D'.split(' ').indexOf(prev)) SAVE.best[levelNo] = gr; SAVE.at = Math.max(SAVE.at, Math.min(LEVELS, levelNo + 1)); }
     save();
@@ -151,5 +154,52 @@
   $('bUndo').onclick = undo; $('bReset').onclick = () => L && load(levelNo, daily); $('bRetry').onclick = () => load(levelNo, daily);
   $('bNext').onclick = () => { if (daily) levelsView(); else load(Math.min(LEVELS, levelNo + 1)); };
   layout(); requestAnimationFrame(draw);
-  window.GB = { gen, trace, load, get L() { return L; }, tap: (x, y) => tap(ox + (x + 0.5) * cell, oy + (y + 0.5) * cell) };
+
+  /* ---------- online race: everyone online solves the same board each round ----------
+     Rounds are 2 minutes, seeded by the clock, so every player gets the same puzzle with no host.
+     Supabase Realtime presence (channel gb-race-1) lists racers; broadcast shares live progress and finish times. */
+  const SB_URL = 'https://gfxtobocpqagikouxqmp.supabase.co', SB_KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev', ROUND = 120000;
+  const RACE = { on: false, ch: null, me: (crypto.randomUUID ? crypto.randomUUID() : String(Math.random())).slice(0, 12), peers: new Map(), doneAt: 0, wins: 0 };
+  let race = 0;
+  const roundNow = () => Math.floor(Date.now() / ROUND), roundLeft = () => ROUND - (Date.now() % ROUND);
+  function rsend(m) { if (RACE.ch) try { Promise.resolve(RACE.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: RACE.me }, m) })).catch(() => {}); } catch (e) {} }
+  function raceSend() { if (!race || !RACE.on) return; rsend({ t: 'pr', r: race, name: SAVE.name || 'Player', lit: lit ? lit.hit.size : 0, ph: lit ? lit.phones : 0, fl: moves, done: won ? RACE.doneAt - race * ROUND : 0 }); }
+  async function raceJoin() {
+    let n = (SAVE.name || '').trim(); if (!n) { n = (prompt('Your name for the online race:') || '').trim().slice(0, 14) || 'Player' + Math.floor(Math.random() * 900 + 100); SAVE.name = n; save(); }
+    $('bRace').textContent = 'CONNECTING…';
+    try {
+      if (!window.supabase) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      const sb = window.supabase.createClient(SB_URL, SB_KEY);
+      const ch = sb.channel('gb-race-1', { config: { broadcast: { self: false }, presence: { key: RACE.me } } }); RACE.ch = ch;
+      ch.on('presence', { event: 'sync' }, () => { const st = ch.presenceState(); const ids = new Set(Object.keys(st)); for (const [id, v] of Object.entries(st)) if (id !== RACE.me) { const q = RACE.peers.get(id) || { lit: 0, ph: 0, fl: 0, done: 0, r: 0 }; q.name = v[0].name; RACE.peers.set(id, q); } for (const id of [...RACE.peers.keys()]) if (!ids.has(id)) RACE.peers.delete(id); board(); });
+      ch.on('broadcast', { event: 'm' }, ({ payload: m }) => { if (m.t === 'pr') { const q = RACE.peers.get(m.from) || {}; Object.assign(q, { name: m.name, r: m.r, lit: m.lit, ph: m.ph, fl: m.fl, done: m.done }); RACE.peers.set(m.from, q); board(); if (m.done && m.r === race) toastR(`${m.name} finished in ${(m.done / 1000).toFixed(1)}s`); } else if (m.t === 'hi') raceSend(); });
+      await new Promise((ok, no) => { const to = setTimeout(() => no(), 12000); ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { clearTimeout(to); await ch.track({ name: SAVE.name }); ok(); } }); });
+      RACE.on = true; rsend({ t: 'hi' });
+    } catch (e) { $('bRace').textContent = 'ONLINE RACE'; alert('Could not reach the race lobby. Check your connection and try again.'); return; }
+    $('bRace').textContent = 'ONLINE RACE';
+    load(1, false, roundNow());
+  }
+  function standings() {
+    const rows = [{ name: (SAVE.name || 'You') + ' (you)', lit: lit ? lit.hit.size : 0, ph: lit ? lit.phones : 0, fl: moves, done: won ? RACE.doneAt - race * ROUND : 0, me: true }];
+    for (const q of RACE.peers.values()) if (q.r === race) rows.push(q); else if (q.name) rows.push({ name: q.name, lit: 0, ph: lit ? lit.phones : 0, fl: 0, done: 0, wait: true });
+    return rows.sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.lit - a.lit));
+  }
+  function board() { if (!race) return; $('race').innerHTML = `<div class="rt">ROUND ENDS ${fmt(roundLeft())}</div>` + standings().slice(0, 8).map((r, i) => `<div class="rr ${r.me ? 'me' : ''}"><span>${r.done ? ['🥇', '🥈', '🥉'][i] || '✓' : i + 1}</span><b>${esc(r.name)}</b><i><u style="width:${r.ph ? (r.lit / r.ph) * 100 : 0}%"></u></i><em>${r.done ? (r.done / 1000).toFixed(1) + 's' : r.wait ? '…' : r.lit + '/' + r.ph}</em></div>`).join(''); }
+  const fmt = (ms) => { const s2 = Math.ceil(ms / 1000); return Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0'); };
+  const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  function toastR(t) { const e = $('rtoast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); }
+  function raceWin() {
+    const st = standings(), place = st.findIndex((r) => r.me) + 1, secs = ((RACE.doneAt - race * ROUND) / 1000).toFixed(1);
+    if (place === 1) { RACE.wins++; SAVE.raceWins = (SAVE.raceWins || 0) + 1; save(); }
+    const e = $('grade'); e.textContent = place === 1 ? '1ST' : place === 2 ? '2ND' : place === 3 ? '3RD' : place + 'TH'; e.style.color = place === 1 ? '#7dff6a' : place <= 3 ? '#ffd60a' : '#ff9a3a';
+    $('winTxt').innerHTML = `Solved in ${secs}s · ${moves} flips<br>Next round in <b id="nextIn">${fmt(roundLeft())}</b>. Stay here and it starts by itself.`;
+    $('bNext').textContent = 'LEAVE RACE'; $('bRetry').style.display = 'none'; show('win');
+  }
+  setInterval(() => {
+    if (!race) return; board(); const ni = $('nextIn'); if (ni) ni.textContent = fmt(roundLeft());
+    if (roundNow() !== race) { const was = won; load(1, false, roundNow()); toastR(was ? 'NEW ROUND!' : 'Time! NEW ROUND'); }
+  }, 500);
+  $('bRace').onclick = raceJoin;
+  const nextOld = $('bNext').onclick; $('bNext').onclick = () => { if (race) { race = 0; document.body.classList.remove('racing'); show('title'); return; } nextOld(); };
+  window.GB = { RACE, get race() { return race; },  gen, trace, load, get L() { return L; }, tap: (x, y) => tap(ox + (x + 0.5) * cell, oy + (y + 0.5) * cell) };
 })();

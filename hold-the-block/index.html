@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Perci Shorti: Hold the Block | Zev DOD Games</title>
 <meta name="description" content="Perci Shorti: Hold the Block. A third-person cartoon blaster game in your browser. Play as Perci or ChatGPT and hold the block against BROKE-pilot's bots. Free on desktop and phone browsers.">
+<meta property="og:title" content="Perci Shorti: Hold the Block | Zev DOD Games">
+<meta property="og:description" content="Perci Shorti: Hold the Block. A third-person cartoon blaster game in your browser. Play as Perci or ChatGPT and hold the block against BROKE-pilot's bots. Free on desktop and phone browsers.">
+<meta property="og:image" content="https://zevsocialconnect.com/games/block-art.jpg">
+<meta property="og:url" content="https://zevsocialconnect.com/hold-the-block/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#120a1c">
 <link rel="icon" href="../favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
@@ -93,7 +98,7 @@ body.playing .wm{display:none}
  <div class="glass" id="vitals"><div class="row"><span id="lvlB"><span id="lvl">1</span></span>HOLD THE BLOCK</div>
   <div class="row">♥<div class="bar"><i id="hp"></i></div><span id="hpN">100</span></div>
   <div class="row">⛨<div class="bar"><i id="sh"></i></div><span id="shN">100</span></div></div></div>
-<div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div></div>
+<div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div><div id="squad" style="font:800 10px Poppins;color:#22e6ff;margin-top:2px"></div></div>
 <div class="hud glass" id="scoreB">⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
 <div class="hud" id="feedB"><div id="feed"></div></div>
 <div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div>
@@ -111,12 +116,14 @@ body.playing .wm{display:none}
  <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
  <p class="sub">BROKE-pilot sent his BROKE-bots to take over the block. You and your partner hold it down for 3 minutes. Zap bots, grab drops, keep the civilians safe.</p>
  <span class="tag">TEEN · CARTOON BLASTERS</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
- <button class="btn" id="bPlay">PLAY</button>
- <button class="btn alt" id="bChars">CHOOSE CHARACTER</button>
+ <input id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:4px 0;user-select:text">
+ <button class="btn" id="bOnline">PLAY ONLINE (SQUAD)</button>
+ <button class="btn alt" id="bPlay">PLAY SOLO</button>
+ <button class="btn dim" id="bChars">CHOOSE CHARACTER</button>
  <button class="btn dim" id="bHelp">HOW TO PLAY</button>
  <p style="opacity:.7;font-size:13px">Best score: <b id="best">0</b></p>
 </div></div>
-<div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">The other one fights next to you.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
+<div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">Solo: the other one fights next to you. Online: your squad does.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
  <b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim · click fire · right-click or X aim · Shift sprint · Space jump · R reload · 1/2/3 switch blasters · Q glitch bomb · F snack (+50 HP) · Esc pause.<br>
  <b>Phone:</b> left thumb moves, drag the right side to look, FIRE / AIM / JUMP / ↻ buttons. Tap the bottom bar to switch blasters.<br>
@@ -128,6 +135,6 @@ body.playing .wm{display:none}
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=1"></script>
+<script type="module" src="game.js?v=2"></script>
 </body>
 </html>

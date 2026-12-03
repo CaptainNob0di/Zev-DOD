@@ -62,9 +62,10 @@ function makeDrone() {
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.08), new THREE.MeshBasicMaterial({ color: '#ff2a3a', depthTest: false })); bar.position.y = 0.8; bar.renderOrder = 5; g.add(bar);
   return { g, legs: [], bar, kind: 'drone', s: 1, hp: 40, max: 40, x: 0, z: 0, y: 3.4, yaw: 0, cd: 1.5, ph: Math.random() * 6, alive: true, strafe: 1 };
 }
-const BOTS = [];
-function spawnBot(kind) {
-  const b = kind === 'drone' ? makeDrone() : makeBot(kind);
+const BOTS = []; let BOT_ID = 0;
+function spawnBot(kind, id, x, z) {
+  const b = kind === 'drone' ? makeDrone() : makeBot(kind); b.id = id ?? ++BOT_ID;
+  if (x !== undefined) { b.x = b.tx = x; b.z = b.tz = z; scene.add(b.g); BOTS.push(b); return b; }
   let p, tries = 0; do { p = city.randomRoadPoint(); tries++; } while (tries < 30 && Math.hypot(p.x - pl.x, p.z - pl.z) < 45);
   b.x = p.x; b.z = p.z; scene.add(b.g); BOTS.push(b); return b;
 }
@@ -108,7 +109,7 @@ function startMatch() {
   spawnHero();
   const s = city.lots[2]; pl.x = s.cx; pl.z = s.z0 - 4; pl.y = 0; pl.vy = 0; Object.assign(pl, { hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false });
   ally.x = pl.x + 2; ally.z = pl.z - 2; ally.hp = 100; ally.down = 0;
-  cam.yaw = 0; cam.init = false; matchT = MATCH; wave = 0; waveT = 2; T = 0;
+  cam.yaw = 0; cam.init = false; T = 0; if (!NET.on || NET.host) { matchT = MATCH; wave = 0; waveT = 2; if (NET.on) NET.send({ t: 'new' }); } else { const sp = city.randomSidewalk(); pl.x = sp.x; pl.z = sp.z; }
   state = 'play'; show('game'); toast('BROKE-pilot sent bots to the block. Hold it down!', 2600);
 }
 function nextWave() {
@@ -118,7 +119,7 @@ function nextWave() {
 function endMatch(won) {
   state = 'over'; document.exitPointerLock?.();
   const best = pl.score > SAVE.best; if (best) SAVE.best = pl.score; if (won) SAVE.wins++; save();
-  $('rTitle').textContent = won ? 'BLOCK HELD!' : 'KNOCKED OUT'; $('rTitle').style.color = won ? '#7dff6a' : '#ff5a5a';
+  $('rTitle').textContent = won ? (NET.on ? 'SQUAD HELD THE BLOCK!' : 'BLOCK HELD!') : 'KNOCKED OUT'; $('rTitle').style.color = won ? '#7dff6a' : '#ff5a5a';
   $('rStats').innerHTML = `Score <b>${pl.score}</b>${best ? ' · NEW BEST' : ''}<br>Bots zapped <b>${pl.kills}</b> · Waves <b>${wave}</b><br>Best <b>${SAVE.best}</b> · Blocks held <b>${SAVE.wins}</b>`;
   $('rGrade').textContent = pl.kills >= 30 ? 'A+' : pl.kills >= 20 ? 'A' : pl.kills >= 12 ? 'B' : pl.kills >= 6 ? 'C' : pl.kills >= 2 ? 'D' : 'F';
   show('over');
@@ -142,7 +143,7 @@ function fire() {
   const end = o.clone().addScaledVector(d, bt);
   // buildings stop shots
   if (city.blocked(o.x, o.z, end.x, end.z, end.y) && city.blocked(muzzle().x, muzzle().z, end.x, end.z, end.y)) { best = null; civHit = null; }
-  tracer(muzzle(), end, w.col, w.id === 'beam' ? 0.09 : 0.045, w.id === 'beam' ? 0.2 : 0.08);
+  const mz = muzzle(); tracer(mz, end, w.col, w.id === 'beam' ? 0.09 : 0.045, w.id === 'beam' ? 0.2 : 0.08); if (NET.on) NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z].map((v) => +v.toFixed(2)), b: [end.x, end.y, end.z].map((v) => +v.toFixed(2)), c: w.col });
   burst(end, w.col, 4, 0.06);
   if (best) hitBot(best.b, w.dmg * (best.head ? 1.6 : 1), best.head, 'you');
   if (civHit) { civHit.flee = 4; pl.score = Math.max(0, pl.score - 50); toast('Watch the civilians! -50'); }
@@ -150,20 +151,27 @@ function fire() {
 }
 function rayS(o, d, c, r) { const oc = new THREE.Vector3().subVectors(o, c), b = oc.dot(d), cc = oc.lengthSq() - r * r, h = b * b - cc; if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : null; }
 function hitBot(b, dmg, head, by) {
+  if (NET.on && !NET.host) { b.flash = 0.1; if (by === 'you') { NET.send({ t: 'hit', id: b.id, dmg, head }); $('hitm').classList.remove('on'); void $('hitm').offsetWidth; $('hitm').classList.add('on'); $('hitm').classList.toggle('head', !!head); } return; }
+  hitBotAuth(b, dmg, head, by === 'you' ? NET.me : by === 'ally' ? 'ally' : by, by === 'you' ? myName() : by === 'ally' ? ally.name : (NET.peers.get(by)?.name || 'Crew'));
+}
+function hitBotAuth(b, dmg, head, byId, byName) {
+  const by = byId === NET.me ? 'you' : byId === 'ally' ? 'ally' : 'peer';
   b.hp -= dmg; b.flash = 0.1; burst(new THREE.Vector3(b.x, b.kind === 'drone' ? b.y : 1.2 * b.s, b.z), '#ffb0b0', 4, 0.07);
   if (by === 'you') { $('hitm').classList.remove('on'); void $('hitm').offsetWidth; $('hitm').classList.add('on'); if (head) $('hitm').classList.add('head'); else $('hitm').classList.remove('head'); }
-  if (b.hp <= 0 && b.alive) {
+  if (b.hp <= 0 && b.alive) { if (NET.on) NET.send({ t: 'kill', id: b.id, by: byId, name: byName, head: !!head }); killBot(b, head, byId, byName); }
+}
+function killBot(b, head, byId, byName) {
+    if (!b.alive) return;
     b.alive = false; burst(new THREE.Vector3(b.x, 1, b.z), '#ff3a4a', 18, 0.14); scene.remove(b.g); sound('boom');
     const name = b.kind === 'drone' ? 'BROKE-drone' : b.kind === 'brute' ? 'BROKE-brute' : 'BROKE-bot';
-    if (by === 'you') { pl.kills++; pl.streak++; const pts = (b.kind === 'brute' ? 250 : b.kind === 'drone' ? 150 : 100) + (head ? 50 : 0); pl.score += pts; feed(LOOKS[SAVE.char].name, name + (head ? ' (HEADSHOT)' : ''), '#ffd60a'); if (pl.streak === 3) toast('3 STREAK!'); if (pl.streak === 6) toast('UNSTOPPABLE!'); }
-    else feed(ally.name, name, '#22e6ff');
-    const r = Math.random(); drop(b.x, b.z, r < 0.45 ? 'ammo' : r < 0.65 ? 'snack' : r < 0.85 ? 'shield' : 'nade');
-  }
+    if (byId === NET.me) { pl.kills++; pl.streak++; const pts = (b.kind === 'brute' ? 250 : b.kind === 'drone' ? 150 : 100) + (head ? 50 : 0); pl.score += pts; feed(myName(), name + (head ? ' (HEADSHOT)' : ''), '#ffd60a'); if (pl.streak === 3) toast('3 STREAK!'); if (pl.streak === 6) toast('UNSTOPPABLE!'); }
+    else feed(byName, name, '#22e6ff');
+    const r = ((b.id * 9301 + 49297) % 233280) / 233280; drop(b.x, b.z, r < 0.45 ? 'ammo' : r < 0.65 ? 'snack' : r < 0.85 ? 'shield' : 'nade');
 }
 function reload() { const w = WEAPONS[pl.w]; if (pl.reload > 0 || pl.ammo[pl.w] === w.mag || pl.res[pl.w] <= 0) return; pl.reload = 1.1; sound('reload'); }
 function throwNade() { if (pl.nades <= 0) return; pl.nades--; const f = cam.forward(); const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#7dff6a', emissive: '#3aff2a', emissiveIntensity: 1 })); const p = muzzle(); m.position.copy(p); scene.add(m); NADES.push({ m, v: new THREE.Vector3(f.x * 16, 7 + Math.sin(cam.pitch) * -4, f.z * 16), t: 1.6 }); }
 function eatSnack() { if (pl.snacks <= 0 || pl.hp >= 100) return; pl.snacks--; pl.hp = Math.min(100, pl.hp + 50); toast('+50 HP (snack break)'); sound('pick'); }
-function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh, dmg); pl.sh -= s; pl.hp -= dmg - s; pl.streak = 0; if (pl.hp <= 0) { pl.hp = 0; pl.dead = true; setTimeout(() => endMatch(false), 900); } }
+function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh, dmg); pl.sh -= s; pl.hp -= dmg - s; pl.streak = 0; if (pl.hp <= 0) { pl.hp = 0; pl.dead = true; if (NET.on) { toast('DOWN! Back in 5…', 4000); pl.score = Math.max(0, pl.score - 100); setTimeout(() => { if (state !== 'play') return; const sp = city.randomSidewalk(); Object.assign(pl, { x: sp.x, z: sp.z, hp: 100, sh: 50, dead: false }); toast('BACK IN'); }, 5000); } else setTimeout(() => endMatch(false), 900); } }
 
 /* ---------- keys ---------- */
 function onKey(c) {
@@ -189,11 +197,14 @@ let AC; function sound(k, v) {
 
 /* ---------- update ---------- */
 const BOLTS = [];
+function spawnBolt(from, v, dmg) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a3a' })); m.position.copy(from); scene.add(m); BOLTS.push({ m, v, t: 2.2, dmg }); sound('enemy'); }
+function nearestTarget(b) { let best = { x: pl.x, z: pl.z, dead: pl.dead }, bd = pl.dead ? 1e9 : Math.hypot(pl.x - b.x, pl.z - b.z); for (const q of NET.peers.values()) { if (q.tx === undefined || q.dead) continue; const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < bd) { bd = d; best = { x: q.x, z: q.z, dead: false }; } } return best; }
 function update(dt) {
   T += dt;
   if (state !== 'play') return;
-  matchT -= dt; if (matchT <= 0) { endMatch(true); return; }
-  waveT -= dt; if (waveT <= 0 && BOTS.filter((b) => b.alive).length < 3) { nextWave(); waveT = 6; }
+  const auth = !NET.on || NET.host; netTick(dt);
+  if (auth) { matchT -= dt; if (matchT <= 0) { if (NET.on) NET.send({ t: 'end' }); endMatch(true); return; }
+  waveT -= dt; if (waveT <= 0 && BOTS.filter((b) => b.alive).length < 3) { nextWave(); waveT = 6; } } else matchT -= dt;
   const look = inp.takeLook(); const sensMul = (aiming() && WEAPONS[pl.w].zoom ? 0.4 : 1) * SAVE.sens;
   look.dx *= sensMul; look.dy *= sensMul;
   if (!pl.dead) {
@@ -220,7 +231,8 @@ function update(dt) {
   cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : 4.4, side: 0.7, h: 1.55 });
   camera.fov = lerp(camera.fov, aiming() && WEAPONS[pl.w].zoom ? 30 : innerWidth < innerHeight ? 74 : 62, Math.min(1, dt * 10)); camera.updateProjectionMatrix();
   // ally AI: follows, shoots nearest bot in sight
-  if (ally) {
+  if (ally) ally.p.root.visible = !NET.on;
+  if (ally && !NET.on) {
     const tx = pl.x - Math.sin(pl.yaw + 0.9) * 3, tz = pl.z - Math.cos(pl.yaw + 0.9) * 3, dx = tx - ally.x, dz = tz - ally.z, dd = Math.hypot(dx, dz);
     const sp = dd > 2 ? Math.min(7, dd * 1.5) : 0; if (dd > 0.1) { const p = { x: ally.x + (dx / dd) * sp * dt, z: ally.z + (dz / dd) * sp * dt }; city.collide(p, 0.4); ally.x = p.x; ally.z = p.z; }
     if (dd > 30) { ally.x = pl.x - 2; ally.z = pl.z - 2; }
@@ -232,7 +244,8 @@ function update(dt) {
   // bots
   for (const b of BOTS) {
     if (!b.alive) continue; b.ph += dt;
-    const dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz), see = d < 48 && !city.blocked(b.x, b.z, pl.x, pl.z);
+    if (!auth) { const k = 1 - Math.exp(-dt * 10); const ox = b.x, oz = b.z; b.x = lerp(b.x, b.tx, k); b.z = lerp(b.z, b.tz, k); b.yaw = b.tyaw ?? b.yaw; b.g.position.set(b.x, b.kind === 'drone' ? b.y + Math.sin(b.ph * 3) * 0.25 : city.groundAt(b.x, b.z), b.z); b.g.rotation.y = b.yaw; b.legs.forEach((l, k2) => (l.rotation.x = Math.sin(b.ph * 7 + k2 * Math.PI) * 0.5 * Math.min(1, Math.hypot(b.x - ox, b.z - oz) * 30))); b.bar.scale.x = Math.max(0.01, b.hp / b.max); b.bar.lookAt(camera.position); if (b.flash > 0) b.flash -= dt; continue; }
+    const tg = nearestTarget(b), dx = tg.x - b.x, dz = tg.z - b.z, d = Math.hypot(dx, dz) || 1, see = d < 48 && !city.blocked(b.x, b.z, tg.x, tg.z);
     let mx = 0, mz = 0; const want = b.kind === 'brute' ? 6 : b.kind === 'drone' ? 10 : 13;
     if (d > want || !see) { mx = dx / d; mz = dz / d; } else { mx = (-dz / d) * b.strafe * 0.6; mz = (dx / d) * b.strafe * 0.6; if (Math.random() < dt * 0.4) b.strafe *= -1; }
     const sp = b.kind === 'drone' ? 5 : b.kind === 'brute' ? 2.6 : 3.4;
@@ -242,11 +255,10 @@ function update(dt) {
     b.bar.scale.x = Math.max(0.01, b.hp / b.max); b.bar.lookAt(camera.position);
     if (b.flash > 0) { b.flash -= dt; b.g.scale.setScalar(1.06); } else b.g.scale.setScalar(1);
     b.cd -= dt;
-    if (see && b.cd <= 0 && d < 45 && !pl.dead) {
+    if (see && b.cd <= 0 && d < 45 && !tg.dead) {
       b.cd = (b.kind === 'brute' ? 0.5 : 1.1) + Math.random() * 1.0;
-      const from = new THREE.Vector3(b.x, b.kind === 'drone' ? b.y : 1.15 * b.s, b.z), aim = new THREE.Vector3(pl.x + (Math.random() - 0.5) * 1.2, pl.y + 1.1, pl.z + (Math.random() - 0.5) * 1.2);
-      const v = aim.sub(from).normalize().multiplyScalar(26); const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a3a' })); m.position.copy(from); scene.add(m);
-      BOLTS.push({ m, v, t: 2.2, dmg: b.kind === 'brute' ? 12 : b.kind === 'drone' ? 6 : 8 }); sound('enemy');
+      const from = new THREE.Vector3(b.x, b.kind === 'drone' ? b.y : 1.15 * b.s, b.z), aim = new THREE.Vector3(tg.x + (Math.random() - 0.5) * 1.2, 1.1, tg.z + (Math.random() - 0.5) * 1.2);
+      const v = aim.sub(from).normalize().multiplyScalar(26), dmg = b.kind === 'brute' ? 12 : b.kind === 'drone' ? 6 : 8; spawnBolt(from, v, dmg); if (NET.on) NET.send({ t: 'bolt', f: from.toArray().map((q) => +q.toFixed(2)), v: v.toArray().map((q) => +q.toFixed(2)), d: dmg });
     }
   }
   for (let i = BOLTS.length - 1; i >= 0; i--) { const o = BOLTS[i]; o.t -= dt; o.m.position.addScaledVector(o.v, dt); const p = o.m.position;
@@ -271,7 +283,7 @@ function update(dt) {
   }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= dt; f.m.material.opacity = Math.max(0, f.t / f.life); if (f.v) { f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.t <= 0) { scene.remove(f.m); f.m.geometry.dispose(); FX.splice(i, 1); } }
   follow(pl.x, pl.z);
-  map.draw(pl.x, pl.z, cam.yaw, [...BOTS.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z, c: '#ff2a3a', r: 3 })), { x: ally.x, z: ally.z, c: '#22e6ff', r: 3 }, ...DROPS.map((d) => ({ x: d.x, z: d.z, c: DROP_KIND[d.kind], r: 2 }))]);
+  map.draw(pl.x, pl.z, cam.yaw, [...BOTS.filter((b) => b.alive).map((b) => ({ x: b.x, z: b.z, c: '#ff2a3a', r: 3 })), ...(NET.on ? [...NET.peers.values()].map((q) => ({ x: q.x, z: q.z, c: '#22e6ff', r: 4 })) : [{ x: ally.x, z: ally.z, c: '#22e6ff', r: 3 }]), ...DROPS.map((d) => ({ x: d.x, z: d.z, c: DROP_KIND[d.kind], r: 2 }))]);
   hud();
 }
 
@@ -298,4 +310,71 @@ document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (stat
 $('best').textContent = SAVE.best;
 spawnHero(); me.root.visible = ally.p.root.visible = true; me.root.position.set(0, 0, 0);
 requestAnimationFrame(frame);
-window.HTB = { pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
+
+/* ---------- online squad (Supabase Realtime: presence + broadcast, channel htb-squad-1, max 8) ----------
+   The oldest player in the lobby is the host: it runs the clock, waves and bots and sends their state 10x a second.
+   Everyone else sends hits to the host. If the host leaves, the next oldest player takes over the bots it already has. */
+const SB_URL = 'https://gfxtobocpqagikouxqmp.supabase.co', SB_KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev', SQUAD = 'htb-squad-1', SQUAD_MAX = 8;
+const NET = { on: false, ch: null, me: (crypto.randomUUID ? crypto.randomUUID() : String(Math.random())).slice(0, 12), host: false, peers: new Map(), at: Date.now(), t: 0, send(m) { if (this.ch) try { Promise.resolve(this.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: this.me }, m) })).catch(() => {}); } catch (e) {} } };
+function myName() { return SAVE.name || LOOKS[SAVE.char].name; }
+let sbc = null;
+async function netJoin() {
+  if (!window.supabase) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+  sbc = sbc || window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 30 } } });
+  NET.at = Date.now();
+  const ch = sbc.channel(SQUAD, { config: { broadcast: { self: false, ack: false }, presence: { key: NET.me } } }); NET.ch = ch;
+  ch.on('presence', { event: 'sync' }, netSync);
+  ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
+  await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('timeout')), 12000); ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { clearTimeout(to); await ch.track({ name: myName(), char: SAVE.char, at: NET.at }); ok(); } }); });
+  NET.on = true; await new Promise((r) => setTimeout(r, 900)); netSync();
+}
+function netLeave() { if (NET.ch) { try { NET.ch.untrack(); sbc.removeChannel(NET.ch); } catch (e) {} } for (const q of NET.peers.values()) scene.remove(q.p.root); NET.peers.clear(); NET.on = false; NET.ch = null; NET.host = false; }
+function netSync() {
+  if (!NET.ch) return; const st = NET.ch.presenceState();
+  const all = Object.entries(st).map(([k, v]) => [k, v[0]]).sort((a, b) => a[1].at - b[1].at || (a[0] < b[0] ? -1 : 1)).slice(0, SQUAD_MAX);
+  const wasHost = NET.host; NET.host = !all.length || all[0][0] === NET.me;
+  if (NET.host && !wasHost && state === 'play' && NET.on) { toast('You are running the bots now'); BOTS.forEach((b) => { b.cd = 1 + Math.random(); }); }
+  const keep = new Set();
+  for (const [id, m] of all) { if (id === NET.me) continue; keep.add(id); let q = NET.peers.get(id);
+    if (!q || q.char !== m.char) { if (q) scene.remove(q.p.root); const L = LOOKS[m.char] || LOOKS.perci; const p = makePerson(L.look, { screenHead: L.screen }); holdItem(p, makeBlaster('#22e6ff')); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(m.name, 256, 48, 'rgba(14,10,24,.7)', '#22e6ff', '800 30px Poppins, sans-serif'), depthTest: false })); tag.scale.set(1.6, 0.3, 1); tag.position.y = 2.25; p.root.add(tag); scene.add(p.root); q = Object.assign(q || { x: 0, z: 0, y: 0, yaw: 0 }, { p, char: m.char }); NET.peers.set(id, q); }
+    q.name = m.name; }
+  for (const [id, q] of NET.peers) if (!keep.has(id)) { scene.remove(q.p.root); NET.peers.delete(id); }
+  $('squad').textContent = NET.on ? `ONLINE SQUAD · ${all.length}/${SQUAD_MAX}${NET.host ? ' · HOST' : ''}` : '';
+  if (all.length >= SQUAD_MAX && !all.some(([id]) => id === NET.me)) { toast('Squad lobby is full, try again soon'); netLeave(); }
+}
+function netMsg(m) {
+  const q = NET.peers.get(m.from);
+  if (m.t === 'p' && q) { q.tx = m.x; q.ty = m.y; q.tz = m.z; q.tyaw = m.yaw; q.sp = m.sp; q.aim = m.aim; q.dead = m.dead; if (q.x === 0 && q.z === 0) { q.x = m.x; q.z = m.z; } }
+  else if (m.t === 'st' && !NET.host) {
+    matchT = m.mt; wave = m.w; const seen = new Set();
+    for (const [id, kind, x, z, hp, yaw] of m.b) { seen.add(id); let b = BOTS.find((o) => o.id === id); if (!b) { if (state !== 'play') continue; b = spawnBot(['bot', 'drone', 'brute'][kind], id, x, z); } b.tx = x; b.tz = z; b.hp = hp; b.tyaw = yaw; BOT_ID = Math.max(BOT_ID, id); }
+    for (const b of BOTS) if (b.alive && !seen.has(b.id)) { b.alive = false; scene.remove(b.g); }
+    for (let i = BOTS.length - 1; i >= 0; i--) if (!BOTS[i].alive) BOTS.splice(i, 1);
+  }
+  else if (m.t === 'hit' && NET.host) { const b = BOTS.find((o) => o.id === m.id && o.alive); if (b) hitBotAuth(b, Math.min(m.dmg, 120), m.head, m.from, q?.name || 'Crew'); }
+  else if (m.t === 'kill') { const b = BOTS.find((o) => o.id === m.id); if (b) killBot(b, m.head, m.by, m.name); }
+  else if (m.t === 'bolt') spawnBolt(new THREE.Vector3(...m.f), new THREE.Vector3(...m.v), m.d);
+  else if (m.t === 'shot') { tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), m.c, 0.045, 0.08); }
+  else if (m.t === 'end' && state === 'play') endMatch(true);
+  else if (m.t === 'new' && state === 'over') { toast('New match started. Press PLAY AGAIN to jump in', 2600); }
+}
+function netTick(dt) {
+  if (!NET.on) return; NET.t += dt;
+  for (const q of NET.peers.values()) { if (q.tx === undefined) continue; const k = 1 - Math.exp(-dt * 10); const ox = q.x, oz = q.z; q.x = lerp(q.x, q.tx, k); q.z = lerp(q.z, q.tz, k); q.y = lerp(q.y, q.ty, k); q.yaw += wrapA(q.tyaw - q.yaw) * k; q.p.root.visible = !q.dead; q.p.root.position.set(q.x, q.y, q.z); q.p.root.rotation.y = q.yaw; animPerson(q.p, q.sp || 0, dt, q.aim); }
+  if (NET.t < 0.1) return; NET.t = 0;
+  NET.send({ t: 'p', x: +pl.x.toFixed(2), y: +pl.y.toFixed(2), z: +pl.z.toFixed(2), yaw: +pl.yaw.toFixed(2), sp: +(Math.hypot(inp.move().x, inp.move().y) * 4.6).toFixed(1), aim: aiming() || inp.fire || inp.btn.fire, dead: pl.dead });
+  if (NET.host) NET.send({ t: 'st', mt: +matchT.toFixed(1), w: wave, b: BOTS.filter((b) => b.alive).map((b) => [b.id, b.kind === 'drone' ? 1 : b.kind === 'brute' ? 2 : 0, +b.x.toFixed(2), +b.z.toFixed(2), Math.round(b.hp), +b.yaw.toFixed(2)]) });
+}
+async function playOnline() {
+  const n = $('inName').value.trim().slice(0, 14); if (n) { SAVE.name = n; save(); }
+  $('bOnline').textContent = 'CONNECTING…';
+  try { if (!NET.on) await netJoin(); } catch (e) { $('bOnline').textContent = 'PLAY ONLINE (SQUAD)'; toast('Could not reach the lobby. Try again.'); return; }
+  $('bOnline').textContent = 'PLAY ONLINE (SQUAD)';
+  startMatch(); toast(NET.peers.size ? `Joined ${NET.peers.size} player${NET.peers.size > 1 ? 's' : ''}. Hold the block together!` : 'You are first in the squad. Friends join your match.', 2800);
+}
+$('bOnline').onclick = playOnline; $('inName').value = SAVE.name || '';
+$('bPlay').onclick = () => { if (NET.on) netLeave(); startMatch(); };
+$('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); state = 'title'; show('title'); };
+$('bAgain').onclick = () => { startMatch(); };
+addEventListener('pagehide', () => { if (NET.ch) try { NET.ch.untrack(); } catch (e) {} });
+window.HTB = { NET,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
