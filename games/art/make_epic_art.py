@@ -1,4 +1,4 @@
-"""Epic cover art for Hold the Block and Glitch Beam (replaces the first versions from make_new_art.py, which still makes Dream City). Run from the repo root."""
+"""Epic cover art for Hold the Block (beam() here is superseded by make_beam_art.py; make_new_art.py still makes Dream City). Run from the repo root."""
 import sys, math, random
 sys.path.insert(0, '/home/claude/zev-dod/games/art'); sys.argv = ['x']
 import importlib.util
@@ -170,4 +170,4 @@ def beam():
     M.wm(im); im.convert('RGB').save('games/beam-art.jpg', quality=88, optimize=True)
 
 if __name__ == '__main__':
-    block(); beam(); print('ok')
+    block(); print('ok')
