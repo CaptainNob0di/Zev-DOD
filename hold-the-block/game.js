@@ -1,18 +1,18 @@
 /* PERCI SHORTI: HOLD THE BLOCK (website game, desktop + phone browsers)
    Third-person blaster match on the boardwalk side of the city. BROKE-pilot sent his BROKE-bots to take the block.
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
-import { THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex } from '../games/citykit/citykit.js';
+import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
 const SAVE = Object.assign({ best: 0, char: 'perci', sens: 1, wins: 0 }, JSON.parse(localStorage.getItem(SAVE_K) || '{}'));
 const save = () => localStorage.setItem(SAVE_K, JSON.stringify(SAVE));
-injectCss('');
+injectCss(CREATOR_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 const city = makeCity(scene, { blocks: 5, block: 60, road: 16, seed: 11 });
 const cam = new ThirdCam(camera, city);
-const inp = new Input($('cv'), { onKey });
+const inp = new Input($('cv'), { onKey, fire: true, aimLabel: 'AIM' }); inp.keyTurn = true; inp.qTurn = false; inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.7);
 
 /* ---------- weapons ---------- */
@@ -29,12 +29,16 @@ const MATCH = 180;
 const LOOKS = {
   perci: { look: { skin: 1, hair: 'twists', hl: '#9b59ff', top: 'jacket', topCol: '#d22b3a', pants: '#25304a', shoes: '#ffffff', cap: false, chain: true }, name: 'Perci' },
   chatgpt: { look: { skin: 1, top: 'suit', topCol: '#121216', pants: '#121216', shoes: '#0b0b0d', cap: false, chain: false }, name: 'ChatGPT', screen: true },
+  custom: { look: null, name: 'You' },   // made in the character creator (SAVE.custom, SAVE.customPower)
 };
+SAVE.custom = SAVE.custom || Object.assign(randomLook(), { top: 'jacket' }); SAVE.customPower = SAVE.customPower || 'rapid';
+function syncCustom() { LOOKS.custom.look = SAVE.custom; LOOKS.custom.name = SAVE.name || 'You'; }
+syncCustom();
 let me, ally;
 function spawnHero() {
   if (me) scene.remove(me.root); if (ally) scene.remove(ally.p.root);
   const L = LOOKS[SAVE.char]; me = makePerson(L.look, { screenHead: L.screen }); holdItem(me, makeBlaster(WEAPONS[0].col)); scene.add(me.root);
-  const other = SAVE.char === 'perci' ? 'chatgpt' : 'perci', LA = LOOKS[other];
+  const other = SAVE.char === 'chatgpt' ? 'perci' : 'chatgpt', LA = LOOKS[other];
   ally = { p: makePerson(LA.look, { screenHead: LA.screen }), name: LA.name, x: 0, z: 0, yaw: 0, cd: 0, hp: 100, down: 0 }; holdItem(ally.p, makeBlaster('#22e6ff')); scene.add(ally.p.root);
 }
 
@@ -97,17 +101,42 @@ function hud() {
   $('score').textContent = pl.score; $('lvl').textContent = 1 + Math.floor(pl.kills / 5);
   document.querySelectorAll('.slot').forEach((s, i) => { s.classList.toggle('on', i === pl.w); const a = s.querySelector('em'); if (i < 3) a.textContent = `${pl.ammo[i]}/${pl.res[i]}`; else if (i === 3) a.textContent = pl.nades; else a.textContent = pl.snacks; });
   $('rel').style.display = pl.reload > 0 ? 'block' : 'none';
+  const P = POWERS[SAVE.char]; $('tPow').innerHTML = pl.pcd > 0 ? `<b>${Math.ceil(pl.pcd)}</b>` : 'POWER'; $('tPow').classList.toggle('ready', !(pl.pcd > 0)); $('powK').textContent = pl.pcd > 0 ? `POWER ${Math.ceil(pl.pcd)}s` : `SPACE: ${P.name}`;
   $('wave').textContent = 'WAVE ' + wave + ' · ' + BOTS.filter((b) => b.alive).length + ' BOTS';
   $('cross').classList.toggle('zoom', !!(w.zoom && aiming()));
   $('hurt').style.opacity = clamp(1 - (T - lastHurt) * 2, 0, 0.7);
 }
 function aiming() { return inp.btn.aim || inp.k.has('KeyX'); }
+/* ---------- Laser Tag controls: aim assist (Off / Light / Strong), FIRE modes, lead, POWER abilities ---------- */
+const SPEED = { perci: 205, chatgpt: 195, custom: 205 };   // Laser Tag stats (px/s), scaled to metres below
+let aimAssist = +(SAVE.assist || (inp.touch ? 3 : 2)), fireMode = SAVE.fireMode || 'stick';
+const BOLT_V = 60;   // our shots are hitscan, but bots move: lead a little anyway so the assist lands on moving targets
+function botAim(b) { const y = b.kind === 'drone' ? b.y : 1.15 * b.s; return new THREE.Vector3(b.x + (b.vx || 0) * 0.08, y, b.z + (b.vz || 0) * 0.08); }
+function viewAng(v) { const o = camera.position; return { yaw: Math.atan2(v.x - o.x, v.z - o.z), pitch: Math.atan2(v.y - o.y, Math.hypot(v.x - o.x, v.z - o.z)) }; }
+function aimDir() { const d = new THREE.Vector3(); camera.getWorldDirection(d); return { yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y, -1, 1)) }; }
+const angD = (a, b) => wrapA(a - b);
+// best bot inside a cone around a view direction, visible, in range (Laser Tag assistPick)
+function assistPick(dir, cone) { let best = null, bs = 1e9; for (const b of BOTS) { if (!b.alive) continue; const v = botAim(b), d = Math.hypot(v.x - pl.x, v.z - pl.z); if (d > WEAPONS[pl.w].range) continue; const a = viewAng(v), da = Math.hypot(angD(a.yaw, dir.yaw), (a.pitch - dir.pitch) * 0.6), width = cone + Math.atan2(0.6 * b.s, Math.max(d, 1)); if (da > width) continue; if (city.blocked(pl.x, pl.z, b.x, b.z)) continue; const sc = da / width + d / 120; if (sc < bs) { bs = sc; best = { b, a, width, da }; } } return best; }
+function autoTarget(dir, cone) { let best = null, bs = 1e9; for (const b of BOTS) { if (!b.alive) continue; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d > WEAPONS[pl.w].range * 0.8 || city.blocked(pl.x, pl.z, b.x, b.z)) continue; let sc = d; if (dir) { const da = Math.abs(angD(viewAng(botAim(b)).yaw, dir.yaw)); if (da > cone) continue; sc = d * (1 + da * 2); } if (sc < bs) { bs = sc; best = b; } } return best; }
+let lockT = null;
+function turnToward(b, dt, rate) { const a = viewAng(botAim(b)); cam.yaw += angD(a.yaw, cam.yaw) * Math.min(1, dt * rate); cam.pitch += ((-a.pitch + 0.13) - cam.pitch) * Math.min(1, dt * rate * 0.6); }
+const POWER_KINDS = { rapid: { name: "LET'S GOOO!", desc: 'Rapid fire for 4s', cd: 12 }, dash: { name: 'LOG OUT', desc: 'Teleport-dash forward', cd: 7 } };
+const powerKind = () => (SAVE.char === 'perci' ? 'rapid' : SAVE.char === 'chatgpt' ? 'dash' : SAVE.customPower);
+const POWERS = new Proxy({}, { get: () => POWER_KINDS[powerKind()] });
+function usePower() {
+  if (state !== 'play' || pl.dead || pl.pcd > 0) return; const P = POWERS[SAVE.char]; pl.pcd = P.cd; toast(P.name, 1000); sound('pick');
+  burst(new THREE.Vector3(pl.x, 1, pl.z), powerKind() === 'rapid' ? '#ffd60a' : '#00e6ff', 20, 0.12);
+  if (powerKind() === 'rapid') pl.rapid = 4;
+  else { const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = f.x; dz = f.z; } else { dx /= m; dz /= m; }
+    for (let k = 0; k < 18; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; }
+    burst(new THREE.Vector3(pl.x, 1, pl.z), '#00e6ff', 20, 0.12); }
+}
 
 /* ---------- match flow ---------- */
 function startMatch() {
   BOTS.forEach((b) => scene.remove(b.g)); BOTS.length = 0; DROPS.forEach((d) => scene.remove(d.m)); DROPS.length = 0;
   spawnHero();
-  const s = city.lots[2]; pl.x = s.cx; pl.z = s.z0 - 4; pl.y = 0; pl.vy = 0; Object.assign(pl, { hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false });
+  const s = city.lots[2]; pl.x = s.cx; pl.z = s.z0 - 4; pl.y = 0; pl.vy = 0; Object.assign(pl, { pcd: 0, rapid: 0, hp: 100, sh: 100, w: 0, ammo: WEAPONS.map((w) => w.mag), res: WEAPONS.map((w) => w.reserve), cd: 0, reload: 0, nades: 3, snacks: 2, score: 0, kills: 0, streak: 0, dead: false });
   ally.x = pl.x + 2; ally.z = pl.z - 2; ally.hp = 100; ally.down = 0;
   cam.yaw = 0; cam.init = false; T = 0; if (!NET.on || NET.host) { matchT = MATCH; wave = 0; waveT = 2; if (NET.on) NET.send({ t: 'new' }); } else { const sp = city.randomSidewalk(); pl.x = sp.x; pl.z = sp.z; }
   state = 'play'; show('game'); toast('BROKE-pilot sent bots to the block. Hold it down!', 2600);
@@ -132,17 +161,20 @@ function muzzle() { const v = new THREE.Vector3(); me.held.getWorldPosition(v); 
 function fire() {
   const w = WEAPONS[pl.w]; if (pl.cd > 0 || pl.reload > 0) return;
   if (pl.ammo[pl.w] <= 0) { reload(); return; }
-  pl.ammo[pl.w]--; pl.cd = w.rate;
+  pl.ammo[pl.w]--; pl.cd = w.rate * (pl.rapid > 0 ? 0.5 : 1);
   const sp = w.spread * (aiming() ? 0.4 : 1) * (Math.hypot(inp.move().x, inp.move().y) > 0.2 ? 1.6 : 1);
   ray.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * sp * 2, (Math.random() - 0.5) * sp * 2), camera);
   const o = ray.ray.origin, d = ray.ray.direction;
+  // aim assist pull (Laser Tag assistAim): full near the middle of the cone, nothing at its edge
+  if (aimAssist > 1) { const cone = aimAssist === 3 ? 0.42 : 0.24, maxPull = aimAssist === 3 ? 0.9 : 0.6, dir = { yaw: Math.atan2(d.x, d.z), pitch: Math.asin(clamp(d.y, -1, 1)) }, pk = assistPick(dir, cone);
+    if (pk) { const k = maxPull * (1 - Math.pow(Math.min(1, pk.da / pk.width), 2)), want = new THREE.Vector3().subVectors(botAim(pk.b), o).normalize(); d.lerp(want, k).normalize(); } }
   // nearest bot hit (sphere tests) vs building
   let best = null, bt = w.range;
   for (const b of BOTS) { if (!b.alive) continue; const parts = b.kind === 'drone' ? [[b.y, 0.6]] : [[1.0 * b.s, 0.6 * b.s], [1.72 * b.s, 0.36 * b.s], [0.45 * b.s, 0.4 * b.s]]; for (const [hy, r0] of parts) { const r = r0 * (inp.touch ? 1.35 : 1); const c = new THREE.Vector3(b.x, (b.kind === 'drone' ? 0 : 0) + hy, b.z); const t = rayS(o, d, c, r); if (t !== null && t < bt) { bt = t; best = { b, head: hy > 1.5 * b.s && b.kind !== 'drone' }; } } }
   let civHit = null; for (const c of CIVS) { const t = rayS(o, d, new THREE.Vector3(c.x, 1.2, c.z), 0.45); if (t !== null && t < bt) { bt = t; civHit = c; best = null; } }
   const end = o.clone().addScaledVector(d, bt);
   // buildings stop shots
-  if (city.blocked(o.x, o.z, end.x, end.z, end.y) && city.blocked(muzzle().x, muzzle().z, end.x, end.z, end.y)) { best = null; civHit = null; }
+  if (city.blocked(o.x, o.z, end.x, end.z, Math.max(1.4, end.y)) && city.blocked(muzzle().x, muzzle().z, end.x, end.z, Math.max(1.4, end.y))) { best = null; civHit = null; }   // shots clear the low boardwalk walls, buildings stop them
   const mz = muzzle(); tracer(mz, end, w.col, w.id === 'beam' ? 0.09 : 0.045, w.id === 'beam' ? 0.2 : 0.08); if (NET.on) NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z].map((v) => +v.toFixed(2)), b: [end.x, end.y, end.z].map((v) => +v.toFixed(2)), c: w.col });
   burst(end, w.col, 4, 0.06);
   if (best) hitBot(best.b, w.dmg * (best.head ? 1.6 : 1), best.head, 'you');
@@ -179,6 +211,7 @@ function onKey(c) {
   if (state === 'title' && (c === 'Enter' || c === 'Space')) startMatch();
   if (state !== 'play') return;
   if (c === 'Digit1' || c === 'Digit2' || c === 'Digit3') { pl.w = +c.slice(-1) - 1; pl.reload = 0; swapGun(); }
+  if (c === 'Space') usePower();
   if (c === 'KeyR') reload(); if (c === 'KeyQ' || c === 'KeyG') throwNade(); if (c === 'KeyF' || c === 'KeyE') eatSnack();
 }
 function swapGun() { if (me.held) me.held.parent.remove(me.held); holdItem(me, makeBlaster(WEAPONS[pl.w].col, pl.w === 2)); }
@@ -207,26 +240,36 @@ function update(dt) {
   waveT -= dt; if (waveT <= 0 && BOTS.filter((b) => b.alive).length < 3) { nextWave(); waveT = 6; } } else matchT -= dt;
   const look = inp.takeLook(); const sensMul = (aiming() && WEAPONS[pl.w].zoom ? 0.4 : 1) * SAVE.sens;
   look.dx *= sensMul; look.dy *= sensMul;
+  // Laser Tag sticks: AIM stick and FIRE stick turn the view (|x|^1.3 curve), Q/E and arrow keys turn on a keyboard
+  const st = inp.stickTurn(); let turn = st.yaw * SAVE.sens + inp.keyYaw();
+  pl.pcd = Math.max(0, (pl.pcd || 0) - dt); pl.rapid = Math.max(0, (pl.rapid || 0) - dt); inp.quick = Math.max(0, inp.quick - dt);
+  if (aimAssist > 1 && turn) { const pk = assistPick(aimDir(), 0.12); if (pk) turn *= aimAssist === 3 ? 0.5 : 0.7; }   // friction over a target
+  look.dx += turn * dt / 0.0032; look.dy += st.pitch * dt / 0.0032;
+  // firing: FIRE stick drag = shoot that way (snaps onto a bot near it), hold the middle = closest bot, quick tap = short burst, AUTO mode fires at bots in front
+  let tFire = false;
+  if (inp.fs) { tFire = true; if (inp.fs.m > 0.15) { const pk = aimAssist > 1 ? assistPick(aimDir(), aimAssist === 3 ? 0.55 : 0.35) : null; if (pk) turnToward(pk.b, dt, 6); } else { const t0 = (lockT && lockT.alive && !city.blocked(pl.x, pl.z, lockT.x, lockT.z)) ? lockT : autoTarget(); lockT = t0; if (t0) turnToward(t0, dt, 9); else tFire = false; } }
+  else if (inp.quick > 0) { const t0 = autoTarget(); if (t0) { turnToward(t0, dt, 10); tFire = true; } }
+  else if (inp.touch && fireMode === 'auto' && !(inp.aim && inp.aim.m > 0.12)) { const t0 = (lockT && lockT.alive && !city.blocked(pl.x, pl.z, lockT.x, lockT.z)) ? lockT : autoTarget(aimDir(), 0.6); lockT = t0; if (t0) { turnToward(t0, dt, 6); tFire = true; } }
   if (!pl.dead) {
     // movement relative to camera
-    const mv = inp.move(); const sprint = (inp.k.has('ShiftLeft') || inp.btn.sprint) && mv.y < -0.3 && !aiming();
-    const sp = (sprint ? 7.5 : 4.6) * (aiming() ? 0.6 : 1);
+    const mv = inp.move();
+    const sp = SPEED[SAVE.char] * 0.027;   // Laser Tag move speed per fighter, no sprint: stick push = speed
     const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
     const vx = (f.x * -mv.y + rx * -mv.x) * sp, vz = (f.z * -mv.y + rz * -mv.x) * sp;
     const p = { x: pl.x + vx * dt, z: pl.z + vz * dt }; city.collide(p, 0.4, pl.y); pl.x = p.x; pl.z = p.z;
     const gnd = city.groundAt(pl.x, pl.z);
-    if ((inp.k.has('Space') || inp.btn.jump) && pl.ground) { pl.vy = 6.2; pl.ground = false; }
+    if (inp.k.has('KeyC') && pl.ground) { pl.vy = 6.2; pl.ground = false; }
     pl.vy -= 18 * dt; pl.y += pl.vy * dt; if (pl.y <= gnd) { pl.y = gnd; pl.vy = 0; pl.ground = true; }
     const moving = Math.hypot(vx, vz);
     // body faces camera direction when aiming/shooting, else movement
-    const want = (aiming() || inp.fire || inp.btn.fire || pl.cd > 0) ? cam.yaw : moving > 0.3 ? Math.atan2(vx, vz) : pl.yaw;
+    const want = (aiming() || inp.fire || tFire || pl.cd > 0 || inp.touch) ? cam.yaw : moving > 0.3 ? Math.atan2(vx, vz) : pl.yaw;
     pl.yaw += wrapA(want - pl.yaw) * Math.min(1, dt * 12);
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw;
-    animPerson(me, moving, dt, aiming() || inp.fire || inp.btn.fire || pl.cd > 0, !pl.ground);
+    animPerson(me, moving, dt, aiming() || inp.fire || tFire || pl.cd > 0, !pl.ground);
     // shooting
     pl.cd -= dt; const w = WEAPONS[pl.w];
     if (pl.reload > 0) { pl.reload -= dt; if (pl.reload <= 0) { const need = w.mag - pl.ammo[pl.w], n = Math.min(need, pl.res[pl.w]); pl.ammo[pl.w] += n; pl.res[pl.w] -= n; } }
-    if (inp.fire || inp.btn.fire) { fire(); if (!w.auto) { inp.fire = false; inp.btn.fire = false; } }
+    if (inp.fire || tFire) { fire(); if (!w.auto && !inp.touch) inp.fire = false; }
   }
   cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : 4.4, side: 0.7, h: 1.55 });
   camera.fov = lerp(camera.fov, aiming() && WEAPONS[pl.w].zoom ? 30 : innerWidth < innerHeight ? 74 : 62, Math.min(1, dt * 10)); camera.updateProjectionMatrix();
@@ -249,7 +292,7 @@ function update(dt) {
     let mx = 0, mz = 0; const want = b.kind === 'brute' ? 6 : b.kind === 'drone' ? 10 : 13;
     if (d > want || !see) { mx = dx / d; mz = dz / d; } else { mx = (-dz / d) * b.strafe * 0.6; mz = (dx / d) * b.strafe * 0.6; if (Math.random() < dt * 0.4) b.strafe *= -1; }
     const sp = b.kind === 'drone' ? 5 : b.kind === 'brute' ? 2.6 : 3.4;
-    const p = { x: b.x + mx * sp * dt, z: b.z + mz * sp * dt }; if (b.kind !== 'drone') city.collide(p, 0.5 * b.s); b.x = p.x; b.z = p.z;
+    const p = { x: b.x + mx * sp * dt, z: b.z + mz * sp * dt }; if (b.kind !== 'drone') city.collide(p, 0.5 * b.s); b.vx = (p.x - b.x) / dt; b.vz = (p.z - b.z) / dt; b.x = p.x; b.z = p.z;
     b.yaw = Math.atan2(dx, dz); b.g.position.set(b.x, b.kind === 'drone' ? b.y + Math.sin(b.ph * 3) * 0.25 : city.groundAt(b.x, b.z), b.z); b.g.rotation.y = b.yaw;
     b.legs.forEach((l, k) => (l.rotation.x = Math.sin(b.ph * 7 + k * Math.PI) * 0.5));
     b.bar.scale.x = Math.max(0.01, b.hp / b.max); b.bar.lookAt(camera.position);
@@ -293,18 +336,37 @@ function titleCam(t) { const a = t * 0.06; camera.position.set(Math.cos(a) * 120
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  try { if (state === 'title' || state === 'chars') titleCam(now / 1000); update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); }
+  try { if (state === 'create') stage.update(Math.min(0.05, dt)); else if (state === 'title' || state === 'chars') titleCam(now / 1000); update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); }
 }
 
 /* ---------- menus + touch buttons ---------- */
-function charsView() { $('chList').innerHTML = Object.entries(LOOKS).map(([k, v]) => `<button class="ch ${SAVE.char === k ? 'on' : ''}" data-k="${k}"><img src="../perci-game/assets/${k}.png" alt="${v.name}"><b>${v.name}</b><small>${k === 'perci' ? 'Twists, red jacket, too relaxed' : 'Screen face, cyan tie, too knowing'}</small></button>`).join(''); document.querySelectorAll('.ch').forEach((b) => (b.onclick = () => { SAVE.char = b.dataset.k; save(); charsView(); })); }
+function charsView() {
+  syncCustom();
+  $('chList').innerHTML = Object.entries(LOOKS).map(([k, v]) => `<button class="ch ${SAVE.char === k ? 'on' : ''}" data-k="${k}">${k === 'custom' ? '<div class="mk">✨</div>' : `<img src="../perci-game/assets/${k}.png" alt="${v.name}">`}<b>${k === 'custom' ? esc(v.name).toUpperCase() : v.name}</b><small>${k === 'perci' ? "Power: LET'S GOOO! rapid fire" : k === 'chatgpt' ? 'Power: LOG OUT dash' : 'Your own fighter · ' + POWER_KINDS[SAVE.customPower].name}</small>${k === 'custom' ? '<span class="edit">CREATE / EDIT</span>' : ''}</button>`).join('');
+  document.querySelectorAll('.ch').forEach((b) => (b.onclick = () => { SAVE.char = b.dataset.k; save(); if (b.dataset.k === 'custom') openCreator(); else charsView(); }));
+}
+const esc = (t) => String(t).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+/* character creator: live 3D preview on a lit pad above the city, options on the side */
+const stage = new PreviewStage(scene, camera);
+function openCreator() {
+  state = 'create'; show(null); $('creator').classList.add('on'); document.body.classList.remove('playing');
+  $('crName').value = SAVE.name || ''; const preview = () => stage.show(SAVE.custom, { blaster: makeBlaster(SAVE.customPower === 'rapid' ? '#ffd60a' : '#22e6ff') });
+  styleEditor($('crRows'), SAVE.custom, () => { save(); preview(); });
+  document.querySelectorAll('#crPower button').forEach((b) => { b.classList.toggle('sel', b.dataset.v === SAVE.customPower); b.onclick = () => { SAVE.customPower = b.dataset.v; save(); document.querySelectorAll('#crPower button').forEach((x) => x.classList.toggle('sel', x === b)); preview(); }; });
+  preview();
+}
+$('crDone').onclick = () => { const n = $('crName').value.trim().slice(0, 14); if (n) SAVE.name = n; SAVE.char = 'custom'; save(); syncCustom(); stage.hide(); $('creator').classList.remove('on'); spawnHero(); charsView(); show('chars'); state = 'chars'; if (NET.on) try { NET.ch.track({ name: myName(), char: SAVE.char, look: SAVE.custom, at: NET.at }); } catch (e) {} };
 $('bPlay').onclick = startMatch; $('bChars').onclick = () => { charsView(); show('chars'); state = 'chars'; }; $('bChDone').onclick = () => { show('title'); state = 'title'; };
 $('bHelp').onclick = () => show('help'); $('bHelpX').onclick = () => show('title');
 $('bAgain').onclick = startMatch; $('bMenu').onclick = () => { state = 'title'; show('title'); };
 $('bResume').onclick = () => { state = 'play'; show('game'); }; $('bQuit').onclick = () => { state = 'title'; show('title'); };
 $('hPause').onclick = () => { state = 'pause'; show('pause'); document.exitPointerLock?.(); };
 $('sens').value = SAVE.sens; $('sens').oninput = (e) => { SAVE.sens = +e.target.value; save(); };
-inp.hold($('tFire'), 'fire'); inp.hold($('tAim'), 'aim'); inp.hold($('tJump'), 'jump'); inp.hold($('tRun'), 'sprint');
+inp.tap($('tPow'), usePower);
+document.querySelectorAll('#setAssist button').forEach((b) => (b.onclick = () => { aimAssist = +b.dataset.v; SAVE.assist = aimAssist; save(); syncSet(); }));
+document.querySelectorAll('#setFire button').forEach((b) => (b.onclick = () => { fireMode = b.dataset.v; SAVE.fireMode = fireMode; save(); syncSet(); }));
+function syncSet() { document.querySelectorAll('#setAssist button').forEach((b) => b.classList.toggle('sel', +b.dataset.v === aimAssist)); document.querySelectorAll('#setFire button').forEach((b) => b.classList.toggle('sel', b.dataset.v === fireMode)); }
+syncSet();
 inp.tap($('tRel'), reload); inp.tap($('tNade'), throwNade);
 document.querySelectorAll('.slot').forEach((s, i) => inp.tap(s, () => { if (state !== 'play') return; if (i < 3) { pl.w = i; pl.reload = 0; swapGun(); } else if (i === 3) throwNade(); else eatSnack(); }));
 $('best').textContent = SAVE.best;
@@ -325,7 +387,7 @@ async function netJoin() {
   const ch = sbc.channel(SQUAD, { config: { broadcast: { self: false, ack: false }, presence: { key: NET.me } } }); NET.ch = ch;
   ch.on('presence', { event: 'sync' }, netSync);
   ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
-  await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('timeout')), 12000); ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { clearTimeout(to); await ch.track({ name: myName(), char: SAVE.char, at: NET.at }); ok(); } }); });
+  await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('timeout')), 12000); ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { clearTimeout(to); await ch.track({ name: myName(), char: SAVE.char, look: SAVE.char === 'custom' ? SAVE.custom : null, at: NET.at }); ok(); } }); });
   NET.on = true; await new Promise((r) => setTimeout(r, 900)); netSync();
 }
 function netLeave() { if (NET.ch) { try { NET.ch.untrack(); sbc.removeChannel(NET.ch); } catch (e) {} } for (const q of NET.peers.values()) scene.remove(q.p.root); NET.peers.clear(); NET.on = false; NET.ch = null; NET.host = false; }
@@ -336,7 +398,7 @@ function netSync() {
   if (NET.host && !wasHost && state === 'play' && NET.on) { toast('You are running the bots now'); BOTS.forEach((b) => { b.cd = 1 + Math.random(); }); }
   const keep = new Set();
   for (const [id, m] of all) { if (id === NET.me) continue; keep.add(id); let q = NET.peers.get(id);
-    if (!q || q.char !== m.char) { if (q) scene.remove(q.p.root); const L = LOOKS[m.char] || LOOKS.perci; const p = makePerson(L.look, { screenHead: L.screen }); holdItem(p, makeBlaster('#22e6ff')); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(m.name, 256, 48, 'rgba(14,10,24,.7)', '#22e6ff', '800 30px Poppins, sans-serif'), depthTest: false })); tag.scale.set(1.6, 0.3, 1); tag.position.y = 2.25; p.root.add(tag); scene.add(p.root); q = Object.assign(q || { x: 0, z: 0, y: 0, yaw: 0 }, { p, char: m.char }); NET.peers.set(id, q); }
+    const lk = m.char === 'custom' && m.look ? m.look : null; if (!q || q.char !== m.char || JSON.stringify(q.lk) !== JSON.stringify(lk)) { if (q) scene.remove(q.p.root); const L = LOOKS[m.char] || LOOKS.perci; const p = makePerson(lk || (m.char === 'custom' ? LOOKS.perci.look : L.look), { screenHead: !lk && L.screen }); holdItem(p, makeBlaster('#22e6ff')); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(m.name, 256, 48, 'rgba(14,10,24,.7)', '#22e6ff', '800 30px Poppins, sans-serif'), depthTest: false })); tag.scale.set(1.6, 0.3, 1); tag.position.y = 2.25; p.root.add(tag); scene.add(p.root); q = Object.assign(q || { x: 0, z: 0, y: 0, yaw: 0 }, { p, char: m.char, lk }); NET.peers.set(id, q); }
     q.name = m.name; }
   for (const [id, q] of NET.peers) if (!keep.has(id)) { scene.remove(q.p.root); NET.peers.delete(id); }
   $('squad').textContent = NET.on ? `ONLINE SQUAD · ${all.length}/${SQUAD_MAX}${NET.host ? ' · HOST' : ''}` : '';

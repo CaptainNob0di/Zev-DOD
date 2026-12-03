@@ -179,26 +179,27 @@ const SKIN = ['#3b2414', '#5a3620', '#8a5a3a', '#c68a5e', '#e8b894', '#f3d2b4'];
 export const LOOK0 = { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#9b59ff', top: 'tank', topCol: '#1b1b1f', topCol2: '#e23a5a', pants: '#2b3445', shoes: '#f4f4f4', cap: true, capCol: '#121212', chain: true };
 function smat(c, r = 0.75, m = 0) { return new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); }
 export function makePerson(look = LOOK0, opts = {}) {
-  const L = Object.assign({}, LOOK0, look); const root = new THREE.Group(); const skin = smat(SKIN[L.skin] || L.skin, 0.6);
+  const L = Object.assign({}, LOOK0, look); const root = new THREE.Group(); const fem = L.body === 'female'; const skin = smat(SKIN[L.skin] || L.skin, 0.6);
   const limb = (r, len, mat) => { const g = new THREE.CapsuleGeometry(r, len, 4, 10); g.translate(0, -len / 2 - r * 0.4, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; };
   const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
   const pantsM = smat(L.pants, 0.85), shoeM = smat(L.shoes, 0.5), topM = smat(L.topCol, 0.8);
   const legs = [], arms = [];
   for (const s of [-1, 1]) {
-    const thigh = new THREE.Group(); thigh.position.set(s * 0.13, 0, 0); hips.add(thigh); thigh.add(limb(0.1, 0.36, pantsM));
+    const thigh = new THREE.Group(); thigh.position.set(s * (fem ? 0.115 : 0.13), 0, 0); hips.add(thigh); thigh.add(limb(0.1, 0.36, pantsM));
     const shin = new THREE.Group(); shin.position.y = -0.46; thigh.add(shin); shin.add(limb(0.085, 0.34, pantsM));
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.32), shoeM); shoe.position.set(0, -0.48, 0.06); shoe.castShadow = true; shin.add(shoe);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.03, 0.2), smat('#d22b3a')); stripe.position.set(0, -0.45, 0.04); shin.add(stripe);
     legs.push({ thigh, shin });
   }
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.34, 6, 14), topM); torso.scale.set(1.15, 1, 0.72); torso.position.y = 0.36; torso.castShadow = true; hips.add(torso);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.34, 6, 14), topM); torso.scale.set(fem ? 0.98 : 1.15, fem ? 0.96 : 1, 0.72); torso.position.y = 0.36;
+  if (fem) { const hipM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), pantsM); hipM.scale.set(1.12, 0.62, 0.78); hipM.position.y = 0.04; hips.add(hipM); const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.16, 14), topM); waist.scale.z = 0.75; waist.position.y = 0.16; hips.add(waist); } torso.castShadow = true; hips.add(torso);
   if (L.top === 'tank') { const print = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), smat(L.topCol2)); print.position.set(0, 0.42, 0.155); hips.add(print); }
   if (L.top === 'jacket') { for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.02), smat('#ffffff')); st.position.set(s * 0.2, 0.36, 0.13); hips.add(st); } }
   if (L.top === 'suit') { const tie = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.02), smat('#00d0f0', 0.4)); tie.position.set(0, 0.4, 0.155); hips.add(tie); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.02), smat('#f4f4f4')); sh.position.set(0, 0.48, 0.15); hips.add(sh); }
   if (L.chain) { const ch = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 24, Math.PI), smat('#e8c14a', 0.25, 1)); ch.rotation.set(Math.PI, 0, 0); ch.position.set(0, 0.6, 0.12); ch.rotation.x = Math.PI + 0.5; hips.add(ch); }
   const armM = L.top === 'tank' ? skin : topM;
   for (const s of [-1, 1]) {
-    const up = new THREE.Group(); up.position.set(s * 0.29, 0.6, 0); hips.add(up); up.add(limb(0.075, 0.26, armM));
+    const up = new THREE.Group(); up.position.set(s * (fem ? 0.245 : 0.29), 0.6, 0); hips.add(up); up.add(limb(0.075, 0.26, armM));
     const fore = new THREE.Group(); fore.position.y = -0.36; up.add(fore); fore.add(limb(0.065, 0.24, L.top === 'suit' ? topM : skin));
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), skin); hand.position.y = -0.38; fore.add(hand);
     arms.push({ up, fore, hand });
@@ -211,14 +212,18 @@ export function makePerson(look = LOOK0, opts = {}) {
     face = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.22), new THREE.MeshBasicMaterial({ map: textTex('• •', 128, 96, '#0b1a22', '#22e6ff', '900 54px sans-serif') })); face.position.z = 0.152; head.add(face);
   } else {
     const sk = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), skin); sk.scale.set(0.95, 1.08, 1); sk.castShadow = true; head.add(sk);
+    if (fem) for (const s of [-1, 1]) { const lash = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), smat('#120a10')); lash.position.set(s * 0.058, 0.05, 0.155); lash.rotation.z = -s * 0.25; head.add(lash); }
+    if (fem) { const lips = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.016, 0.02), smat('#b0485a', 0.5)); lips.position.set(0, -0.07, 0.148); head.add(lips); }
     for (const s of [-1, 1]) { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), smat('#ffffff', 0.3)); ey.position.set(s * 0.058, 0.02, 0.142); head.add(ey); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), smat(L.eye || '#3a2010', 0.2)); pu.position.set(s * 0.058, 0.02, 0.162); head.add(pu); const ear = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), skin); ear.position.set(s * 0.155, 0, 0); head.add(ear); }
     const hm = smat(L.hairCol, 0.9);
     if (L.hair === 'twists') { for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, tw = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.12, 3, 6), k % 3 ? hm : smat(L.hl || '#9b59ff', 0.8)); tw.position.set(Math.cos(a) * 0.12, 0.13, Math.sin(a) * 0.12 - 0.02); tw.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); head.add(tw); } }
     else if (L.hair === 'long') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hm); h.position.y = 0.02; head.add(h); const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), hm); back.position.set(0, -0.2, -0.08); back.scale.z = 0.5; head.add(back); }
     else if (L.hair === 'bun') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hm); h.position.y = 0.02; head.add(h); const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), hm); b.position.set(0, 0.17, -0.06); head.add(b); }
+    else if (L.hair === 'ponytail') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.172, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hm); h.position.y = 0.02; head.add(h); const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), hm); tail.position.set(0, -0.02, -0.19); tail.rotation.x = 0.5; head.add(tail); }
     else if (L.hair === 'fade') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.166, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), hm); h.position.y = 0.02; head.add(h); }
     if (L.cap) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.172, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), smat(L.capCol, 0.7)); c.position.y = 0.04; head.add(c); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16, 1, false, 0, Math.PI), smat(L.capCol, 0.7)); br.position.set(0, 0.05, 0.05); br.rotation.y = Math.PI / 2 + (L.capBack ? Math.PI : 0); head.add(br); }
   }
+  if (fem) root.scale.setScalar(0.96);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; root.add(shadow);
   root.traverse((o) => { if (o.isMesh && o !== shadow) o.castShadow = true; });
   return { root, hips, legs, arms, head, torso, face, phase: Math.random() * 6, look: L };
@@ -287,7 +292,7 @@ export function driveCar(c, inp, dt, city) {
 /* ---------------- input: keyboard + mouse + touch (website on desktop and phones) ---------------- */
 export class Input {
   constructor(el, opts = {}) {
-    this.k = new Set(); this.mx = 0; this.my = 0; this.look = { dx: 0, dy: 0 }; this.fire = false; this.touch = matchMedia('(pointer:coarse)').matches; this.btn = {}; this.joy = { x: 0, y: 0 };
+    this.k = new Set(); this.mx = 0; this.my = 0; this.look = { dx: 0, dy: 0 }; this.fire = false; this.touch = matchMedia('(pointer:coarse)').matches; this.btn = {};
     addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; this.k.add(e.code); if (opts.onKey) opts.onKey(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', (e) => this.k.delete(e.code));
     addEventListener('blur', () => this.k.clear());
@@ -296,21 +301,43 @@ export class Input {
     addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.btn.aim = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === el) { this.look.dx += e.movementX; this.look.dy += e.movementY; } else if (e.buttons & 1 && opts.dragLook) { this.look.dx += e.movementX; this.look.dy += e.movementY; } });
-    // touch: left half joystick, right half look-drag
-    this.tl = null; this.tr = null;
-    el.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) { if (t.clientX < innerWidth * 0.45 && !this.tl) { this.tl = { id: t.identifier, x0: t.clientX, y0: t.clientY }; this.showJoy(t.clientX, t.clientY); } else if (!this.tr) this.tr = { id: t.identifier, x: t.clientX, y: t.clientY }; } e.preventDefault(); }, { passive: false });
-    el.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) { if (this.tl && t.identifier === this.tl.id) { const dx = t.clientX - this.tl.x0, dy = t.clientY - this.tl.y0, m = Math.hypot(dx, dy), R = 56, k = Math.min(1, m / R); this.joy.x = m ? (dx / m) * k : 0; this.joy.y = m ? (dy / m) * k : 0; this.moveKnob(this.joy.x * R, this.joy.y * R); } else if (this.tr && t.identifier === this.tr.id) { this.look.dx += (t.clientX - this.tr.x) * 1.6; this.look.dy += (t.clientY - this.tr.y) * 1.6; this.tr.x = t.clientX; this.tr.y = t.clientY; } } e.preventDefault(); }, { passive: false });
-    const end = (e) => { for (const t of e.changedTouches) { if (this.tl && t.identifier === this.tl.id) { this.tl = null; this.joy.x = this.joy.y = 0; this.hideJoy(); } if (this.tr && t.identifier === this.tr.id) this.tr = null; } };
+    // touch: Laser Tag twin sticks. MOVE (left) and AIM/LOOK (right) sit at fixed home spots and follow your thumb if you
+    // press away from them; the FIRE joystick sits right above the aim stick (drag = turn + shoot that way, hold the middle =
+    // closest target, quick tap = short burst). Radial dead zone rescaled so the stick answers as soon as you leave it.
+    this.twin = true; this.fireStick = !!opts.fire; this.st = {}; this.mv = null; this.aim = null; this.fs = null; this.quick = 0; this.ftap = { t0: 0, max: 0 };
+    const R = 56, FIRE_R = 46, GAP = 128;
+    const home = (side) => side === 'move' ? { x: 96, y: innerHeight - 110 } : side === 'fire' ? { x: innerWidth - 96, y: innerHeight - 110 - GAP } : { x: innerWidth - 96, y: innerHeight - 110 };
+    this.home = home;
+    const from = (t, o) => { const dx = t.clientX - o.x, dy = t.clientY - o.y, raw = Math.min(1, Math.hypot(dx, dy) / R), m = raw < 0.14 ? 0 : (raw - 0.14) / 0.86, a = Math.atan2(dy, dx); return { dx: Math.cos(a) * m, dy: Math.sin(a) * m, m }; };
+    const fireZone = (x, y) => { if (!this.fireStick) return false; const f = home('fire'), a = home('aim'), df = Math.hypot(x - f.x, y - f.y); return df < FIRE_R + 26 && df < Math.hypot(x - a.x, y - a.y); };
+    el.addEventListener('touchstart', (e) => { e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.clientX >= innerWidth / 2 && !this.st.fire && fireZone(t.clientX, t.clientY)) { const f = home('fire'); this.st.fire = { id: t.identifier, x: f.x, y: f.y, cx: t.clientX, cy: t.clientY }; this.fs = from(t, this.st.fire); this.ftap.t0 = performance.now(); this.ftap.max = this.fs.m; continue; }
+        const side = t.clientX < innerWidth / 2 ? 'move' : 'aim';
+        if (!this.st[side]) { const h = home(side), near = Math.hypot(t.clientX - h.x, t.clientY - h.y) < 90, o = near ? h : { x: t.clientX, y: t.clientY }; this.st[side] = { id: t.identifier, x: o.x, y: o.y, cx: t.clientX, cy: t.clientY }; const v = from(t, this.st[side]); if (side === 'move') this.mv = v; else this.aim = v; }
+      } this.drawSticks(); }, { passive: false });
+    el.addEventListener('touchmove', (e) => { e.preventDefault();
+      for (const t of e.changedTouches) for (const side of ['move', 'aim', 'fire']) { const s = this.st[side]; if (s && s.id === t.identifier) { s.cx = t.clientX; s.cy = t.clientY; const v = from(t, s); if (side === 'move') this.mv = v; else if (side === 'aim') this.aim = v; else { this.fs = v; this.ftap.max = Math.max(this.ftap.max, v.m); } } }
+      this.drawSticks(); }, { passive: false });
+    const end = (e) => { for (const t of e.changedTouches) for (const side of ['move', 'aim', 'fire']) { const s = this.st[side]; if (s && s.id === t.identifier) { delete this.st[side]; if (side === 'move') this.mv = null; else if (side === 'aim') this.aim = null; else { this.fs = null; if (performance.now() - this.ftap.t0 < 220 && this.ftap.max < 0.4) this.quick = Math.max(this.quick, 0.28); } } } this.drawSticks(); };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
-    this.jb = document.createElement('div'); this.jb.className = 'ck-joy'; this.jb.innerHTML = '<i></i>'; document.body.appendChild(this.jb);
+    this.dom = {}; for (const side of ['move', 'aim', 'fire']) { if (side === 'fire' && !this.fireStick) continue; const d = document.createElement('div'); d.className = 'ck-stick ' + side; d.innerHTML = `<i>${side === 'fire' ? 'FIRE' : ''}</i><b>${side === 'move' ? 'MOVE' : side === 'aim' ? (opts.aimLabel || 'AIM') : ''}</b>`; document.body.appendChild(d); this.dom[side] = d; }
+    addEventListener('resize', () => this.drawSticks()); this.drawSticks();
   }
-  showJoy(x, y) { this.jb.style.display = 'block'; this.jb.style.left = x - 60 + 'px'; this.jb.style.top = y - 60 + 'px'; this.moveKnob(0, 0); }
-  moveKnob(x, y) { this.jb.firstChild.style.transform = `translate(${x}px,${y}px)`; }
-  hideJoy() { this.jb.style.display = 'none'; }
+  drawSticks() {
+    for (const side in this.dom) { const d = this.dom[side], s = this.st[side], h = s || this.home(side), r = side === 'fire' ? 46 : 58, lim = r - 4;
+      d.style.left = h.x - r + 'px'; d.style.top = h.y - r + 'px'; d.classList.toggle('on', !!s);
+      const dx = s ? clamp(s.cx - s.x, -lim, lim) : 0, dy = s ? clamp(s.cy - s.y, -lim, lim) : 0; d.firstChild.style.transform = `translate(${dx}px,${dy}px)`; }
+  }
+  // Laser Tag first-person turn curve: sign * |x|^1.3 * 3.4 rad/s. Returns turn rates from the AIM stick and the FIRE stick.
+  stickTurn() { let yaw = 0, pitch = 0; for (const v of [this.aim, this.fs]) { if (v && v.m > 0.12) { yaw += Math.sign(v.dx) * Math.pow(Math.abs(v.dx), 1.3) * 3.4; pitch += Math.sign(v.dy) * Math.pow(Math.abs(v.dy), 1.3) * 1.3; } } return { yaw, pitch }; }
   // bind an on-screen button (hold or tap)
   hold(el, name) { const on = (e) => { this.btn[name] = true; e.preventDefault(); e.stopPropagation(); }, off = (e) => { this.btn[name] = false; e.preventDefault(); }; el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off); el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off); }
   tap(el, fn) { const h = (e) => { e.preventDefault(); e.stopPropagation(); fn(); }; el.addEventListener('touchstart', h, { passive: false }); el.addEventListener('click', (e) => { if (!this.touch) h(e); }); }
-  move() { let x = this.joy.x, y = this.joy.y; const k = this.k; if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1; if (k.has('KeyD') || k.has('ArrowRight')) x += 1; if (k.has('KeyW') || k.has('ArrowUp')) y -= 1; if (k.has('KeyS') || k.has('ArrowDown')) y += 1; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y }; }
+  // analog move: stick magnitude scales speed (Laser Tag style), keyboard is full speed; normalised to length <= 1
+  move() { let x = this.mv ? this.mv.dx : 0, y = this.mv ? this.mv.dy : 0; const k = this.k; if (k.has('KeyA')) x -= 1; if (k.has('KeyD')) x += 1; if (k.has('KeyW') || k.has('ArrowUp')) y -= 1; if (k.has('KeyS') || k.has('ArrowDown')) y += 1; if (!this.keyTurn) { if (k.has('ArrowLeft')) x -= 1; if (k.has('ArrowRight')) x += 1; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y }; }
+  // keyboard turning (Laser Tag: Q / E and the arrow keys turn)
+  keyYaw() { const k = this.k; let t = 0; if (k.has('KeyQ') && this.qTurn !== false) t -= 2.4; if (k.has('KeyE') && this.eTurn !== false) t += 2.4; if (this.keyTurn) { if (k.has('ArrowLeft')) t -= 2.4; if (k.has('ArrowRight')) t += 2.4; } return t; }
   takeLook() { const l = { dx: this.look.dx, dy: this.look.dy }; this.look.dx = this.look.dy = 0; return l; }
 }
 
@@ -351,5 +378,34 @@ export class Minimap {
 }
 
 /* ---------------- shared CSS for HUD bits ---------------- */
-export const KIT_CSS = `.ck-joy{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);display:none;z-index:30;pointer-events:none;backdrop-filter:blur(3px)}.ck-joy i{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4)}`;
+export const KIT_CSS = `.ck-stick{position:fixed;width:116px;height:116px;border-radius:50%;background:rgba(10,6,20,.45);border:3px solid rgba(0,230,255,.7);z-index:30;pointer-events:none;opacity:.5;display:none}.ck-stick.on{opacity:.9}body.touch.playing .ck-stick{display:block}.ck-stick i{position:absolute;left:31px;top:31px;width:48px;height:48px;border-radius:50%;background:rgba(0,230,255,.75);font:15px Anton,Impact,sans-serif;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal}.ck-stick b{position:absolute;left:0;right:0;top:122px;text-align:center;font:700 11px Poppins,sans-serif;color:#fff}.ck-stick.aim{border-color:rgba(255,214,10,.7)}.ck-stick.aim i{background:rgba(255,214,10,.85)}.ck-stick.fire{width:92px;height:92px;border-color:rgba(255,59,85,.9)}.ck-stick.fire i{left:23px;top:23px;width:42px;height:42px;background:rgba(255,59,85,.92)}.ck-stick.fire.on{background:rgba(255,59,85,.35)}.ck-stick.fire.on i{background:#fff;color:#c81e32}body.driving .ck-stick.aim b{display:none}`;
 export function injectCss(css) { const s = document.createElement('style'); s.textContent = KIT_CSS + css; document.head.appendChild(s); }
+
+/* ---------------- character creator (shared by Hold the Block and Dream City) ----------------
+   styleEditor(el, look, onChange) draws the option rows; PreviewStage shows the character turning on a lit pad. */
+export const STYLE_OPTS = { body: ['male', 'female'], skin: [0, 1, 2, 3, 4, 5], hair: ['twists', 'fade', 'long', 'bun', 'ponytail'], hairCol: ['#1d1410', '#5a3218', '#b0302a', '#e8d070', '#38c6c0', '#e8e2d0'], hl: ['#9b59ff', '#ff78c8', '#22e6ff', '#ffd60a', '#1d1410'], eye: ['#3a2010', '#e0a020', '#2a7ad6', '#2a9a5a', '#7a3ae0'], top: ['jacket', 'tank'], topCol: ['#d22b3a', '#2a6fd6', '#111111', '#ffffff', '#2a9d8f', '#9b59ff', '#ffb300', '#ff78c8'], topCol2: ['#e23a5a', '#ffffff', '#ffd60a', '#22e6ff', '#111111'], pants: ['#25304a', '#111111', '#3a2a20', '#7a7a80', '#e8e2d0', '#2a5a3a'], shoes: ['#f4f4f4', '#111111', '#d22b3a', '#ffd60a'], cap: [true, false], capCol: ['#121212', '#d22b3a', '#2a6fd6', '#ffd60a', '#ffffff'], capBack: [false, true], chain: [true, false] };
+export const STYLE_NAMES = { body: 'Body', skin: 'Skin', hair: 'Hair', hairCol: 'Hair color', hl: 'Highlights', eye: 'Eyes', top: 'Top', topCol: 'Top color', topCol2: 'Logo color', pants: 'Pants', shoes: 'Shoes', cap: 'Cap', capCol: 'Cap color', capBack: 'Cap backwards', chain: 'Gold chain' };
+const SKIN_SW = ['#3b2414', '#5a3620', '#8a5a3a', '#c68a5e', '#e8b894', '#f3d2b4'];
+export function randomLook() { const o = {}; for (const [k, v] of Object.entries(STYLE_OPTS)) o[k] = v[Math.floor(Math.random() * v.length)]; return o; }
+export function styleEditor(el, look, onChange) {
+  const draw = () => {
+    el.innerHTML = Object.entries(STYLE_OPTS).map(([k, opts]) => `<div class="srow"><span>${STYLE_NAMES[k]}</span><div>${opts.map((v) => { const on = look[k] === v; const sw = k === 'skin' ? SKIN_SW[v] : typeof v === 'string' && v[0] === '#' ? v : null; return `<button class="opt ${on ? 'on' : ''} ${k === 'body' ? 'big' : ''}" data-k="${k}" data-v='${JSON.stringify(v)}' ${sw ? `style="background:${sw}"` : ''} aria-label="${STYLE_NAMES[k]} ${v}">${sw ? '' : k === 'body' ? (v === 'male' ? '♂ MALE' : '♀ FEMALE') : v === true ? 'ON' : v === false ? 'OFF' : v}</button>`; }).join('')}</div></div>`).join('') + '<div class="srow"><span></span><div><button class="opt" data-rand="1">🎲 RANDOM</button></div></div>';
+    el.querySelectorAll('.opt').forEach((b) => (b.onclick = () => { if (b.dataset.rand) Object.assign(look, randomLook()); else { const k = b.dataset.k, v = JSON.parse(b.dataset.v); if (k === 'body' && look.body !== v) { look.hair = v === 'female' ? 'long' : 'twists'; look.cap = v === 'male' ? look.cap : false; } look[k] = v; } draw(); onChange(look); }));
+  };
+  draw(); return draw;
+}
+export const CREATOR_CSS = `.srow{display:flex;align-items:center;gap:8px;margin:5px 0;text-align:left}.srow>span{width:96px;font:700 12px Poppins,sans-serif;opacity:.85;flex:none}.srow>div{flex:1;display:flex;flex-wrap:wrap;gap:4px}.opt{min-width:32px;height:30px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:700 11px Poppins,sans-serif;cursor:pointer;padding:0 8px}.opt.on{border-color:#ffd60a;box-shadow:0 0 0 2px #ffd60a}.opt.big{flex:1;height:44px;font:18px Anton,Impact,sans-serif;letter-spacing:1px}
+.creator{position:fixed;inset:0;z-index:45;display:none;pointer-events:none}.creator.on{display:flex}.creator .cpanel{pointer-events:auto;margin-left:auto;width:min(440px,100%);height:100%;overflow:auto;background:rgba(14,8,26,.9);padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}
+.creator h2{font:34px Anton,Impact,sans-serif;color:#ffd60a;margin:0 0 8px;letter-spacing:1px}.creator .cbtn{display:block;width:100%;margin:10px 0 0;padding:13px;border-radius:14px;border:3px solid #000;background:#ffd60a;color:#120a1c;font:20px Anton,Impact,sans-serif;letter-spacing:1px;cursor:pointer}
+.creator input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 15px Poppins,sans-serif;margin:4px 0 8px;user-select:text;-webkit-user-select:text}
+@media (max-width:700px){.creator .cpanel{height:56%;margin-top:auto;border-radius:20px 20px 0 0}}`;
+export class PreviewStage {
+  constructor(scene, camera) { this.scene = scene; this.camera = camera; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.p = null; this.t = 0;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.18, 40), new THREE.MeshStandardMaterial({ color: '#1c1430', metalness: 0.4, roughness: 0.4 })); pad.position.y = 0.09; this.g.add(pad);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.04, 8, 48), new THREE.MeshStandardMaterial({ color: '#ffd60a', emissive: '#ffd60a', emissiveIntensity: 1.2 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.19; this.g.add(ring);
+    this.key = new THREE.PointLight('#fff2dc', 25, 12); this.key.position.set(1.5, 3, 2.5); this.g.add(this.key); const rim = new THREE.PointLight('#22e6ff', 18, 10); rim.position.set(-1.8, 2.4, -1.5); this.g.add(rim); }
+  show(look, opts = {}, at = { x: 0, z: 0 }) { this.g.position.set(at.x, 40, at.z); if (this.p) this.g.remove(this.p.root); this.p = makePerson(look, opts); this.p.root.position.y = 0.18; if (opts.blaster) holdItem(this.p, opts.blaster); this.g.add(this.p.root); this.g.visible = true; }
+  hide() { this.g.visible = false; }
+  update(dt) { if (!this.g.visible) return; this.t += dt; this.p.root.rotation.y = Math.sin(this.t * 0.6) * 0.9; animPerson(this.p, 0, dt, false, false);
+    const wide = innerWidth > 700, c = this.g.position; this.camera.position.set(c.x + (wide ? 0.85 : 0), c.y + 1.35, c.z + 3.0); this.camera.lookAt(c.x + (wide ? 0.85 : 0), c.y + (wide ? 1.0 : 0.5), c.z); }
+}

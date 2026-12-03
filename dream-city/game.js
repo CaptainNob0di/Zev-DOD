@@ -2,13 +2,13 @@
    Open-world multiplayer city. Make a crew, style your character, buy cars at Dream Motors and take over the city
    through citywide challenges: turf takeovers, street races, delivery rushes and Dream Coin hunts.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
+import { PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
 const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, cars: ['hatch'], car: 'hatch', carCol: {}, look: Object.assign({}, LOOK0, { top: 'jacket', topCol: '#2a6fd6', cap: true }), turf: {}, best: {}, coins: 0, done: 0 }, JSON.parse(localStorage.getItem(SK) || '{}'));
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
-injectCss('');
+injectCss(CREATOR_CSS);
 
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
@@ -35,7 +35,7 @@ function districtName(i, j) { const A = ['Bay', 'Palm', 'Neon', 'Coral', 'Sunset
 for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4; const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.3, d.z); scene.add(ring); const flag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#333' })); flag.position.set(d.x, 2.3, d.z); scene.add(flag); const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide })); cloth.position.set(d.x + 0.9, 3.7, d.z); scene.add(cloth); d.ring = ring; d.cloth = cloth; }
 
 /* ---------- player ---------- */
-const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { onKey, dragLook: true });
+const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { onKey, dragLook: true, aimLabel: 'LOOK' }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.55);
 let me = makePerson(SAVE.look); scene.add(me.root);
 const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + Math.random() * 30, y: 0, vy: 0, yaw: 0, ground: true, car: null };
@@ -153,23 +153,24 @@ function toast(t, ms = 1800) { const e = $('toast'); e.textContent = t; e.classL
 function feed(t) { const d = document.createElement('div'); d.className = 'kf'; d.textContent = t; $('feed').prepend(d); setTimeout(() => d.remove(), 6000); while ($('feed').children.length > 4) $('feed').lastChild.remove(); }
 function paintCash() { $('cash').textContent = '$' + SAVE.cash.toLocaleString(); }
 let AC; function beep(f) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.2); } catch (e) {} }
-function panel(id) { for (const p of ['title', 'menu', 'style', 'garage', 'crew', 'challenges', 'help', 'setup']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
+function panel(id) { for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
 function onKey(c) {
   if (state === 'title') return;
   if (c === 'Escape' || c === 'Tab' || c === 'KeyM') { if (state === 'play') { panel('menu'); } else panel(null); return; }
   if (state !== 'play') return;
   if (c === 'KeyE' || c === 'KeyF') enterExit();
+  if (c === 'Space' && !pl.car) dash();
   if (c === 'KeyT') { const t = prompt('Say something to the city:'); if (t) { const msg = t.slice(0, 80); netSend({ t: 'chat', name: SAVE.name || 'Rider', text: msg }); feed(`${SAVE.name || 'You'}: ${msg}`); } }
 }
 
-/* style editor */
-const STYLE_OPTS = { skin: [0, 1, 2, 3, 4, 5], hair: ['twists', 'fade', 'long', 'bun'], hairCol: ['#1d1410', '#5a3218', '#b0302a', '#e8d070', '#38c6c0', '#e8e2d0'], hl: ['#9b59ff', '#ff78c8', '#22e6ff', '#ffd60a', '#1d1410'], top: ['jacket', 'tank'], topCol: ['#d22b3a', '#2a6fd6', '#111111', '#ffffff', '#2a9d8f', '#9b59ff', '#ffb300', '#ff78c8'], pants: ['#25304a', '#111111', '#3a2a20', '#7a7a80', '#e8e2d0', '#2a5a3a'], shoes: ['#f4f4f4', '#111111', '#d22b3a', '#ffd60a'], cap: [true, false], capCol: ['#121212', '#d22b3a', '#2a6fd6', '#ffd60a', '#ffffff'], chain: [true, false] };
-const STYLE_NAMES = { skin: 'Skin', hair: 'Hair', hairCol: 'Hair color', hl: 'Highlights', top: 'Top', topCol: 'Top color', pants: 'Pants', shoes: 'Shoes', cap: 'Cap', capCol: 'Cap color', chain: 'Gold chain' };
-const SKIN_SW = ['#3b2414', '#5a3620', '#8a5a3a', '#c68a5e', '#e8b894', '#f3d2b4'];
-function styleView() {
-  $('styleRows').innerHTML = Object.entries(STYLE_OPTS).map(([k, opts]) => `<div class="srow"><span>${STYLE_NAMES[k]}</span><div>${opts.map((v) => { const on = SAVE.look[k] === v; const sw = k === 'skin' ? SKIN_SW[v] : typeof v === 'string' && v[0] === '#' ? v : null; return `<button class="opt ${on ? 'on' : ''}" data-k="${k}" data-v='${JSON.stringify(v)}' ${sw ? `style="background:${sw}"` : ''}>${sw ? '' : v === true ? 'ON' : v === false ? 'OFF' : v}</button>`; }).join('')}</div></div>`).join('');
-  document.querySelectorAll('.opt').forEach((b) => (b.onclick = () => { SAVE.look[b.dataset.k] = JSON.parse(b.dataset.v); save(); rebuildMe(); styleView(); }));
+/* character creator: live 3D preview + every style option (shared with Hold the Block) */
+const stage = new PreviewStage(scene, camera); let afterCreate = null;
+function openCreator(then) {
+  afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
+  $('crTitle').textContent = then ? 'CREATE YOUR CHARACTER' : 'STYLE'; $('crDone').textContent = then ? 'ENTER THE CITY' : 'SAVE';
+  styleEditor($('crRows'), SAVE.look, () => { save(); stage.show(SAVE.look); }); stage.show(SAVE.look, {}, { x: pl.x, z: pl.z });
 }
+$('crDone').onclick = () => { $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
 /* garage / dealer */
 function garageView() {
   const near = Math.hypot(DEALER.x - pl.x, DEALER.z - pl.z) < 60;
@@ -183,23 +184,27 @@ function garageView() {
 /* ---------- update ---------- */
 function update(dt) {
   T += dt;
+  if (state === 'create') { stage.update(dt); return; }
   if (state !== 'play') { if (state === 'title') { const a = T * 0.05; camera.position.set(Math.cos(a) * 200, 90, Math.sin(a) * 200); camera.lookAt(0, 0, 0); follow(0, 0); } return; }
   const look = inp.takeLook(), mv = inp.move();
+  // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
+  const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw(); look.dx += turn * dt / 0.0032; look.dy += st.pitch * dt / 0.0032;
+  pl.dcd = Math.max(0, (pl.dcd || 0) - dt); $('tDash').innerHTML = pl.dcd > 0 ? `<b>${Math.ceil(pl.dcd)}</b>` : 'DASH'; $('tDash').classList.toggle('ready', !(pl.dcd > 0));
   if (pl.car) {
     const gas = Math.max(0, -mv.y) + (inp.btn.gas ? 1 : 0), brake = Math.max(0, mv.y) + (inp.btn.brake ? 1 : 0);
     driveCar(myCar, { gas: Math.min(1, gas), brake: Math.min(1, brake), steer: -mv.x, hand: inp.k.has('Space') }, dt, city);
     if (myCar.bump > 8) toast('BONK', 600);
     pl.x = myCar.x; pl.z = myCar.z;
     // camera swings behind the car unless the player is looking around
-    if (Math.abs(look.dx) < 0.5) cam.yaw += wrapA(myCar.yaw - cam.yaw) * Math.min(1, dt * 2.5);
+    if (Math.abs(look.dx) < 0.5 && !turn) cam.yaw += wrapA(myCar.yaw - cam.yaw) * Math.min(1, dt * 2.5);
     cam.update(myCar.x, 0, myCar.z, dt, look, { dist: 9 + Math.abs(myCar.speed) * 0.08, side: 0, h: 2.6, level: 0.3 });
     $('spd').textContent = Math.round(Math.abs(myCar.speed) * 2.237) + ' MPH';
   } else {
-    const sprint = inp.k.has('ShiftLeft') || inp.btn.sprint, sp = sprint ? 7.2 : 4.2;
+    const sp = 5.5;   // Laser Tag movement: one steady speed, the stick push sets how fast
     const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
     const vx = (f.x * -mv.y + rx * -mv.x) * sp, vz = (f.z * -mv.y + rz * -mv.x) * sp;
     const p = { x: pl.x + vx * dt, z: pl.z + vz * dt }; city.collide(p, 0.4, pl.y); pl.x = p.x; pl.z = p.z;
-    const gnd = city.groundAt(pl.x, pl.z); if ((inp.k.has('Space') || inp.btn.jump) && pl.ground) { pl.vy = 6; pl.ground = false; } pl.vy -= 18 * dt; pl.y += pl.vy * dt; if (pl.y <= gnd) { pl.y = gnd; pl.vy = 0; pl.ground = true; }
+    const gnd = city.groundAt(pl.x, pl.z); if (inp.k.has('KeyC') && pl.ground) { pl.vy = 6; pl.ground = false; } pl.vy -= 18 * dt; pl.y += pl.vy * dt; if (pl.y <= gnd) { pl.y = gnd; pl.vy = 0; pl.ground = true; }
     pl.sp = Math.hypot(vx, vz); if (pl.sp > 0.3) pl.yaw += wrapA(Math.atan2(vx, vz) - pl.yaw) * Math.min(1, dt * 12);
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; animPerson(me, pl.sp, dt, false, !pl.ground);
     cam.update(pl.x, pl.y, pl.z, dt, look, { dist: 4.6, side: 0.4, h: 1.6 });
@@ -243,20 +248,27 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (n
 function begin() {
   const n = $('inName').value.trim().slice(0, 16), c = $('inCrew').value.trim().toUpperCase().slice(0, 18);
   if (!n) { $('inName').focus(); toast('Pick a name'); return; } SAVE.name = n; SAVE.crew = c; save();
-  panel(null); spawnMyCar(true); paintCash(); paintTurf(); netJoin(); toast(`Welcome to Dream City, ${n}`); cam.init = false;
+  if (!SAVE.made) { SAVE.made = true; save(); return openCreator(enterCity); }
+  enterCity();
+}
+function enterCity() {
+  panel(null); spawnMyCar(true); paintCash(); paintTurf(); netJoin(); toast(`Welcome to Dream City, ${SAVE.name}`); cam.init = false;
 }
 $('bStart').onclick = () => { if (SAVE.name) { $('inName').value = SAVE.name; $('inCrew').value = SAVE.crew; } panel('setup'); };
 $('bGo').onclick = begin;
 document.querySelectorAll('.crewCol').forEach((b) => { b.style.background = b.dataset.c; b.onclick = () => { SAVE.crewCol = b.dataset.c; save(); document.querySelectorAll('.crewCol').forEach((x) => x.classList.toggle('on', x === b)); }; if (b.dataset.c === SAVE.crewCol) b.classList.add('on'); });
 $('hMenu').onclick = () => panel('menu');
 $('mResume').onclick = () => panel(null);
-$('mStyle').onclick = () => { styleView(); panel('style'); }; $('mGarage').onclick = () => { garageView(); panel('garage'); }; $('mCrew').onclick = () => { crewView(); $('crewName').value = SAVE.crew; panel('crew'); };
+$('mStyle').onclick = () => openCreator(); $('mGarage').onclick = () => { garageView(); panel('garage'); }; $('mCrew').onclick = () => { crewView(); $('crewName').value = SAVE.crew; panel('crew'); };
 $('mCh').onclick = () => panel('challenges'); $('mHelp').onclick = () => panel('help');
 document.querySelectorAll('.back2').forEach((b) => (b.onclick = () => panel('menu')));
 $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCase().slice(0, 18); save(); netLook(); crewView(); toast(SAVE.crew ? 'Crew: ' + SAVE.crew : 'Riding solo'); };
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
 $('tCar').onclick = enterExit;
-inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake'); inp.hold($('tJump'), 'jump'); inp.hold($('tRun'), 'sprint');
+inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake'); inp.tap($('tDash'), () => { if (state === 'play' && !pl.car) dash(); });
+// DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
+function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
+  for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
 paintCash(); paintTurf(); if (SAVE.name) $('bStart').textContent = 'PLAY AS ' + SAVE.name.toUpperCase();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });

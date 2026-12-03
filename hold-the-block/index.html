@@ -57,13 +57,15 @@ body.playing #bar,body.playing #mapWrap{display:flex}
 #rel{left:50%;top:calc(50% + 30px);transform:translateX(-50%);font:800 12px Poppins;color:#ffd60a}
 #hurt{inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
 #toast{left:50%;top:22%;transform:translateX(-50%) scale(.9);font:30px Anton;letter-spacing:1px;color:#ffd60a;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.6);opacity:0;transition:.2s;white-space:nowrap;display:block!important}
-#toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+#toast.on{opacity:1;transform:translateX(-50%) scale(1)}body.touch #toast{top:42%;font-size:22px}
 /* touch controls */
 .tbtn{position:fixed;z-index:12;width:64px;height:64px;border-radius:50%;display:none;align-items:center;justify-content:center;font:800 11px Poppins;color:#fff;background:rgba(14,10,24,.45);border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
 body.playing.touch .tbtn{display:flex}
-#tFire{right:28px;bottom:120px;width:84px;height:84px;background:rgba(226,58,90,.6);font-size:14px}
-#tAim{right:124px;bottom:176px}#tJump{right:30px;bottom:220px}#tRel{right:120px;bottom:96px;width:54px;height:54px}
-#tNade{right:200px;bottom:150px;width:54px;height:54px}#tRun{left:30px;bottom:200px;width:54px;height:54px}
+#tPow{right:178px;bottom:150px;width:70px;height:70px;font:15px Anton,Impact;letter-spacing:1px;background:rgba(255,214,10,.25);border-color:rgba(255,214,10,.8)}#tPow.ready{background:rgba(255,214,10,.75);color:#120a1c}#tPow b{font:22px Anton}
+#tRel{right:180px;bottom:60px;width:52px;height:52px}#tNade{right:30px;bottom:330px;width:52px;height:52px}
+body.touch #bar{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 64px)}body.touch #cross{display:block}
+#powK{left:50%;bottom:max(80px,calc(env(safe-area-inset-bottom) + 76px));transform:translateX(-50%);font:800 11px Poppins;color:#ffd60a;text-shadow:0 1px 3px #000}body.touch #powK{display:none!important}
+.seg{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}.seg button{flex:1;padding:9px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:800 13px Poppins;cursor:pointer}.seg button.sel{background:#ffd60a;color:#120a1c;border-color:#000}
 body.touch #feedB{display:none!important}
 body.touch .slot{width:56px;height:50px}
 /* screens */
@@ -76,7 +78,7 @@ h1 small{display:block;font-size:.42em;color:#fff;letter-spacing:4px;margin-bott
 .btn{display:block;width:100%;margin:8px 0;padding:14px;border-radius:14px;border:3px solid #000;background:#ffd60a;color:#120a1c;font:22px Anton;letter-spacing:1px;cursor:pointer}
 .btn.alt{background:#fff}.btn.dim{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
 .tag{display:inline-block;font:800 11px Poppins;padding:4px 10px;border-radius:999px;background:#e23a5a;margin:2px}
-#chList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#chList{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0}.ch .mk{font-size:64px;line-height:150px;max-width:150px;margin:0 auto;border-radius:12px;background:rgba(255,214,10,.15)}.ch .edit{display:inline-block;margin-top:6px;font:800 10px Poppins;background:#ffd60a;color:#120a1c;border-radius:8px;padding:3px 8px}@media (max-width:560px){#chList{grid-template-columns:1fr 1fr}}
 .ch{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;color:#fff;cursor:pointer;font-family:Poppins}
 .ch.on{border-color:#ffd60a;background:rgba(255,214,10,.15)}.ch img{width:100%;max-width:150px;border-radius:12px}.ch b{display:block;font:24px Anton;margin-top:6px}.ch small{opacity:.8}
 #rGrade{font:110px/1 Anton;color:#ff3a4a;text-shadow:0 6px 0 #000;border:8px solid currentColor;display:inline-block;padding:4px 26px;border-radius:24px;transform:rotate(-8deg);margin:8px 0}
@@ -101,7 +103,7 @@ body.playing .wm{display:none}
 <div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div><div id="squad" style="font:800 10px Poppins;color:#22e6ff;margin-top:2px"></div></div>
 <div class="hud glass" id="scoreB">⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
 <div class="hud" id="feedB"><div id="feed"></div></div>
-<div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div>
+<div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div><div class="hud" id="powK"></div>
 <div class="hud" id="hurt"></div><div class="hud" id="toast"></div>
 <div class="hud" id="bar">
  <div class="slot glass on"><small>1</small><b>🔫</b><em>12/60</em></div>
@@ -110,7 +112,7 @@ body.playing .wm{display:none}
  <div class="slot glass"><small>Q</small><b>💣</b><em>3</em></div>
  <div class="slot glass"><small>F</small><b>🍔</b><em>2</em></div>
 </div>
-<div class="tbtn" id="tFire">FIRE</div><div class="tbtn" id="tAim">AIM</div><div class="tbtn" id="tJump">JUMP</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div><div class="tbtn" id="tRun">RUN</div>
+<div class="tbtn" id="tPow">POWER</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div>
 
 <div class="scr on" id="title"><div class="box">
  <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
@@ -119,22 +121,25 @@ body.playing .wm{display:none}
  <input id="inName" maxlength="14" placeholder="Your name (for online)" autocomplete="off" style="width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:4px 0;user-select:text">
  <button class="btn" id="bOnline">PLAY ONLINE (SQUAD)</button>
  <button class="btn alt" id="bPlay">PLAY SOLO</button>
- <button class="btn dim" id="bChars">CHOOSE CHARACTER</button>
+ <button class="btn dim" id="bChars">CHOOSE OR CREATE CHARACTER</button>
  <button class="btn dim" id="bHelp">HOW TO PLAY</button>
  <p style="opacity:.7;font-size:13px">Best score: <b id="best">0</b></p>
 </div></div>
+<div class="creator" id="creator"><div class="cpanel"><h2>CREATE YOUR FIGHTER</h2><input id="crName" maxlength="14" placeholder="Fighter name" autocomplete="off"><div class="srow"><span>Power</span><div class="seg" id="crPower" style="margin:0;flex:1"><button data-v="rapid">LET'S GOOO! (rapid fire)</button><button data-v="dash">LOG OUT (dash)</button></div></div><div id="crRows"></div><button class="cbtn" id="crDone">SAVE FIGHTER</button></div></div>
 <div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">Solo: the other one fights next to you. Online: your squad does.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
- <b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim · click fire · right-click or X aim · Shift sprint · Space jump · R reload · 1/2/3 switch blasters · Q glitch bomb · F snack (+50 HP) · Esc pause.<br>
- <b>Phone:</b> left thumb moves, drag the right side to look, FIRE / AIM / JUMP / ↻ buttons. Tap the bottom bar to switch blasters.<br>
+ <b>Same controls as Laser Tag.</b><br><b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim (or ← → to turn) · click fire · right-click or X zoom · <b>Space POWER</b> (Perci: rapid fire 4s · ChatGPT: LOG OUT dash) · C jump · R reload · 1/2/3 blasters · Q glitch bomb · F snack · Esc pause.<br>
+ <b>Phone:</b> twin sticks. Left stick MOVE. Right stick AIM (turns your view). The red <b>FIRE</b> stick above it: drag to shoot that way (it snaps onto a bot near there), hold the middle to shoot the closest bot, quick tap for a short burst. POWER button next to it. Aim assist and FIRE / AUTO mode are in the pause menu. Tap the top bar to switch blasters.<br>
  <b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
  <button class="btn" id="bHelpX">GOT IT</button></div></div>
 <div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
  <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
+ <p class="sub" style="margin:4px 0">Aim assist</p><div class="seg" id="setAssist"><button data-v="1">OFF</button><button data-v="2">LIGHT</button><button data-v="3">STRONG</button></div>
+ <p class="sub" style="margin:4px 0">Fire mode (phones)</p><div class="seg" id="setFire"><button data-v="stick">FIRE STICK</button><button data-v="auto">AUTO</button></div>
  <button class="btn" id="bResume">RESUME</button><button class="btn dim" id="bQuit">QUIT TO MENU</button></div></div>
 <div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
  <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

@@ -42,12 +42,12 @@ body:not(.playing) .hud{display:none!important}
 #toast.on{opacity:1;transform:translateX(-50%) scale(1)}
 .tbtn{position:fixed;z-index:12;width:66px;height:66px;border-radius:50%;display:none;align-items:center;justify-content:center;font:800 11px Poppins;color:#fff;background:rgba(14,10,24,.45);border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
 body.playing.touch .tbtn{display:flex}
-#tCar{right:26px;bottom:230px;background:rgba(34,230,255,.45)}
-#tJump{right:26px;bottom:140px}#tRun{right:110px;bottom:120px}
+#tCar{right:30px;bottom:236px;background:rgba(34,230,255,.45)}
+#tDash{right:180px;bottom:140px;font:15px Anton,Impact;background:rgba(255,214,10,.25);border-color:rgba(255,214,10,.8)}#tDash.ready{background:rgba(255,214,10,.75);color:#120a1c}#tDash b{font:22px Anton}
 #tGas,#tBrake{display:none!important;width:80px;height:80px}
 body.playing.touch.driving #tGas,body.playing.touch.driving #tBrake{display:flex!important}
-body.driving #tJump,body.driving #tRun{display:none!important}
-#tGas{right:26px;bottom:120px;background:rgba(125,255,106,.45)}#tBrake{right:120px;bottom:100px;background:rgba(226,58,90,.5)}
+body.driving #tDash{display:none!important}body.touch.driving .ck-stick.aim{display:none!important}
+#tGas{right:26px;bottom:90px;background:rgba(125,255,106,.45)}#tBrake{right:120px;bottom:70px;background:rgba(226,58,90,.5)}
 .scr{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,rgba(80,30,120,.6),rgba(10,5,18,.84));padding:18px;overflow:auto}
 .scr.on{display:flex}
 .box{max-width:560px;width:100%;text-align:center;max-height:100%;overflow:auto}
@@ -81,7 +81,7 @@ body.playing a.back{display:none}
 <div class="hud glass" id="chHud"><div id="chName"></div><div id="chLine"></div></div>
 <div class="hud" id="spd"></div><div class="hud" id="toast"></div>
 <div id="feed"></div>
-<div class="tbtn" id="tCar">CAR</div><div class="tbtn" id="tJump">JUMP</div><div class="tbtn" id="tRun">RUN</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
+<div class="tbtn" id="tCar">CAR</div><div class="tbtn" id="tDash">DASH</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
 <div class="scr on" id="title"><div class="box">
  <h1>DREAM CITY<br>TAKEOVER</h1>
@@ -98,7 +98,7 @@ body.playing a.back{display:none}
  <button class="btn" id="mResume">BACK TO THE CITY</button>
  <button class="btn alt" id="mCh">CHALLENGES</button>
  <button class="btn alt" id="mGarage">GARAGE + DREAM MOTORS</button>
- <button class="btn alt" id="mStyle">STYLE YOUR CHARACTER</button>
+ <button class="btn alt" id="mStyle">EDIT YOUR CHARACTER</button>
  <button class="btn alt" id="mCrew">CREW</button>
  <button class="btn dim" id="mHelp">HOW TO PLAY</button></div></div>
 <div class="scr" id="challenges"><div class="box"><h2>CITYWIDE CHALLENGES</h2><div class="chg">
@@ -107,16 +107,16 @@ body.playing a.back{display:none}
  <button class="btn" id="cDel">DELIVERY RUSH<small>Grab the box, beat the clock.</small></button>
  <button class="btn" id="cHunt">COIN HUNT<small>12 Dream Coins in 2:00.</small></button></div>
  <button class="btn dim" id="cQuit">CANCEL CURRENT CHALLENGE</button><button class="btn dim back2">BACK</button></div></div>
-<div class="scr" id="style"><div class="box"><h2>STYLE</h2><div id="styleRows"></div><button class="btn back2">DONE</button></div></div>
+<div class="creator" id="creator"><div class="cpanel"><h2 id="crTitle">CREATE YOUR CHARACTER</h2><div id="crRows"></div><button class="cbtn" id="crDone">ENTER THE CITY</button></div></div>
 <div class="scr" id="garage"><div class="box"><h2>GARAGE</h2><div id="garRows"></div><button class="btn back2">DONE</button></div></div>
 <div class="scr" id="crew"><div class="box"><h2>CREW</h2><input class="field" id="crewName" maxlength="18" placeholder="Crew name"><button class="btn" id="crewSave">SAVE CREW</button><div id="crewList"></div><button class="btn dim back2">BACK</button></div></div>
 <div class="scr" id="help"><div class="box"><h2>HOW TO PLAY</h2><div class="help">
- <b>Computer:</b> WASD move or drive · drag the mouse to look · Shift run · Space jump (handbrake in a car) · E get in / out of your car (far away? E calls it over) · M or Esc menu · T talk to the city.<br>
- <b>Phone:</b> left thumb moves and steers, drag the right side to look. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
+ <b>Same controls as Laser Tag.</b> <b>Computer:</b> WASD move or drive · drag the mouse or ← → to look · <b>Space DASH</b> on foot (handbrake in a car) · C jump · E get in / out of your car (far away? E calls it over) · M or Esc menu · T talk to the city.<br>
+ <b>Phone:</b> twin sticks. Left stick MOVE (and steer). Right stick LOOK turns your view. DASH blinks you forward. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
  <b>Take over the city:</b> each block is a district with a flag. Start TURF TAKEOVER, stand in the ring on foot for 8 seconds and the district turns your crew color for everyone online.<br>
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

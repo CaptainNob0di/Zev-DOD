@@ -105,3 +105,6 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - REVERSE: R button (touch, next to BRAKE; turns red and shows D while in reverse), V on the keyboard, D-pad left on a controller. Only shifts at (almost) a stop. In reverse, gas backs you up (max ~15 mph) and brake stops you. Braking no longer rolls you backwards on its own.
 - Manual: shifting down from 1st at a stop goes into R; shifting up from R goes back to 1st. The gear display shows R.
 - TRANSMISSION: AUTOMATIC / MANUAL in the pause menu and in the phone Settings app (also tap the gear display, or G). Manual shows the ▲ ▼ shift buttons on touch screens (X / Z on the keyboard).
+
+## v21
+- Create a Rider: new **BOY / GIRL** option (`CUSTOM0.body`). Girl riders have narrower shoulders, a slimmer torso and hips; the on-foot walker matches.

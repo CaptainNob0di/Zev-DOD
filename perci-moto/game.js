@@ -71,7 +71,7 @@ const RIDERS = {
   revi:  { name: 'REVI',  blurb: "Hey there, friend. You've got this.", img: 'revi.png', skin: '#9a5c36', hair: 'braids', hairCol: '#2a1a12', eye: '#ff2a3a', shirt: '#c01e28', shirtStyle: 'tee', trim: '#ffffff', pants: '#3a3a40', pantsStyle: 'jogger', shoes: '#f4f4f4', armsRobot: 1, legsRobot: 0, helmet: '#c01e28', helmetTrim: '#ffffff' },
   tunka: { name: 'TUNKA', blurb: 'Puffer jacket, dino shorts, robot legs.', img: 'tunka.png', skin: '#8a5230', hair: 'twists', hairCol: '#2a1a12', eye: '#ff2a3a', shirt: '#b8782e', shirtStyle: 'puffer', trim: '#ff2a3a', pants: '#c8ccd2', pantsStyle: 'dino', shoes: '#3a3a44', armsRobot: 0, legsRobot: 1, helmet: '#b8782e', helmetTrim: '#ff2a3a' },
 };
-const CUSTOM0 = { name: 'ME', skin: '#9a5c36', hair: 'puffs', hairCol: '#1a1210', eye: '', shirt: '#2a6ad6', shirtStyle: 'jersey', trim: '#ffd60a', pants: '#121216', pantsStyle: 'jogger', shoes: '#ffffff', armsRobot: 0, legsRobot: 0, helmet: '#ffd60a', helmetTrim: '#121216' };
+const CUSTOM0 = { name: 'ME', body: 'male', skin: '#9a5c36', hair: 'puffs', hairCol: '#1a1210', eye: '', shirt: '#2a6ad6', shirtStyle: 'jersey', trim: '#ffd60a', pants: '#121216', pantsStyle: 'jogger', shoes: '#ffffff', armsRobot: 0, legsRobot: 0, helmet: '#ffd60a', helmetTrim: '#121216' };
 const rider = () => (S.rider === 'custom' && S.custom ? S.custom : RIDERS[S.rider] || RIDERS.trex);
 
 /* ================= AUDIO ================= */
@@ -537,7 +537,7 @@ function buildRider(d, kind) {
   const g = new THREE.Group();
   const A = kind === 'atv' ? { hip: V(-0.22, 1.0), peg: V(0.08, 0.66), bar: V(0.5, 1.22) } : kind === 'mini' ? { hip: V(-0.22, 0.8), peg: V(0.02, 0.4), bar: V(0.38, 1.02) } : { hip: V(-0.28, 1.04), peg: V(0.0, 0.52), bar: V(0.46, 1.3) };
   const puffer = d.shirtStyle === 'puffer', sh = V(A.hip.x + 0.2, A.hip.y + 0.5), head = V(sh.x + 0.07, sh.y + 0.3);
-  const shorts = d.pantsStyle === 'shorts' || d.pantsStyle === 'dino';
+  const shorts = d.pantsStyle === 'shorts' || d.pantsStyle === 'dino', fem = d.body === 'female', SHW = fem ? 0.2 : 0.23;
   const skin = smat(d.skin, 0.55), cloth = smat(d.shirt, 0.85), pants = smat(d.pants, 0.9), metal = smat('#9aa0aa', 0.28, 0.85), glowM = smat(d.eye || '#ff2a3a', 0.4, 0, d.eye || '#ff2a3a');
   for (const z of [-0.13, 0.13]) {   // legs + motocross boots
     const hip = V(A.hip.x, A.hip.y, z), knee = V(A.hip.x + 0.38, (A.hip.y + A.peg.y) / 2 + 0.12, z * 1.25), foot = V(A.peg.x, A.peg.y + 0.1, z * 1.35);
@@ -552,7 +552,7 @@ function buildRider(d, kind) {
   }
   if (d.pantsStyle === 'dino') for (const z of [-0.2, 0.2]) ball(g, 0.035, smat('#3a4a5a'), A.hip.x + 0.2, A.hip.y + 0.04, z);
   // torso (jersey / tee / hoodie / puffer)
-  const torso = limbC(g, A.hip.clone().add(V(0, 0.08)), sh, puffer ? 0.26 : 0.2, cloth); torso.scale.set(1, 1, puffer ? 1.2 : 1.15);
+  const torso = limbC(g, A.hip.clone().add(V(0, 0.08)), sh, puffer ? 0.26 : fem ? 0.175 : 0.2, cloth); torso.scale.set(1, 1, puffer ? 1.2 : 1.15);
   if (puffer) for (let i = 1; i < 4; i++) { const p = A.hip.clone().lerp(sh, i / 4); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.03, 6, 18), smat('#8a5a24', 0.8)); ring.position.copy(p); ring.rotation.x = PI / 2; ring.scale.set(1, 1.2, 1); g.add(ring); }
   else { const mid = A.hip.clone().lerp(sh, 0.55); const stripe = new THREE.Mesh(capGeo(0.025, 0.2), smat(d.trim, 0.7)); stripe.position.set(mid.x + 0.2, mid.y, 0); g.add(stripe); }
   if (!puffer) {   // chest protector, neck brace, name on the back
@@ -561,7 +561,8 @@ function buildRider(d, kind) {
   ring(g, sh.clone().add(V(0.02, 0.06)), V(0.35, 1, 0), 0.13, 0.035, smat(d.trim || '#ffffff', 0.5));
   { const bk = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: textTex(String(d.name || 'RIDER').slice(0, 8), 256, 128, null, '#ffffff'), transparent: true, depthWrite: false })); const mid = A.hip.clone().lerp(sh, 0.62); bk.position.set(mid.x - (puffer ? 0.28 : 0.215), mid.y + 0.05, 0); bk.rotation.y = -PI / 2; bk.rotation.x = 0; bk.rotateX(-0.6); g.add(bk); }
   if (d.shirtStyle === 'hoodie') ball(g, 0.16, cloth, sh.x - 0.16, sh.y + 0.02, 0, 1, 0.8, 1.4);
-  for (const z of [-0.23, 0.23]) {   // arms + gloves
+  if (fem) ball(g, 0.19, pants, A.hip.x + 0.02, A.hip.y + 0.06, 0, 0.9, 0.7, 1.3);   // hips
+  for (const z of [-SHW, SHW]) {   // arms + gloves
     const s = V(sh.x - 0.02, sh.y - 0.04, z), hand = V(A.bar.x, A.bar.y, z * 1.3), el = s.clone().lerp(hand, 0.5).add(V(-0.05, -0.13, 0));
     ball(g, puffer ? 0.14 : 0.1, puffer ? cloth : d.armsRobot ? metal : cloth, s.x, s.y, s.z);
     limbC(g, s, el, puffer ? 0.12 : 0.07, d.armsRobot ? metal : puffer || d.shirtStyle !== 'tee' ? cloth : skin);
@@ -590,6 +591,7 @@ function buildRider(d, kind) {
   if (d.eye) ball(g, 0.03, glowM, head.x + 0.262, head.y + 0.05, 0.07);
   { const st = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.022, 5, 28), smat(d.helmetTrim, 0.6)); st.rotation.x = PI / 2; st.scale.set(1.08, 0.94, 1); st.position.set(head.x - 0.01, head.y + 0.05, 0); g.add(st); }
   for (let i = 0; i < 3; i++) ball(g, 0.018, smat('#16161c', 0.5), head.x + 0.26, head.y - 0.13, -0.04 + i * 0.04);   // chin vents
+  if (fem) g.scale.setScalar(0.96);
   return g;
 }
 function extrude(pts, depth, bevel = 0.025) {
@@ -1196,8 +1198,10 @@ function buildWalker(d) {   // standing person with swinging limbs; d: { skin, h
     const th = new THREE.Mesh(capGeo(0.085 * s, 0.75 * s), pants); th.position.y = -0.45 * s; hip.add(th);
     const ft = new THREE.Mesh(capGeo(0.07 * s, 0.14 * s), shoe); ft.rotation.z = PI / 2; ft.position.set(0.06 * s, -0.88 * s, 0); hip.add(ft); legs.push(hip);
   }
-  const torso = new THREE.Mesh(capGeo(0.2 * s, 0.38 * s), top); torso.position.y = 1.32 * s; torso.scale.z = 1.25; g.add(torso);
-  for (const zz of [-0.27, 0.27]) {
+  const fem = d.body === 'female';
+  const torso = new THREE.Mesh(capGeo((fem ? 0.175 : 0.2) * s, 0.38 * s), top); torso.position.y = 1.32 * s; torso.scale.z = fem ? 1.15 : 1.25; g.add(torso);
+  if (fem) { const hp = new THREE.Mesh(SPH, pants); hp.scale.set(0.17 * s, 0.13 * s, 0.24 * s); hp.position.y = 1.0 * s; g.add(hp); for (const zz of [-0.06, 0.06]) { const l = new THREE.Mesh(BOX, smat('#14141a')); l.scale.set(0.01 * s, 0.012 * s, 0.05 * s); l.position.set(0.18 * s, 1.955 * s, zz * s); g.add(l); } }
+  for (const zz of (fem ? [-0.235, 0.235] : [-0.27, 0.27])) {
     const sh = new THREE.Group(); sh.position.set(0, 1.55 * s, zz * s); g.add(sh);
     const ua = new THREE.Mesh(capGeo(0.065 * s, 0.52 * s), d.sleeves === false ? skin : top); ua.position.y = -0.3 * s; sh.add(ua);
     const hd = new THREE.Mesh(SPH, skin); hd.scale.setScalar(0.07 * s); hd.position.y = -0.62 * s; sh.add(hd); arms.push(sh);
@@ -1320,7 +1324,7 @@ function toggleFoot() {
     if (!P.ground || Math.abs(P.speed) > 2.5) { popTxt('STOP FIRST'); return; }
     BIKE = { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch };
     const d = rider(); if (walker) scene.remove(walker);
-    walker = buildWalker({ skin: d.skin, hair: d.hair === 'afro' || d.hair === 'puffs' ? 'afro' : d.hair === 'braids' || d.hair === 'locs' || d.hair === 'twists' || d.hair === 'ponytail' ? 'long' : 'short', hairCol: d.hairCol, top: d.shirt, pants: d.pants, shoes: d.shoes, kid: true });
+    walker = buildWalker({ body: d.body, skin: d.skin, hair: d.hair === 'afro' || d.hair === 'puffs' ? 'afro' : d.hair === 'braids' || d.hair === 'locs' || d.hair === 'twists' || d.hair === 'ponytail' ? 'long' : 'short', hairCol: d.hairCol, top: d.shirt, pants: d.pants, shoes: d.shoes, kid: true });
     scene.add(walker); P.foot = true; if (model.rider) model.rider.visible = false; P.x += Math.sin(P.yaw) * 1.4; P.z += Math.cos(P.yaw) * 1.4; P.speed = 0; P.lean = 0; P.pitch = 0;
     engineSound(false, 0, 0); popTxt(mobile ? 'ON FOOT · TAP RIDE NEAR YOUR BIKE' : 'ON FOOT · ' + keyName(BIND.exit[0]) + ' NEAR YOUR RIDE TO HOP ON');
   } else {
@@ -1989,6 +1993,7 @@ function riders() {
 }
 let C = null;
 const COPT = [
+  ['body', 'BOY OR GIRL', 'pick', [['male', '♂ BOY'], ['female', '♀ GIRL']]],
   ['skin', 'SKIN', 'color', ['#f1c8a0', '#d9a47a', '#b97a4e', '#9a5c36', '#7a4a2c', '#4e2e1a']],
   ['hair', 'HAIR', 'pick', [['afro', 'AFRO'], ['braids', 'BRAIDS'], ['twists', 'TWISTS'], ['puffs', 'PUFFS'], ['locs', 'LOCS'], ['ponytail', 'PONYTAIL'], ['buzz', 'BUZZ']]],
   ['hairCol', 'HAIR COLOR', 'color', ['#1a1210', '#4a2a16', '#8a5a2a', '#e0b860', '#c0402a', '#7a3ae0', '#2a6ad6']],

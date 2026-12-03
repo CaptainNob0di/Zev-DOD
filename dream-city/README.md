@@ -6,3 +6,5 @@ Open-world multiplayer city game (website only: desktop and phone browsers). Use
 - **Cars:** 5 models at Dream Motors (center block), plus paint in the garage. E / CAR button gets in and out, or calls your car over.
 - Test hook: `window.DCT`.
 - Cover art: `games/dream-art.jpg` (all three covers come from `games/art/make_new_art.py`).
+- **Controls = Laser Tag:** twin sticks on phones (MOVE / LOOK), one steady move speed, Space / DASH button (LOG OUT-style blink, 6 s cooldown), C jump, ← → turn.
+- **Character creator:** new players build their character (Male / Female body + every style option, live 3D preview) before entering the city; Menu → Edit your character reopens it. Creator code is shared in `games/citykit/citykit.js` (`styleEditor`, `PreviewStage`, `STYLE_OPTS`).
