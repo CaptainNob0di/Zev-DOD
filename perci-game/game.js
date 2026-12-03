@@ -25,7 +25,7 @@ const CHARS = {
   mixi:    { name: 'MIXI',    role: 'Smallest, fastest, level 99.',               speed: 270, rate: 0.21, dmg: 1, range: 480, spread: 0.08, shot: '#ff78c8', body: '#b48ce6', hp: 3, ability: 'LEVEL 99',    abilityDesc: 'Shield blocks all hits 3s', cd: 13, stats: [5, 3, 2, 4], small: true },
   trex:    { name: 'TREX',    role: 'Cyborg kid. Red-line lasers. Built different.', speed: 240, rate: 0.2, dmg: 1, range: 540, spread: 0.05, shot: '#ff2a3a', body: '#16161c', hp: 3, ability: 'OVERDRIVE',   abilityDesc: '360° laser burst', cd: 12, stats: [4, 4, 3, 4], small: true },
 };
-const ORDER = ['perci', 'miracle', 'chatgpt', 'jessica', 'mixi', 'trex'];
+const ORDER = ['perci', 'trex', 'miracle', 'chatgpt', 'jessica', 'mixi'];
 const BOT_NAMES = ['BROKE-pilot', 'A+ Bot', 'The Grader', 'Show-Your-Work', 'Vacuum-Tron'];
 const ALLY = { lead: 0.6, dodge: 1.5 };
 const DIFF = { easy: { acc: 0.17, react: 0.42, mult: 0.75, speed: 0.98, mate: 0.2, lead: 0.0, dodge: 99, rate: 1.2, hp: 3, focus: 0.85 }, normal: { acc: 0.12, react: 0.33, mult: 1, speed: 1.02, mate: 0.22, lead: 0.35, dodge: 2.4, rate: 1.08, hp: 3, focus: 0.75 }, hard: { acc: 0.065, react: 0.2, mult: 1.5, speed: 1.1, mate: 0.26, lead: 0.7, dodge: 1.4, rate: 0.9, hp: 4, focus: 0.6 } };
@@ -1494,7 +1494,7 @@ async function share() {
 function showScreen(id) { document.body.dataset.screen = id || ''; document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id)); if (id) state = id === 'sEnd' ? 'end' : 'menu'; }
 function buildCards() {
   $('cards').innerHTML = ORDER.map((k) => { const c = CHARS[k]; const lab = ['SPEED', 'FIRE', 'RANGE', 'SKILL'];
-    return `<div class="card ${k === pick ? 'sel' : ''}" data-k="${k}"><img src="assets/${k}.png" alt="${c.name}"><h3>${c.name}</h3>${levelBadge(k)}<div class="role">${c.role}</div>${c.stats.map((v, i) => `<div class="stat"><span>${lab[i]}</span><div class="bar"><i style="width:${v * 20}%"></i></div></div>`).join('')}<div class="ability">${c.ability}: ${c.abilityDesc}</div></div>`; }).join('');
+    return `<div class="card ${k === pick ? 'sel' : ''}" data-k="${k}"><img src="assets/${k}.png" alt="${c.name}"><h3>${c.name}${k === 'trex' ? ' <small style="background:#ff2a3a;color:#fff;font-size:.5em;padding:2px 6px;border-radius:6px;vertical-align:middle">NEW</small>' : ''}</h3>${levelBadge(k)}<div class="role">${c.role}</div>${c.stats.map((v, i) => `<div class="stat"><span>${lab[i]}</span><div class="bar"><i style="width:${v * 20}%"></i></div></div>`).join('')}<div class="ability">${c.ability}: ${c.abilityDesc}</div></div>`; }).join('');
   document.querySelectorAll('.card').forEach((el) => el.onclick = () => { pick = el.dataset.k; localStorage.setItem('ps_pick', pick); buildCards(); SFX.pick(); });
 }
 document.querySelectorAll('#diff button').forEach((b) => { b.classList.toggle('sel', b.dataset.d === diff); b.onclick = () => { diff = b.dataset.d; localStorage.setItem('ps_diff', diff); document.querySelectorAll('#diff button').forEach((x) => x.classList.toggle('sel', x === b)); }; });
