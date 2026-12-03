@@ -13,7 +13,7 @@ injectCss(CREATOR_CSS);
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
 const DISTRICTS = [];
-const DEALER = { x: 0, z: 0 };
+const DEALER = { x: 0, z: 0 }; const SELLERS = [];
 const city = makeCity(scene, { blocks: 7, block: 62, road: 16, seed: 23, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return false;
@@ -26,7 +26,14 @@ function buildDealer(x0, z0, B, c) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(22, 3.4), new THREE.MeshBasicMaterial({ map: textTex('DREAM MOTORS', 1024, 160, '#120a1c', '#ffd60a') })); sign.position.set(x0 + B / 2, 10.6, z0 + 17.2); g.add(sign);
   DEALER.x = x0 + B / 2; DEALER.z = z0 + 26;
   // display cars on the lot
-  Object.keys(CAR_MODELS).forEach((k, n) => { const car = makeCar(k); car.root.position.set(x0 + 9 + n * 10.5, 0.3, z0 + B - 14); car.root.rotation.y = Math.PI + 0.3; scene.add(car.root); c.solid(x0 + 7 + n * 10.5, z0 + B - 17, x0 + 11 + n * 10.5, z0 + B - 11, 1.5, 'car'); const tag = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: textTex(`${CAR_MODELS[k].name} · $${CAR_MODELS[k].price}`, 512, 96, '#ffffff', '#120a1c', '800 40px Poppins, sans-serif'), side: THREE.DoubleSide })); tag.position.set(x0 + 9 + n * 10.5, 3.2, z0 + B - 14); g.add(tag); });
+  // fully stocked lot: every model in 3 paints (15 cars), price tags, plus two salespeople
+  const PAINTS = { hatch: ['#e23a5a', '#22e6ff', '#ffd60a'], sedan: ['#2a6fd6', '#f2f2f2', '#2d2d34'], suv: ['#2d2d34', '#2a9d8f', '#c0c4cc'], muscle: ['#ffb300', '#e23a5a', '#111111'], sport: ['#9b59ff', '#ff78c8', '#7dff6a'] };
+  Object.keys(CAR_MODELS).forEach((k, n) => { for (let r = 0; r < 3; r++) { const car = makeCar(k, PAINTS[k][r]); const x = x0 + 9 + n * 10.5, z = z0 + B - 14 - r * 9; car.root.position.set(x, 0.3, z); car.root.rotation.y = Math.PI + (r % 2 ? -0.3 : 0.3); scene.add(car.root); c.solid(x - 2, z - 3, x + 2, z + 3, 1.5, 'car'); }
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: textTex(`${CAR_MODELS[k].name} · ${CAR_MODELS[k].price ? '$' + CAR_MODELS[k].price.toLocaleString() : 'FREE STARTER'}`, 512, 96, '#ffffff', '#120a1c', '800 40px Poppins, sans-serif') })); tag.position.set(x0 + 9 + n * 10.5, 3.2, z0 + B - 14); tag.rotation.y = Math.PI; g.add(tag); });
+  const seller = (look, x, z, yaw, name) => { const p = makePerson(look); p.root.position.set(x, 0.3, z); p.root.rotation.y = yaw; scene.add(p.root); const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(name, 640, 96, '#120a1c', '#ffd60a', '800 40px Poppins, sans-serif') })); t.scale.set(3, 0.45, 1); t.position.y = 2.3; p.root.add(t); SELLERS.push({ p, x, z }); };
+  seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111', chain: true }, x0 + B / 2 - 4, z0 + 22, 0, 'SALES: BIG MIKE');
+  seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111', chain: false }, x0 + B / 2 + 5, z0 + 30, 0, 'SALES: KEISHA');
+  DEALER.x = x0 + B / 2 - 4; DEALER.z = z0 + 24;
 }
 // districts = every non-beach block; each has a capture ring at its centre
 for (const L of city.lots) { if (L.i === 0 || (L.i === 3 && L.j === 3)) continue; DISTRICTS.push({ id: `${L.i}-${L.j}`, x: (L.x0 + L.x1) / 2, z: (L.z0 + L.z1) / 2, L, name: districtName(L.i, L.j) }); }
@@ -158,7 +165,7 @@ function onKey(c) {
   if (state === 'title') return;
   if (c === 'Escape' || c === 'Tab' || c === 'KeyM') { if (state === 'play') { panel('menu'); } else panel(null); return; }
   if (state !== 'play') return;
-  if (c === 'KeyE' || c === 'KeyF') enterExit();
+  if (c === 'KeyE' || c === 'KeyF') { if (!pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5)) { garageView(); panel('garage'); } else enterExit(); }
   if (c === 'Space' && !pl.car) dash();
   if (c === 'KeyT') { const t = prompt('Say something to the city:'); if (t) { const msg = t.slice(0, 80); netSend({ t: 'chat', name: SAVE.name || 'Rider', text: msg }); feed(`${SAVE.name || 'You'}: ${msg}`); } }
 }
@@ -230,6 +237,8 @@ function update(dt) {
     const p = { x: q.x + (dx / (d || 1)) * q.sp * dt, z: q.z + (dz / (d || 1)) * q.sp * dt }; city.collide(p, 0.35); if (p.hit) { q.tx = q.x; q.tz = q.z; } q.x = p.x; q.z = p.z;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); }
   for (const d of DISTRICTS) d.cloth.rotation.y = Math.sin(T * 2 + d.x) * 0.3;
+  for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
+  const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
   target = null; updateCh(dt); netTick(dt);
   // HUD
   follow(pl.x, pl.z);
@@ -264,7 +273,7 @@ $('mCh').onclick = () => panel('challenges'); $('mHelp').onclick = () => panel('
 document.querySelectorAll('.back2').forEach((b) => (b.onclick = () => panel('menu')));
 $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCase().slice(0, 18); save(); netLook(); crewView(); toast(SAVE.crew ? 'Crew: ' + SAVE.crew : 'Riding solo'); };
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
-$('tCar').onclick = enterExit;
+$('tCar').onclick = () => { if (!pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5)) { garageView(); panel('garage'); } else enterExit(); };
 inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake'); inp.tap($('tDash'), () => { if (state === 'play' && !pl.car) dash(); });
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
