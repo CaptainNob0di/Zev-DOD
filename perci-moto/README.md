@@ -79,3 +79,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Delivery places: every house has an address (e.g. 134 PINE AVE), plus Grandma, MX park gate, hilltop lookout and every store. Pizza and Light Delivery now go to many addresses (Grandma sometimes).
 - Job offers slide in at the top every 35-65 s while riding: food, package routes (2-4 stops), parts runs, Grandma groceries, ice cream (melts). ACCEPT (Y) / DECLINE (N), 15 s to decide. Pickup first, then each stop pays as you drop off; finishing adds speed/care bonuses.
 - DRIVING ASSIST (pause menu, on by default): sharper, grippier turns, slows you into tight corners, keeps you straight in your lane, levels the bike in the air and forgives rough landings.
+
+## v17: real time + real Omaha weather
+- The sky follows the clock on the player's device. Sunrise, sunset and how high the sun gets come from today's date for OMAHA, NE (41.26 N, 95.94 W) (sunTimes). Night: stars, moon, lit office windows, street lamps with light pools on the road, a headlight on your ride, darker clouds. Dawn and dusk turn orange/pink.
+- Live weather from Open-Meteo (free, no key) for Omaha, refreshed every 15 min: clouds grey the sky and dim the sun, fog pulls the fog in, rain/storm add falling rain (storms flash lightning with thunder), snow adds drifting flakes and snow on the grass and dirt (also when there is snow on the ground).
+- HUD clock (top right): date, time, day/night, temperature, weather, OMAHA.
+- Preview links: ?hour=13.5 and ?wx=clear|cloudy|fog|rain|storm|snow. The update redirect in index.html now keeps these extra settings (withV).

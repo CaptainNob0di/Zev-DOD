@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
-<head><script>var BUILD="16";try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(location.pathname+"?v="+BUILD+location.hash)}}catch(e){}
+<head><script>var BUILD="17";function withV(v){var q=location.search.replace(/^\?/,"").split("&").filter(function(p){return p&&!/^v=/.test(p)});q.unshift("v="+v);return location.pathname+"?"+q.join("&")+location.hash}try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(withV(BUILD))}}catch(e){}
 /* auto-update: if a newer build is live (ver.txt), jump to it. Phones keep old pages cached for a while. Bump BUILD, ver.txt and the ?v= on the scripts together. */
-try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(/^\d+$/.test(v)&&+v>+BUILD)location.replace(location.pathname+"?v="+v+location.hash)}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(/^\d+$/.test(v)&&+v>+BUILD)location.replace(withV(v))}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14092a">
@@ -203,6 +203,7 @@ body.onfoot #hud #pTrick,body.onfoot #hud #pNitro,body.onfoot #hud #gearbox{disp
 #offer .ott{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#7cff6b;transition:width .2s linear}
 .mh{margin:6px 0 0;font:18px Anton;letter-spacing:1px}.mh small{font:600 11px Poppins;opacity:.7;margin-left:6px}.mgrp{font:600 11px Poppins;letter-spacing:2px;opacity:.75;margin-top:6px;width:100%;text-align:left}
 .condbar{width:100%;height:8px;border-radius:4px;background:#000;overflow:hidden}.condbar i{display:block;height:100%}
+#clock{align-self:flex-start;font:600 12px Poppins;letter-spacing:.5px;color:#f2f2f4;background:rgba(14,15,19,.62);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 8px;white-space:nowrap;pointer-events:none}
 </style>
 </head>
 <body>
@@ -274,7 +275,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 
 <div id="hud">
   <div class="hl"><div class="hbox" id="hMain"></div><div class="hbox" id="hSub" style="display:none"></div></div>
-  <div class="hr"><button class="ib" id="hGps" aria-label="Map and places">MAP</button><button class="ib" id="hPause" aria-label="Pause">II</button><canvas id="mini" width="236" height="236" aria-label="Mini map"></canvas></div>
+  <div class="hr"><div id="clock"></div><button class="ib" id="hGps" aria-label="Map and places">MAP</button><button class="ib" id="hPause" aria-label="Pause">II</button><canvas id="mini" width="236" height="236" aria-label="Mini map"></canvas></div>
   <div id="meter"><span id="meterLab">PIZZA</span><div class="mb"><i id="meterBar" style="width:100%"></i></div></div>
   <div id="hint"></div>
   <div id="toast"></div>
@@ -302,7 +303,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div id="offer"></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=16"></script>
-<script src="crew.js?v=16"></script>
+<script type="module" src="game.js?v=17"></script>
+<script src="crew.js?v=17"></script>
 </body>
 </html>
