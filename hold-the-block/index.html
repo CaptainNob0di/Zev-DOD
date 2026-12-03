@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Perci Shorti: Hold the Block | Zev DOD Games</title>
+<meta name="description" content="Perci Shorti: Hold the Block. A third-person cartoon blaster game in your browser. Play as Perci or ChatGPT and hold the block against BROKE-pilot's bots. Free on desktop and phone browsers.">
+<meta name="theme-color" content="#120a1c">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#120a1c;font-family:Poppins,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:10;pointer-events:none}
+body:not(.playing) .hud{display:none!important}
+body.playing .hud{display:block}
+.glass{background:rgba(14,10,24,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);border-radius:12px}
+#mapWrap{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;align-items:flex-start}
+#map{width:120px;height:120px;border-radius:50%;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#vitals{padding:8px 10px;min-width:170px}
+#vitals .row{display:flex;align-items:center;gap:6px;font:700 12px Poppins;margin:3px 0}
+.bar{flex:1;height:9px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:6px;transition:width .15s}
+#hp{background:linear-gradient(90deg,#ff4d5e,#ff8a5a)}#sh{background:linear-gradient(90deg,#2aa8ff,#6fe0ff)}
+#lvlB{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#ffd60a;color:#120a1c;font:900 13px Poppins;margin-right:6px}
+#timerB{left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center}
+#timer{font:28px Anton;letter-spacing:1px;padding:2px 18px}
+#wave{font:700 11px Poppins;opacity:.85;margin-top:4px}
+#feedB{right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 44px));width:260px}
+#feed{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.kf{font:700 12px Poppins;padding:4px 10px;background:rgba(14,10,24,.5);border-radius:8px;animation:kin .2s}
+@keyframes kin{from{transform:translateX(20px);opacity:0}}
+#scoreB{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));padding:6px 12px;font:800 14px Poppins;pointer-events:auto;display:none;gap:8px;align-items:center}
+body.playing #scoreB{display:flex}
+#hPause{background:none;border:0;color:#fff;font:900 16px Poppins;cursor:pointer;padding:0 0 0 8px}
+#bar{left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+body.playing #bar,body.playing #mapWrap{display:flex}
+.slot{width:74px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font:700 10px Poppins;position:relative}
+.slot.on{border-color:#ffd60a;box-shadow:0 0 0 2px #ffd60a inset}
+.slot b{font-size:20px;line-height:1}.slot em{font-style:normal;font:800 11px Poppins;margin-top:2px}
+.slot small{position:absolute;left:5px;top:3px;opacity:.6}
+#cross{left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#cross:before{left:12px;top:0;width:2px;height:26px}#cross:after{top:12px;left:0;height:2px;width:26px}
+#cross.zoom{width:120px;height:120px;margin:-60px 0 0 -60px;border:2px solid rgba(255,79,216,.8);border-radius:50%}
+#cross.zoom:before{left:59px;height:120px}#cross.zoom:after{top:59px;width:120px}
+#hitm{left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0}
+#hitm:before,#hitm:after{content:"";position:absolute;left:16px;top:0;width:2px;height:34px;background:#fff;transform:rotate(45deg)}#hitm:after{transform:rotate(-45deg)}
+#hitm.on{animation:hm .25s}#hitm.head:before,#hitm.head:after{background:#ffd60a}
+@keyframes hm{from{opacity:1}to{opacity:0}}
+#rel{left:50%;top:calc(50% + 30px);transform:translateX(-50%);font:800 12px Poppins;color:#ffd60a}
+#hurt{inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
+#toast{left:50%;top:22%;transform:translateX(-50%) scale(.9);font:30px Anton;letter-spacing:1px;color:#ffd60a;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.6);opacity:0;transition:.2s;white-space:nowrap;display:block!important}
+#toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+/* touch controls */
+.tbtn{position:fixed;z-index:12;width:64px;height:64px;border-radius:50%;display:none;align-items:center;justify-content:center;font:800 11px Poppins;color:#fff;background:rgba(14,10,24,.45);border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
+body.playing.touch .tbtn{display:flex}
+#tFire{right:28px;bottom:120px;width:84px;height:84px;background:rgba(226,58,90,.6);font-size:14px}
+#tAim{right:124px;bottom:176px}#tJump{right:30px;bottom:220px}#tRel{right:120px;bottom:96px;width:54px;height:54px}
+#tNade{right:200px;bottom:150px;width:54px;height:54px}#tRun{left:30px;bottom:200px;width:54px;height:54px}
+body.touch #feedB{display:none!important}
+body.touch .slot{width:56px;height:50px}
+/* screens */
+.scr{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,rgba(80,30,120,.55),rgba(10,5,18,.82));padding:20px}
+.scr.on{display:flex}
+.box{max-width:560px;width:100%;text-align:center}
+h1{font:clamp(44px,9vw,84px)/0.95 Anton;margin:0;color:#ffd60a;text-shadow:0 5px 0 #000;letter-spacing:1px}
+h1 small{display:block;font-size:.42em;color:#fff;letter-spacing:4px;margin-bottom:6px}
+.sub{opacity:.9;margin:12px 0 18px;font-weight:500}
+.btn{display:block;width:100%;margin:8px 0;padding:14px;border-radius:14px;border:3px solid #000;background:#ffd60a;color:#120a1c;font:22px Anton;letter-spacing:1px;cursor:pointer}
+.btn.alt{background:#fff}.btn.dim{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+.tag{display:inline-block;font:800 11px Poppins;padding:4px 10px;border-radius:999px;background:#e23a5a;margin:2px}
+#chList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.ch{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:16px;padding:12px;color:#fff;cursor:pointer;font-family:Poppins}
+.ch.on{border-color:#ffd60a;background:rgba(255,214,10,.15)}.ch img{width:100%;max-width:150px;border-radius:12px}.ch b{display:block;font:24px Anton;margin-top:6px}.ch small{opacity:.8}
+#rGrade{font:110px/1 Anton;color:#ff3a4a;text-shadow:0 6px 0 #000;border:8px solid currentColor;display:inline-block;padding:4px 26px;border-radius:24px;transform:rotate(-8deg);margin:8px 0}
+#rStats{font-weight:600;line-height:1.7}
+.help{text-align:left;font-size:14px;line-height:1.6;background:rgba(0,0,0,.35);padding:14px 18px;border-radius:14px}
+.help b{color:#ffd60a}
+a.back{position:fixed;left:14px;top:12px;z-index:41;color:#fff;font:700 13px Poppins;text-decoration:none;opacity:.85}
+body.playing a.back{display:none}
+.wm{position:fixed;right:10px;bottom:8px;width:90px;opacity:.7;z-index:5;pointer-events:none}
+body.playing .wm{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<a class="back" href="../games/">&larr; Games</a>
+<img class="wm" src="../perci-game/assets/zev_wm.png" alt="">
+
+<div class="hud" id="mapWrap"><canvas id="map" width="240" height="240"></canvas>
+ <div class="glass" id="vitals"><div class="row"><span id="lvlB"><span id="lvl">1</span></span>HOLD THE BLOCK</div>
+  <div class="row">♥<div class="bar"><i id="hp"></i></div><span id="hpN">100</span></div>
+  <div class="row">⛨<div class="bar"><i id="sh"></i></div><span id="shN">100</span></div></div></div>
+<div class="hud" id="timerB"><div class="glass" id="timer">3:00</div><div id="wave">WAVE 0</div></div>
+<div class="hud glass" id="scoreB">⭐ <span id="score">0</span><button id="hPause" aria-label="Pause">II</button></div>
+<div class="hud" id="feedB"><div id="feed"></div></div>
+<div class="hud" id="cross"></div><div class="hud" id="hitm"></div><div class="hud" id="rel">RELOADING…</div>
+<div class="hud" id="hurt"></div><div class="hud" id="toast"></div>
+<div class="hud" id="bar">
+ <div class="slot glass on"><small>1</small><b>🔫</b><em>12/60</em></div>
+ <div class="slot glass"><small>2</small><b>⚡</b><em>32/120</em></div>
+ <div class="slot glass"><small>3</small><b>🎯</b><em>4/20</em></div>
+ <div class="slot glass"><small>Q</small><b>💣</b><em>3</em></div>
+ <div class="slot glass"><small>F</small><b>🍔</b><em>2</em></div>
+</div>
+<div class="tbtn" id="tFire">FIRE</div><div class="tbtn" id="tAim">AIM</div><div class="tbtn" id="tJump">JUMP</div><div class="tbtn" id="tRel">↻</div><div class="tbtn" id="tNade">💣</div><div class="tbtn" id="tRun">RUN</div>
+
+<div class="scr on" id="title"><div class="box">
+ <h1><small>PERCI SHORTI</small>HOLD THE BLOCK</h1>
+ <p class="sub">BROKE-pilot sent his BROKE-bots to take over the block. You and your partner hold it down for 3 minutes. Zap bots, grab drops, keep the civilians safe.</p>
+ <span class="tag">TEEN · CARTOON BLASTERS</span><span class="tag" style="background:#2a6fd6">WEBSITE GAME</span>
+ <button class="btn" id="bPlay">PLAY</button>
+ <button class="btn alt" id="bChars">CHOOSE CHARACTER</button>
+ <button class="btn dim" id="bHelp">HOW TO PLAY</button>
+ <p style="opacity:.7;font-size:13px">Best score: <b id="best">0</b></p>
+</div></div>
+<div class="scr" id="chars"><div class="box"><h1 style="font-size:48px">PICK YOUR FIGHTER</h1><p class="sub">The other one fights next to you.</p><div id="chList"></div><button class="btn" id="bChDone">DONE</button></div></div>
+<div class="scr" id="help"><div class="box"><h1 style="font-size:48px">HOW TO PLAY</h1><div class="help">
+ <b>Computer:</b> click the game to lock the mouse. WASD move · mouse aim · click fire · right-click or X aim · Shift sprint · Space jump · R reload · 1/2/3 switch blasters · Q glitch bomb · F snack (+50 HP) · Esc pause.<br>
+ <b>Phone:</b> left thumb moves, drag the right side to look, FIRE / AIM / JUMP / ↻ buttons. Tap the bottom bar to switch blasters.<br>
+ <b>Goal:</b> survive the 3:00 clock. Each wave brings more bots, then drones and brutes. Headshots score extra. Hitting a civilian costs 50 points.</div>
+ <button class="btn" id="bHelpX">GOT IT</button></div></div>
+<div class="scr" id="pause"><div class="box"><h1 style="font-size:56px">PAUSED</h1>
+ <p class="sub">Look sensitivity <input type="range" id="sens" min="0.4" max="2" step="0.1" style="vertical-align:middle;width:160px"></p>
+ <button class="btn" id="bResume">RESUME</button><button class="btn dim" id="bQuit">QUIT TO MENU</button></div></div>
+<div class="scr" id="over"><div class="box"><h1 id="rTitle" style="font-size:60px">BLOCK HELD!</h1><p class="sub" style="margin:4px 0">BROKE-pilot's grade for you:</p><div id="rGrade">A+</div><p id="rStats"></p>
+ <button class="btn" id="bAgain">PLAY AGAIN</button><button class="btn dim" id="bMenu">MENU</button></div></div>
+<script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Perci Shorti: Glitch Beam | Zev DOD Games</title>
+<meta name="description" content="Perci Shorti: Glitch Beam, a mirror puzzle game in your browser. Tap mirrors to bounce ChatGPT's beam into every one of Perci's phones and keep it away from BROKE-pilot. 60 levels plus a daily puzzle.">
+<meta name="theme-color" content="#120a1c">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#120a1c;font-family:Poppins,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{background:radial-gradient(ellipse at top,#3a1a5a,#120a1c 70%)}
+#top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 14px 8px;z-index:5}
+#top a,#top button{color:#fff;text-decoration:none;font:800 13px Poppins;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 11px;cursor:pointer}
+#lvl{font:24px Anton;letter-spacing:1px;color:#ffd60a;margin:0 auto}
+#info{position:fixed;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));text-align:center;font:700 13px Poppins;opacity:.9;z-index:5;padding:0 12px}
+#info b{color:#ffd60a}
+#cv{position:fixed;inset:0;width:100%;height:100%;cursor:pointer}
+.scr{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(10,5,18,.8);padding:20px}
+.scr.on{display:flex}.box{max-width:480px;width:100%;text-align:center}
+h1{font:clamp(48px,11vw,86px)/0.95 Anton;margin:0;color:#ffd60a;text-shadow:0 5px 0 #000}
+h1 small{display:block;font-size:.4em;color:#fff;letter-spacing:4px;margin-bottom:6px}
+.sub{opacity:.9;margin:12px 0 18px;font-weight:500;line-height:1.5}
+.btn{display:block;width:100%;margin:8px 0;padding:14px;border-radius:14px;border:3px solid #000;background:#ffd60a;color:#120a1c;font:22px Anton;letter-spacing:1px;cursor:pointer}
+.btn.alt{background:#fff}.btn.dim{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+#grade{font:120px/1 Anton;text-shadow:0 6px 0 #000;border:9px solid currentColor;display:inline-block;padding:2px 26px;border-radius:24px;transform:rotate(-8deg);margin:10px 0;animation:slam .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes slam{from{transform:rotate(-8deg) scale(2.4);opacity:0}}
+#levels{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:50vh;overflow:auto;margin:10px 0}
+#levels button{aspect-ratio:1;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font:16px Anton;cursor:pointer}
+#levels button.done{background:rgba(125,255,106,.2);border-color:#7dff6a}#levels button.lock{opacity:.3;cursor:default}
+#levels button small{display:block;font:700 9px Poppins;color:#ffd60a}
+.wm{position:fixed;right:10px;bottom:8px;width:80px;opacity:.6;z-index:4;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top"><a href="../games/">&larr;</a><button id="bLv">LEVELS</button><div id="lvl">LEVEL 1</div><button id="bUndo">↶</button><button id="bReset">↻</button></div>
+<div id="info">Tap a mirror to flip it. Light up <b>every phone</b>. Don't feed the beam to <b>BROKE-pilot</b>.</div>
+<img class="wm" src="../perci-game/assets/zev_wm.png" alt="">
+<div class="scr on" id="title"><div class="box">
+ <h1><small>PERCI SHORTI</small>GLITCH BEAM</h1>
+ <p class="sub">ChatGPT's blaster beam can charge Perci's phones, if you bounce it right. Flip the mirrors, light every phone, and keep the beam away from BROKE-pilot or he grades you an F.</p>
+ <button class="btn" id="bPlay">PLAY</button><button class="btn alt" id="bDaily">DAILY PUZZLE</button><button class="btn dim" id="bLv2">LEVELS</button>
+</div></div>
+<div class="scr" id="win"><div class="box"><p class="sub" style="margin:0">BROKE-pilot's grade:</p><div id="grade">A+</div><p class="sub" id="winTxt"></p><button class="btn" id="bNext">NEXT LEVEL</button><button class="btn dim" id="bRetry">REPLAY</button></div></div>
+<div class="scr" id="lvSel"><div class="box"><h1 style="font-size:46px">LEVELS</h1><div id="levels"></div><button class="btn dim" id="bLvX">CLOSE</button></div></div>
+<script src="game.js?v=1"></script>
+</body>
+</html>

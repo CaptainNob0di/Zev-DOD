@@ -1,0 +1,7 @@
+# Dream City Takeover
+Open-world multiplayer city game (website only: desktop and phone browsers). Uses the shared city engine in `games/citykit/citykit.js` (three.js from `perci-moto/vendor`).
+- **Lobby:** Supabase Realtime channel `dream-city-1`, max 20 players. Presence carries name, crew, crew color, look and car. Broadcast carries positions (8/s), turf claims and chat. Uses the publishable key only.
+- **Crews:** same crew name = same crew. Turf takeovers paint a district flag in the crew color for everyone online (shared through broadcast and saved locally).
+- **Challenges:** Turf Takeover, Street Race, Delivery Rush, Coin Hunt. Money is Dream Cash (localStorage `dct_save_v1`).
+- **Cars:** 5 models at Dream Motors (center block), plus paint in the garage. E / CAR button gets in and out, or calls your car over.
+- Test hook: `window.DCT`.

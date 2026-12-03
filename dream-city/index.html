@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dream City Takeover | Zev DOD Games</title>
+<meta name="description" content="Dream City Takeover: an open-world multiplayer city game in your browser. Make a crew, customize your character, buy cars and take over districts in citywide challenges. Free on desktop and phone browsers.">
+<meta name="theme-color" content="#120a1c">
+<link rel="icon" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#120a1c;font-family:Poppins,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+input{user-select:text;-webkit-user-select:text}
+#cv{position:fixed;inset:0;width:100%;height:100%}
+.hud{position:fixed;z-index:10;pointer-events:none}
+body:not(.playing) .hud{display:none!important}
+.glass{background:rgba(14,10,24,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);border-radius:12px}
+#mapW{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+#map{width:132px;height:132px;border-radius:50%;box-shadow:0 4px 18px rgba(0,0,0,.4);display:block}
+#where{margin-top:6px;font:800 12px Poppins;text-align:center;max-width:160px;text-shadow:0 1px 3px #000}
+#topR{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:auto}
+#topR>div{padding:6px 12px;font:800 14px Poppins}
+#cash{color:#7dff6a}#net{font-size:10px!important;color:#ffd60a}
+#hMenu{background:#ffd60a;color:#120a1c;border:2px solid #000;border-radius:12px;font:900 13px Poppins;padding:8px 12px;cursor:pointer}
+#boardW{right:max(12px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 50px));width:190px;padding:8px 10px;font:700 12px Poppins}
+#boardW h4{margin:0 0 4px;font:14px Anton;letter-spacing:1px;color:#ffd60a}
+#board div{display:flex;align-items:center;gap:6px;margin:2px 0}#board i{width:10px;height:10px;border-radius:3px}#board b{margin-left:auto}
+#players{font:700 10px Poppins;opacity:.8;margin-top:4px}
+#feed{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(110px,calc(env(safe-area-inset-bottom) + 100px));z-index:10;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.kf{font:700 12px Poppins;padding:4px 10px;background:rgba(14,10,24,.55);border-radius:8px;max-width:70vw}
+#chHud{left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;padding:6px 16px;display:none}
+#chHud.on{display:block}
+#chName{font:18px Anton;letter-spacing:1px;color:#ffd60a}#chLine{font:700 12px Poppins}
+#spd{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font:22px Anton;letter-spacing:1px;text-shadow:0 2px 4px #000}
+#toast{left:50%;top:24%;transform:translateX(-50%) scale(.9);font:28px Anton;letter-spacing:1px;color:#ffd60a;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.6);opacity:0;transition:.2s;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%) scale(1)}
+.tbtn{position:fixed;z-index:12;width:66px;height:66px;border-radius:50%;display:none;align-items:center;justify-content:center;font:800 11px Poppins;color:#fff;background:rgba(14,10,24,.45);border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
+body.playing.touch .tbtn{display:flex}
+#tCar{right:26px;bottom:230px;background:rgba(34,230,255,.45)}
+#tJump{right:26px;bottom:140px}#tRun{right:110px;bottom:120px}
+#tGas,#tBrake{display:none!important;width:80px;height:80px}
+body.playing.touch.driving #tGas,body.playing.touch.driving #tBrake{display:flex!important}
+body.driving #tJump,body.driving #tRun{display:none!important}
+#tGas{right:26px;bottom:120px;background:rgba(125,255,106,.45)}#tBrake{right:120px;bottom:100px;background:rgba(226,58,90,.5)}
+.scr{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,rgba(80,30,120,.6),rgba(10,5,18,.84));padding:18px;overflow:auto}
+.scr.on{display:flex}
+.box{max-width:560px;width:100%;text-align:center;max-height:100%;overflow:auto}
+h1{font:clamp(44px,9vw,84px)/0.95 Anton;margin:0;color:#ffd60a;text-shadow:0 5px 0 #000;letter-spacing:1px}
+h2{font:40px Anton;margin:0 0 10px;color:#ffd60a;letter-spacing:1px}
+.sub{opacity:.9;margin:12px 0 18px;font-weight:500}
+.btn{display:block;width:100%;margin:8px 0;padding:13px;border-radius:14px;border:3px solid #000;background:#ffd60a;color:#120a1c;font:21px Anton;letter-spacing:1px;cursor:pointer}
+.btn.alt{background:#fff}.btn.dim{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+.tag{display:inline-block;font:800 11px Poppins;padding:4px 10px;border-radius:999px;background:#2a6fd6;margin:2px}
+.field{width:100%;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 16px Poppins;margin:6px 0}
+.crewCol{width:34px;height:34px;border-radius:10px;border:3px solid transparent;margin:3px;cursor:pointer}.crewCol.on{border-color:#fff}
+.srow{display:flex;align-items:center;gap:8px;margin:6px 0;text-align:left}.srow>span{width:92px;font:700 12px Poppins;opacity:.85}.srow>div{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+.opt{min-width:34px;height:30px;border-radius:8px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:700 11px Poppins;cursor:pointer;padding:0 8px}.opt.on{border-color:#ffd60a;box-shadow:0 0 0 2px #ffd60a}
+.car{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.07);margin:6px 0;text-align:left}.car.on{outline:2px solid #ffd60a}
+.car i{width:28px;height:28px;border-radius:8px}.car b{display:block}.car small{opacity:.75;font-size:11px}.car>div{flex:1}
+.car button{padding:8px 12px;border-radius:10px;border:2px solid #000;background:#ffd60a;font:800 12px Poppins;cursor:pointer}.car button:disabled{opacity:.45}
+.dim{opacity:.7;font-size:12px}.crewHead{font:22px Anton;border-left:6px solid;padding-left:10px;text-align:left;margin-bottom:8px}
+#crewList{text-align:left;font-weight:600;line-height:1.7;background:rgba(0,0,0,.3);padding:12px;border-radius:12px}
+.chg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chg .btn{font-size:17px;padding:12px 6px}.chg .btn small{display:block;font:600 11px Poppins;opacity:.8}
+.help{text-align:left;font-size:14px;line-height:1.6;background:rgba(0,0,0,.35);padding:14px 18px;border-radius:14px}.help b{color:#ffd60a}
+a.back{position:fixed;left:14px;top:12px;z-index:41;color:#fff;font:700 13px Poppins;text-decoration:none;opacity:.85}
+body.playing a.back{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<a class="back" href="../games/">&larr; Games</a>
+<div class="hud" id="mapW"><canvas id="map" width="264" height="264"></canvas><div id="where">Dream City</div></div>
+<div class="hud" id="topR"><div class="glass" id="cash">$0</div><div class="glass" id="net">CONNECTING…</div><button id="hMenu">☰ MENU</button></div>
+<div class="hud glass" id="boardW"><h4>CITY TAKEOVER</h4><div id="board"></div><div id="players">1 IN CITY</div></div>
+<div class="hud glass" id="chHud"><div id="chName"></div><div id="chLine"></div></div>
+<div class="hud" id="spd"></div><div class="hud" id="toast"></div>
+<div id="feed"></div>
+<div class="tbtn" id="tCar">CAR</div><div class="tbtn" id="tJump">JUMP</div><div class="tbtn" id="tRun">RUN</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
+
+<div class="scr on" id="title"><div class="box">
+ <h1>DREAM CITY<br>TAKEOVER</h1>
+ <p class="sub">An open city you share with everyone online. Make a crew, style your character, buy cars and take over districts in citywide challenges.</p>
+ <span class="tag">OPEN WORLD</span><span class="tag" style="background:#e23a5a">MULTIPLAYER</span><span class="tag" style="background:#2a9d8f">WEBSITE GAME</span>
+ <button class="btn" id="bStart">PLAY</button>
+</div></div>
+<div class="scr" id="setup"><div class="box"><h2>WHO'S RUNNING THE CITY?</h2>
+ <input class="field" id="inName" maxlength="16" placeholder="Your name" autocomplete="off">
+ <input class="field" id="inCrew" maxlength="18" placeholder="Crew name (make one or join a friend's)" autocomplete="off">
+ <p class="dim">Crew color</p><div><button class="crewCol" data-c="#ffd60a"></button><button class="crewCol" data-c="#ff78c8"></button><button class="crewCol" data-c="#22e6ff"></button><button class="crewCol" data-c="#7dff6a"></button><button class="crewCol" data-c="#ff5a3a"></button><button class="crewCol" data-c="#9b59ff"></button></div>
+ <button class="btn" id="bGo">ENTER THE CITY</button><p class="dim">Same crew name = same crew. Share it with your friends.</p></div></div>
+<div class="scr" id="menu"><div class="box"><h2>MENU</h2>
+ <button class="btn" id="mResume">BACK TO THE CITY</button>
+ <button class="btn alt" id="mCh">CHALLENGES</button>
+ <button class="btn alt" id="mGarage">GARAGE + DREAM MOTORS</button>
+ <button class="btn alt" id="mStyle">STYLE YOUR CHARACTER</button>
+ <button class="btn alt" id="mCrew">CREW</button>
+ <button class="btn dim" id="mHelp">HOW TO PLAY</button></div></div>
+<div class="scr" id="challenges"><div class="box"><h2>CITYWIDE CHALLENGES</h2><div class="chg">
+ <button class="btn" id="cTurf">TURF TAKEOVER<small>Hold a district ring 8 s. Paints it your crew color.</small></button>
+ <button class="btn" id="cRace">STREET RACE<small>8 checkpoints across the city. Faster = more cash.</small></button>
+ <button class="btn" id="cDel">DELIVERY RUSH<small>Grab the box, beat the clock.</small></button>
+ <button class="btn" id="cHunt">COIN HUNT<small>12 Dream Coins in 2:00.</small></button></div>
+ <button class="btn dim" id="cQuit">CANCEL CURRENT CHALLENGE</button><button class="btn dim back2">BACK</button></div></div>
+<div class="scr" id="style"><div class="box"><h2>STYLE</h2><div id="styleRows"></div><button class="btn back2">DONE</button></div></div>
+<div class="scr" id="garage"><div class="box"><h2>GARAGE</h2><div id="garRows"></div><button class="btn back2">DONE</button></div></div>
+<div class="scr" id="crew"><div class="box"><h2>CREW</h2><input class="field" id="crewName" maxlength="18" placeholder="Crew name"><button class="btn" id="crewSave">SAVE CREW</button><div id="crewList"></div><button class="btn dim back2">BACK</button></div></div>
+<div class="scr" id="help"><div class="box"><h2>HOW TO PLAY</h2><div class="help">
+ <b>Computer:</b> WASD move or drive · drag the mouse to look · Shift run · Space jump (handbrake in a car) · E get in / out of your car (far away? E calls it over) · M or Esc menu · T talk to the city.<br>
+ <b>Phone:</b> left thumb moves and steers, drag the right side to look. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
+ <b>Take over the city:</b> each block is a district with a flag. Start TURF TAKEOVER, stand in the ring on foot for 8 seconds and the district turns your crew color for everyone online.<br>
+ <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
+ <button class="btn back2">GOT IT</button></div></div>
+<script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>
