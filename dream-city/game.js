@@ -2,7 +2,7 @@
    Open-world multiplayer city. Make a crew, style your character, buy cars at Dream Motors and take over the city
    through citywide challenges: turf takeovers, street races, delivery rushes and Dream Coin hunts.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -13,7 +13,7 @@ injectCss(CREATOR_CSS);
 const { renderer, scene, camera, follow } = makeRenderer($('cv'));
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
 const DISTRICTS = [];
-const DEALER = { x: 0, z: 0 }; const SELLERS = [];
+const DEALER = { x: 0, z: 0 }; const SELLERS = []; const SHOWCARS = [];
 const audio = new CityAudio();
 const chatter = new Chatter({
   greet: ['Welcome to Dream City!', 'Which crew you with?', 'Somebody just took Neon Square!', 'Dream Motors got a sale today.', 'Nice fit!', 'Seen any Dream Coins around?', 'Watch the traffic, it\'s wild today.', 'This city never sleeps.'],
@@ -25,22 +25,21 @@ const city = makeCity(scene, { blocks: 7, block: 62, road: 16, seed: 23, special
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return false;
 } });
+// salespeople: Big Mike greets you at the showroom door, Keisha works the lot
+function seller(look, x, z, yaw, name) { const p = makePerson(look); p.root.position.set(x, 0.33, z); p.root.rotation.y = yaw; scene.add(p.root); const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(name, 640, 96, '#120a1c', '#ffd60a', '800 40px Poppins, sans-serif') })); t.scale.set(3, 0.45, 1); t.position.y = 2.3; p.root.add(t); SELLERS.push({ p, x, z }); }
+{ const D = DEALER.D, st = D.stalls;
+  seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111', chain: true }, D.door.x - 3.5, D.door.z - 1, Math.PI, 'SALES: BIG MIKE');
+  seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111', chain: false }, st[6].x + 2.2, st[6].z + 5.5, Math.PI, 'SALES: KEISHA'); }
+
 function buildDealer(x0, z0, B, c) {
-  const g = new THREE.Group(); scene.add(g);
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(B - 6, 0.1, B - 6), new THREE.MeshStandardMaterial({ color: '#e9e9ee', roughness: 0.35, metalness: 0.1 })); floor.position.set(x0 + B / 2, 0.3, z0 + B / 2); floor.receiveShadow = true; g.add(floor);
-  const show = new THREE.Mesh(new THREE.BoxGeometry(26, 9, 14), new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', roughness: 0.05, transmission: 0.5, transparent: true, opacity: 0.45 })); show.position.set(x0 + B / 2, 4.8, z0 + 10); g.add(show);
-  c.solid(x0 + B / 2 - 13, z0 + 3, x0 + B / 2 + 13, z0 + 17, 9, 'bldg');
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(22, 3.4), new THREE.MeshBasicMaterial({ map: textTex('DREAM MOTORS', 1024, 160, '#120a1c', '#ffd60a') })); sign.position.set(x0 + B / 2, 10.6, z0 + 17.2); g.add(sign);
-  DEALER.x = x0 + B / 2; DEALER.z = z0 + 26;
-  // display cars on the lot
-  // fully stocked lot: every model in 3 paints (15 cars), price tags, plus two salespeople
-  const PAINTS = { hatch: ['#e23a5a', '#22e6ff', '#ffd60a'], sedan: ['#2a6fd6', '#f2f2f2', '#2d2d34'], suv: ['#2d2d34', '#2a9d8f', '#c0c4cc'], muscle: ['#ffb300', '#e23a5a', '#111111'], sport: ['#9b59ff', '#ff78c8', '#7dff6a'] };
-  Object.keys(CAR_MODELS).forEach((k, n) => { for (let r = 0; r < 3; r++) { const car = makeCar(k, PAINTS[k][r]); const x = x0 + 9 + n * 10.5, z = z0 + B - 14 - r * 9; car.root.position.set(x, 0.3, z); car.root.rotation.y = Math.PI + (r % 2 ? -0.3 : 0.3); scene.add(car.root); c.solid(x - 2, z - 3, x + 2, z + 3, 1.5, 'car'); }
-    const tag = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: textTex(`${CAR_MODELS[k].name} · ${CAR_MODELS[k].price ? '$' + CAR_MODELS[k].price.toLocaleString() : 'FREE STARTER'}`, 512, 96, '#ffffff', '#120a1c', '800 40px Poppins, sans-serif') })); tag.position.set(x0 + 9 + n * 10.5, 3.2, z0 + B - 14); tag.rotation.y = Math.PI; g.add(tag); });
-  const seller = (look, x, z, yaw, name) => { const p = makePerson(look); p.root.position.set(x, 0.3, z); p.root.rotation.y = yaw; scene.add(p.root); const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(name, 640, 96, '#120a1c', '#ffd60a', '800 40px Poppins, sans-serif') })); t.scale.set(3, 0.45, 1); t.position.y = 2.3; p.root.add(t); SELLERS.push({ p, x, z }); };
-  seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111', chain: true }, x0 + B / 2 - 4, z0 + 22, 0, 'SALES: BIG MIKE');
-  seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111', chain: false }, x0 + B / 2 + 5, z0 + 30, 0, 'SALES: KEISHA');
-  DEALER.x = x0 + B / 2 - 4; DEALER.z = z0 + 24;
+  // a real dealership: glass showroom with display cars, pylon sign, asphalt lot with striped stalls, lights, feather flags
+  const D = buildDealership(scene, c, x0, z0, B, { name: 'DREAM MOTORS', tagline: 'NEW · CERTIFIED PRE-OWNED', accent: '#ffd60a' });
+  const PAINTS = { hatch: ['#e23a5a', '#22c6ff', '#f2f2f2'], sedan: ['#2a6fd6', '#f2f2f2', '#2d2d34'], suv: ['#2d2d34', '#2a9d8f', '#c0c4cc'], muscle: ['#ffb300', '#e23a5a', '#111111'], sport: ['#9b59ff', '#ff78c8', '#f2f2f2'] };
+  const models = Object.keys(CAR_MODELS);
+  D.stalls.forEach((st, n) => { const k = models[n % 5], row = Math.floor(n / 5), car = makeCar(k, PAINTS[k][row]); car.root.position.set(st.x, 0.33, st.z); car.root.rotation.y = st.yaw; scene.add(car.root); c.solid(st.x - 1.1, st.z - 2.5, st.x + 1.1, st.z + 2.5, 1.5, 'car');
+    if (row === 0) { const M = CAR_MODELS[k], tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(`${M.name} · ${M.price ? '$' + M.price.toLocaleString() : 'FREE STARTER'}`, 640, 96, '#ffffff', '#120a1c', '800 40px Poppins, sans-serif') })); tag.scale.set(3.4, 0.51, 1); tag.position.set(st.x, 2.6, st.z); scene.add(tag); } });
+  D.display.forEach((d, k) => { const car = makeCar(k ? 'muscle' : 'sport', k ? '#e23a5a' : '#ffd60a'); car.root.position.set(d.x, 0.6, d.z); scene.add(car.root); SHOWCARS.push({ car, t: d.turntable, k }); });
+  DEALER.x = D.door.x; DEALER.z = D.door.z - 2; DEALER.D = D;
 }
 // districts = every non-beach block; each has a capture ring at its centre
 for (const L of city.lots) { if (L.i === 0 || (L.i === 3 && L.j === 3)) continue; DISTRICTS.push({ id: `${L.i}-${L.j}`, x: (L.x0 + L.x1) / 2, z: (L.z0 + L.z1) / 2, L, name: districtName(L.i, L.j) }); }
@@ -244,6 +243,7 @@ function update(dt) {
     const p = { x: q.x + (dx / (d || 1)) * q.sp * dt, z: q.z + (dz / (d || 1)) * q.sp * dt }; city.collide(p, 0.35); if (p.hit) { q.tx = q.x; q.tz = q.z; } q.x = p.x; q.z = p.z;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); }
   for (const d of DISTRICTS) d.cloth.rotation.y = Math.sin(T * 2 + d.x) * 0.3;
+  for (const sc of SHOWCARS) { sc.car.root.rotation.y += dt * 0.35; sc.t.rotation.y += dt * 0.35; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
   target = null; updateCh(dt); netTick(dt);
@@ -298,4 +298,4 @@ function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f =
 paintCash(); paintTurf(); if (SAVE.name) $('bStart').textContent = 'PLAY AS ' + SAVE.name.toUpperCase();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
