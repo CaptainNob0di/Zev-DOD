@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>var BUILD="18";function withV(v){var q=location.search.replace(/^\?/,"").split("&").filter(function(p){return p&&!/^v=/.test(p)});q.unshift("v="+v);return location.pathname+"?"+q.join("&")+location.hash}try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(withV(BUILD))}}catch(e){}
+<head><script>var BUILD="19";function withV(v){var q=location.search.replace(/^\?/,"").split("&").filter(function(p){return p&&!/^v=/.test(p)});q.unshift("v="+v);return location.pathname+"?"+q.join("&")+location.hash}try{if(!new RegExp("[?&]v="+BUILD+"(&|$)").test(location.search)&&location.protocol!=="file:"){location.replace(withV(BUILD))}}catch(e){}
 /* auto-update: if a newer build is live (ver.txt), jump to it. Phones keep old pages cached for a while. Bump BUILD, ver.txt and the ?v= on the scripts together. */
 try{fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(v){v=(v||"").trim();if(/^\d+$/.test(v)&&+v>+BUILD)location.replace(withV(v))}).catch(function(){})}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
@@ -193,17 +193,36 @@ body:not(.touch) #act{bottom:84px}
 #keys{background:rgba(14,15,19,.72);border:1px solid rgba(255,255,255,.2);border-radius:8px}
 body.onfoot #hud #pTrick,body.onfoot #hud #pNitro,body.onfoot #hud #gearbox{display:none!important}
 
-/* job offers: slide down from the top, same glass look as the HUD */
-#offer{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,1.2,.4,1),opacity .3s;opacity:0;z-index:12;display:flex;align-items:center;gap:10px;width:min(560px,94vw);padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,rgba(28,30,36,.9),rgba(10,11,14,.9));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 28px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#f2f2f4;overflow:hidden;pointer-events:auto}
-#offer.on{transform:translate(-50%,0);opacity:1}
-#offer .oi{font-size:26px}#offer .ot{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}#offer .ot b{font:600 13px Poppins;letter-spacing:1px;color:#7cff6b}#offer .ot span{font:600 12px Poppins;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#offer .ot small{font:500 11px Poppins;opacity:.65}
-#offer .op{font:600 20px Poppins;color:#ffd60a}
-#offer .ob{display:flex;flex-direction:column;gap:4px}#offer .ob button{font:600 11px Poppins;letter-spacing:1px;border-radius:7px;padding:6px 10px;cursor:pointer;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff}#offer #ofYes{background:#2a9e5a;border-color:#7cff6b}
-#offer kbd{font:600 10px Poppins;background:rgba(0,0,0,.4);border-radius:4px;padding:1px 4px;margin-left:4px}
-#offer .ott{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#7cff6b;transition:width .2s linear}
 .mh{margin:6px 0 0;font:18px Anton;letter-spacing:1px}.mh small{font:600 11px Poppins;opacity:.7;margin-left:6px}.mgrp{font:600 11px Poppins;letter-spacing:2px;opacity:.75;margin-top:6px;width:100%;text-align:left}
 .condbar{width:100%;height:8px;border-radius:4px;background:#000;overflow:hidden}.condbar i{display:block;height:100%}
-#clock{align-self:flex-start;font:600 12px Poppins;letter-spacing:.5px;color:#f2f2f4;background:rgba(14,15,19,.62);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 8px;white-space:nowrap;pointer-events:none}
+
+/* ===== the in-game phone (replaces the clock, lobby bar and offer banner on the HUD) ===== */
+#vc{display:none!important}
+#hud #hPhone{position:relative;font-size:18px}#hPhone i{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#ff3b3b;color:#fff;font:700 11px/18px Poppins;font-style:normal;text-align:center;padding:0 4px}
+#hPhone.buzz{animation:buzz 1s infinite}@keyframes buzz{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(0)}}
+#phNote{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translate(-50%,-160%);transition:transform .3s;z-index:13;font:600 12px Poppins;color:#fff;background:rgba(14,15,19,.88);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:7px 14px;box-shadow:0 6px 18px rgba(0,0,0,.4);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#phNote.on{transform:translate(-50%,0)}
+#phone{position:fixed;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:14;transform:translateY(115%) rotate(4deg);transition:transform .35s cubic-bezier(.2,1.1,.4,1);pointer-events:none}
+#phone.on{transform:none;pointer-events:auto}
+.pframe{width:min(280px,78vw);height:min(520px,72vh);border-radius:34px;background:#0a0b0f;border:3px solid #2a2c34;box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 0 0 2px #000;padding:10px 10px 8px;display:flex;flex-direction:column;color:#f2f2f4;font-family:Poppins,sans-serif}
+.pstat{display:flex;justify-content:space-between;font:600 12px Poppins;padding:2px 12px 6px;opacity:.9}
+#phScr{flex:1;overflow:auto;border-radius:22px;background:linear-gradient(160deg,#1d2440,#0c0f1c 60%,#2a1530);padding:12px}
+#phScr h4{margin:2px 0 10px;font:600 13px Poppins;letter-spacing:2px;opacity:.85}
+.pnav{display:flex;justify-content:center;gap:40px;padding-top:6px}.pnav button{background:none;border:0;color:#cfd2da;font-size:20px;cursor:pointer}
+.plock{text-align:center;padding:14px 0 10px}.plock .pt{font:300 52px/1 Poppins;letter-spacing:1px}.plock .pd{font:600 13px Poppins;opacity:.85;margin-top:6px}.plock .pw{font:500 12px Poppins;opacity:.75;margin-top:4px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 6px;margin-top:14px}
+.pa{background:none;border:0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font:500 11px Poppins}.pa .pi{position:relative;width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+.pa .pi i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#ff3b3b;font:700 11px/18px Poppins;font-style:normal}
+.pnot,.pcard{width:100%;text-align:left;display:flex;flex-direction:column;gap:3px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;color:#fff;margin-bottom:8px;font:500 12px Poppins}
+.pnot{cursor:pointer}.pnot b,.pcard b{font:600 13px Poppins}.pnot small,.pcard small{opacity:.75;font-size:11px}.pcard.cur{border-color:#7cff6b}
+.ppay{font:600 24px Poppins;color:#ffd60a}.pbar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.pbar i{display:block;height:100%;background:#7cff6b}
+.prow{display:flex;gap:8px;margin-top:6px}.pbtn{flex:1;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:600 11px Poppins;letter-spacing:.5px;padding:9px 8px;cursor:pointer}
+.pbtn.yes{background:#2a9e5a;border-color:#7cff6b}.pbtn.no{background:#9e2a35;border-color:#ff6b6b}.pbtn.sm{flex:0 0 auto;padding:6px 8px}.pbtn.wide{width:100%;margin-bottom:6px}
+.plist{display:flex;flex-direction:column;gap:6px}.pfr{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:12px;padding:6px 8px}.pfr>div{flex:1;min-width:0;display:flex;flex-direction:column}.pfr b{font:600 12px Poppins}.pfr small{font-size:10px;opacity:.7}.pfr .pbtn{flex:0 0 auto;padding:6px 8px;font-size:10px}.pfr.talk{box-shadow:0 0 0 2px #7cff6b}
+.pav{width:70px;height:70px;border-radius:50%;background:#3c2a62;display:grid;place-items:center;font:600 30px Poppins;margin:10px auto}.pav.sm{width:30px;height:30px;font-size:13px;margin:0}
+.pcall{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:30px;gap:4px}.pcall b{font:600 20px Poppins}.pcall .prow{width:100%;margin-top:40px}
+.pfoot{font-size:10px;opacity:.6;text-align:center;margin:10px 0 0}
+@media (max-width:520px){#hint{font-size:11px;max-width:48vw}}
 </style>
 </head>
 <body>
@@ -275,7 +294,7 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 
 <div id="hud">
   <div class="hl"><div class="hbox" id="hMain"></div><div class="hbox" id="hSub" style="display:none"></div></div>
-  <div class="hr"><div id="clock"></div><button class="ib" id="hGps" aria-label="Map and places">MAP</button><button class="ib" id="hPause" aria-label="Pause">II</button><canvas id="mini" width="236" height="236" aria-label="Mini map"></canvas></div>
+  <div class="hr"><button class="ib" id="hPhone" aria-label="Phone">📱<i id="phBadge" style="display:none">1</i></button><button class="ib" id="hGps" aria-label="Map and places">MAP</button><button class="ib" id="hPause" aria-label="Pause">II</button><canvas id="mini" width="236" height="236" aria-label="Mini map"></canvas></div>
   <div id="meter"><span id="meterLab">PIZZA</span><div class="mb"><i id="meterBar" style="width:100%"></i></div></div>
   <div id="hint"></div>
   <div id="toast"></div>
@@ -300,10 +319,11 @@ var iv=setInterval(function(){var ready=window.__motoReady;p=ready?Math.min(100,
 <div class="modal" id="mVoice"><div class="mbox" id="vBox"></div></div>
 <div id="keys"></div>
 <div id="jobHud"></div>
-<div id="offer"></div>
+<div id="phNote"></div>
+<div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div id="vc"><div class="vbar"><span id="vcRoom"></span><div class="who" id="vcWho"></div><button class="ib" id="vcMute" aria-label="Voice">MIC</button><button class="ib" id="vcOpen" aria-label="Crew room">&#8942;</button></div></div>
 
-<script type="module" src="game.js?v=18"></script>
-<script src="crew.js?v=18"></script>
+<script type="module" src="game.js?v=19"></script>
+<script src="crew.js?v=19"></script>
 </body>
 </html>

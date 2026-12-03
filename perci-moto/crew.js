@@ -140,6 +140,9 @@ async function onMsg(m) {
     else if (m.t === 'ice') { if (!p.pc) return; if (p.pc.remoteDescription) await p.pc.addIceCandidate(m.c).catch(() => {}); else p.pending.push(m.c); }
     else if (m.t === 'hang') closeRtc(p);
     else if (m.t === 'mute') { p.muted = !!m.on; bar(); }
+    else if (m.t === 'ring') { if (p.call) { send({ t: 'busy', to: m.from }); return; } p.call = 'in'; evt('ring', m.from, p.name); }
+    else if (m.t === 'pickup') { if (p.call === 'out') { p.call = 'on'; evt('on', m.from, p.name); } }
+    else if (m.t === 'endcall' || m.t === 'busy') { const was = p.call; p.call = null; evt(m.t === 'busy' ? 'busy' : was === 'in' ? 'missed' : 'ended', m.from, p.name); }
   } catch (e) { console.warn('lobby', e); }
 }
 function gone(id, quiet) { const p = crew.get(id); if (!p) return; closeRtc(p); crew.delete(id); if (!quiet || inLobby) toast(p.name + ' LEFT'); }
@@ -170,7 +173,8 @@ function attachAudio(p, s) {
   } catch (e) { p.audio.muted = false; p.gain = null; }
 }
 function distTo(p) { if (!myPos || !p.s) return 9999; return Math.hypot(p.s.x - myPos.x, p.s.z - myPos.z, (p.s.y || 0) - (myPos.y || 0)); }
-function volFor(p) { if (p.blocked) return 0; const d = distTo(p); return d <= NEAR ? 1 : d >= FAR ? 0 : 1 - (d - NEAR) / (FAR - NEAR); }
+function volFor(p) { if (p.blocked) return 0; if (p.call === 'on') return 1;   // on a phone call you hear them anywhere in the city
+  const d = distTo(p); return d <= NEAR ? 1 : d >= FAR ? 0 : 1 - (d - NEAR) / (FAR - NEAR); }
 function closeRtc(p) { if (!p) return; if (p.pc) { try { p.pc.close(); } catch (e) {} p.pc = null; } if (p.src) { try { p.src.disconnect(); } catch (e) {} p.src = null; } if (p.gain) { try { p.gain.disconnect(); } catch (e) {} p.gain = null; } if (p.audio) { p.audio.srcObject = null; p.audio.remove(); p.audio = null; } p.pending = []; p.level = 0; }
 async function voiceStart() {
   if (!inLobby) return 'Join the lobby first.';
@@ -187,7 +191,7 @@ function toggleMute() { if (!voiceOn) return lobbyView(); muted = !muted; stream
 function meterOnce() {
   for (const [id, p] of crew) {
     const d = distTo(p);
-    if (voiceOn && p.voice && !p.blocked) { if (d < FAR + 15 && !p.pc) rtc(id); else if (d > FAR + 45 && p.pc) { send({ t: 'hang', to: id }); closeRtc(p); } }
+    if (voiceOn && p.voice && !p.blocked) { if ((d < FAR + 15 || p.call === 'on') && !p.pc) rtc(id); else if (d > FAR + 45 && p.call !== 'on' && p.pc) { send({ t: 'hang', to: id }); closeRtc(p); } }
     else if (p.pc && (p.blocked || !voiceOn)) { send({ t: 'hang', to: id }); closeRtc(p); }
     const v = volFor(p); p.vol = v;
     if (p.gain && actx) p.gain.gain.setTargetAtTime(v, actx.currentTime, 0.15); else if (p.audio && !p.gain) p.audio.volume = v;
@@ -211,6 +215,11 @@ $('vcMute').onclick = () => (voiceOn ? toggleMute() : lobbyView());
 $('vcOpen').onclick = () => open();
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 
+/* ---------- phone calls: ring a rider anywhere in the lobby; when they answer you hear each other at full volume ---------- */
+let onEvt = null; const evt = (type, id, name) => { if (onEvt) try { onEvt(type, id, name); } catch (e) {} };
+function call(id) { const p = crew.get(id); if (!p) return 'gone'; if (!voiceOn) return 'voice'; if (p.call) return p.call; p.call = 'out'; send({ t: 'ring', to: id }); clearTimeout(p.ringT); p.ringT = setTimeout(() => { if (p.call === 'out') { p.call = null; send({ t: 'endcall', to: id }); evt('noanswer', id, p.name); } }, 25000); return 'ringing'; }
+function answer(id) { const p = crew.get(id); if (!p || p.call !== 'in') return 'gone'; if (!voiceOn) return 'voice'; p.call = 'on'; send({ t: 'pickup', to: id }); evt('on', id, p.name); return 'on'; }
+function hangup(id) { const p = crew.get(id); if (!p) return; const was = p.call; p.call = null; clearTimeout(p.ringT); send({ t: 'endcall', to: id }); evt(was === 'in' ? 'declined' : 'ended', id, p.name); }
 let lastSend = 0, lastS = null;
 window.CREW = {
   open, joinLobby, leaveLobby: () => leaveLobby(false), inRoom: () => inLobby,
@@ -222,5 +231,10 @@ window.CREW = {
   near: (p) => (p ? volFor(p) : 0),
   _debug: () => ({ inLobby, full, total, riders: [...crew.values()].map((p) => ({ name: p.name, voice: p.voice, state: p.pc && p.pc.connectionState, level: p.level, vol: p.vol, dist: Math.round(distTo(p)) })) }),
   others: () => crew,
+  call, answer, hangup, onEvent: (f) => (onEvt = f),
+  riders: () => [...crew.entries()].map(([id, p]) => ({ id, name: p.name, voice: p.voice, call: p.call || null, muted: p.muted, blocked: p.blocked, dist: Math.round(distTo(p)), talking: p.level > 10 && !p.muted && (p.vol || 0) > 0.05 })),
+  status: () => ({ inLobby, full, joining, count: inLobby ? crew.size + 1 : 0, max: MAX, voiceOn, muted }),
+  voice: () => (voiceOn ? voiceStop() : gate(async () => { const e = await voiceStart(); if (e) toast(e); })), mute: () => toggleMute(),
+  block: (id) => { const p = crew.get(id); if (p) { p.blocked = !p.blocked; if (p.blocked && p.call) hangup(id); } },
 };
 })();

@@ -93,3 +93,10 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Lane keep only nudges you when you are already within ~7 degrees of straight, so riding at an angle is not fought.
 - Hitting a wall, curb, tree or car at an angle slides you along it and keeps your heading; only a head-on hit bounces you back.
 - Test lab: __moto.physics(dt) steps one physics frame (used for scripted ride tests).
+
+## v19: the phone
+- 📱 button (top right) or TAB / O: an in-game phone slides up. The HUD no longer shows the clock, the lobby bar or the offer banner.
+- Home: big time, date, Omaha weather, a notification card for a new offer, apps: JOBS, FRIENDS, MAP, SPAWN, SETTINGS, GARAGE.
+- JOBS: the current job + the waiting offer (pickup, every stop, distance, time, pay, 25 s timer) with ACCEPT / DECLINE (Y / N still work without opening the phone). New offers buzz the phone and show a small notification pill at the top.
+- FRIENDS: everyone in the city lobby with distance, voice on/off, mute mic, CALL / ANSWER / HANG UP and per-rider MUTE. Calls (crew.js call/answer/hangup, messages ring/pickup/endcall/busy) connect at full volume anywhere in the city; incoming calls pop the phone open with ANSWER / DECLINE. Voice still needs the parent PIN.
+- SETTINGS: driving assist, auto/manual gears, sound, controls.

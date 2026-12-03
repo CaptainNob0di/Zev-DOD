@@ -1824,13 +1824,11 @@ function makeOffer() {
   o.dist = dist; o.pay = Math.round(o.base * o.to.length + dist * 0.35); o.time = Math.round(30 + dist / 7 + o.to.length * 8); o.ttl = 15;
   return o;
 }
-function showOffer(o) {
-  OFFER = o; const el = $('offer'), k = (a) => (mobile ? '' : ' <kbd>' + keyName(BIND[a][0]) + '</kbd>');
-  el.innerHTML = `<div class="oi">${o.icon}</div><div class="ot"><b>${o.title}${o.to.length > 1 ? ' · ' + o.to.length + ' STOPS' : ''}</b><span>${o.from.name} → ${o.to.length > 1 ? o.to.map((t) => t.name).join(' → ') : o.to[0].name}</span><small>${Math.round(o.dist)} m · ${o.time}s${o.fragile ? ' · handle with care' : ''}</small></div><div class="op">$${o.pay}</div><div class="ob"><button id="ofYes">ACCEPT${k('accept')}</button><button id="ofNo">DECLINE${k('decline')}</button></div><i class="ott"></i>`;
-  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); SFX.ring();
-  $('ofYes').onclick = acceptOffer; $('ofNo').onclick = declineOffer;
+function showOffer(o) {   // job offers arrive on your phone
+  OFFER = o; o.ttl = o.ttl0 = 25; phoneNote('New job offer · ' + o.icon + ' $' + o.pay + (mobile ? ' · tap 📱' : ' · ' + keyName(BIND.phone[0]) + ' to view, ' + keyName(BIND.accept[0]) + ' to accept'));
+  SFX.ring(); setTimeout(() => SFX.ring(), 180); phoneBadge(); if (PH.open) phoneDraw();
 }
-function hideOffer() { $('offer').classList.remove('on'); OFFER = null; offerT = 35 + Math.random() * 30; }
+function hideOffer() { OFFER = null; offerT = 35 + Math.random() * 30; phoneBadge(); if (PH.open) phoneDraw(); }
 function declineOffer() { if (!OFFER) return; hideOffer(); }
 function acceptOffer() {
   const o = OFFER; if (!o) return; hideOffer();
@@ -1841,7 +1839,7 @@ function acceptOffer() {
 }
 function updateOffers(dt) {
   if (state !== 'play') return;
-  if (OFFER) { OFFER.ttl -= dt; const bar = $('offer').querySelector('.ott'); if (bar) bar.style.width = Math.max(0, OFFER.ttl / 15 * 100) + '%'; if (OFFER.ttl <= 0 || G.act || JOB || shop) hideOffer(); return; }
+  if (OFFER) { OFFER.ttl -= dt; if (OFFER.ttl <= 0 || G.act || JOB || shop) hideOffer(); return; }
   if (G.act || JOB || P.foot || CART) return;
   offerT -= dt; if (offerT <= 0) showOffer(makeOffer());
 }
@@ -1862,12 +1860,82 @@ function assistTurn(dt, sp0) {   // keeps you in your lane on straights and slow
   if (Math.abs(P.st || 0) < 0.05 && sp0 > 6 && onRoadAxis(P.x, P.z)) { const snap = Math.round(P.yaw / (PI / 2)) * (PI / 2), d = wrapA(snap - P.yaw); if (Math.abs(d) < 0.12) P.yaw += d * Math.min(1, dt * 1.2); }
 }
 
+
+/* ================= THE PHONE (📱 / Tab): time + weather, job offers, friends + calls, map, spawn, settings ================= */
+const PH = { open: false, app: 'home', unseen: 0, ringFrom: null, lastWx: '' };
+function phoneToggle(force) { PH.open = force == null ? !PH.open : force; $('phone').classList.toggle('on', PH.open); if (PH.open) { if (!PH.ringFrom && PH.app === 'call') PH.app = 'home'; PH.unseen = 0; phoneDraw(); } phoneBadge(); }
+function phoneBadge() { const n = (OFFER ? 1 : 0) + (PH.ringFrom ? 1 : 0); const b = $('phBadge'); b.textContent = n; b.style.display = n && !PH.open ? '' : 'none'; $('hPhone').classList.toggle('buzz', !!PH.ringFrom || (!!OFFER && !PH.open)); }
+function phoneNote(t) { const el = $('phNote'); el.textContent = '📱 ' + t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(PH.nt); PH.nt = setTimeout(() => el.classList.remove('on'), 2600); }
+function phoneApp(a) { PH.app = a; phoneDraw(); }
+function wxText() { return (WX.temp != null ? WX.temp + '°F ' : '') + ({ rain: 'Rain 🌧', storm: 'Storms ⛈', snow: 'Snow ❄️', fog: 'Fog 🌫', cloudy: 'Cloudy ☁️' }[WX.kind] || (NIGHTU.value > 0.5 ? 'Clear 🌙' : 'Sunny ☀️')); }
+function clockText(full) { const h = clockHour(), hr = Math.floor(h), d = new Date(), mi = /[?&]hour=/.test(location.search) ? Math.round((h % 1) * 60) : d.getMinutes(); return ((hr % 12) || 12) + ':' + String(mi).padStart(2, '0') + (full ? (hr < 12 ? ' AM' : ' PM') : ''); }
+function phoneDraw() {
+  $('phClock').textContent = clockText(false);
+  if (!PH.open) return;
+  const sc = $('phScr'), C = window.CREW, st = C ? C.status() : { inLobby: false, count: 0, max: 15 }, riders = C && st.inLobby ? C.riders() : [];
+  const app = (id, ic, name, badge) => `<button class="pa" data-app="${id}"><span class="pi">${ic}${badge ? `<i>${badge}</i>` : ''}</span><small>${name}</small></button>`;
+  if (PH.app === 'call' && PH.ringFrom) {
+    const r = riders.find((x) => x.id === PH.ringFrom) || { name: 'RIDER' };
+    sc.innerHTML = `<div class="pcall"><div class="pav">${esc1(r.name[0] || '?')}</div><b>${esc1(r.name)}</b><small>Incoming call…</small><div class="prow"><button class="pbtn no" id="pcNo">DECLINE</button><button class="pbtn yes" id="pcYes">ANSWER</button></div></div>`;
+    $('pcYes').onclick = () => { const res = C.answer(PH.ringFrom); if (res === 'voice') { phoneNote('Turn on voice first (parent PIN)'); C.voice(); return; } PH.ringFrom = null; phoneApp('friends'); };
+    $('pcNo').onclick = () => { C.hangup(PH.ringFrom); PH.ringFrom = null; phoneApp('home'); };
+  } else if (PH.app === 'home') {
+    const d = new Date();
+    sc.innerHTML = `<div class="plock"><div class="pt">${clockText(true)}</div><div class="pd">${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><div class="pw">${wxText()} · ${HOME.name}</div></div>
+      ${OFFER ? `<button class="pnot" data-app="jobs"><b>${OFFER.icon} New job offer · $${OFFER.pay}</b><small>${OFFER.title} · tap to view</small></button>` : ''}
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', OFFER ? 1 : 0)}${app('friends', '👥', 'Friends', riders.filter((r) => r.call === 'in').length)}${app('map', '🗺️', 'Map')}${app('spawn', '📍', 'Spawn')}${app('settings', '⚙️', 'Settings')}${app('garage', '🔧', 'Garage')}</div>`;
+  } else if (PH.app === 'jobs') {
+    const A = G.act, cur = A ? (A.type === 'delivery' ? `${A.offer.icon} ${A.offer.title} · stop ${Math.min(A.stop + 1, A.offer.to.length)}/${A.offer.to.length} · ${Math.max(0, Math.ceil(A.time - A.t))}s left` : A.type === 'race' ? '🏁 Racing' : '💼 ' + (A.def && A.def.name || 'Job') + ' · ' + Math.max(0, Math.ceil((A.time || 0) - A.t)) + 's left') : JOB ? '🏪 ' + JOB.name + ' at ' + JOB.s.name : '';
+    sc.innerHTML = `<h4>JOBS</h4>${cur ? `<div class="pcard cur"><small>NOW</small><b>${cur}</b></div>` : ''}
+      ${OFFER ? `<div class="pcard"><b>${OFFER.icon} ${OFFER.title}${OFFER.to.length > 1 ? ' · ' + OFFER.to.length + ' stops' : ''}</b><small>Pick up: ${OFFER.from.name}</small><small>Drop off: ${OFFER.to.map((t) => t.name).join(' → ')}</small><small>${Math.round(OFFER.dist)} m · ${OFFER.time}s${OFFER.fragile ? ' · fragile' : ''}</small><div class="ppay">$${OFFER.pay}</div><div class="pbar"><i style="width:${Math.max(0, OFFER.ttl / OFFER.ttl0 * 100)}%"></i></div>
+        <div class="prow"><button class="pbtn no" id="pjNo">DECLINE${mobile ? '' : ' (' + keyName(BIND.decline[0]) + ')'}</button><button class="pbtn yes" id="pjYes">ACCEPT${mobile ? '' : ' (' + keyName(BIND.accept[0]) + ')'}</button></div></div>`
+        : `<div class="pcard"><small>No offers right now. New ones come in while you ride. Stores also hire: walk in and talk to the staff.</small></div>`}`;
+    if ($('pjYes')) { $('pjYes').onclick = () => { acceptOffer(); phoneDraw(); }; $('pjNo').onclick = () => { declineOffer(); phoneDraw(); }; }
+  } else if (PH.app === 'friends') {
+    sc.innerHTML = `<h4>FRIENDS · ${st.inLobby ? st.count + '/' + st.max : 'OFFLINE'}</h4>
+      <div class="prow"><button class="pbtn ${st.voiceOn ? 'yes' : ''}" id="pfVoice">${st.voiceOn ? 'VOICE ON' : 'TURN ON VOICE'}</button>${st.voiceOn ? `<button class="pbtn" id="pfMute">${st.muted ? 'UNMUTE MIC' : 'MUTE MIC'}</button>` : ''}</div>
+      <div class="plist">${riders.length ? riders.map((r) => `<div class="pfr${r.talking ? ' talk' : ''}"><span class="pav sm">${esc1(r.name[0] || '?')}</span><div><b>${esc1(r.name)}</b><small>${r.call === 'on' ? '📞 On a call' : r.call === 'out' ? 'Calling…' : r.call === 'in' ? 'Calling you!' : r.dist + ' m away' + (r.voice ? ' · 🎙' : '')}</small></div>
+        ${r.call === 'in' ? `<button class="pbtn yes" data-ans="${r.id}">ANSWER</button>` : r.call ? `<button class="pbtn no" data-end="${r.id}">HANG UP</button>` : `<button class="pbtn" data-call="${r.id}">CALL</button>`}<button class="pbtn sm" data-blk="${r.id}">${r.blocked ? 'UNMUTE' : 'MUTE'}</button></div>`).join('') : `<div class="pcard"><small>${st.inLobby ? 'Nobody else is riding right now. When friends join the city lobby they show up here.' : 'Press PLAY to join the city lobby.'}</small></div>`}</div>
+      <p class="pfoot">Calls work anywhere in the city. Voice needs a parent PIN.</p>`;
+    $('pfVoice').onclick = () => { C && C.voice(); setTimeout(phoneDraw, 400); };
+    if ($('pfMute')) $('pfMute').onclick = () => { C.mute(); phoneDraw(); };
+    sc.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const res = C.call(b.dataset.call); if (res === 'voice') { phoneNote('Turn on voice first (parent PIN)'); C.voice(); } phoneDraw(); }));
+    sc.querySelectorAll('[data-ans]').forEach((b) => (b.onclick = () => { const res = C.answer(b.dataset.ans); if (res === 'voice') { C.voice(); } PH.ringFrom = null; phoneDraw(); }));
+    sc.querySelectorAll('[data-end]').forEach((b) => (b.onclick = () => { C.hangup(b.dataset.end); phoneDraw(); }));
+    sc.querySelectorAll('[data-blk]').forEach((b) => (b.onclick = () => { C.block(b.dataset.blk); phoneDraw(); }));
+  } else if (PH.app === 'settings') {
+    sc.innerHTML = `<h4>SETTINGS</h4><div class="plist">
+      <button class="pbtn wide" id="psAssist">DRIVING ASSIST: ${S.assist ? 'ON' : 'OFF'}</button>
+      <button class="pbtn wide" id="psGear">GEARS: ${S.gear === 'manual' ? 'MANUAL' : 'AUTO'}</button>
+      <button class="pbtn wide" id="psSnd">SOUND: ${S.snd ? 'ON' : 'OFF'}</button>
+      ${mobile ? '' : '<button class="pbtn wide" id="psKeys">CONTROLS</button>'}</div>`;
+    $('psAssist').onclick = () => { S.assist = !S.assist; save(); phoneDraw(); };
+    $('psGear').onclick = () => { gearMode(); phoneDraw(); };
+    $('psSnd').onclick = () => { $('bSound') && $('bSound').click(); phoneDraw(); };
+    if ($('psKeys')) $('psKeys').onclick = () => { phoneToggle(false); $('hPause').onclick(); openKeys('pause'); };
+  }
+  sc.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => { const a = b.dataset.app; if (a === 'map') { phoneToggle(false); $('hGps').onclick(); } else if (a === 'spawn') { phoneToggle(false); spawnView('play'); } else if (a === 'garage') { if (G.act || P.foot) { phoneNote(P.foot ? 'Hop on your ride first' : 'Finish your job first'); return; } phoneToggle(false); openGarage(); } else phoneApp(a); }));
+}
+const esc1 = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function phoneEvents() {
+  if (!window.CREW || PH.hooked) return; PH.hooked = true;
+  window.CREW.onEvent((type, id, name) => {
+    if (type === 'ring') { PH.ringFrom = id; PH.app = 'call'; phoneToggle(true); SFX.ring(); setTimeout(() => PH.ringFrom === id && SFX.ring(), 700); }
+    else if (type === 'on') { phoneNote('On a call with ' + name); if (PH.open) phoneDraw(); }
+    else if (type === 'busy') phoneNote(name + ' is on another call');
+    else if (type === 'noanswer') phoneNote(name + ' didn\'t answer');
+    else if (type === 'ended' || type === 'declined' || type === 'missed') { if (PH.ringFrom === id) PH.ringFrom = null; phoneNote(type === 'missed' ? 'Missed call from ' + name : 'Call ended'); if (PH.app === 'call') PH.app = 'home'; if (PH.open) phoneDraw(); }
+    phoneBadge();
+  });
+}
+setInterval(() => { phoneEvents(); phoneDraw(); phoneBadge(); }, 1000);
+
 /* ================= MENUS ================= */
 function show(id) { document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.id === id)); paintCash(); }
 function closeAll() { for (const id of ['mPause', 'mGps', 'mResult']) $(id).classList.remove('on'); }
 function setHud(on) { $('hud').classList.toggle('on', on); document.body.classList.toggle('playing', on); }
 function play() { audio(); closeAll(); show('none'); setHud(true); state = 'play'; if (!spawned) { spawned = true; goSpawn(spawnById(S.spawn), true); } if (window.CREW) window.CREW.joinLobby(); last = performance.now(); camPos.set(P.x - 8, P.y + 4, P.z); }
-function toTitle() { clearAct(); closeAll(); setHud(false); state = 'title'; if (window.CREW) window.CREW.leaveLobby(); engineSound(false, 0, 0); show('sTitle'); }
+function toTitle() { phoneToggle(false); clearAct(); closeAll(); setHud(false); state = 'title'; if (window.CREW) window.CREW.leaveLobby(); engineSound(false, 0, 0); show('sTitle'); }
 let garageFrom = 'title';
 function openGarage() { garageFrom = state === 'play' || state === 'menu' ? 'play' : 'title'; closeAll(); setHud(false); state = 'garage'; engineSound(false, 0, 0); gIdx = Math.max(0, VORDER.indexOf(S.veh)); gTab = 'up'; garage(); show('sGarage'); }
 $('bGarageBack').onclick = () => { makePlayerModel(); if (garageFrom === 'play') play(); else { state = 'title'; show('sTitle'); } };
@@ -2004,6 +2072,7 @@ function pad(id, key) {
 }
 pad('pGas', 'gas'); pad('pBrake', 'brake'); pad('pNitro', 'nitro'); pad('pHop', 'hop');
 $('pExit').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); toggleFoot(); });
+$('hPhone').onclick = () => { audio(); phoneToggle(); }; $('phHome').onclick = () => phoneApp('home'); $('phClose').onclick = () => phoneToggle(false); $('phNote').onclick = () => { phoneToggle(true); if (OFFER) phoneApp('jobs'); };
 $('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.press = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('act').addEventListener(ev, () => { inp.useT = 0; }));
 (() => {   // jump hold (charge), trick, gears
   const hp = $('pHop'); hp.addEventListener('pointerdown', () => { inp.hopHeld = 1; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => hp.addEventListener(ev, () => { inp.hopHeld = 0; }));
@@ -2022,9 +2091,9 @@ $('act').addEventListener('pointerdown', () => { inp.useT = 1; if (JOB) JOB.pres
 })();
 /* ---------- remappable keyboard (website controls): every action has 2 keys, saved in this browser ---------- */
 const ACTIONS = [['gas', 'GAS'], ['brake', 'BRAKE / REVERSE'], ['left', 'STEER LEFT'], ['right', 'STEER RIGHT'], ['hop', 'JUMP (hold = bigger)'], ['trick', 'TRICK'], ['nitro', 'NITRO'],
-  ['accept', 'ACCEPT JOB OFFER'], ['decline', 'DECLINE JOB OFFER'], ['exit', 'GET OFF / ON YOUR RIDE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
+  ['phone', 'PHONE'], ['accept', 'ACCEPT JOB OFFER'], ['decline', 'DECLINE JOB OFFER'], ['exit', 'GET OFF / ON YOUR RIDE'], ['up', 'GEAR UP'], ['down', 'GEAR DOWN'], ['gearmode', 'AUTO / MANUAL GEARS'], ['start', 'START RACE / JOB'], ['map', 'MAP'], ['pause', 'PAUSE'], ['hide', 'HIDE KEY HELP']];
 const BIND0 = { gas: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], hop: ['Space', ''], trick: ['KeyF', ''], nitro: ['ShiftLeft', 'ShiftRight'],
-  accept: ['KeyY', ''], decline: ['KeyN', ''], exit: ['KeyC', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
+  phone: ['Tab', 'KeyO'], accept: ['KeyY', ''], decline: ['KeyN', ''], exit: ['KeyC', ''], up: ['KeyX', 'KeyE'], down: ['KeyZ', 'KeyQ'], gearmode: ['KeyG', ''], start: ['Enter', 'KeyR'], map: ['KeyM', ''], pause: ['Escape', 'KeyP'], hide: ['KeyH', ''] };
 let BIND = (() => { try { const b = JSON.parse(localStorage.getItem('moto_keys_v1')); if (b) return Object.assign(JSON.parse(JSON.stringify(BIND0)), b); } catch (e) {} return JSON.parse(JSON.stringify(BIND0)); })();
 const keyName = (c) => !c ? '—' : c === 'Space' ? 'SPACE' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Arrow') ? { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[c] : c.startsWith('Numpad') ? 'NUM ' + c.slice(6) : c.replace(/(Left|Right)$/, ' $1').toUpperCase();
 const actOf = (code) => ACTIONS.map((x) => x[0]).filter((x) => BIND[x].includes(code));
@@ -2032,7 +2101,7 @@ const keysDown = new Set();
 const held = (x) => BIND[x].some((c) => c && keysDown.has(c));
 function keyLegend() {
   const k = (x) => BIND[x].filter(Boolean).map(keyName).join('/') || '—';
-  $('keys').innerHTML = `<b>KEYS</b> ${k('gas')} gas · ${k('brake')} brake · ${k('left')} ${k('right')} steer · ${k('hop')} jump · ${k('trick')} trick · ${k('nitro')} nitro · ${k('up')} ${k('down')} gears · ${k('gearmode')} auto/manual · ${k('exit')} get off/on · walk into stores for jobs · ${k('start')} start · ${k('map')} map · ${k('pause')} pause · ${k('hide')} hide · <b>CONTROLLER</b> works too`;
+  $('keys').innerHTML = `<b>KEYS</b> ${k('gas')} gas · ${k('brake')} brake · ${k('left')} ${k('right')} steer · ${k('hop')} jump · ${k('trick')} trick · ${k('nitro')} nitro · ${k('up')} ${k('down')} gears · ${k('gearmode')} auto/manual · ${k('phone')} phone · ${k('exit')} get off/on · walk into stores for jobs · ${k('start')} start · ${k('map')} map · ${k('pause')} pause · ${k('hide')} hide · <b>CONTROLLER</b> works too`;
 }
 let rebinding = null, keysFrom = 'title';
 function keysView() {
@@ -2064,6 +2133,7 @@ addEventListener('keydown', (e) => {
   if (acts.includes('hide')) document.body.classList.toggle('nokeys');
   if (acts.includes('start')) { if (JOB) JOB.press = 1; else if (storeUse()) {} else if (nearPad || nearDoor()) $('act').onclick(); }
   if (acts.includes('exit')) toggleFoot();
+  if (acts.includes('phone')) phoneToggle();
   if (acts.includes('accept') && OFFER) acceptOffer(); if (acts.includes('decline') && OFFER) declineOffer();
 });
 addEventListener('keyup', (e) => { keysDown.delete(e.code); if (!GP.on) syncHeld(); });
@@ -2092,5 +2162,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 buildCity(); buildTown(); buildRepairs(); buildPartsStore(); furnishStores(); makePlaces(); makeSpawns(); makePeds(); makeInsidePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { physics, placePlayer, inPark, PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { phoneToggle, phoneApp, PH, physics, placePlayer, inPark, PLACES, makeOffer, showOffer, acceptOffer, get OFFER() { return OFFER; }, PARTS_STORE, vehStats, get stats() { return stats; }, SHELF, REGS, TALKS, INTERIORS, SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));
