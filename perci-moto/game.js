@@ -338,6 +338,7 @@ function buildCity() {
     while (k < N && tries++ < N * 6) {
       const x = BOUND.x0 + Math.random() * (BOUND.x1 - BOUND.x0), z = BOUND.z0 + Math.random() * (BOUND.z1 - BOUND.z0);
       const city = Math.abs(x) <= 250 && Math.abs(z) <= 250; if (city && (near(x) || near(z))) continue; if (inPark(x, z)) continue;
+      if ((x < -246 && x > -300 && STORES.some((st) => Math.abs(z - st.z) < 30)) || (x > 246 && x < 300 && REPAIRS.some((rp) => Math.abs(z - rp.z) < 30))) continue;   // no grass on parking lots
       if (SOLID.some((b) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
       const sc = 0.5 + Math.random() * 0.7; o.position.set(x, groundAt(x, z) - 0.03, z); o.rotation.set(0, Math.random() * PI, 0); o.scale.set(sc * 1.3, sc, sc * 1.3); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
       im.setColorAt(k, Math.random() < 0.06 ? col.set(['#ffd84a', '#ffffff', '#e86ab0', '#a87aff'][Math.random() * 4 | 0]) : col.setHSL(0.22 + Math.random() * 0.06, 0.45, 0.55 + Math.random() * 0.15)); k++;
@@ -927,6 +928,7 @@ function gpsList() {
   add("PERCI'S GARAGE", 'Upgrades + paint', 'GARAGE', PERCI.x, PERCI.z);
   RACES.forEach((r, i) => { const b = S.best[r.id]; add('RACE: ' + r.name, r.blurb, i < S.unlocked ? (b ? 'BEST ' + ['1ST', '2ND', '3RD', '4TH'][b.place - 1] : '1st $' + r.pay[0]) : 'LOCKED', r.path[0][0], r.path[0][1], i >= S.unlocked); });
   JOBS.forEach((j) => add('JOB: ' + j.name, j.blurb, j.pay, j.x, j.z));
+  REPAIRS.forEach((r) => add(r.name + ' · ' + r.where, 'Repairs · upgrades · spawn point', 'REPAIR', 256, r.z));
   STORES.forEach((st) => add(st.name, 'Walk in · job: ' + st.job, 'STORE', -256, st.z));
 }
 
@@ -1213,17 +1215,18 @@ function nearDoor() { if (!P.foot) return null; for (const d of DOORS) if (Math.
 /* ---------- store shifts: real, physical work in the world (walk, carry, hold to fill / scrub) ---------- */
 let shop = null, JOB = null;
 function openStore(s) {
-  state = 'menu'; engineSound(false, 0, 0); shop = { s };
+  state = 'menu'; engineSound(false, 0, 0); shop = { s }; if (s.kind === 'repair') return repairMenu(s);
   const box = $('stBox'), how = { gas: 'Grab the nozzle at the pump, walk it to the car and HOLD to fill. Stop on the exact amount, then hang it back up.', grocery: 'Carry the boxes from the delivery truck to the store door.', food: 'Grab a tray at the window and walk it out to the right car.', scoops: 'Grab a cone at the window and walk it out to the right customer.', shop: 'Walk to each muddy bike and HOLD to scrub it clean.' }[s.kind];
   box.innerHTML = `<h2 style="color:${s.col === '#14092a' ? '#00e6ff' : s.col}">${s.name}</h2><p class="muted">${s.kind === 'shop' ? 'Rides, upgrades and paint. Or work a shift.' : 'Now hiring!'}</p>
     <div class="row"><button class="btn gr" id="stWork">START SHIFT: ${s.job}</button></div><p class="muted" style="margin:0">${how} Use <b>${mobile ? 'the action button' : keyName(BIND.start[0])}</b> to grab, drop and hold.</p>
-    ${s.kind === 'gas' ? '<div class="row"><button class="btn cy" id="stNitro">REFILL NITRO · $15</button></div>' : ''}${s.kind === 'shop' ? '<div class="row"><button class="btn cy" id="stGarage">OPEN SHOWROOM</button></div>' : ''}
+    ${s.kind === 'gas' ? '<div class="row"><button class="btn cy" id="stNitro">REFILL NITRO · $15</button></div>' : ''}${s.kind === 'shop' ? '<div class="row"><button class="btn cy" id="stGarage">OPEN SHOWROOM</button></div>' : ''}${s.kind === 'gas' || s.kind === 'shop' ? `<div class="row"><button class="btn ${S.spawn === s.id ? 'gr' : 'alt'}" id="stSpawn">${S.spawn === s.id ? 'YOUR SPAWN POINT ✓' : 'SPAWN HERE NEXT TIME'}</button></div>` : ''}
     <div class="row"><button class="btn alt" id="stLeave">LEAVE</button></div>`;
   $('mStore').classList.add('on');
   $('stLeave').onclick = closeStore;
   $('stWork').onclick = () => { closeStore(); startWork(s); };
   if ($('stNitro')) $('stNitro').onclick = () => { if (!stats.nitro) return popMsg('Your ride has no nitro yet. Buy it in the garage.'); if (S.money < 15) return popMsg('Not enough Bike Bucks.'); addMoney(-15); P.nitro = stats.nitro; popMsg('Nitro full!'); };
   if ($('stGarage')) $('stGarage').onclick = () => { closeStore(); openGarage(); };
+  if ($('stSpawn')) $('stSpawn').onclick = () => { S.spawn = s.id; save(); openStore(s); };
 }
 function popMsg(t) { const el = document.createElement('p'); el.className = 'err'; el.textContent = t; $('stBox').appendChild(el); setTimeout(() => el.remove(), 2200); }
 function closeStore() { shop = null; $('mStore').classList.remove('on'); state = 'play'; last = performance.now(); }
@@ -1338,11 +1341,87 @@ function updateWork(dt) {
   if (walker && J.carry) { const a = walker.userData.arms; if (a) { a[0].rotation.z = 1.15; a[1].rotation.z = 1.15; } }
 }
 
+
+/* ---------- repair shops (east side) + spawn points (gas stations, repair shops, ZEV MOTORS) ---------- */
+const REPAIRS = [
+  { id: 'fix1', name: 'ZEV SPORTS', where: 'PARK SIDE', kind: 'repair', z: 60, col: '#ff6a00', sign: '#14092a' },
+  { id: 'fix2', name: 'ZEV SPORTS', where: 'HILL SIDE', kind: 'repair', z: 180, col: '#ff6a00', sign: '#14092a' },
+];
+const LOGO = (() => { const t = new THREE.TextureLoader().load('assets/zev-sports.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const logoMat = new THREE.MeshBasicMaterial({ map: LOGO, transparent: true, alphaTest: 0.05 });
+function paintStalls(x, z, dir) {   // three painted motorcycle stalls; the open end faces the road
+  const white = smat2('#f0f0f0', 0.7);
+  for (let i = -1.5; i <= 1.5; i += 1) { const ln = new THREE.Mesh(new THREE.BoxGeometry(4, 0.02, 0.12), white); ln.position.set(x, 0.075, z + i * 2.4); scene.add(ln); }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 7.2), white); back.position.set(x - dir * 2, 0.075, z); scene.add(back);
+  const txt = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: textTex('MOTORCYCLE', 512, 128, null, '#f0f0f0'), transparent: true, depthWrite: false })); txt.rotation.x = -PI / 2; txt.rotation.z = dir > 0 ? PI / 2 : -PI / 2; txt.position.set(x - dir * 1.2, 0.08, z + 2.4); scene.add(txt);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6), smat2('#8a8e98', 0.4)); post.position.set(x - dir * 2.3, 1.1, z - 3.6); scene.add(post);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), new THREE.MeshBasicMaterial({ map: textTex(['MC', 'PARKING'], 128, 160, '#2a6fd6', '#ffffff'), side: THREE.DoubleSide })); sg.position.set(x - dir * 2.3, 2.0, z - 3.6); sg.rotation.y = dir > 0 ? PI / 2 : -PI / 2; scene.add(sg);
+}
+function buildRepairs() {
+  const asphalt = surf(smat2('#8a8a90', 0.9), 'asphalt');
+  for (const r of REPAIRS) {
+    const z = r.z, g = new THREE.Group(); scene.add(g);
+    const lot = new THREE.Mesh(new THREE.BoxGeometry(49, 0.06, 56), asphalt); lot.position.set(273.5, 0.03, z); lot.receiveShadow = true; g.add(lot);
+    const bx = 286, bw = 22, bd = 32, bh = 7.5;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), smat2('#c8c0b0', 0.85)); wall.position.set(bx, bh / 2, z); wall.castShadow = wall.receiveShadow = true; g.add(wall); solid(bx, z, bw, bd, bh);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.4, 1.0, bd + 0.4), smat2(r.col, 0.5)); trim.position.set(bx, bh + 0.5, z); g.add(trim);
+    // two service bays: one rolled up (dark inside, car on a lift), one closed (ribbed door)
+    for (const [dz, open] of [[-7, true], [7, false]]) {
+      const bay = new THREE.Mesh(new THREE.PlaneGeometry(9, 5.2), open ? new THREE.MeshBasicMaterial({ color: '#141418' }) : smat2('#d8dce4', 0.5)); bay.position.set(bx - bw / 2 - 0.03, 2.6, z + dz); bay.rotation.y = -PI / 2; g.add(bay);
+      if (!open) for (let i = 0; i < 9; i++) { const rib = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 9), smat2('#9aa0aa', 0.4)); rib.position.set(bx - bw / 2 - 0.06, 0.4 + i * 0.55, z + dz); g.add(rib); }
+      else { const car = buildCar(['#d62a35', '#2a6fd6'][REPAIRS.indexOf(r)], 'sedan'); car.position.set(bx - bw / 2 + 2.5, 1.1, z + dz); car.rotation.y = PI; g.add(car);
+        for (const sz of [-1.1, 1.1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, 0.3), smat2('#ffd60a', 0.5)); post.position.set(bx - bw / 2 + 2.5, 1.3, z + dz + sz * 1.4); g.add(post); } }
+    }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.17, 8, 18), RUBBER); t.rotation.x = PI / 2; t.position.set(bx - bw / 2 - 1.6, 0.18 + j * 0.34, z + 14 + i * 0.95 - 1); g.add(t); }
+    solid(bx - bw / 2 - 1.6, z + 14, 1.2, 3, 1.4);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 9.4, 8), smat2('#6a6e78', 0.4)); pole.position.set(252, 4.5, z - 24); g.add(pole); solid(252, z - 24, 0.8, 0.8, 9);
+    for (const sd of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 6.1), logoMat); pl.position.set(252 + sd * 0.05, 11.6, z - 24); pl.rotation.y = sd * PI / 2; g.add(pl); }
+    // rooftop billboard with the big logo, facing the road
+    const bb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.6, 9.4), smat2('#1a1a20', 0.6)); bb.position.set(bx - 2, bh + 5.8, z); g.add(bb);
+    for (const zz of [-3, 3]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), smat2('#6a6e78', 0.4)); leg.position.set(bx - 2, bh + 0.6, z + zz); g.add(leg); }
+    const big = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 10.3), logoMat); big.position.set(bx - 2.22, bh + 5.8, z); big.rotation.y = -PI / 2; g.add(big);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), smat2('#14141a', 0.3)); door.position.set(bx - bw / 2 - 0.05, 1.5, z); door.rotation.y = -PI / 2; g.add(door);
+    const wl = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.2), logoMat); wl.position.set(bx - bw / 2 - 0.08, 5.3, z); wl.rotation.y = -PI / 2; g.add(wl);
+    DOORS.push({ x: bx - bw / 2 - 1.6, z, store: r });
+  }
+}
+const SPAWNS = [];
+function makeSpawns() {
+  for (const s of STORES) if (s.kind === 'gas' || s.kind === 'shop') SPAWNS.push({ id: s.id, name: s.name, x: -256, z: s.z - 20, yaw: 0, type: s.kind === 'gas' ? 'GAS STATION' : 'VEHICLE SHOP' });
+  for (const r of REPAIRS) SPAWNS.push({ id: r.id, name: r.name + ' · ' + r.where, x: 256, z: r.z + 18, yaw: PI, type: 'REPAIR SHOP' });
+  for (const p of SPAWNS) paintStalls(p.x, p.z, p.yaw === 0 ? 1 : -1);   // you spawn parked in a motorcycle stall
+  if (!S.spawn || !SPAWNS.some((s) => s.id === S.spawn)) S.spawn = 'gas1';
+}
+const spawnById = (id) => SPAWNS.find((s) => s.id === id) || SPAWNS[0];
+function goSpawn(sp, quiet) { clearAct(); if (JOB) endWork(true); placePlayer(sp.x, sp.z, sp.yaw); camPos.set(sp.x - Math.cos(sp.yaw) * 8, 4, sp.z + Math.sin(sp.yaw) * 8); if (!quiet) toast('SPAWNED AT ' + sp.name); }
+function spawnView(from) {
+  const box = $('stBox');
+  box.innerHTML = `<h2>SPAWN POINTS</h2><p class="muted">Pick where you come into the city. Your pick is saved for next time.</p>
+    <div class="splist">${SPAWNS.map((sp) => `<button class="btn ${sp.id === S.spawn ? 'gr' : 'alt'}" data-sp="${sp.id}"><b>${sp.name}</b><small>${sp.type}${sp.id === S.spawn ? ' · YOUR SPAWN' : ''}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn alt" id="spBack">BACK</button></div>`;
+  $('mPause').classList.remove('on'); $('mStore').classList.add('on'); state = 'menu';
+  box.querySelectorAll('[data-sp]').forEach((b) => (b.onclick = () => { S.spawn = b.dataset.sp; save(); $('mStore').classList.remove('on'); goSpawn(spawnById(S.spawn)); state = 'play'; last = performance.now(); }));
+  $('spBack').onclick = () => { $('mStore').classList.remove('on'); if (from === 'pause') $('mPause').classList.add('on'); else { state = 'play'; last = performance.now(); } };
+}
+function repairMenu(r) {
+  const box = $('stBox');
+  box.innerHTML = `<h2 style="color:${r.col}">${r.name}</h2><p class="muted">Free fix-ups, upgrades, and a spawn point.</p>
+    <div class="row"><button class="btn gr" id="rpFix">FIX + TUNE MY RIDE (FREE)</button></div>
+    <div class="row"><button class="btn cy" id="rpGarage">UPGRADES + PAINT</button><button class="btn ${S.spawn === r.id ? 'gr' : ''}" id="rpSpawn">${S.spawn === r.id ? 'YOUR SPAWN POINT ✓' : 'SPAWN HERE NEXT TIME'}</button></div>
+    <div class="row"><button class="btn alt" id="stLeave">LEAVE</button></div>`;
+  $('mStore').classList.add('on'); state = 'menu';
+  $('stLeave').onclick = closeStore;
+  $('rpFix').onclick = () => { if (stats.nitro) P.nitro = stats.nitro; P.crash = 0; popMsg('All fixed! Nitro full, tires aired up.'); SFX.buy(); };
+  $('rpGarage').onclick = () => { closeStore(); openGarage(); };
+  $('rpSpawn').onclick = () => { S.spawn = r.id; save(); repairMenu(r); };
+}
+let spawned = false;
+
 /* ================= MENUS ================= */
 function show(id) { document.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.id === id)); paintCash(); }
 function closeAll() { for (const id of ['mPause', 'mGps', 'mResult']) $(id).classList.remove('on'); }
 function setHud(on) { $('hud').classList.toggle('on', on); document.body.classList.toggle('playing', on); }
-function play() { audio(); closeAll(); show('none'); setHud(true); state = 'play'; if (window.CREW) window.CREW.joinLobby(); last = performance.now(); camPos.set(P.x - 8, P.y + 4, P.z); }
+function play() { audio(); closeAll(); show('none'); setHud(true); state = 'play'; if (!spawned) { spawned = true; goSpawn(spawnById(S.spawn), true); } if (window.CREW) window.CREW.joinLobby(); last = performance.now(); camPos.set(P.x - 8, P.y + 4, P.z); }
 function toTitle() { clearAct(); closeAll(); setHud(false); state = 'title'; if (window.CREW) window.CREW.leaveLobby(); engineSound(false, 0, 0); show('sTitle'); }
 let garageFrom = 'title';
 function openGarage() { garageFrom = state === 'play' || state === 'menu' ? 'play' : 'title'; closeAll(); setHud(false); state = 'garage'; engineSound(false, 0, 0); gIdx = Math.max(0, VORDER.indexOf(S.veh)); gTab = 'up'; garage(); show('sGarage'); }
@@ -1544,6 +1623,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keysDown.delete(e.code); if (!GP.on) syncHeld(); });
 addEventListener('blur', () => { keysDown.clear(); syncHeld(); });
 $('pKeys').onclick = () => openKeys('pause'); $('bKeys').onclick = () => openKeys('title');
+$('pSpawn').onclick = () => spawnView('pause');
 keyLegend();
 
 /* ---------- game controller (Xbox / PlayStation pads in any modern browser) ---------- */
@@ -1562,8 +1642,8 @@ function pollPad() {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') $('hPause').onclick(); });
 
 /* ================= START ================= */
-buildCity(); buildTown(); makePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
+buildCity(); buildTown(); buildRepairs(); makeSpawns(); makePeds(); makeTraffic(); makePads(); refreshPads(); makeCoins(); drawMapBase(); makePlayerModel();
 placePlayer(PERCI.x, PERCI.z - 4, PI / 2);
 window.MOTO = { riderName: () => rider().name, playing: () => state === 'play', toast: (t) => { if (state === 'play') toast(t); } };
-window.__moto = { startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
+window.__moto = { SPAWNS, goSpawn, REPAIRS, startWork, get JOB() { return JOB; }, toggleFoot, openStore, STORES, CARS, PEDS, DOORS, scene, renderer, camera, get model() { return model; }, P, G, inp, startRace, startJob, RACES, JOBS, get state() { return state; }, play, groundAt, PADS, S };
 paintCash(); requestAnimationFrame(frame); requestAnimationFrame(() => (window.__motoReady = true));

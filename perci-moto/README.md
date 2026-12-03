@@ -57,3 +57,9 @@ Kids game, open-city 3D (three.js, vendored in `vendor/`). Clean content only: n
 - Traffic: 18 cars (10 on LOW) drive the road grid in lanes, stop for you, people and each other, honk, and knock you down if you hit them fast.
 - People: ~42 pedestrians walk the sidewalks and in front of stores, and jump out of the way of fast riders.
 - v12: the rider is hidden every frame while you are on foot. `perci-moto/ver.txt` holds the live build number; index.html checks it on load (no-store) and jumps to the newest build, so phones never stay on a cached version. Bump ver.txt together with the ?v= numbers in index.html.
+
+## v13: ZEV SPORTS, parking-stall spawns, realistic controls
+- Two ZEV SPORTS repair shops on the east side (z 60 PARK SIDE, z 180 HILL SIDE) with the real ZEV SPORTS logo (`assets/zev-sports.webp`) on a rooftop billboard, the wall and a roadside pylon. Walk in for a free fix + tune (nitro refill), upgrades + paint, or to set it as your spawn.
+- Spawn points: both gas stations, ZEV MOTORS and both ZEV SPORTS shops. You come in parked in a painted MOTORCYCLE stall. Pick one from PAUSE > SPAWN POINTS or inside the store; it is saved (S.spawn, default GAS N GO).
+- In-game HUD and touch controls restyled to look like a real racing game: dark glass buttons with thin edges, pedal-style GAS and BRAKE, metal thumbstick, digital gear display.
+- index.html: `BUILD` var + ver.txt auto-update (only jumps to a HIGHER build, so no reload loops).
