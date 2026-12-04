@@ -30,6 +30,8 @@ export function installCrime(ctx) {
   #ckBig{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:13;font:clamp(60px,14vw,120px) Anton,Impact,sans-serif;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s;pointer-events:none}#ckBig.on{opacity:1}
   #ckHurt{position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
   #ckShop{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(10,5,18,.72);padding:14px}#ckShop.on{display:flex}
+  #ckShop.court{align-items:flex-end;background:linear-gradient(rgba(10,5,18,0) 25%,rgba(10,5,18,.6))}#ckShop.court .sbox{max-height:50vh;padding:12px 14px;border-radius:18px 18px 12px 12px}#ckShop.court h2{font-size:26px}
+  body.incourt .hud,body.incourt #ckBar,body.incourt #ckAct,body.incourt #ckTask,body.incourt #ckHud,body.incourt .ck-stick,body.incourt .tbtn,body.incourt #gpsBar,body.incourt #chHud{opacity:0!important;pointer-events:none}
   #ckShop .sbox{width:min(560px,100%);max-height:100%;overflow:auto;background:#160c26;border:3px solid #ffd60a;border-radius:18px;padding:16px;color:#fff;font-family:Poppins,sans-serif}
   #ckShop h2{font:32px Anton,Impact,sans-serif;color:#ffd60a;margin:0;letter-spacing:1px}#ckShop .hi{margin:4px 0 8px;font-size:13px;opacity:.9}#ckShop .cash{float:right;font:22px Anton,Impact;color:#7dff6a}
   #ckShop .sr{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);margin:6px 0}#ckShop .sr>div{flex:1}#ckShop .sr b{display:block;font:800 14px Poppins}#ckShop .sr small{opacity:.75;font-size:11px}
@@ -162,6 +164,7 @@ export function installCrime(ctx) {
   function tagSprite(text, bg, fg, w = 2.4) { const cw = Math.max(512, text.length * 24 + 40); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(text, cw, 96, bg, fg, '800 40px Poppins, sans-serif'), depthTest: true })); s.scale.set(w, w * 96 / cw, 1); return s; }
   const STAFF = [];
   function staff(look, x, z, yaw, label, walk) { const p = makePerson(look); p.root.position.set(x, 0.25, z); p.root.rotation.y = yaw; scene.add(p.root); if (label) { const t = tagSprite(label, '#120a1c', '#ffd60a', 2.6); t.position.y = 2.25; p.root.add(t); } const s = { p, x, z, yaw, walk, t: Math.random() * 10 }; STAFF.push(s); return s; }
+  function seatNPC(look, x, z, yaw, label, seatTop) { const s = staff(look, x, z, yaw, label); s.sit = true; s.fixed = true; s.p.root.position.y = seatTop - 0.85; return s; }
   // a storefront building: solid block with a glass shop window, awning, big sign, a clerk at the counter out front
   /* ---------- walk-in buildings: every storefront is a real room (door, windows, roof that hides when you step in) ---------- */
   const INTERIORS = [];
@@ -215,7 +218,16 @@ export function installCrime(ctx) {
       cyl(0.25, 1.2, '#dfe9f2', x1 - 1.2, 0.9, bz - 1.2); plant(x0 + 1, bz - 1); plant(x1 - 1, fz + 1.2); },
     court(R) { const { cx, fz, bz, x0, x1 } = R;
       // judge's bench up on a dais, witness stand, counsel tables, a rail and the gallery pews
-      bx(10, 0.6, 3.6, '#5a3a20', cx, 0.6, bz - 3, true); bx(8, 1.5, 0.6, '#6a4424', cx, 1.65, bz - 4.5, 2.5); bx(8.4, 0.12, 1, '#7a5030', cx, 2.45, bz - 4.4, false);
+      bx(10, 0.9, 3.6, '#5a3a20', cx, 0.75, bz - 3, true); bx(8, 0.7, 0.6, '#6a4424', cx, 1.55, bz - 4.5, 2.2); bx(8.4, 0.12, 1.5, '#7a5030', cx, 1.96, bz - 4.15, false);
+      for (const [lz, li] of [[bz - 5, 2.6], [bz - 11, 2.2], [bz - 17, 1.8]]) { const pl2 = new THREE.PointLight('#ffe6bd', li, 26, 1.4); pl2.position.set(cx, 5.2, lz); scene.add(pl2); }
+      { const sp = new THREE.SpotLight('#fff0d0', 14, 14, 0.7, 0.5, 1.2); sp.position.set(cx, 5.4, bz - 8); sp.target.position.set(cx, 2.4, bz - 2.9); scene.add(sp, sp.target); }
+      bx(R.w - 1, 5.6, 0.15, '#4a3020', cx, 3.1, bz - 0.4, false); bx(1.1, 1.5, 0.5, '#2a1a12', cx, 2.0, bz - 1.9, false); bx(1.3, 1.9, 0.14, '#2a1a12', cx, 2.75, bz - 1.6, false);
+      plane(2.3, 0.42, posterTex([['JUDGE HARMON', '900 38px Anton, Impact, sans-serif', 60]], '#c9a227', '#2a1a10'), cx - 2.2, 1.55, bz - 4.83, Math.PI);
+      cyl(0.09, 0.22, '#3a2412', cx + 1.4, 2.08, bz - 4.0); bx(0.32, 0.05, 0.32, '#3a2412', cx + 1.4, 2.04, bz - 4.0, false); { const gv = bx(0.5, 0.07, 0.07, '#3a2412', cx + 0.9, 2.15, bz - 4.0, false); gv.rotation.z = 0.2; }
+      for (const sx of [-1, 1]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 12), sm('#e8dcc0', 0.6)); col.position.set(cx + sx * 6.2, 2.8, bz - 0.9); scene.add(col); }
+      for (const [dx, lk, who] of [[-4, { skin: 1, hair: 'fade', hairCol: '#222222', top: 'suit', topCol: '#1b2a4a', pants: '#1b2a4a', shoes: '#111111' }, 'PROSECUTOR'], [4, { skin: 3, hair: 'bun', hairCol: '#2a1a10', top: 'suit', topCol: '#4a1a2a', pants: '#4a1a2a', shoes: '#111111' }, 'PUBLIC DEFENDER']]) { bx(0.7, 0.5, 0.7, '#2a2a30', cx + dx, 0.5, bz - 11.4, false); seatNPC(lk, cx + dx, bz - 11.4, 0, who, 0.78); }
+      seatNPC({ skin: 4, hair: 'long', hairCol: '#222222', top: 'tank', topCol: '#7a5aa8', pants: '#222222' }, cx - 2.8, bz - 6.3, 0, 'COURT REPORTER', 0.78); bx(1.3, 0.8, 0.8, '#6a4424', cx - 2.8, 0.7, bz - 5.6, 1.2); bx(0.7, 0.5, 0.7, '#2a2a30', cx - 2.8, 0.5, bz - 6.3, false);
+      staff({ skin: 2, hair: 'fade', top: 'jacket', topCol: '#7a6a4a', pants: '#3a3a2a', shoes: '#111111', cap: true, capCol: '#3a3a2a' }, cx - 6.4, bz - 7.2, Math.PI * 0.75, 'BAILIFF').fixed = true;
       plane(2.4, 2.4, posterTex([['⚖', '200px serif', 220]], '#3a2a1a', '#e8c86a'), cx, 5.4, bz - 0.3, Math.PI);
       for (const sx of [-1, 1]) { cyl(0.04, 4, '#cfcfcf', cx + sx * 6, 2.3, bz - 1.4); bx(1.3, 0.8, 0.02, sx < 0 ? '#1b2a4a' : '#7a1010', cx + sx * 6 + 0.66, 3.9, bz - 1.4, false); }
       bx(2.2, 1.1, 2, '#6a4424', cx + 6.5, 0.85, bz - 7, true); bx(0.6, 1, 0.6, '#3a2a1a', cx + 6.5, 1.0, bz - 6.6, false);
@@ -223,7 +235,9 @@ export function installCrime(ctx) {
       for (const sx of [-1, 1]) bx((R.w - 6) / 2 - 1, 1, 0.12, '#6a4424', cx + sx * ((R.w - 6) / 4 + 1.5), 0.8, bz - 12.5, true);
       for (let r = 0; r < 3; r++) for (const sx of [-1, 1]) bench(cx + sx * ((R.w - 6) / 4 + 1.5), bz - 14.5 - r * 2.2, Math.PI, (R.w - 6) / 2 - 2);
       // jury box on the left
-      bx(1, 1, 6, '#6a4424', x0 + 4, 0.8, bz - 9, true); for (let k = 0; k < 6; k++) { const ch = bx(0.6, 0.5, 0.6, '#2a2a30', x0 + 2.2, 0.55, bz - 11.4 + k * 0.95, false); }
+      bx(1, 1, 6, '#6a4424', x0 + 4, 0.8, bz - 9, true); const JL = [{ skin: 0, hair: 'fade', top: 'jacket', topCol: '#2a6fd6', pants: '#222222' }, { skin: 3, hair: 'long', hairCol: '#2a1a10', top: 'tank', topCol: '#d22b3a', pants: '#2a3a5a' }, { skin: 1, hair: 'bun', hairCol: '#c9a227', top: 'jacket', topCol: '#2a9d8f', pants: '#333333' }, { skin: 4, hair: 'fade', top: 'tank', topCol: '#ffb300', pants: '#222222' }, { skin: 2, hair: 'long', hairCol: '#222222', top: 'jacket', topCol: '#9b59ff', pants: '#222222' }, { skin: 5, hair: 'fade', top: 'jacket', topCol: '#e8e8ee', pants: '#2a2a30' }];
+      for (let k = 0; k < 6; k++) { bx(0.6, 0.5, 0.6, '#2a2a30', x0 + 2.2, 0.55, bz - 11.4 + k * 0.95, false); if (k !== 4) seatNPC(JL[k], x0 + 2.2, bz - 11.4 + k * 0.95, Math.PI / 2, null, 0.8); }
+      for (let r = 0; r < 3; r++) for (const sx of [-1, 1]) for (let q = 0; q < 2; q++) if ((r * 3 + q + (sx > 0 ? 1 : 0)) % 3 !== 2) seatNPC(JL[(r * 2 + q + (sx > 0 ? 3 : 0)) % 6], cx + sx * ((R.w - 6) / 4 + 1.5) + (q ? 1.1 : -1.1), bz - 14.5 - r * 2.2 + 0.1, 0, null, 0.81);
       const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3, R.D - 6), new THREE.MeshStandardMaterial({ color: '#6a1a24', roughness: 1 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.31, fz + (R.D - 6) / 2); scene.add(carpet); },
     jewelry(R) { const { cx, fz, bz, x0, x1 } = R, gl = new THREE.MeshPhysicalMaterial({ color: '#dff6ff', transparent: true, opacity: 0.28, roughness: 0.03, depthWrite: false });
       const caseAt = (x, z, ry, n) => { bx(4, 1, 1.2, '#14161e', x, 0.8, z, 1.5, ry); const g = new THREE.Mesh(new THREE.BoxGeometry(4, 0.5, 1.2), gl); g.position.set(x, 1.55, z); g.rotation.y = ry; scene.add(g); bx(3.8, 0.04, 1, sm('#3a0a1a', 1), x, 1.32, z, false, ry);
@@ -257,7 +271,7 @@ export function installCrime(ctx) {
     if (kindF !== 'court') { bx(7, 1.1, 1.1, kindF === 'pd' ? '#2a3a5a' : '#1e1a20', cx, 0.85, cz, 1.4); bx(7.3, 0.08, 1.3, kindF === 'pd' ? '#d8dde6' : '#e8e2d6', cx, 1.44, cz, false); bx(0.6, 0.4, 0.5, '#111', cx + 2.4, 1.68, cz, false); bx(0.5, 0.3, 0.04, sm('#7dff6a', 0.5, 0, '#7dff6a'), cx + 2.4, 1.85, cz - 0.27, false); }
     else cz = R.bz - 4.4;
     FURNISH[kindF](R);
-    const c = staff(clerkLook, cx, kindF === 'court' ? R.bz - 3 : cz + 1.2, Math.PI, clerkName); if (kindF === 'court') c.p.root.position.y = 0.9;
+    const c = staff(clerkLook, cx, kindF === 'court' ? R.bz - 2.9 : cz + 1.2, Math.PI, clerkName); if (kindF === 'court') { c.sit = true; c.p.root.position.y = 1.75 - 0.85; const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.56, 1.3, 14), sm('#08080a', 0.95)); rb.position.set(0, 0.95, 0.02); c.p.root.add(rb); c.p.root.children.forEach((o) => { if (o.sprite || o.isSprite) o.position.y = 2.7; }); }
     const pz = kindF === 'court' ? R.bz - 6.2 : cz - 1.7;
     P = { id, name, kind, x: cx, z: pz, clerk: c, room: R, ring: placeRing(cx, pz, signCol) }; PLACES.push(P); return P;
   }
@@ -450,7 +464,7 @@ export function installCrime(ctx) {
   /* ---------- DREAM ARMS: a real walk-in gun store (door, window wall, shelves, wall racks, glass counter, clerk) ---------- */
   const MCACHE = new Map(); const mc = (c, r = 0.8, m = 0) => { const k = c + r + m; let x = MCACHE.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); MCACHE.set(k, x); } return x; };
   function bxm(w, h, d, mat, x, y, z, sol, shadow = true) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof mat === 'string' ? mc(mat) : mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); if (sol) city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, sol === true ? y + h / 2 + 0.2 : sol, 'wall'); return m; }
-  const SPOTS = [], STORE_LIGHTS = []; let ARMS = null, INSP = null;
+  const COURTCAM = {}; const SPOTS = [], STORE_LIGHTS = []; let ARMS = null, INSP = null;
   function buildArmsStore(L) {
     const cx = L.x0 + 30, zf = L.z0 + 6, W = 28, D = 18, H = 9, CH = 4.6, zb = zf + D, T = 0.5, base = 0.27;
     const wall = mc('#4a3d36', 0.9), slat = mc('#3b3d46', 0.7), wood = mc('#6a4a2c', 0.8), red = mc('#b5121b', 0.6), steel = mc('#3a3d44', 0.5, 0.5);
@@ -542,8 +556,8 @@ export function installCrime(ctx) {
   /* ---------- shop panel ---------- */
   let SHOP = null;
   function row(label, sub, price, act, disabled, btnText) { return `<div class="sr"><div><b>${label}</b><small>${sub}</small></div><button data-act="${act}" ${disabled ? 'disabled' : ''}>${btnText || money(price)}</button></div>`; }
-  function openPlace(P, focus) { SHOP = P; state = 'shop'; document.exitPointerLock?.(); if (P.clerk) chatter.say(P.clerk.p, { arms: 'Best selection in the city.', pd: police.stars ? 'Hands where I can see them.' : 'How can I help you?', court: 'This court is in session.' }[P.kind] || 'Hey.'); $('ckShop').classList.add('on'); draw(); }
-  function closeShop() { $('ckShop').classList.remove('on'); SHOP = null; state = 'play'; }
+  function openPlace(P, focus) { SHOP = P; state = 'shop'; document.exitPointerLock?.(); if (P.kind === 'court') { pl.yaw = 0; me().root.rotation.y = 0; } if (P.clerk) chatter.say(P.clerk.p, { arms: 'Best selection in the city.', pd: police.stars ? 'Hands where I can see them.' : 'How can I help you?', court: 'This court is in session.' }[P.kind] || 'Hey.'); $('ckShop').classList.toggle('court', P.kind === 'court'); document.body.classList.toggle('incourt', P.kind === 'court'); $('ckShop').classList.add('on'); draw(); }
+  function closeShop() { $('ckShop').classList.remove('on'); document.body.classList.remove('incourt'); SHOP = null; state = 'play'; }
   function draw() {
     const P = SHOP; if (!P) return; let h = ''; $('ckTitle').textContent = P.name; $('ckCash').textContent = money(SAVE.cash);
     if (P.kind === 'arms') {
@@ -594,7 +608,7 @@ export function installCrime(ctx) {
     tickProj(dt);
   for (const s of STAFF) { s.t += dt;
       if (s.walk) { const W = s.walk; s.tx = s.tx ?? W.x1; const dx = s.tx - s.x; if (Math.abs(dx) < 0.3) { s.tx = s.tx === W.x1 ? W.x0 : W.x1; s.zz = W.z0 + Math.random() * (W.z1 - W.z0); } s.x += Math.sign(dx) * 1.2 * dt; s.z += ((s.zz ?? s.z) - s.z) * Math.min(1, dt); s.p.root.position.set(s.x, 0.3, s.z); s.p.root.rotation.y = Math.sign(dx) > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(s.p, 1.2, dt); }
-      else { const d = Math.hypot(pl.x - s.x, pl.z - s.z); if (d < 14) s.p.root.rotation.y += wrapA(Math.atan2(pl.x - s.x, pl.z - s.z) - s.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(s.p, 0, dt); s.p.hips.rotation.y = Math.sin(s.t * 1.3) * 0.08; if (s.bub) s.bub.visible = d < 22; } }
+      else { const d = Math.hypot(pl.x - s.x, pl.z - s.z); if (d < 14 && !s.fixed) s.p.root.rotation.y += wrapA(Math.atan2(pl.x - s.x, pl.z - s.z) - s.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(s.p, 0, dt, false, false, !!s.sit); if (!s.sit) s.p.hips.rotation.y = Math.sin(s.t * 1.3) * 0.08; if (s.bub) s.bub.visible = d < 22; } }
     for (const P of PLACES) if (P.ring) P.ring.material.opacity = 0.55 + Math.sin(T * 4) * 0.3;
     for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= dt; f.m.material.opacity = Math.max(0, f.t / f.life); if (f.v) { f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); } if (f.t <= 0) { scene.remove(f.m); f.m.geometry.dispose(); FX.splice(i, 1); } }
     // knocked-down people get back up
@@ -641,7 +655,9 @@ export function installCrime(ctx) {
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   return { storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
-    camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; } return false; }, inspector: () => INSP, armsStore: () => ARMS,
+    camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
+      if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, tp = new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
+      COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
     get mode() { return mode; }, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
 }
