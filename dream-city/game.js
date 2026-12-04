@@ -63,18 +63,33 @@ const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + M
 let myCar = null, state = 'title', T = 0;
 function rebuildMe() { scene.remove(me.root); me = makePerson(SAVE.look); scene.add(me.root); netLook(); if (typeof ck !== 'undefined') ck.holdGun(); }
 function spawnMyCar(near = true) {
-  if (myCar) scene.remove(myCar.root);
-  myCar = makeCar(SAVE.car, SAVE.carCol[SAVE.car]); scene.add(myCar.root);
+  if (myCar) { if (myCar.own) scene.remove(myCar.root); else if (!PARKED.includes(myCar)) PARKED.push(myCar); } for (const c of PARKED.filter((c) => c.own)) { scene.remove(c.root); PARKED.splice(PARKED.indexOf(c), 1); }
+  myCar = makeCar(SAVE.car, SAVE.carCol[SAVE.car]); myCar.own = true; scene.add(myCar.root);
   const p = near ? nearestRoad(pl.x, pl.z) : { x: pl.x, z: pl.z }; myCar.x = p.x; myCar.z = p.z; myCar.yaw = p.yaw || 0; driveCar(myCar, { gas: 0, brake: 0, steer: 0 }, 0.001, city);
 }
 function nearestRoad(x, z) { let best = null, bd = 1e9; for (const rx of city.roadsX) { const d = Math.abs(x - rx); if (d < bd) { bd = d; best = { x: rx + 3.5, z, yaw: 0 }; } } for (const rz of city.roadsZ) { const d = Math.abs(z - rz); if (d < bd) { bd = d; best = { x, z: rz + 3.5, yaw: Math.PI / 2 }; } } return best; }
 function enterExit() {
   if (pl.car) { pl.car = null; me.root.visible = true; const s = Math.cos(myCar.yaw), c = Math.sin(myCar.yaw); pl.x = myCar.x - s * 2.2; pl.z = myCar.z + c * 2.2; const p = { x: pl.x, z: pl.z }; city.collide(p, 0.4); pl.x = p.x; pl.z = p.z; toast('On foot'); return; }
-  if (myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5) { pl.car = myCar; me.root.visible = false; toast(CAR_MODELS[SAVE.car].name); return; }
+  if (myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5) { pl.car = myCar; me.root.visible = false; toast(myCar.own ? CAR_MODELS[SAVE.car].name : 'Back in the ' + (myCar.cop ? 'cop car' : 'ride')); return; }
+  // any other vehicle: parked ones you left, traffic (carjack!), patrol cars. Not lot cars, not other players.
+  const near = (c) => Math.hypot(c.x - pl.x, c.z - pl.z) < 4.2;
+  const parked = PARKED.find(near); if (parked) { PARKED.splice(PARKED.indexOf(parked), 1); if (myCar) PARKED.push(myCar); myCar = parked; pl.car = myCar; me.root.visible = false; toast(myCar.own ? CAR_MODELS[SAVE.car].name : 'Hot-wired'); return; }
+  const tc = TRAFFIC.find(near); if (tc) { TRAFFIC.splice(TRAFFIC.indexOf(tc), 1); jack(tc, false); return; }
+  const cc = ck.police.cars.find(near); if (cc) { ck.police.cars.splice(ck.police.cars.indexOf(cc), 1); jack(cc, true); return; }
   // whistle your car over
   spawnMyCar(true); toast('Your ' + CAR_MODELS[SAVE.car].name + ' pulled up');
 }
 
+const PARKED = [];   // cars you got out of (stolen or your own) stay where you left them and can be taken again
+function tidyParked() { while (PARKED.length > 6) { const c = PARKED.shift(); scene.remove(c.root); } }
+function jack(c, cop) { tidyParked();
+  // the driver bails out and runs; you take the wheel
+  const d = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]); scene.add(d.root); const q = { p: d, x: c.x + Math.cos(c.yaw) * 2, z: c.z - Math.sin(c.yaw) * 2, tx: c.x + Math.cos(c.yaw) * 40, tz: c.z - Math.sin(c.yaw) * 40, sp: 1.4, hop: 0, flee: 6 }; if (!cop) { PEDS.push(q); chatter.say(d, ['Hey! My car!', 'Not my ride!', 'Somebody call the cops!'][Math.floor(Math.random() * 3)]); } else scene.remove(d.root);
+  c.stolen = true; c.cop = cop; c.speed = 0; if (myCar) PARKED.push(myCar); myCar = c; pl.car = c; me.root.visible = false;
+  const copNear = ck.police.officers.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 45) || ck.police.cars.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 60);
+  if (cop) ck.crime(2, 'Stole a police car', 'copcar' + Math.random()); else if (copNear) ck.crime(1, 'Carjacking', 'jack' + Math.random());
+  toast(cop ? 'You stole a cop car!' : 'Carjacked!'); beep(520);
+}
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 const MERGED = mergeStatic(city.group);
@@ -150,10 +165,10 @@ const BOUTIQUES = [], SPARKLE = [];
   // window displays: sparkling case for the jeweler, mannequins for the clothes shop
   { const X = J.L.x0 + 31, Z = J.L.z0 + 4; const cs = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 1), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.4 })); cs.position.set(X - 9, 0.75, Z - 0.6); scene.add(cs);
     for (let k = 0; k < 6; k++) { const g = new THREE.Mesh(k % 2 ? new THREE.OctahedronGeometry(0.16, 0) : new THREE.TorusGeometry(0.16, 0.04, 8, 18), new THREE.MeshStandardMaterial({ color: k % 3 ? '#ffcc33' : '#e8fbff', metalness: 0.55, roughness: 0.2, emissive: k % 3 ? '#ffcc33' : '#e8fbff', emissiveIntensity: 0.6 })); g.position.set(X - 11.3 + k * 0.9, 1.45, Z - 0.6); g.userData.spin = 1; scene.add(g); SPARKLE.push(g); }
-    ck.sign('DIAMONDS · CHAINS', X, 5.2, Z + 1.9, 12, '#0b0f1a', '#7fe8ff', Math.PI); }
+    ck.sign('DIAMONDS · CHAINS', X, 5.4, Z + 3.65, 12, '#0b0f1a', '#7fe8ff', Math.PI); }
   { const X = C.L.x0 + 31, Z = C.L.z0 + 4; [{ top: 'hoodie', topCol: '#d22b3a', topCol2: '#111111', cap: true, capStyle: 'beanie', capCol: '#111111', chain: 'gold' }, { top: 'puffer', topCol: '#ffb300', topCol2: '#111111', cap: false, shades: 'gold' }, { body: 'female', hair: 'long', top: 'tee', topCol: '#9b59ff', topCol2: '#ffffff', cap: false, ears: 'hoops' }].forEach((lk, k) => {
       const m = makePerson(Object.assign({ skin: 5, hair: 'fade', hairCol: '#e8e2d0', pants: '#111111', shoes: '#f4f4f4' }, lk)); m.root.position.set(X - 11 + k * 1.6, 0.25, Z - 0.8); m.root.rotation.y = Math.PI; scene.add(m.root); });
-    ck.sign('HOODIES · PUFFERS · HATS', X, 5.2, Z + 1.9, 12, '#ffffff', '#ff4fd8', Math.PI); }
+    ck.sign('HOODIES · PUFFERS · HATS', X, 5.4, Z + 3.65, 12, '#ffffff', '#ff4fd8', Math.PI); }
 }
 
 /* ---------- Dream Coins ---------- */
@@ -317,7 +332,7 @@ function update(dt) {
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; const armed = ck.armed() && ck.state === 'play', ads = armed && (inp.btn.aim || (inp.fs && inp.fs.m > 0.05)), zm = armed && ck.WEAPONS[ck.K.w].zoom;
     animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - 0.13);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? 0.4 : 0.76) : 1); camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
-    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6, side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
+    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * (ck.indoors() ? 0.72 : 1), side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
     document.body.classList.toggle('ads', !!ads);
     $('spd').textContent = myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'PRESS E / CAR TO DRIVE' : '';
   }
@@ -358,6 +373,7 @@ function update(dt) {
   follow(pl.x, pl.z);
   const dots = [...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
   if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
+  for (const c of PARKED) if (c.own) dots.push({ x: c.x, z: c.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
   dots[dots.findIndex((d) => d.x === DEALER.x && d.z === DEALER.z)] = { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 7, icon: '🚗' };
   // GPS: challenge target > crime objective (court date, community service) > your own waypoint
@@ -638,5 +654,5 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck };
