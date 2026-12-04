@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=20';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { initLocalSky } from './localsky.js?v=1';
-import { installGangs } from './gangs.js?v=1';
+import { installGangs } from './gangs.js?v=2';
 import { GPS, feet } from '../games/citykit/gps.js';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=20';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=20';
@@ -242,9 +242,11 @@ async function netJoin() {
     ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { await ch.track(meta()); $('net').textContent = 'LIVE LOBBY'; netSend({ t: 'hello' }); } });
   } catch (e) { $('net').textContent = 'OFFLINE'; }
 }
-function meta() { return { name: SAVE.name || 'Rider', crew: myCrew(), col: SAVE.crewCol, look: SAVE.look, car: SAVE.car, carCol: SAVE.carCol[SAVE.car] || null, at: Date.now() }; }
+const JOINED = Date.now();
+function isHost() { if (window.__client) return false; if (!ch) return true; try { let best = [JOINED, meId]; for (const [k, v] of Object.entries(ch.presenceState())) { const j = v[0].joined ?? v[0].at; if (j < best[0] || (j === best[0] && k < best[1])) best = [j, k]; } return best[1] === meId; } catch (e) { return true; } }
+function meta() { return { joined: JOINED, up: SAVE.crewUp, name: SAVE.name || 'Rider', crew: myCrew(), col: SAVE.crewCol, look: SAVE.look, car: SAVE.car, carCol: SAVE.carCol[SAVE.car] || null, at: Date.now() }; }
 function netLook() { if (ch) try { Promise.resolve(ch.track(meta())).catch(() => {}); } catch (e) {} }
-function netSend(m) { if (ch) try { Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: meId }, m) })).catch(() => {}); } catch (e) {} }
+function netSend(m) { if (window.__tap) window.__tap(Object.assign({ from: meId }, m)); if (ch) try { Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: meId }, m) })).catch(() => {}); } catch (e) {} }
 function netSync() {
   const st = ch.presenceState(); const all = Object.entries(st).map(([k, v]) => [k, v[0]]).sort((a, b) => a[1].at - b[1].at).slice(0, MAX); const keep = new Set();
   for (const [id, m] of all) { if (id === meId) continue; keep.add(id); let o = OTHERS.get(id); const key = JSON.stringify([m.look, m.car, m.carCol]);
@@ -258,6 +260,7 @@ function netMsg(m) {
   else if (m.t === 'turf') { claim(m.id, m.crew, m.col, false); feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id)?.name || 'a district'}`); }
   else if (m.t === 'hello') netSend({ t: 'turfs', all: TURF });
   else if (m.t === 'turfs') { for (const id in m.all) if (!TURF[id] || TURF[id].t < m.all[id].t) TURF[id] = m.all[id]; paintTurf(); }
+  else if (m.t === 'gsnap' || m.t === 'ghit' || m.t === 'gev') G.onMsg(m);
   else if (m.t === 'chat') feed(`${m.name}: ${m.text}`);
 }
 function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew()); $('crewList').innerHTML = `<div class="crewHead" style="border-color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</div>` + (mates.length ? mates.map((o) => `<div>● ${o.meta.name}</div>`).join('') : '<div class="dim">No crewmates online. Share your crew name so friends can join it.</div>') + `<div class="dim" style="margin-top:8px">Everyone in the city: ${[...OTHERS.values()].map((o) => o.meta.name).join(', ') || 'just you right now'}</div>` + G.html(); G.bind($('crewList'), crewView); }
@@ -393,7 +396,7 @@ function update(dt) {
 /* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
 const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
-const G = installGangs({ scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
   clearCh(); const far = (o, m) => { let q, n = 0; do { q = city.randomSidewalk(); n++; } while (n < 60 && Math.hypot(q.x - o.x, q.z - o.z) < m); return q; };
@@ -659,4 +662,4 @@ requestAnimationFrame(frame);
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
-window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get G() { return G; }, TURF, DISTRICTS, claim, myCrew };
+window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
