@@ -404,7 +404,67 @@ export const CAR_MODELS = {
   muscle: { name: 'Thunder Muscle', price: 4000, len: 4.9, wid: 1.95, hgt: 1.3, top: 0.42, speed: 38, accel: 15, grip: 2.4, col: '#ffb300' },
   suv: { name: 'Block SUV', price: 3000, len: 4.8, wid: 2.0, hgt: 1.84, top: 0.6, speed: 30, accel: 10, grip: 2.9, col: '#2d2d34' },
   sport: { name: 'Neon GT', price: 9000, len: 4.5, wid: 1.98, hgt: 1.18, top: 0.36, speed: 46, accel: 19, grip: 3.2, col: '#9b59ff' },
+  // powersports: open rides, you sit on them (kind + seat tell the game where the rider goes; lean / turn shape the handling)
+  dirt: { name: 'Trail 250 Dirt Bike', kind: 'bike', price: 2200, len: 2.1, wid: 0.8, hgt: 1.2, top: 0, speed: 33, accel: 17, grip: 2.2, col: '#ff6a1a', lean: 0.42, turn: 1.4, seat: { y: 0.98, z: -0.2 } },
+  mx: { name: 'Pro 450 Motocross', kind: 'bike', price: 5200, len: 2.2, wid: 0.82, hgt: 1.25, top: 0, speed: 41, accel: 22, grip: 2.4, col: '#22c55e', lean: 0.48, turn: 1.45, seat: { y: 1.02, z: -0.22 } },
+  atv: { name: 'Mudcat 400 ATV', kind: 'atv', price: 2800, len: 2.05, wid: 1.2, hgt: 1.15, top: 0, speed: 29, accel: 14, grip: 3, col: '#2a6fd6', lean: 0.08, turn: 1.25, seat: { y: 0.92, z: -0.25 } },
+  atvx: { name: 'Rhino 700 Sport ATV', kind: 'atv', price: 4800, len: 2.15, wid: 1.25, hgt: 1.15, top: 0, speed: 35, accel: 18, grip: 3.2, col: '#e23a5a', lean: 0.1, turn: 1.3, seat: { y: 0.94, z: -0.25 } },
 };
+/* ---- dirt bikes + ATVs: same interface as makeCar (root, body, wheels, M, model ...) ---- */
+function knobTire(R, w) { const g = new THREE.Group(), tm = cmat('knob', () => new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.95 })), rm = cmat('rimAlu', () => new THREE.MeshStandardMaterial({ color: '#c9ccd2', metalness: 0.9, roughness: 0.3 }));
+  const t = new THREE.Mesh(new THREE.TorusGeometry(R - w * 0.45, w * 0.45, 8, 22), tm); t.rotation.y = Math.PI / 2; g.add(t);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, n = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 0.05, 0.07), tm); n.position.set(0, Math.cos(a) * R, Math.sin(a) * R); n.rotation.x = -a; g.add(n); }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.62, 0.025, 6, 20), rm); rim.rotation.y = Math.PI / 2; g.add(rim);
+  for (let k = 0; k < 8; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.012, R * 1.2, 0.012), rm); sp.rotation.x = k / 8 * Math.PI; g.add(sp); }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, w * 0.9, 10), rm); hub.rotation.z = Math.PI / 2; g.add(hub); return g; }
+function makeBike(model, M, col) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.3, metalness: 0.3, clearcoat: 1 }), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 })), white = cmat('bikeWhite', () => new THREE.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.4 }));
+  const add = (geo, mat, x, y, z, rx = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; parent.add(m); return m; };
+  const R = 0.36, fz = 0.74, rz = -0.72;
+  // frame, engine, swingarm
+  add(new THREE.BoxGeometry(0.12, 0.08, 1.05), metal, 0, 0.78, 0.0, -0.35); add(new THREE.BoxGeometry(0.1, 0.5, 0.08), metal, 0, 0.58, 0.26, 0.5);
+  add(new THREE.BoxGeometry(0.3, 0.34, 0.42), blk, 0, 0.5, 0.02); add(new THREE.CylinderGeometry(0.1, 0.1, 0.34, 12), metal, 0, 0.72, 0.12, 0.6);
+  add(new THREE.BoxGeometry(0.08, 0.07, 0.8), metal, 0.1, 0.4, -0.38, 0.12); add(new THREE.BoxGeometry(0.08, 0.07, 0.8), metal, -0.1, 0.4, -0.38, 0.12);
+  // tank + shrouds, long flat seat, rear fender with number plate, front fender, side number plates
+  add(new THREE.BoxGeometry(0.34, 0.24, 0.5), paint, 0, 0.92, 0.28, -0.12); for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.3, 0.42), paint, sx * 0.19, 0.84, 0.32, -0.2);
+  add(new THREE.BoxGeometry(0.28, 0.1, 0.9), blk, 0, 0.98, -0.25, 0.04); add(new THREE.BoxGeometry(0.26, 0.04, 0.62), paint, 0, 0.98, -0.82, -0.32);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.02, 0.22, 0.3), white, sx * 0.15, 0.82, -0.6, 0);
+  add(new THREE.BoxGeometry(0.2, 0.03, 0.5), paint, 0, 0.84, 0.94, 0.25);
+  // exhaust
+  add(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 10), metal, 0.17, 0.72, -0.55, Math.PI / 2 - 0.25);
+  // steering: fork + bars + number plate, turns with the front wheel
+  const steer = new THREE.Group(); steer.position.set(0, 0, fz); body.add(steer);
+  for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), metal, sx * 0.09, 0.76, -0.12, -0.32, steer);
+  add(new THREE.BoxGeometry(0.62, 0.035, 0.035), blk, 0, 1.2, -0.28, 0, steer); for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.05, 0.05), blk, sx * 0.3, 1.2, -0.28, 0, steer);
+  add(new THREE.BoxGeometry(0.28, 0.24, 0.03), white, 0, 1.04, -0.05, -0.32, steer); add(new THREE.BoxGeometry(0.14, 0.06, 0.04), cmat('head', () => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d6', emissiveIntensity: 0.9 })), 0, 0.98, -0.02, -0.32, steer);
+  const mkW = (z) => { const w = new THREE.Group(), spin = knobTire(R, 0.16); w.add(spin); w.position.set(0, R, z); return w; };
+  const front = mkW(0); front.position.set(0, R, 0); steer.add(front); const rear = mkW(rz); body.add(rear);
+  // driveCar: wheels[k<2] steer (front assembly + a dummy), every wheel's child[0] spins
+  const dummy = new THREE.Group(); dummy.add(new THREE.Group());
+  const steerProxy = { children: [front.children[0]], rotation: steer.rotation };
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2.1), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
+  return { root, body, wheels: [steerProxy, dummy, rear], M, model, x: 0, z: 0, yaw: 0, speed: 0, steer: 0, spin: 0, paint, open: true };
+}
+function makeATV(model, M, col) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.32, metalness: 0.3, clearcoat: 1 }), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 }));
+  const add = (geo, mat, x, y, z, rx = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; parent.add(m); return m; };
+  const R = 0.32, W = M.wid, fz = 0.68, rz = -0.62;
+  add(new THREE.BoxGeometry(0.5, 0.3, 1.5), blk, 0, 0.5, 0);                        // chassis + engine
+  add(new THREE.BoxGeometry(W * 0.95, 0.1, 0.62), paint, 0, 0.8, 0.72, -0.08); add(new THREE.BoxGeometry(W * 0.95, 0.1, 0.6), paint, 0, 0.8, -0.72, 0.06);   // fenders
+  add(new THREE.BoxGeometry(0.46, 0.3, 0.55), paint, 0, 0.82, 0.3, -0.1);            // tank / nose
+  add(new THREE.BoxGeometry(0.4, 0.12, 0.75), blk, 0, 0.9, -0.28);                   // seat
+  for (const z of [0.82, -0.82]) { add(new THREE.BoxGeometry(W * 0.8, 0.03, 0.04), metal, 0, 0.92, z); for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.03, 0.42), metal, sx * W * 0.4, 0.92, z * 0.85); }  // racks
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.06, 0.05), cmat('head', () => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d6', emissiveIntensity: 0.9 })), sx * 0.14, 0.82, 1.02);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 10), metal, 0.18, 0.62, -0.75, Math.PI / 2);
+  const bars = new THREE.Group(); bars.position.set(0, 0, 0.12); body.add(bars); add(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), metal, 0, 1.0, 0, -0.3, bars); add(new THREE.BoxGeometry(0.72, 0.035, 0.035), blk, 0, 1.2, -0.08, 0, bars);
+  const wheels = [];
+  for (const [sx, wz] of [[-1, fz], [1, fz], [-1, rz], [1, rz]]) { const w = new THREE.Group(), spin = new THREE.Group(); w.add(spin); const t = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.3, 18), cmat('knob', () => new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.95 }))); t.rotation.z = Math.PI / 2; spin.add(t); for (let k = 0; k < 10; k++) { const n = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.08), t.material); const a = k / 10 * Math.PI * 2; n.position.set(0, Math.cos(a) * R, Math.sin(a) * R); n.rotation.x = -a; spin.add(n); } const rim = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R * 0.55, 0.31, 12), metal); rim.rotation.z = Math.PI / 2; spin.add(rim); w.position.set(sx * (W / 2 - 0.12), R, wz); root.add(w); wheels.push(w); }
+  const fw = wheels.slice(0, 2), bp = { children: [new THREE.Group()], rotation: { set y(v) { bars.rotation.y = v; for (const w of fw) w.rotation.y = v; } } };
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.1, 2.1), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
+  return { root, body, wheels: [bp, ...wheels], M, model, x: 0, z: 0, yaw: 0, speed: 0, steer: 0, spin: 0, paint, open: true };
+}
 /* Realistic car bodies: each model has a side profile (hood, windshield, roof, rear glass, trunk) with wheel arches cut in,
    extruded across the width with rounded edges. Tinted glass greenhouse, painted roof + A/B pillars, grille, headlights,
    taillights, bumpers, mirrors, door handles, plates, and 5-spoke rims. Same interface as before (root, body, wheels, M). */
@@ -436,6 +496,7 @@ const CMAT = {};
 function cmat(k, mk) { return CMAT[k] || (CMAT[k] = mk()); }
 export function makeCar(model = 'hatch', col) {
   const M = CAR_MODELS[model] || CAR_MODELS.hatch; model = CAR_MODELS[model] ? model : 'hatch';
+  if (M.kind === 'bike') return makeBike(model, M, col); if (M.kind === 'atv') return makeATV(model, M, col);
   const G = carGeos(model), P = G.P, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.08 });
   const glass = cmat('glass', () => new THREE.MeshPhysicalMaterial({ color: '#0c141c', roughness: 0.04, metalness: 0.6, clearcoat: 1, transparent: true, opacity: 0.9 }));
@@ -478,13 +539,13 @@ export function driveCar(c, inp, dt, city) {
   else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 4 * dt);
   c.speed = clamp(c.speed, -M.speed * 0.35, M.speed);
   c.steer = lerp(c.steer, inp.steer, 1 - Math.exp(-dt * 8));
-  const turn = c.steer * clamp(Math.abs(c.speed) / 6, 0, 1) * (1.9 - clamp(Math.abs(c.speed) / M.speed, 0, 1) * 0.9) * Math.sign(c.speed || 1);
+  const turn = c.steer * clamp(Math.abs(c.speed) / 6, 0, 1) * (1.9 - clamp(Math.abs(c.speed) / M.speed, 0, 1) * 0.9) * Math.sign(c.speed || 1) * (M.turn || 1);
   c.yaw += turn * dt * (inp.hand ? 1.6 : 1);
   const p = { x: c.x + Math.sin(c.yaw) * c.speed * dt, z: c.z + Math.cos(c.yaw) * c.speed * dt };
   city.collide(p, Math.max(M.wid, 1.8) * 0.6, 0);
   if (p.hit && p.hit.tag !== 'tree') { const lost = Math.abs(c.speed); c.speed *= -0.25; c.bump = lost; } else c.bump = 0;
   c.x = p.x; c.z = p.z; c.spin += c.speed * dt / 0.38;
-  c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.yaw; c.body.rotation.z = -c.steer * clamp(c.speed / M.speed, -1, 1) * 0.06; c.body.rotation.x = -fwd * 0.02;
+  c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.yaw; c.body.rotation.z = -c.steer * clamp(c.speed / M.speed, -1, 1) * (M.lean || 0.06); c.body.rotation.x = -fwd * (M.kind === 'bike' ? 0.05 : 0.02);
   c.wheels.forEach((w, k) => { w.children[0].rotation.x = c.spin; if (k < 2) w.rotation.y = c.steer * 0.45; });
 }
 

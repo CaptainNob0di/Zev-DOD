@@ -4,15 +4,15 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=23';
+import { installCrime } from '../games/citykit/crimekit.js?v=24';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { initLocalSky } from './localsky.js?v=1';
 import { installGangs } from './gangs.js?v=5';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=1';
-import { GPS, feet } from '../games/citykit/gps.js?v=2';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=21';
-import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=21';
+import { GPS, feet } from '../games/citykit/gps.js?v=3';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=22';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -43,13 +43,16 @@ function seller(look, x, z, yaw, name) { const p = makePerson(look); p.root.posi
   seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111', chain: true }, D.door.x - 3.5, D.door.z - 1, Math.PI, 'SALES: BIG MIKE');
   seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111', chain: false }, st[6].x + 2.2, st[6].z + 5.5, Math.PI, 'SALES: KEISHA'); }
 
-function buildDealer(x0, z0, B, c) {
+function buildDealer(x0, z0, B, c) { const c0 = c;
   // a real dealership: glass showroom with display cars, pylon sign, asphalt lot with striped stalls, lights, feather flags
   const D = buildDealership(scene, c, x0, z0, B, { name: 'DREAM MOTORS', tagline: 'NEW · CERTIFIED PRE-OWNED', accent: '#ffd60a' });
   const PAINTS = { hatch: ['#e23a5a', '#22c6ff', '#f2f2f2'], sedan: ['#2a6fd6', '#f2f2f2', '#2d2d34'], suv: ['#2d2d34', '#2a9d8f', '#c0c4cc'], muscle: ['#ffb300', '#e23a5a', '#111111'], sport: ['#9b59ff', '#ff78c8', '#f2f2f2'] };
   const models = Object.keys(CAR_MODELS);
   D.stalls.forEach((st, n) => { const k = models[n % 5], row = Math.floor(n / 5), car = makeCar(k, PAINTS[k][row]); car.root.position.set(st.x, 0.33, st.z); car.root.rotation.y = st.yaw; scene.add(car.root); c.solid(st.x - 1.1, st.z - 2.5, st.x + 1.1, st.z + 2.5, 1.5, 'car');
     if (row === 0) { const M = CAR_MODELS[k], tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(`${M.name} · ${M.price ? '$' + M.price.toLocaleString() : 'FREE STARTER'}`, 640, 96, '#ffffff', '#120a1c', '800 40px Poppins, sans-serif') })); tag.scale.set(3.4, 0.51, 1); tag.position.set(st.x, 2.6, st.z); scene.add(tag); } });
+  // powersports: dirt bikes + ATVs parked between the front-row cars
+  ['dirt', 'mx', 'atv', 'atvx'].forEach((k, c) => { const st = D.stalls[c], nx = D.stalls[c + 1]; if (!st || !nx) return; const x = (st.x + nx.x) / 2, z = st.z, v = makeCar(k); v.root.position.set(x, 0.33, z); v.root.rotation.y = 0.5; scene.add(v.root); c0.solid(x - 0.8, z - 1.2, x + 0.8, z + 1.2, 1.2, 'car');
+    const M = CAR_MODELS[k], tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(`${M.name} · $${M.price.toLocaleString()}`, 640, 96, '#ff6a1a', '#ffffff', '800 38px Poppins, sans-serif') })); tag.scale.set(3.2, 0.48, 1); tag.position.set(x, 2.2, z); scene.add(tag); });
   D.display.forEach((d, k) => { const car = makeCar(k ? 'muscle' : 'sport', k ? '#e23a5a' : '#ffd60a'); car.root.position.set(d.x, 0.6, d.z); scene.add(car.root); SHOWCARS.push({ car, t: d.turntable, k }); });
   DEALER.x = D.door.x; DEALER.z = D.door.z - 2; DEALER.D = D;
 }
@@ -71,9 +74,11 @@ function spawnMyCar(near = true) {
   myCar = makeCar(SAVE.car, SAVE.carCol[SAVE.car]); myCar.own = true; scene.add(myCar.root);
   const p = near ? nearestRoad(pl.x, pl.z) : { x: pl.x, z: pl.z }; myCar.x = p.x; myCar.z = p.z; myCar.yaw = p.yaw || 0; driveCar(myCar, { gas: 0, brake: 0, steer: 0 }, 0.001, city);
 }
+// dirt bikes + ATVs: the rider stays visible, sitting on the seat and leaning with the ride
+function seatRider(p, v, dt) { const S = v.M.seat, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw); p.root.visible = true; p.root.position.set(v.x + sy * S.z, S.y - 0.85, v.z + cy * S.z); p.root.rotation.set(0, v.yaw, v.body.rotation.z); animPerson(p, 0, dt, false, false, true); }
 function nearestRoad(x, z) { let best = null, bd = 1e9; for (const rx of city.roadsX) { const d = Math.abs(x - rx); if (d < bd) { bd = d; best = { x: rx + 3.5, z, yaw: 0 }; } } for (const rz of city.roadsZ) { const d = Math.abs(z - rz); if (d < bd) { bd = d; best = { x, z: rz + 3.5, yaw: Math.PI / 2 }; } } return best; }
 function enterExit() {
-  if (pl.car) { pl.car = null; me.root.visible = true; const s = Math.cos(myCar.yaw), c = Math.sin(myCar.yaw); pl.x = myCar.x - s * 2.2; pl.z = myCar.z + c * 2.2; const p = { x: pl.x, z: pl.z }; city.collide(p, 0.4); pl.x = p.x; pl.z = p.z; toast('On foot'); return; }
+  if (pl.car) { pl.car = null; me.root.visible = true; me.root.rotation.set(0, me.root.rotation.y, 0); const s = Math.cos(myCar.yaw), c = Math.sin(myCar.yaw); pl.x = myCar.x - s * 2.2; pl.z = myCar.z + c * 2.2; const p = { x: pl.x, z: pl.z }; city.collide(p, 0.4); pl.x = p.x; pl.z = p.z; toast('On foot'); return; }
   if (myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5) { pl.car = myCar; me.root.visible = false; toast(myCar.own ? CAR_MODELS[SAVE.car].name : 'Back in the ' + (myCar.cop ? 'cop car' : 'ride')); return; }
   // any other vehicle: parked ones you left, traffic (carjack!), patrol cars. Not lot cars, not other players.
   const near = (c) => Math.hypot(c.x - pl.x, c.z - pl.z) < 4.2;
@@ -291,8 +296,8 @@ function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta &&
 let netT = 0;
 function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), car: !!pl.car }); }
   for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
-    o.p.root.visible = !o.inCar; o.c.root.visible = o.inCar;
-    if (o.inCar) { o.c.x = o.x; o.c.z = o.z; o.c.yaw = o.yaw; o.c.root.position.set(o.x, 0, o.z); o.c.root.rotation.y = o.yaw; } else { o.p.root.position.set(o.x, city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = o.yaw; animPerson(o.p, Math.abs(o.sp), dt); } } }
+    o.p.root.visible = !o.inCar || !!o.c.open; o.c.root.visible = o.inCar;
+    if (o.inCar) { o.c.x = o.x; o.c.z = o.z; o.c.yaw = o.yaw; o.c.root.position.set(o.x, 0, o.z); o.c.root.rotation.y = o.yaw; if (o.c.open) seatRider(o.p, o.c, dt); } else { o.p.root.position.set(o.x, city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = o.yaw; animPerson(o.p, Math.abs(o.sp), dt); } } }
 
 /* ---------- UI ---------- */
 function toast(t, ms = 1800) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
@@ -325,7 +330,7 @@ $('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').cla
 /* garage / dealer */
 function garageView() {
   const near = Math.hypot(DEALER.x - pl.x, DEALER.z - pl.z) < 60;
-  $('garRows').innerHTML = Object.entries(CAR_MODELS).map(([k, M]) => { const own = SAVE.cars.includes(k); return `<div class="car ${SAVE.car === k ? 'on' : ''}"><i style="background:${SAVE.carCol[k] || M.col}"></i><div><b>${M.name}</b><small>Top ${Math.round(M.speed * 2.237)} mph · Accel ${M.accel}</small></div>${own ? `<button data-use="${k}">${SAVE.car === k ? 'DRIVING' : 'USE'}</button>` : `<button data-buy="${k}" ${near ? '' : 'disabled'}>$${M.price}</button>`}</div>`; }).join('') +
+  $('garRows').innerHTML = Object.entries(CAR_MODELS).map(([k, M]) => { const own = SAVE.cars.includes(k); return `${k === 'dirt' ? '<p style="font:16px Anton,Impact,sans-serif;color:#ff6a1a;letter-spacing:1px;margin:10px 0 2px;text-align:left">🏍️ POWERSPORTS · DIRT BIKES + ATVS</p>' : ''}<div class="car ${SAVE.car === k ? 'on' : ''}"><i style="background:${SAVE.carCol[k] || M.col}"></i><div><b>${M.name}</b><small>Top ${Math.round(M.speed * 2.237)} mph · Accel ${M.accel}</small></div>${own ? `<button data-use="${k}">${SAVE.car === k ? 'DRIVING' : 'USE'}</button>` : `<button data-buy="${k}" ${near ? '' : 'disabled'}>$${M.price}</button>`}</div>`; }).join('') +
     `<div class="srow"><span>Paint</span><div>${['#e23a5a', '#2a6fd6', '#ffb300', '#9b59ff', '#111111', '#ffffff', '#2a9d8f', '#ff78c8'].map((c) => `<button class="opt" data-paint="${c}" style="background:${c}"></button>`).join('')}</div></div>` + (near ? '' : '<p class="dim">Buy new cars at DREAM MOTORS (the gold star on the map).</p>');
   document.querySelectorAll('[data-use]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.use; save(); spawnMyCar(true); netLook(); garageView(); }));
   document.querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { const k = b.dataset.buy, M = CAR_MODELS[k]; if (SAVE.cash < M.price) { toast('Not enough Dream Cash'); return; } SAVE.cash -= M.price; SAVE.cars.push(k); SAVE.car = k; save(); paintCash(); spawnMyCar(true); netLook(); toast('You bought the ' + M.name + '!'); garageView(); }));
@@ -347,6 +352,7 @@ function update(dt) {
     driveCar(myCar, { gas: Math.min(1, gas), brake: Math.min(1, brake), steer: -mv.x, hand: inp.k.has('Space') }, dt, city);
     if (myCar.bump > 8) toast('BONK', 600);
     pl.x = myCar.x; pl.z = myCar.z;
+    if (myCar.open) seatRider(me, myCar, dt);
     // camera swings behind the car unless the player is looking around
     if (Math.abs(look.dx) < 0.5 && !turn) cam.yaw += wrapA(myCar.yaw - cam.yaw) * Math.min(1, dt * 2.5);
     { const bf = innerWidth < innerHeight ? 74 : 62; if (Math.abs(camera.fov - bf) > 0.1) { camera.fov += (bf - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); } document.body.classList.remove('ads'); }
