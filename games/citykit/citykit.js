@@ -568,7 +568,7 @@ export class Traffic {
       c.cruise = 8 + R() * 5; c.speed = c.cruise; c.stuck = 0; c.lastX = null; this.place(c, 0); this.cars.push(c);
     }
   }
-  lane(c) { return this.city.roadC(c.road) + (c.ax === 'x' ? -1 : 1) * c.dir * 3.6; }
+  lane(c) { return this.city.roadC(c.road) + (c.ax === 'x' ? 1 : -1) * c.dir * 3.6; }
   place(c, dt) {
     const want = c.ax === 'x' ? (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (c.dir > 0 ? 0 : Math.PI);
     c.yaw = dt ? c.yaw + wrapA(want - c.yaw) * Math.min(1, dt * 6) : want;
