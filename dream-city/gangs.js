@@ -1,5 +1,5 @@
 /* Dream City crews: rival NPC crews that raid territory, defenders that hold yours, and crew upgrades. */
-import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=20';
+import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=21';
 
 export const RIVALS = [
   { name: 'NEON VIPERS', col: '#39ff14', hair: '#111111', skin: 2 },
@@ -55,11 +55,11 @@ export function installGangs(C) {
   function spawn(team, col, x, z, d, hair, skin, hp, dmg, gun, crew) {
     const { p, g } = build(col, x, z, hair, skin, gun);
     const m = { id: UID++, p, g, team, col, d, crew, x, z, hp, maxhp: hp, dmg, cd: rnd(0.4, 1.4), down: 0, sp: 0, yaw: rnd(0, 6.28), gang: true, aim: false,
-      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; this.hp -= dmgIn; if (this.hp <= 0) kill(this, by); } };
+      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; if (this.team === 'riv') for (const q of MEN) if (q.team === 'riv' && q.d === this.d) q.hostile = true; this.hp -= dmgIn; if (this.hp <= 0) kill(this, by); } };
     MEN.push(m); return m;
   }
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
-  function kill(m, by) { m.down = m.team === 'def' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (by && m.team === 'raid') reward(by, 60, 'Raider down +$60'); }
+  function kill(m, by) { m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (by && m.team === 'raid') reward(by, 60, 'Raider down +$60'); else if (by && m.team === 'riv') reward(by, 25, 'Rival down +$25'); }
   function remove(m) { scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }
   function step(m, dt, tx, tz, spd) {
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < 0.6) { m.sp = 0; return; }
@@ -81,6 +81,16 @@ export function installGangs(C) {
         for (let k = have.length; k < S.n; k++) { const pp = edge(d, 7), m = spawn('def', TURF[d.id].col, pp.x, pp.z, d, '#111', undefined, S.hp, S.dmg, S.gun, crew); m.post = { x: pp.x, z: pp.z }; m.idx = k; }
         for (const m of have) { m.maxhp = S.hp; m.dmg = S.dmg; m.crew = crew; }
       }
+    }
+  }
+
+  /* ---------- rival street crews (host): 3 of each rival's guys hang out on their turf, jumpy if shot ---------- */
+  const rspawned = new Set();
+  function manageRivals() {
+    for (const d of DISTRICTS) {
+      const rv = TURF[d.id] && rivalOf(TURF[d.id].crew), near = nearPl(d, 100), far = !nearPl(d, 160);
+      if (rv && near && !rspawned.has(d.id)) { rspawned.add(d.id); for (let k = 0; k < 3; k++) { const pp = edge(d, rnd(5, 11)), m = spawn('riv', rv.col, pp.x, pp.z, d, rv.hair, rv.skin, 60, 7, k ? 'pistol' : 'smg', rv.name); m.post = { x: pp.x, z: pp.z }; m.idx = k; m.wait = rnd(1, 4); } }
+      else if ((!rv || far) && rspawned.has(d.id)) { rspawned.delete(d.id); for (const m of MEN.filter((q) => q.team === 'riv' && q.d === d)) remove(m); }
     }
   }
 
@@ -106,6 +116,7 @@ export function installGangs(C) {
   function launchRaid() {
     const R = RAID; R.state = 'on'; R.life = 0; announce({ ev: 'on', d: R.d.id, rv: R.rv.name, crew: R.crew });
     if (!nearPl(R.d, 170)) { R.abstract = rnd(20, 35); return; }
+    R.cops = []; for (let k = 0; k < 2 + (R.tough > 3 ? 1 : 0); k++) { const pp = edge(R.d, rnd(50, 62)); R.cops.push(spawn('cop', '#27407a', pp.x, pp.z, R.d, '#222', 1, 90, 8, 'pistol', 'POLICE')); }
     for (let k = 0; k < R.total; k++) { const pp = edge(R.d, rnd(38, 55)); R.men.push(spawn('raid', R.rv.col, pp.x, pp.z, R.d, R.rv.hair, R.rv.skin, 55 + R.tough * 7, 6 + R.tough, R.tough > 3 ? 'smg' : 'pistol', R.rv.name)); }
   }
   function endRaid(captured) {
@@ -113,6 +124,7 @@ export function installGangs(C) {
     if (captured) { claim(R.d.id, R.rv.name, R.rv.col, false); N.send({ t: 'turf', id: R.d.id, crew: R.rv.name, col: R.rv.col }); SAVE.turf = TURF; save(); announce({ ev: 'lost', d: R.d.id, rv: R.rv.name, crew: R.crew }); }
     else announce({ ev: 'won', d: R.d.id, rv: R.rv.name, crew: R.crew, pay: 150 + R.total * 25 });
     for (const m of R.men) setTimeout(() => remove(m), 4000);
+    for (const m of R.cops || []) setTimeout(() => remove(m), 12000);
     paintTurf();
   }
   function tickRaid(dt) {
@@ -132,10 +144,11 @@ export function installGangs(C) {
   }
 
   /* ---------- AI (host) ---------- */
+  const foe = (a, b) => (a.team === 'def' ? b.team === 'raid' : a.team === 'raid' ? b.team === 'def' || b.team === 'cop' : a.team === 'cop' ? b.team === 'raid' || (b.team === 'riv' && b.hostile) : a.team === 'riv' ? !!a.hostile && b.team === 'cop' : false);
   function think(m, dt) {
     let tgt = null, td = 99;
-    for (const q of MEN) { if (q.team === m.team || q.down > 0) continue; const d = dist(q, m); if (d < 34 && d < td) { td = d; tgt = q; } }
-    if (m.team === 'raid') for (const q of players()) { if (q.car) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
+    for (const q of MEN) { if (q.down > 0 || !foe(m, q)) continue; const d = dist(q, m); if (d < 34 && d < td) { td = d; tgt = q; } }
+    if (m.team === 'raid' || (m.team === 'riv' && m.hostile)) for (const q of players()) { if (q.car) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
     m.aim = !!tgt;
     if (tgt) {
       m.yaw += wrapA(Math.atan2(tgt.x - m.x, tgt.z - m.z) - m.yaw) * Math.min(1, dt * 12);
@@ -146,12 +159,14 @@ export function installGangs(C) {
         if (Math.random() < (m.team === 'raid' ? 0.4 : 0.55)) { if (tgt.pid) { if (tgt.pid === N.id) ck.hurtMe(m.dmg); else N.send({ t: 'gev', ev: 'hurt', to: tgt.pid, dmg: m.dmg }); } else { tgt.hp -= m.dmg; if (tgt.hp <= 0) kill(tgt, null); } }
       }
     } else if (m.team === 'raid') step(m, dt, RAID ? RAID.d.x : m.x, RAID ? RAID.d.z : m.z, 3.4);
+    else if (m.team === 'cop') step(m, dt, m.d.x + 6, m.d.z + 6, 3.6);
+    else if (m.team === 'riv') { m.wait -= dt; if (m.wait <= 0) { m.wait = rnd(3, 8); const a = rnd(0, 6.28), r = rnd(0, 9); m.wx = m.post.x + Math.cos(a) * r; m.wz = m.post.z + Math.sin(a) * r; } if (m.wx !== undefined && dist(m, { x: m.wx, z: m.wz }) > 1) step(m, dt, m.wx, m.wz, 1.5); else m.sp = 0; }
     else if (dist(m, m.post) > 1.5) step(m, dt, m.post.x, m.post.z, 2.4); else { m.sp = 0; m.yaw += Math.sin(performance.now() / 1500 + m.idx) * dt * 0.8; }
   }
   function simTick(dt) {
-    manageDefenders();
+    manageDefenders(); manageRivals();
     nextRaid -= dt; if (nextRaid <= 0) { nextRaid = 20; if (!RAID && !(ck.mode && ck.mode !== 'free')) startRaid(); }
-    nextWar -= dt; if (nextWar <= 0) { nextWar = rnd(150, 240); tickWar(); }
+    nextWar -= dt; if (nextWar <= 0) { nextWar = rnd(70, 130); tickWar(); }
     tickRaid(dt);
     for (let i = MEN.length - 1; i >= 0; i--) {
       const m = MEN[i];
@@ -160,7 +175,7 @@ export function installGangs(C) {
       m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw;
     }
     snapT += dt;
-    if (snapT > 0.1) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, m.team === 'raid' ? 1 : 0, m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'raid' ? m.crew : RAIDLESS, m.d.id]), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
+    if (snapT > 0.1) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, ({ def: 0, raid: 1, cop: 2, riv: 3 })[m.team], m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'raid' ? m.crew : RAIDLESS, m.d.id]), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
   }
   const RAIDLESS = '';
 
@@ -168,8 +183,8 @@ export function installGangs(C) {
   function onSnap(m) {
     VIEW = m.raid || null; const now = performance.now(), seen = new Set();
     for (const a of m.men) {
-      const [id, raid, col, x, z, yaw, hp, down, aim, sp, , did] = a; seen.add(id); let q = PUP.get(id);
-      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : '#111', raid ? rv?.skin : undefined, raid ? 'pistol' : 'smg'); q = { id, p, g, team: raid ? 'raid' : 'def', col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; PUP.set(id, q); }
+      const [id, tc, col, x, z, yaw, hp, down, aim, sp, , did] = a; const raid = tc === 1 || tc === 3; seen.add(id); let q = PUP.get(id);
+      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : tc === 2 ? '#222' : '#111', raid ? rv?.skin : tc === 2 ? 1 : undefined, tc === 0 ? 'smg' : 'pistol'); q = { id, p, g, team: ['def', 'raid', 'cop', 'riv'][tc], col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; PUP.set(id, q); }
       const ds = Math.max(0.05, (now - (q.seen || now - 100)) / 1000); q.vx = Math.max(-6, Math.min(6, (x - q.tx) / ds)); q.vz = Math.max(-6, Math.min(6, (z - q.tz) / ds));
       q.tx = x; q.tz = z; q.tyaw = yaw; q.hp = hp; if (!q.hitDown) q.dwn = down; if (!down) q.hitDown = false; q.aim = aim; q.ssp = sp; q.seen = now;
     }
@@ -183,10 +198,10 @@ export function installGangs(C) {
       q.p.root.position.set(q.x, city.groundAt(q.x, q.z) + (dwn ? 0.35 : 0), q.z); q.p.root.rotation.y = q.yaw;
     }
   }
-  function clearAll() { for (const m of [...MEN]) remove(m); for (const q of PUP.values()) scene.remove(q.p.root); PUP.clear(); spawned.clear(); RAID = null; VIEW = null; }
+  function clearAll() { for (const m of [...MEN]) remove(m); for (const q of PUP.values()) scene.remove(q.p.root); PUP.clear(); spawned.clear(); rspawned.clear(); RAID = null; VIEW = null; }
   function onMsg(m) {
     if (m.t === 'gsnap') { if (!N.host()) onSnap(m); }
-    else if (m.t === 'ghit') { if (N.host()) { const q = MEN.find((x) => x.id === m.id && x.team === 'raid'); if (q) q.gangHit(Math.min(40, +m.dmg || 0), m.from); } }
+    else if (m.t === 'ghit') { if (N.host()) { const q = MEN.find((x) => x.id === m.id && (x.team === 'raid' || x.team === 'riv')); if (q) q.gangHit(Math.min(40, +m.dmg || 0), m.from); } }
     else if (m.t === 'gev') { if (m.ev === 'hurt') { if (m.to === N.id) ck.hurtMe(m.dmg); } else if (m.ev === 'war') { /* turf msg already carries the change */ } else if (!N.host()) handle(m); else if (m.ev === 'pay') handle(m); }
   }
   function tick(dt) {
@@ -215,6 +230,6 @@ export function installGangs(C) {
     const R = raidNow(); if (R) { const d = DISTRICTS.find((q) => q.id === R.d); if (d) out.push({ x: d.x, z: d.z, c: '#ff3b30', r: 9 }); }
     return out;
   }
-  const targets = () => (N.host() ? MEN.filter((m) => m.team === 'raid' && m.down <= 0) : [...PUP.values()].filter((q) => q.team === 'raid' && !(q.down > 0)));
+  const targets = () => (N.host() ? MEN.filter((m) => (m.team === 'raid' || m.team === 'riv') && m.down <= 0) : [...PUP.values()].filter((q) => (q.team === 'raid' || q.team === 'riv') && !(q.down > 0)));
   return { tick, html, bind, dots, targets, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
 }

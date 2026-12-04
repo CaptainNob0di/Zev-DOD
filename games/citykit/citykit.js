@@ -137,6 +137,12 @@ export function makeCity(scene, opts = {}) {
   const N = opts.blocks || 6, B = opts.block || 64, RW = opts.road || 16, R = rng(opts.seed || 7);
   const SIZE = N * B + (N + 1) * RW, H0 = -SIZE / 2;
   const city = { N, B, RW, SIZE, solids: [], spots: [], lots: [], roadsX: [], roadsZ: [], props: [], group: new THREE.Group(), named: [] };
+  const MW = !!opts.midwest;
+  const lampBulb = new THREE.MeshStandardMaterial({ color: '#fff7df', emissive: '#ffe7a8', emissiveIntensity: 0.4 });
+  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.9)'); gr.addColorStop(0.5, 'rgba(255,200,120,.35)'); gr.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const lampPool = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const poolGeo = new THREE.PlaneGeometry(16, 16); poolGeo.rotateX(-Math.PI / 2);
+  city.lampBulb = lampBulb; city.lampPool = lampPool;
   scene.add(city.group);
   const roadC = (i) => H0 + i * (B + RW) + RW / 2;           // centre line of road i (0..N)
   const blockLo = (i) => H0 + RW + i * (B + RW);
@@ -180,6 +186,7 @@ export function makeCity(scene, opts = {}) {
     side.scale.set(B, 0.25, B); side.position.set(cx, 0.125, cz); side.receiveShadow = true; city.group.add(side);
     city.lots.push({ i, j, x0, z0, x1: x0 + B, z1: z0 + B, cx, cz });
     if (i < beachCols) { beachBlock(x0, z0); continue; }
+    for (const t of [B / 3, 2 * B / 3]) for (const [lx, lz] of [[x0 + t, z0 + 1.5], [x0 + t, z0 + B - 1.5], [x0 + 1.5, z0 + t], [x0 + B - 1.5, z0 + t]]) lamp(lx, lz);
     const special = opts.special && opts.special(i, j, x0, z0, B, city);
     if (special) continue;
     // 2x2 buildings with a plaza gap
@@ -194,6 +201,12 @@ export function makeCity(scene, opts = {}) {
   }
   function plaza(x, z, s) { for (let k = 0; k < 3; k++) palm(x + s * (0.2 + R() * 0.6), z + s * (0.2 + R() * 0.6)); bench(x + s / 2, z + s / 2, R() * Math.PI); city.spots.push({ x: x + s / 2, z: z + s / 2, kind: 'plaza' }); }
   function beachBlock(x0, z0) {
+    if (MW) {   // town green on the west edge instead of a beach
+      const gm = new THREE.MeshStandardMaterial({ color: '#5d9a43', roughness: 1 }); const gr = new THREE.Mesh(boxGeo, gm); gr.scale.set(B * 0.82, 0.3, B * 0.94); gr.position.set(x0 + B * 0.45, 0.15, z0 + B / 2); gr.receiveShadow = true; city.group.add(gr);
+      for (let k = 0; k < 9; k++) palm(x0 + 6 + R() * (B - 14), z0 + 6 + R() * (B - 12));
+      bench(x0 + B * 0.5, z0 + B * 0.3, Math.PI / 2); bench(x0 + B * 0.5, z0 + B * 0.7, Math.PI / 2);
+      city.spots.push({ x: x0 + B * 0.75, z: z0 + B / 2, kind: 'boardwalk' }); return;
+    }
     const s = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ map: sand(), roughness: 1 })); s.material.map = sand().clone(); s.material.map.needsUpdate = true; s.material.map.wrapS = s.material.map.wrapT = THREE.RepeatWrapping; s.material.map.repeat.set(6, 6);
     s.scale.set(B * 0.55, 0.3, B); s.position.set(x0 + B * 0.275, 0.15, z0 + B / 2); s.receiveShadow = true; city.group.add(s);
     for (let k = 0; k < 4; k++) { palm(x0 + B * 0.7 + R() * B * 0.25, z0 + 6 + R() * (B - 12)); }
@@ -201,6 +214,7 @@ export function makeCity(scene, opts = {}) {
     for (let z = z0 + 2; z < z0 + B; z += 4) lowWall(x0 + B * 0.56, z);
     city.spots.push({ x: x0 + B * 0.75, z: z0 + B / 2, kind: 'boardwalk' });
   }
+  if (!MW) {
   // ocean beyond the west edge
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, SIZE + 900), new THREE.MeshStandardMaterial({ color: '#2f8fc4', roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.94 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(H0 - 450 + RW, 0.05, 0); city.group.add(sea); city.sea = sea;
@@ -209,9 +223,41 @@ export function makeCity(scene, opts = {}) {
   const brMat = new THREE.MeshStandardMaterial({ color: '#b8463a', roughness: 0.7 });
   for (const tz of [-140, 140]) { const tw = new THREE.Mesh(boxGeo, brMat); tw.scale.set(6, 90, 10); tw.position.set(H0 - 260, 45, tz); city.group.add(tw); }
   const deck = new THREE.Mesh(boxGeo, brMat); deck.scale.set(8, 3, 520); deck.position.set(H0 - 260, 22, 0); city.group.add(deck);
+  } else cornBorder();
   // world edge walls (invisible)
   solid(H0 - 20, H0 - 20, H0 + SIZE + 20, H0, 9, 'edge'); solid(H0 - 20, H0 + SIZE, H0 + SIZE + 20, H0 + SIZE + 20, 9, 'edge'); solid(H0 + SIZE, H0 - 20, H0 + SIZE + 20, H0 + SIZE + 20, 9, 'edge');
+  function cornBorder() {
+    // farmland all the way round the city: dirt ground, thousands of corn rows (instanced), a fence line, barns and silos
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const cx = cv.getContext('2d'); cx.fillStyle = '#2f5a1e'; cx.fillRect(0, 0, 128, 128);
+    for (let k = 0; k < 90; k++) { cx.strokeStyle = ['#4f8a2c', '#6aa83a', '#3c6f24', '#86b84a'][k % 4]; cx.lineWidth = 2 + (k % 3); const x0 = Math.random() * 128; cx.beginPath(); cx.moveTo(x0, 128); cx.quadraticCurveTo(x0 + (Math.random() - 0.5) * 30, 70, x0 + (Math.random() - 0.5) * 40, Math.random() * 40); cx.stroke(); }
+    for (let k = 0; k < 14; k++) { cx.fillStyle = '#d8c25a'; cx.fillRect(Math.random() * 124, Math.random() * 14, 3, 10); }
+    const ct = new THREE.CanvasTexture(cv); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(6, 1); ct.colorSpace = THREE.SRGBColorSpace;
+    const dirt = new THREE.MeshStandardMaterial({ color: '#6b5236', roughness: 1 }), cornM = new THREE.MeshStandardMaterial({ map: ct, roughness: 0.9 });
+    const lo = H0, hi = H0 + SIZE, W = 170, FAR = 900, GAP = 16;
+    const slab = (x0, z0, x1, z1) => { const m = new THREE.Mesh(boxGeo, dirt); m.scale.set(x1 - x0, 0.1, z1 - z0); m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; city.group.add(m); };
+    slab(lo - FAR, lo - FAR, hi + FAR, lo); slab(lo - FAR, hi, hi + FAR, hi + FAR); slab(lo - FAR, lo, lo, hi); slab(hi, lo, hi + FAR, hi);
+    const rows = [], LEN = 26;
+    const strip = (alongX, a0, a1, b0, b1) => { for (let b = b0; b < b1; b += 2.4) for (let a = a0; a < a1; a += LEN) rows.push([alongX ? a + LEN / 2 : b, alongX ? b : a + LEN / 2, alongX]); };
+    strip(true, lo - W, hi + W, lo - W, lo - GAP); strip(true, lo - W, hi + W, hi + GAP, hi + W); strip(false, lo, hi, lo - W, lo - GAP); strip(false, lo, hi, hi + GAP, hi + W);
+    const cm = new THREE.InstancedMesh(boxGeo, cornM, rows.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), ax = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    rows.forEach((r, k) => { const h = 2.3 + R() * 0.7; q.setFromAxisAngle(ax, r[2] ? 0 : Math.PI / 2); v.set(r[0] + (R() - 0.5) * 0.3, h / 2, r[1]); sc.set(LEN, h, 1.5); if (!r[2]) sc.set(LEN, h, 1.5); m4.compose(v, q, sc); cm.setMatrixAt(k, m4); });
+    cm.frustumCulled = false; cm.castShadow = false; cm.receiveShadow = true; city.group.add(cm);
+    // wood rail fence just outside the road edge
+    const wood = new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 1 });
+    const fence = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), r = new THREE.Mesh(boxGeo, wood); r.scale.set(Math.abs(x1 - x0) || 0.12, 0.1, Math.abs(z1 - z0) || 0.12); r.position.set((x0 + x1) / 2, 1.0, (z0 + z1) / 2); city.group.add(r); const r2 = r.clone(); r2.position.y = 0.6; city.group.add(r2); for (let t = 0; t <= L; t += 8) { const p = new THREE.Mesh(boxGeo, wood); p.scale.set(0.16, 1.3, 0.16); p.position.set(x0 + (x1 - x0) * t / L, 0.65, z0 + (z1 - z0) * t / L); city.group.add(p); } };
+    const o = 6; fence(lo - o, lo - o, hi + o, lo - o); fence(lo - o, hi + o, hi + o, hi + o); fence(lo - o, lo - o, lo - o, hi + o); fence(hi + o, lo - o, hi + o, hi + o);
+    // farmsteads: red barn + silo, scattered in the fields
+    const barn = (x, z, ry) => { const g = new THREE.Group(); const body = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: '#a8321f', roughness: 0.9 })); body.scale.set(14, 8, 20); body.position.y = 4; g.add(body); const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 9.2, 5, 4, 1), new THREE.MeshStandardMaterial({ color: '#7d8187', roughness: 0.7 })); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 1.45); roof.position.y = 10; g.add(roof); const door = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: '#f1ece0' })); door.scale.set(5, 5.5, 0.2); door.position.set(0, 2.8, 10.05); g.add(door); const silo = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 17, 14), new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 0.4, roughness: 0.5 })); silo.position.set(11, 8.5, -4); g.add(silo); const cap = new THREE.Mesh(new THREE.SphereGeometry(3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#9aa0a8' })); cap.position.set(11, 17, -4); g.add(cap); g.position.set(x, 0.1, z); g.rotation.y = ry; city.group.add(g); };
+    barn(lo - 100, lo + SIZE * 0.3, Math.PI / 2); barn(hi + 110, lo + SIZE * 0.7, -Math.PI / 2); barn(lo + SIZE * 0.55, lo - 110, 0); barn(lo + SIZE * 0.2, hi + 110, Math.PI);
+  }
   function palm(x, z) {
+    if (MW) {   // Midwest shade tree: oak / maple with a rounded crown of leaf clumps
+      const grp = new THREE.Group(), hgt = 3.4 + R() * 1.8, lean = (R() - 0.5) * 0.1;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, hgt, 9), new THREE.MeshStandardMaterial({ color: '#5a4430', roughness: 1 })); trunk.position.y = hgt / 2; trunk.rotation.z = lean; trunk.castShadow = true; grp.add(trunk);
+      const cols = R() < 0.25 ? ['#9a8a2a', '#b8962e', '#a07a22'] : ['#3d7a30', '#4f9440', '#2f6a2a'];
+      for (let k = 0; k < 6; k++) { const rr = 2.0 + R() * 1.3, l = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 1), new THREE.MeshStandardMaterial({ color: cols[k % 3], roughness: 0.9, flatShading: true })); l.position.set((R() - 0.5) * 3.4, hgt + 1.4 + R() * 2.2, (R() - 0.5) * 3.4); l.castShadow = true; grp.add(l); }
+      grp.position.set(x, 0.25, z); city.group.add(grp); solid(x - 0.5, z - 0.5, x + 0.5, z + 0.5, hgt + 4, 'tree'); return;
+    }
     const grp = new THREE.Group(); const hgt = 7 + R() * 4, lean = (R() - 0.5) * 0.3;
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, hgt, 8), new THREE.MeshStandardMaterial({ color: '#8b6b4a', roughness: 1 })); trunk.position.y = hgt / 2; trunk.rotation.z = lean; trunk.castShadow = true; grp.add(trunk);
     const fm = new THREE.MeshStandardMaterial({ color: R() < 0.5 ? '#c9c43a' : '#5fae3c', roughness: 0.8, side: THREE.DoubleSide });
@@ -221,7 +267,8 @@ export function makeCity(scene, opts = {}) {
   function lamp(x, z) {
     const m = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.6, roughness: 0.4 });
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6, 8), m); p.position.set(x, 3.2, z); p.castShadow = true; city.group.add(p);
-    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff7df', emissive: '#ffe7a8', emissiveIntensity: 0.4 })); b.position.set(x + s * 0.6, 6.1, z); city.group.add(b); }
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), lampBulb); b.position.set(x + s * 0.6, 6.1, z); city.group.add(b); }
+    const pool = new THREE.Mesh(poolGeo, lampPool); pool.position.set(x, 0.32, z); pool.renderOrder = 2; city.group.add(pool);
     const arm = new THREE.Mesh(boxGeo, m); arm.scale.set(1.4, 0.08, 0.08); arm.position.set(x, 6.0, z); city.group.add(arm);
     solid(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 6, 'pole');
   }

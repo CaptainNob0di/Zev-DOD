@@ -110,7 +110,7 @@ export function installCrime(ctx) {
     setTimeout(() => { const s = ctx.spawn(); pl.x = s.x; pl.z = s.z; K.hp = 100; K.sh = 0; K.dead = false; toast(`Hospital bill ${money(bill)}`, 2200); if (ctx.moved) ctx.moved(); }, 2400);
   }
   /* ---------- police ---------- */
-  const police = new Police(scene, city, { label: N.pd.split(' ')[0] === 'DREAM' ? 'POLICE' : 'POLICE', foot: 8, cars: 4, onCrime: (n, why) => { toast(`${'★'.repeat(n)}  ${why}`, 1600); audio.blip(520, 380, 0.25, 'square', 0.06); } });
+  const police = new Police(scene, city, { label: N.pd.split(' ')[0] === 'DREAM' ? 'POLICE' : 'POLICE', foot: ctx.copFoot ?? 8, cars: ctx.copCars ?? 4, onCrime: (n, why) => { toast(`${'★'.repeat(n)}  ${why}`, 1600); audio.blip(520, 380, 0.25, 'square', 0.06); } });
   const crimeCD = {};
   function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2; police.crime(n, why); addCharge(why, n); }
   function makeGun(id) {

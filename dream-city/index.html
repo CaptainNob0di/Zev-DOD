@@ -131,7 +131,7 @@ body:has(#chHud.on) #gpsBar{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 #spd{font-size:18px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 4px)}
 }
 
-</style>
+body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z-index:50;pointer-events:none}</style>
 </head>
 <body>
 <div id="boot" style="position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#3a1a6a,#120a1c 70%);color:#ffd60a;font:900 clamp(40px,9vw,84px)/0.9 Impact,Anton,sans-serif;text-align:center;letter-spacing:1px;transition:opacity .4s">DREAM CITY<br>TAKEOVER<div style="width:min(260px,60vw);height:8px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden"><i id="bootBar" style="display:block;height:100%;width:8%;background:linear-gradient(90deg,#ffd60a,#ff4fd8);transition:width .3s"></i></div><small id="bootTxt" style="font:700 13px system-ui,sans-serif;color:#fff;opacity:.8;letter-spacing:0">Loading the city…</small></div><script>(function(){var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b){clearInterval(t);return}w=Math.min(85,w+(85-w)*0.05);if(b.style.width.indexOf('90')!==0)b.style.width=w+'%'},200)})()</script>
@@ -201,6 +201,6 @@ body:has(#chHud.on) #gpsBar{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=27"></script>
+<script type="module" src="game.js?v=28"></script>
 </body>
 </html>
