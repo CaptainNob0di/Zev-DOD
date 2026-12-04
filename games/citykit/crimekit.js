@@ -183,11 +183,11 @@ export function installCrime(ctx) {
     const ft = floorTex(floor); ft.repeat.set(w / 4, D / 4); const fl = new THREE.Mesh(new THREE.PlaneGeometry(w - T, D - T), new THREE.MeshStandardMaterial({ map: ft, roughness: floor === 'marble' ? 0.35 : 0.8 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.3, fz + D / 2); fl.receiveShadow = true; scene.add(fl);
     const mats2 = (outside) => [outside ? wall : inM, outside ? wall : inM, wall, wall, inM, wall];
     // front wall: low wall + windows + lintel on each side of the door
-    const fw = (w - DOOR) / 2;
+    const fw = (w - DOOR) / 2, glassMats = [];
     for (const sd of [-1, 1]) { const x = cx + sd * (DOOR / 2 + fw / 2);
       const lo = new THREE.Mesh(new THREE.BoxGeometry(fw, 1, T), [wall, wall, wall, wall, inM, wall]); lo.position.set(x, 0.5, fz); scene.add(lo);
       const hi = new THREE.Mesh(new THREE.BoxGeometry(fw, h - 3.6, T), [wall, wall, wall, wall, inM, wall]); hi.position.set(x, 3.6 + (h - 3.6) / 2, fz); hi.castShadow = true; scene.add(hi);
-      const gl = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.4, 2.6), new THREE.MeshPhysicalMaterial({ color: '#cfefff', transparent: true, opacity: 0.3, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false })); gl.position.set(x, 2.3, fz); scene.add(gl);
+      const gmat = new THREE.MeshPhysicalMaterial({ color: '#cfefff', transparent: true, opacity: 0.3, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false, emissive: '#ffd89a', emissiveIntensity: 0 }); glassMats.push(gmat); const gl = new THREE.Mesh(new THREE.PlaneGeometry(fw - 0.4, 2.6), gmat); gl.position.set(x, 2.3, fz); scene.add(gl);
       for (let k = 0; k <= 3; k++) bx(0.12, 2.6, 0.2, '#2a2a30', x - fw / 2 + 0.2 + k * (fw - 0.4) / 3, 2.3, fz, false);
       city.solid(sd < 0 ? x0 : cx + DOOR / 2, fz - T / 2, sd < 0 ? cx - DOOR / 2 : x1, fz + T / 2, h, 'bldg'); }
     { const m = new THREE.Mesh(new THREE.BoxGeometry(DOOR, h - 3.6, T), [wall, wall, wall, wall, inM, wall]); m.position.set(cx, 3.6 + (h - 3.6) / 2, fz); scene.add(m); }
@@ -199,7 +199,8 @@ export function installCrime(ctx) {
     // ceiling light panels (seen once the roof hides) + the roof itself
     for (let lz = fz + 4; lz < bz - 2; lz += 6) bx(Math.min(w - 6, 14), 0.08, 0.6, sm('#fff8e6', 0.5, 0, '#fff4d6'), cx, Math.min(h - 0.4, 6), lz, false);
     const roof = new THREE.Group(); scene.add(roof); { const r = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.5, D + 0.6), sm('#3a3a40', 0.9)); r.position.set(cx, h + 0.25, fz + D / 2); r.castShadow = true; roof.add(r); const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.6, 0.5), wall); t.position.set(cx, h + 0.3, fz - 0.1); roof.add(t); }
-    const room = { cx, fz, bz, D, x0, x1, w, h, roof, inside: (x, z) => x > x0 + 0.2 && x < x1 - 0.2 && z > fz + 0.2 && z < bz - 0.2 };
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(w - 3, 6), new THREE.MeshBasicMaterial({ color: '#ffcf86', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); spill.rotation.x = -Math.PI / 2; spill.position.set(cx, 0.34, fz - 3.2); spill.visible = false; scene.add(spill);
+    const room = { cx, fz, bz, D, x0, x1, w, h, roof, glassMats, spill, inside: (x, z) => x > x0 + 0.2 && x < x1 - 0.2 && z > fz + 0.2 && z < bz - 0.2 };
     INTERIORS.push(room); return room;
   }
   // furniture per kind
@@ -464,7 +465,7 @@ export function installCrime(ctx) {
   /* ---------- DREAM ARMS: a real walk-in gun store (door, window wall, shelves, wall racks, glass counter, clerk) ---------- */
   const MCACHE = new Map(); const mc = (c, r = 0.8, m = 0) => { const k = c + r + m; let x = MCACHE.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); MCACHE.set(k, x); } return x; };
   function bxm(w, h, d, mat, x, y, z, sol, shadow = true) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof mat === 'string' ? mc(mat) : mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); if (sol) city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, sol === true ? y + h / 2 + 0.2 : sol, 'wall'); return m; }
-  const COURTCAM = {}; const SPOTS = [], STORE_LIGHTS = []; let ARMS = null, INSP = null;
+  const ck_lights = []; const COURTCAM = {}; const SPOTS = [], STORE_LIGHTS = []; let ARMS = null, INSP = null;
   function buildArmsStore(L) {
     const cx = L.x0 + 30, zf = L.z0 + 6, W = 28, D = 18, H = 9, CH = 4.6, zb = zf + D, T = 0.5, base = 0.27;
     const wall = mc('#4a3d36', 0.9), slat = mc('#3b3d46', 0.7), wood = mc('#6a4a2c', 0.8), red = mc('#b5121b', 0.6), steel = mc('#3a3d44', 0.5, 0.5);
@@ -599,6 +600,11 @@ export function installCrime(ctx) {
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
   function tick(dt, playing) {
+    { const night = ctx.night ? clamp(ctx.night(), 0, 1) : 0;
+      if (!ck_lights.length) for (let q = 0; q < 3; q++) { const l = new THREE.PointLight('#ffe0a8', 0, 30, 1.5); scene.add(l); ck_lights.push(l); }
+      const ranked = INTERIORS.map((R) => ({ R, d: Math.hypot(pl.x - R.cx, pl.z - (R.fz + R.D / 2)) })).sort((a, b) => a.d - b.d);
+      for (const { R, d } of ranked) { const inn = R.inside(pl.x, pl.z); const gl = night * (d < 120 ? 1 : 0); for (const m of R.glassMats || []) m.emissiveIntensity = lerp(m.emissiveIntensity, gl * 0.85, Math.min(1, dt * 2)); if (R.spill) { R.spill.visible = night > 0.05 && d < 120; R.spill.material.opacity = lerp(R.spill.material.opacity, night * 0.26, Math.min(1, dt * 2)); } }
+      ck_lights.forEach((l, i) => { const e = ranked[i]; if (!e) { l.intensity = 0; return; } const R = e.R, inn = R.inside(pl.x, pl.z), want = inn ? 1.6 + night * 1.6 : e.d < 45 ? night * 1.8 : 0; l.position.set(R.cx, Math.min(R.h - 1, 4.2), R.fz + R.D / 2); l.distance = Math.max(22, R.D * 1.6); l.intensity = lerp(l.intensity, want, Math.min(1, dt * 3)); }); }
     T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison'); for (const R of INTERIORS) { const inn = R.inside(pl.x, pl.z); if (R.roof.visible === inn) R.roof.visible = !inn; } for (const g of GLINT) { g.rotation.y += dt * 1.2; g.material.emissiveIntensity = 0.4 + Math.max(0, Math.sin(T * 3 + g.position.x * 5 + g.position.z)) * 0.8; } if (ARMS) { const near = Math.hypot(pl.x - (ARMS.spots[0] ? ARMS.spots[0].x : pl.x), pl.z - (ARMS.spots[0] ? ARMS.spots[0].z : pl.z)) < 45; for (const l of STORE_LIGHTS) l.visible = near; }
     if (!playing || state !== 'play') { $('ckAct').style.display = 'none'; return; }
     const inCar = ctx.inCar(), car = ctx.car();

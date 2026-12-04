@@ -12,7 +12,7 @@ export function initLocalSky({ scene, RR, camera, toast }) {
   const sky = scene.children.find((o) => o.isMesh && o.material && o.material.isShaderMaterial && o.material.uniforms && o.material.uniforms.sunDir);
   const hemi = scene.children.find((o) => o.isHemisphereLight), sun = RR.sun;
   const W = { code: 0, cloud: 0, temp: null, wind: 0, rise: 6.5, set: 18.5, got: false, place: '' };
-  let sd = new THREE.Vector3(0.5, 0.75, 0.25), baseFar = 0, lastFar = 0, k = { rain: 0, snow: 0, fog: 0, dark: 0 }, pw = 0, tick = 0, announced = false;
+  let nightK = 0, sd = new THREE.Vector3(0.5, 0.75, 0.25), baseFar = 0, lastFar = 0, k = { rain: 0, snow: 0, fog: 0, dark: 0 }, pw = 0, tick = 0, announced = false;
   // rain + snow particles that follow the camera
   const N = 900, rg = new THREE.BufferGeometry(), rp = new Float32Array(N * 6); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   const rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#cfe0ee', transparent: true, opacity: 0.55, fog: false, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
@@ -37,7 +37,7 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600, dayLen = Math.max(6, W.set - W.rise);
     const ph = (h - W.rise) / dayLen; // 0 sunrise .. 1 sunset
     const el = ph >= 0 && ph <= 1 ? Math.sin(ph * Math.PI) : -Math.min(1, ((ph < 0 ? -ph : ph - 1) * dayLen) / 2.5) * 0.35;   // sun height -.35..1
-    const dayK = THREE.MathUtils.smoothstep(el, -0.08, 0.35), duskK = 1 - Math.min(1, Math.abs(el - 0.02) / 0.22);
+    const dayK = (nightK = 1 - THREE.MathUtils.smoothstep(el, -0.08, 0.35), 1 - nightK), duskK = 1 - Math.min(1, Math.abs(el - 0.02) / 0.22);
     let col = mix3(NIGHT, DAY, dayK); if (duskK > 0) col = mix3(col, DUSK, duskK * 0.9);
     const code = W.code, cloudy = Math.min(1, W.cloud / 100), wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95, snowy = (code >= 71 && code <= 77) || code === 85 || code === 86, fogy = code === 45 || code === 48, storm = code >= 95;
     const grey = Math.max(cloudy * 0.8, wet ? 0.9 : 0, snowy ? 0.85 : 0, fogy ? 0.9 : 0);
@@ -58,5 +58,5 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     if (k.snow) { const a = sg.attributes.position.array, t = performance.now() / 1000; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= 2.2 * dt; a[i * 3] += Math.sin(t + i) * 0.4 * dt; if (a[i * 3 + 1] < 0) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = 20 + Math.random() * 4; a[i * 3 + 2] = (Math.random() - 0.5) * 50; } } sg.attributes.position.needsUpdate = true; }
     if (!announced && W.got && toast) { announced = true; toast(`Dream City matches your sky: ${Math.round(W.temp)}°F, ${DESC(W.code)}${W.place ? ' in ' + W.place : ''}`, 3800); }
   }
-  return { update(dt, cx, cz) { try { apply(Math.min(dt, 0.1), cx, cz); } catch (e) { } }, weather: W };
+  return { update(dt, cx, cz) { try { apply(Math.min(dt, 0.1), cx, cz); } catch (e) { } }, weather: W, get night() { return nightK; } };
 }
