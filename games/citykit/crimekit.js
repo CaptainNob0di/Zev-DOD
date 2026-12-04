@@ -142,7 +142,7 @@ export function installCrime(ctx) {
   function knockPed(q) { if (q.down > 0) return; q.down = 10; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.45; if (chatter) chatter.bubble(q.p, 'Ow!', 1.2); }
   function hurtMe(dmg) { if (K.dead) return; K.hurtT = T; const s = Math.min(K.sh, dmg); K.sh -= s; K.hp -= dmg - s; if (K.hp <= 0) { K.hp = 0; K.dead = true; down(); } }
   function down() {
-    if (mode === 'jail' || mode === 'prison') { toast('Knocked out. Woke up in your cell.', 2200); setTimeout(() => { const c = mode === 'jail' ? JUSTICE.jailCells[0] : JUSTICE.prisonCells[0]; pl.x = c.cx; pl.z = c.cz + 0.5; K.hp = 100; K.dead = false; }, 2000); return; }
+    if (mode === 'jail' || mode === 'prison') { if (SAVE.custody) SAVE.custody.left += 15; for (const m of [...JUSTICE.inmates, ...(JUSTICE.jInmates || [])]) { m.fight = 0; m.hostile = false; } toast('Knocked out. Woke up in your cell. Infirmary +0:15', 2400); setTimeout(() => { const c = mode === 'jail' ? myJCell() : myPCell(); pl.x = c.cx; pl.z = c.cz + 0.5; K.hp = 100; K.dead = false; }, 2000); return; }
     big('KNOCKED OUT'); if (ctx.inCar()) ctx.exitCar(); const bill = Math.min(SAVE.cash, 150); cash(-bill); police.clear();
     setTimeout(() => { const s = ctx.spawn(); pl.x = s.x; pl.z = s.z; K.hp = 100; K.sh = 0; K.dead = false; toast(`Hospital bill ${money(bill)}`, 2200); if (ctx.moved) ctx.moved(); }, 2400);
   }
@@ -319,6 +319,7 @@ export function installCrime(ctx) {
   }
   const lotAt = () => null;
   const severity = () => Math.min(15, SAVE.pending.reduce((a, c) => a + c.stars, 0));
+  const myPod = () => (SAVE.look && SAVE.look.body === 'female' ? 'f' : 'm'), myPCell = () => JUSTICE.prisonCells[myPod() === 'f' ? 3 : 0], myJCell = () => JUSTICE.jailCells[myPod() === 'f' ? 3 : 0], myGate = () => JUSTICE.base.gates[myPod()];
   const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false };
   const JUMPSUIT = { top: 'tank', topCol: '#ff7a1a', topCol2: '#ffffff', pants: '#ff7a1a', shoes: '#f4f4f4', cap: false, chain: false };
   const GUARD_LOOK = { skin: 2, hair: 'fade', top: 'jacket', topCol: '#6a6a5a', pants: '#3a3a30', shoes: '#111', cap: true, capCol: '#3a3a30', chain: false };
@@ -342,6 +343,8 @@ export function installCrime(ctx) {
     }
     return cells;
   }
+  function setGate(pod, open) { const g = JUSTICE.base && JUSTICE.base.gates[pod]; if (!g) return; g.open = open; g.solid.h = open ? 0 : 3.6; g.door.position.y = open ? 3 : 0; }
+  let fadeEl = null; function fadeMsg(t) { if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;z-index:80;background:#000;display:flex;align-items:center;justify-content:center;color:#fff;font:22px Anton,Impact,sans-serif;letter-spacing:2px;text-align:center;padding:20px;opacity:0;transition:opacity .35s;pointer-events:none'; document.body.appendChild(fadeEl); } fadeEl.textContent = t; fadeEl.style.opacity = 1; clearTimeout(fadeEl._t); fadeEl._t = setTimeout(() => (fadeEl.style.opacity = 0), 1300); }
   function setDoor(c, open) { c.open = open; c.solid.h = open ? 0 : 3; c.door.position.x = open ? (c.cx > 0 ? 1 : -1) * 0 : 0; c.door.position.y = open ? 2.6 : 0; }
   function buildJustice() {
     // BLOCK COUNTY COURT on block (2,2): columns, steps, pediment, Judge Harmon on the steps
@@ -353,13 +356,58 @@ export function installCrime(ctx) {
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 34, 3), stone); ped.rotation.z = Math.PI / 2; ped.scale.set(1, 1, 3.2); ped.position.set(cx, 15.2, z0 + 3); scene.add(ped);
       const scale = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), new THREE.MeshBasicMaterial({ map: textTex('⚖', 256, 100, '#ece6da', '#3a2a1a', '900 84px serif') })); scale.position.set(cx, 15, z0 + 0.4); scale.rotation.y = Math.PI; scene.add(scale);
       city.building(L.x0 + 30, L.z0 + 48, 50, 16, 10, ['#d8d2c8', '#7cc4ec', '#fafafa']); JUSTICE.court = P; }
-    // JAIL cells behind BLOCK PD (block 3,3)
-    { const L = B_PD, x0 = L.x0 + 18, z0 = L.z0 + 38;
-      JUSTICE.jailCells = cellRow(x0, z0, 4, 6, 5);
-      sign(N.pd + ' · HOLDING', x0 + 12, 4.4, z0 - 0.2, 12, '#1b2a4a', '#ffffff', Math.PI);
+    // COUNTY JAIL: the basement under DREAM CITY PD. Built as its own enclosed level (concrete, low ceiling, fluorescent strips);
+    // you get taken down the stairs from the PD lobby. Men's pod on the left, women's pod on the right, a barred gate on each,
+    // a booking corridor in front with Officer Diaz on patrol and the stairs back up.
+    { const L = B_PD, BX = Math.round(city.roadC(0) + city.SIZE * 0.1), BZ = Math.round(-city.SIZE / 2 - 260), W = 44, D = 34, H = 3.6;
+      const conc = new THREE.MeshStandardMaterial({ color: '#8d8f93', roughness: 0.95 }), paintM = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
+      const box = (w, h, d, m, x, y, z, solid) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; scene.add(b); if (solid) city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, 'bldg'); return b; };
+      box(W, 0.1, D, paintM('#6f7277'), BX + W / 2, 0.27, BZ + D / 2);                                   // floor
+      box(W + 1, 0.3, D + 1, conc, BX + W / 2, H + 0.45, BZ + D / 2);                                   // ceiling
+      box(W + 1, H, 0.5, conc, BX + W / 2, H / 2 + 0.3, BZ - 0.25, true); box(W + 1, H, 0.5, conc, BX + W / 2, H / 2 + 0.3, BZ + D + 0.25, true);
+      box(0.5, H, D, conc, BX - 0.25, H / 2 + 0.3, BZ + D / 2, true); box(0.5, H, D, conc, BX + W + 0.25, H / 2 + 0.3, BZ + D / 2, true);
+      box(W, 0.9, 0.05, paintM('#2a4a7a'), BX + W / 2, 0.75, BZ + 0.02);                                // painted stripe
+      // fluorescent strips + pipes along the ceiling
+      const lamp = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#e8f4ff', emissiveIntensity: 1.4 });
+      for (let k = 0; k < 4; k++) for (const lz of [BZ + 5, BZ + 14, BZ + 23]) box(2.4, 0.06, 0.3, lamp, BX + 6 + k * 11, H + 0.27, lz);
+      for (const pz of [BZ + 1, BZ + 1.5]) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, W, 8), paintM('#5a6a5a')); pp.rotation.z = Math.PI / 2; pp.position.set(BX + W / 2, H - 0.1, pz); scene.add(pp); }
+      // divider between the two pods + the pod fronts (fence with a barred gate each)
+      box(0.4, H, D - 8, conc, BX + W / 2, H / 2 + 0.3, BZ + 8 + (D - 8) / 2, true);
+      const gates = {};
+      for (const [pod, px0] of [['m', BX], ['f', BX + W / 2]]) {
+        const gx = px0 + W / 4, gw = 3;
+        for (const [a, b] of [[px0 + 0.2, gx - gw / 2], [gx + gw / 2, px0 + W / 2 - 0.2]]) { const len = b - a; for (let k = 0; k <= len / 0.35; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, H, 6), barMat); bar.position.set(a + k * 0.35, H / 2 + 0.3, BZ + 8); scene.add(bar); } city.solid(a, BZ + 7.85, b, BZ + 8.15, H, 'bldg'); box(len, 0.08, 0.08, barMat, (a + b) / 2, H * 0.55, BZ + 8); }
+        const door = new THREE.Group(); for (let k = 0; k < 9; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, H, 6), barMat); bar.position.set(gx - gw / 2 + 0.15 + k * 0.34, H / 2 + 0.3, BZ + 8); door.add(bar); } const rl = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.1, 0.1), barMat); rl.position.set(gx, H * 0.55, BZ + 8); door.add(rl); scene.add(door);
+        gates[pod] = { x: gx, z: BZ + 7.2, door, solid: city.solid(gx - gw / 2, BZ + 7.85, gx + gw / 2, BZ + 8.15, H, 'cell'), open: false };
+        sign(pod === 'm' ? 'POD A · MEN' : 'POD B · WOMEN', gx, H - 0.35, BZ + 7.7, 6, pod === 'm' ? '#1b2a4a' : '#5a1a4a', '#ffffff', Math.PI);
+        box(W / 2 - 1, 0.02, 19.5, paintM(pod === 'm' ? '#59708f' : '#8a6a8f'), px0 + W / 4, 0.33, BZ + 18);   // pod floor colour
+        // dayroom: steel tables with stools, a wall phone
+        for (const tz of [BZ + 14, BZ + 21]) { box(2.6, 0.1, 1.2, barMat, gx, 1.0, tz); box(0.25, 0.7, 0.25, barMat, gx, 0.65, tz); city.solid(gx - 1.3, tz - 0.6, gx + 1.3, tz + 0.6, 1.1, 'wall'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), barMat); st.position.set(gx + sx * 0.8, 0.55, tz + sz * 1.0); scene.add(st); } }
+        box(0.4, 0.6, 0.15, paintM('#222'), pod === 'm' ? px0 + 0.4 : px0 + W / 2 - 0.4, 1.6, BZ + 12);
+      }
+      // TV on the divider (both pods can see it)
+      for (const sx of [-1, 1]) { box(0.08, 1.1, 1.9, paintM('#111'), BX + W / 2 + sx * 0.25, 2.6, BZ + 16); box(0.02, 0.9, 1.7, new THREE.MeshBasicMaterial({ color: '#3a7aff' }), BX + W / 2 + sx * 0.3, 2.6, BZ + 16); }
+      // cells along the back wall of each pod: 3 each, yours is the first in your pod
+      JUSTICE.jailCells = [...cellRow(BX + 2, BZ + D - 6, 3, 6, 5.6), ...cellRow(BX + W / 2 + 2, BZ + D - 6, 3, 6, 5.6)];
+      // booking corridor: desk, bench, the stairs up to the lobby
+      box(5, 1.1, 1.1, paintM('#2a3a5a'), BX + 8, 0.85, BZ + 3.2, true); box(5.3, 0.08, 1.3, paintM('#d8dde6'), BX + 8, 1.44, BZ + 3.2);
+      box(4, 0.45, 0.8, paintM('#4a4a50'), BX + W - 8, 0.55, BZ + 1.2, true);
+      const stairs = { x: BX + W / 2, z: BZ + 2.2 };
+      for (let k = 0; k < 6; k++) box(3.2, 0.22 + k * 0.22, 0.45, paintM('#9a9a9e'), stairs.x, 0.3 + (0.22 + k * 0.22) / 2, BZ + 0.25 + (5 - k) * 0.45);
+      sign('↑ STAIRS · LOBBY', stairs.x, H - 0.4, BZ + 0.3, 5, '#ffd60a', '#120a1c', 0);
+      sign(N.pd + ' · HOLDING · B1', BX + 8, H - 0.4, BZ + 0.3, 8, '#1b2a4a', '#ffffff', 0);
+      // lights only burn while you're down here
+      JUSTICE.baseLights = []; for (const lx of [BX + 11, BX + 33]) { const l = new THREE.PointLight('#eef6ff', 0, 30, 1.2); l.position.set(lx, H - 0.5, BZ + 16); scene.add(l); JUSTICE.baseLights.push(l); } { const l = new THREE.PointLight('#eef6ff', 0, 26, 1.2); l.position.set(BX + W / 2, H - 0.5, BZ + 4); scene.add(l); JUSTICE.baseLights.push(l); }
+      JUSTICE.base = { BX, BZ, W, D, stairs, gates, inside: (x, z) => x > BX - 1 && x < BX + W + 1 && z > BZ - 1 && z < BZ + D + 1 };
       JUSTICE.jailExit = { x: L.x0 + 4, z: L.z0 + 32 };
       const g = makePerson(Object.assign({}, GUARD_LOOK, { topCol: '#1b2a4a', pants: '#1b2a4a', capCol: '#1b2a4a' })); scene.add(g.root); const t = tagSprite('OFFICER DIAZ', '#1b2a4a', '#ffffff', 2); t.position.y = 2.25; g.root.add(t);
-      JUSTICE.guardsJ.push({ p: g, x: x0, z: z0 - 2.2, x0, x1: x0 + 24, dir: 1, z: z0 - 2.2 }); }
+      JUSTICE.guardsJ.push({ p: g, x: BX + 4, z: BZ + 5.4, x0: BX + 4, x1: BX + W - 4, dir: 1 });
+      // two people in each pod, the right gender for it
+      JUSTICE.jInmates = [];
+      const NM = { m: ['DRE', 'BIG T', 'SMOKEY', 'LIL RAY'], f: ['KEISHA', 'TINA', 'MAMA JO', 'LEXI'] };
+      for (const pod of ['m', 'f']) for (let k = 0; k < 2; k++) { const fem = pod === 'f', p = makePerson(Object.assign({}, JUMPSUIT, { body: fem ? 'female' : 'male', skin: (k * 3 + (fem ? 1 : 4)) % 6, hair: fem ? ['long', 'bun', 'ponytail'][k] : ['fade', 'twists'][k] })); scene.add(p.root); const tg = tagSprite(NM[pod][k], '#3a2a1a', '#ff9a3a', 1.6); tg.position.y = 2.2; p.root.add(tg);
+        const cell = JUSTICE.jailCells[(pod === 'f' ? 3 : 0) + 1 + k], x = cell.cx, z = cell.cz; JUSTICE.jInmates.push({ p, pod, cell, x, z, tx: x, tz: z, tag: NM[pod][k] }); }
+    }
     // BLOCK STATE PRISON on block (4,4)
     { const L = B_PRISON, x0 = L.x0 + 2, z0 = L.z0 + 2, S = city.B - 4, H = 6, wallM = new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.95 });
       const yard = new THREE.Mesh(new THREE.BoxGeometry(S, 0.1, S), new THREE.MeshStandardMaterial({ color: '#b8ad98', roughness: 1 })); yard.position.set(x0 + S / 2, 0.3, z0 + S / 2); scene.add(yard);
@@ -372,8 +420,11 @@ export function installCrime(ctx) {
       // towers at the corners with tower guards
       for (const [tx, tz] of [[x0, z0], [x0 + S, z0], [x0, z0 + S], [x0 + S, z0 + S]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 10, 2.4), wallM); leg.position.set(tx, 5.3, tz); scene.add(leg); const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.4), new THREE.MeshStandardMaterial({ color: '#6a6a5a' })); cab.position.set(tx, 11.4, tz); scene.add(cab); const g = makePerson(GUARD_LOOK); g.root.position.set(tx, 10.3, tz); scene.add(g.root); JUSTICE.guardsP.push({ p: g, x: tx, z: tz, tower: true }); }
       // cell block along the back wall (6 cells, yours is the first)
-      JUSTICE.prisonCells = cellRow(x0 + 8, z0 + S - 9, 6, 6, 5);
-      sign('CELL BLOCK C', x0 + 26, 4.4, z0 + S - 9.2, 10, '#3a3a30', '#ffffff', Math.PI);
+      // housing: POD A (men) on the left, POD B (women) on the right, a fence between them, 3 cells each
+      JUSTICE.prisonCells = [...cellRow(x0 + 6, z0 + S - 9, 3, 6, 5), ...cellRow(x0 + 32, z0 + S - 9, 3, 6, 5)];
+      sign('POD A · MEN', x0 + 15, 4.4, z0 + S - 9.2, 8, '#1b2a4a', '#ffffff', Math.PI); sign('POD B · WOMEN', x0 + 41, 4.4, z0 + S - 9.2, 8, '#5a1a4a', '#ffffff', Math.PI);
+      for (const [px, col] of [[x0 + 15, '#59708f'], [x0 + 41, '#8a6a8f']]) { const f = new THREE.Mesh(new THREE.BoxGeometry(19, 0.02, 5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })); f.position.set(px, 0.36, z0 + S - 11.5); scene.add(f); }
+      { const fx = x0 + 28.5, fz0 = z0 + S - 14; for (let k = 0; k <= 14 / 0.4; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 3.4, 6), barMat); bar.position.set(fx, 2.0, fz0 + k * 0.4); scene.add(bar); } const rl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 14), barMat); rl.position.set(fx, 3.6, fz0 + 7); scene.add(rl); city.solid(fx - 0.15, fz0, fx + 0.15, z0 + S, 3.4, 'bldg'); }
       // laundry + rules board + hoop + benches
       const lau = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 7), new THREE.MeshStandardMaterial({ color: '#c9c4b8' })); lau.position.set(x0 + S - 7, 2.3, z0 + 16); scene.add(lau); city.solid(x0 + S - 12, z0 + 12.5, x0 + S - 2, z0 + 19.5, 4, 'bldg'); sign('LAUNDRY', x0 + S - 7, 4.8, z0 + 12.4, 6, '#3a3a30', '#ffffff', Math.PI);
       JUSTICE.laundryDoor = { x: x0 + S - 12.8, z: z0 + 16 }; JUSTICE.laundryBin = { x: x0 + 10, z: z0 + 30 };
@@ -398,7 +449,8 @@ export function installCrime(ctx) {
       JUSTICE.board = { x: x0 + 27, z: z0 + 9.6 };
       JUSTICE.prison = { x0, z0, S, gate, gateSolid, gx, out: { x: gx, z: z0 - 6 }, tunnelOut: { x: x0 + 11, z: z0 + S + 4 } };
       for (let k = 0; k < 3; k++) { const g = makePerson(GUARD_LOOK); scene.add(g.root); const t = tagSprite('C.O. ' + ['MARSH', 'OKAFOR', 'BELL'][k], '#3a3a30', '#ffffff', 2); t.position.y = 2.25; g.root.add(t); JUSTICE.guardsP.push({ p: g, x: x0 + 10 + k * 12, z: z0 + 20, tx: x0 + 10, tz: z0 + 20 }); }
-      for (let k = 0; k < 7; k++) { const p = makePerson(Object.assign({}, JUMPSUIT, { skin: k % 6, hair: ['fade', 'twists', 'bun', 'long', 'fade', 'ponytail', 'twists'][k], body: k % 3 === 2 ? 'female' : 'male' })); scene.add(p.root); JUSTICE.inmates.push({ p, x: x0 + 8 + k * 5, z: z0 + 25, tx: x0 + 8 + k * 5, tz: z0 + 25 }); }
+      const NMP = { m: ['ROCK', 'JUNIOR', 'SLIM', 'KNUCKLES'], f: ['RITA', 'BOOTS', 'QUEEN B', 'NIKKI'] };
+      for (const pod of ['m', 'f']) for (let k = 0; k < 4; k++) { const fem = pod === 'f', p = makePerson(Object.assign({}, JUMPSUIT, { skin: (k * 2 + (fem ? 1 : 0)) % 6, hair: fem ? ['long', 'bun', 'ponytail', 'long'][k] : ['fade', 'twists', 'fade', 'twists'][k], body: fem ? 'female' : 'male' })); scene.add(p.root); const tg = tagSprite(NMP[pod][k], '#3a2a1a', '#ff9a3a', 1.6); tg.position.y = 2.2; p.root.add(tg); const x = x0 + 8 + k * 9 + (fem ? 4 : 0), z = z0 + 22 + (fem ? 8 : 0); JUSTICE.inmates.push({ p, pod, x, z, tx: x, tz: z, tag: NMP[pod][k] }); }
     }
   }
   function rulesTex() { const c = document.createElement('canvas'); c.width = 512; c.height = 308; const g = c.getContext('2d'); g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, 512, 308); g.fillStyle = '#3a3a30'; g.fillRect(0, 0, 512, 56); g.fillStyle = '#fff'; g.font = '900 36px Impact, sans-serif'; g.textAlign = 'center'; g.fillText('PRISON RULES', 256, 42); g.fillStyle = '#1a1a1a'; g.font = '700 22px Poppins, sans-serif'; g.textAlign = 'left';
@@ -418,16 +470,17 @@ export function installCrime(ctx) {
   }
   function wearJumpsuit(on) { ctx.wear(on ? JUMPSUIT : null); if (!on) holdGun(); }
   function startCustody(kind, secs) {
+    FIGHT.foe = null; FIGHT.beefT = 45 + Math.random() * 30;
     if (ctx.inCar()) ctx.exitCar(); police.clear(); if (ctx.onArrest) ctx.onArrest(); K.service = null; mode = kind; SAVE.custody = { kind, left: secs, cut: (SAVE.custody && SAVE.custody.cut) || 0, jobs: (SAVE.custody && SAVE.custody.jobs) || 0 }; save(); JUSTICE.digT = 0; JUSTICE.pickT = 0; stopJob();
     wearJumpsuit(true);
-    if (kind === 'jail') { const c = JUSTICE.jailCells[0]; setDoor(c, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`JAIL: ${fmtT(secs)}. Wait it out, or pick the lock (E) when Officer Diaz isn't looking.`, 3600); }
-    else { const c = JUSTICE.prisonCells[0]; JUSTICE.phase = 'lockdown'; JUSTICE.phaseT = 20; setDoor(c, false); JUSTICE.prisonCells.forEach((x) => setDoor(x, false)); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`${N.prison}: ${fmtT(secs)}. Work jobs at the WORK DETAIL board to cut your time, or dig out (hold E in your cell).`, 4600); }
+    if (kind === 'jail') { const c = myJCell(); JUSTICE.jailCells.forEach((x) => setDoor(x, false)); setGate('m', false); setGate('f', false); JUSTICE.jphase = 'lockdown'; JUSTICE.jphaseT = 15; JUSTICE.gateT = 0; pl.x = c.cx; pl.z = c.cz + 0.5; fadeMsg(`Taken down to holding · ${N.pd} basement`); toast(`COUNTY JAIL · ${fmtT(secs)} · pick the gate, take the stairs`, 3200); }
+    else { const c = myPCell(); fadeMsg(`${N.prison} · ${myPod() === 'f' ? 'POD B · WOMEN' : 'POD A · MEN'}`); JUSTICE.phase = 'lockdown'; JUSTICE.phaseT = 20; setDoor(c, false); JUSTICE.prisonCells.forEach((x) => setDoor(x, false)); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`PRISON · ${fmtT(secs)} · work jobs to cut your time`, 3200); }
     K.hp = 100; K.dead = false; cam.init = false;
   }
   function release(how) {
     const was = mode, cutT = SAVE.custody ? SAVE.custody.cut || 0 : 0; mode = 'free'; SAVE.custody = null; save(); stopJob(); wearJumpsuit(false);
     if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast(cutT ? `Released. Your work cut ${fmtT(cutT)} off your sentence. Clean record.` : 'Released. Time served. Clean record.', 3200); }
-    JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false));
+    JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false)); setGate('m', false); setGate('f', false); if (was === 'jail' && how === 'served') fadeMsg('Released · back up the stairs');
   }
   function escaped(kind) {
     stopJob(); mode = 'free'; SAVE.custody = null; SAVE.priors = (SAVE.priors || 0) + 1; addCharge(kind === 'prison' ? 'Prison break' : 'Escaped custody', kind === 'prison' ? 4 : 3); issueWarrant(kind === 'prison' ? 'Prison break' : 'Escaped custody'); save();
@@ -460,30 +513,58 @@ export function installCrime(ctx) {
     for (const g of JUSTICE.guardsJ) { g.x += g.dir * 1.3 * dt; if (g.x > g.x1) g.dir = -1; if (g.x < g.x0) g.dir = 1; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = g.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(g.p, 1.3, dt); }
     const P = JUSTICE.prison;
     for (const g of JUSTICE.guardsP) { if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; } if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } const a = Math.atan2(g.tx - g.x, g.tz - g.z); g.x += Math.sin(a) * 1.2 * dt; g.z += Math.cos(a) * 1.2 * dt; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = a; animPerson(g.p, 1.2, dt); }
-    for (const m of JUSTICE.inmates) { if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; continue; } m.p.root.visible = true; if (Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); } const a = Math.atan2(m.tx - m.x, m.tz - m.z); m.x += Math.sin(a) * 1 * dt; m.z += Math.cos(a) * 1 * dt; m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, 1, dt); }
+    for (const m of JUSTICE.inmates) {
+      if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; m.fight = 0; continue; } m.p.root.visible = true;
+      if (m.down > 0) { m.down -= dt; if (m.down <= 0) m.p.root.rotation.x = 0; else { m.p.root.position.set(m.x, 0.45, m.z); continue; } }
+      const fighting = mode === 'prison' && foeTick(m, dt);
+      if (!fighting && Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); }
+      const dd = Math.hypot(m.tx - m.x, m.tz - m.z), a = Math.atan2(m.tx - m.x, m.tz - m.z), sp = fighting ? (dd > 1.2 && !(m.flinch > 0) && !(m.wind > 0) ? 2.8 : 0) : 1;
+      m.x += Math.sin(a) * sp * dt; m.z += Math.cos(a) * sp * dt; m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, sp, dt); if (fighting || m.flinch > 0) foePose(m); }
     if (!custody) { JUSTICE.status = SAVE.warrant ? `⚠ WARRANT · ${SAVE.warrant.why}` : SAVE.court ? `⚖ COURT DATE · ${fmtT(Math.max(0, (SAVE.court.due - Date.now()) / 1000))} · ${N.court}` : ''; return; }
     // serving time (hold SERVE in your bunk to sleep it off 6x faster)
     const C = SAVE.custody, fast = JUSTICE.fast && inCell() ? 2 : 1; C.left -= dt * fast; if (Math.random() < dt) save();
     if (C.left <= 0) return release('served');
     if (mode === 'jail') {
-      const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0], watching = Math.hypot(g.x - c.cx, g.z - c.cz) < 6;
-      if (c.open) { if (Math.hypot(pl.x - c.cx, pl.z - c.cz) > 25) return escaped('jail'); if (watching && Math.hypot(g.x - pl.x, g.z - pl.z) < 5) { chatter.say(g.p, 'Back in your cell!'); C.left += 30; setDoor(c, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast('Caught! +0:30', 1800); } }
-      JUSTICE.status = `JAIL · ${fmtT(C.left)} left${c.open ? ' · DOOR OPEN, RUN!' : JUSTICE.pickT > 0 ? ` · picking lock ${Math.round(JUSTICE.pickT / 6 * 100)}%` : ' · hold E at the door to pick the lock · SERVE in bunk'}`;
+      const c = myJCell(), g = JUSTICE.guardsJ[0], gate = myGate(), B = JUSTICE.base, pod = myPod();
+      // dayroom / lockdown schedule: in the dayroom your pod's cells are open and you can mix with the others in your pod
+      JUSTICE.jphaseT -= dt * fast;
+      if (JUSTICE.jphaseT <= 0) { JUSTICE.jphase = JUSTICE.jphase === 'dayroom' ? 'lockdown' : 'dayroom'; JUSTICE.jphaseT = JUSTICE.jphase === 'dayroom' ? 40 : 25; audio.blip(660, 660, 0.5, 'square', 0.08);
+        const open = JUSTICE.jphase === 'dayroom'; JUSTICE.jailCells.forEach((x) => setDoor(x, open));
+        if (!open) { for (const m of JUSTICE.jInmates) { m.fight = 0; m.x = m.cell.cx; m.z = m.cell.cz; } if (!gate.open && !inCell()) { pl.x = c.cx; pl.z = c.cz + 0.5; } toast(gate.open ? 'LOCKDOWN · the gate is still open, RUN!' : 'LOCKDOWN · Officer Diaz walks everyone back to their cells', 2200); }
+        else toast('DAYROOM · cell doors open', 1800); }
+      // the jail inmates: wander their pod's dayroom, sit in their cells at lockdown, fight
+      for (const m of JUSTICE.jInmates) {
+        if (m.down > 0) { m.down -= dt; if (m.down <= 0) m.p.root.rotation.x = 0; else { m.p.root.position.set(m.x, 0.45, m.z); continue; } }
+        const fighting = m.pod === pod && foeTick(m, dt);
+        if (!fighting) { if (JUSTICE.jphase === 'lockdown') { m.tx = m.cell.cx; m.tz = m.cell.cz; } else if (Math.hypot(m.tx - m.x, m.tz - m.z) < 0.8) { const px0 = B.BX + (m.pod === 'f' ? B.W / 2 : 0); m.tx = px0 + 2 + Math.random() * (B.W / 2 - 4); m.tz = B.BZ + 10 + Math.random() * 16; } }
+        const dd = Math.hypot(m.tx - m.x, m.tz - m.z), a = Math.atan2(m.tx - m.x, m.tz - m.z), sp = dd < 0.5 ? 0 : fighting ? (dd > 1.2 && !(m.flinch > 0) && !(m.wind > 0) ? 2.8 : 0) : 1.1;
+        const q = { x: m.x + Math.sin(a) * sp * dt, z: m.z + Math.cos(a) * sp * dt }; city.collide(q, 0.35); m.x = q.x; m.z = q.z; m.p.root.position.set(m.x, 0.3, m.z); if (sp) m.p.root.rotation.y = a; animPerson(m.p, sp, dt); if (fighting || m.flinch > 0) foePose(m); }
+      custodyFights(dt, JUSTICE.jInmates.filter((m) => m.pod === pod), JUSTICE.guardsJ, JUSTICE.jphase === 'dayroom');
+      // escape: through your pod's gate and up the stairs
+      if (gate.open) {
+        if (Math.hypot(pl.x - B.stairs.x, pl.z - B.stairs.z) < 2.6) { const out = JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; setGate(pod, false); fadeMsg('Up the stairs and out the back door'); if (ctx.moved) ctx.moved(); return escaped('jail'); }
+        if (pl.z < B.BZ + 8 && Math.hypot(g.x - pl.x, g.z - pl.z) < 4.5) { chatter.say(g.p, 'Where do you think YOU are going?'); C.left += 30; setGate(pod, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast('Caught in the corridor! +0:30', 2000); }
+      }
+      JUSTICE.status = `JAIL · ${pod === 'f' ? 'POD B' : 'POD A'} · ${fmtT(C.left)} left · ${JUSTICE.jphase === 'dayroom' ? 'DAYROOM ' : 'LOCKDOWN '}${fmtT(JUSTICE.jphaseT)}${gate.open ? ' · GATE OPEN, TAKE THE STAIRS!' : JUSTICE.gateT > 0 ? ` · picking gate ${Math.round(JUSTICE.gateT / 7 * 100)}%` : JUSTICE.pickT > 0 ? ` · picking cell ${Math.round(JUSTICE.pickT / 6 * 100)}%` : ''}`;
     } else {
-      JUSTICE.phaseT -= dt * fast; const cell = JUSTICE.prisonCells[0];
+      JUSTICE.phaseT -= dt * fast; const cell = myPCell();
       if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); toast(JUSTICE.phase === 'yard' ? 'YARD TIME: doors open' : 'LOCKDOWN: back to your cell!', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, JUSTICE.phase === 'yard')); JUSTICE.outside = 0; }
       const inside = pl.x > P.x0 && pl.x < P.x0 + P.S && pl.z > P.z0 && pl.z < P.z0 + P.S;
       if (!inside) return escaped('prison');
       if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job) { JUSTICE.outside += dt; if (JUSTICE.outside > 8) { JUSTICE.outside = 0; C.left += 30; toast('RULE BROKEN: out of cell at lockdown. +0:30', 2200); pl.x = cell.cx; pl.z = cell.cz + 0.5; setDoor(cell, false); } }
       jobTick(dt);
-      JUSTICE.status = `PRISON · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT / 20 * 100)}%` : ''}${JUSTICE.job ? ` · ${PJOBS[JUSTICE.job.id].icon} ${JUSTICE.job.n}/${PJOBS[JUSTICE.job.id].need}` : ' · jobs at the WORK DETAIL board'}`;
+      custodyFights(dt, JUSTICE.inmates.filter((m) => m.p.root.visible), JUSTICE.guardsP, JUSTICE.phase === 'yard');
+      JUSTICE.status = `PRISON · ${myPod() === 'f' ? 'POD B' : 'POD A'} · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT / 20 * 100)}%` : ''}${JUSTICE.job ? ` · ${PJOBS[JUSTICE.job.id].icon} ${JUSTICE.job.n}/${PJOBS[JUSTICE.job.id].need}` : ' · jobs at the WORK DETAIL board'}`;
     }
   }
-  function inCell() { const c = mode === 'jail' ? JUSTICE.jailCells[0] : JUSTICE.prisonCells[0]; return Math.abs(pl.x - c.cx) < 2.8 && pl.z > c.cz - 2.4 && pl.z < c.cz + 2.6; }
+  function inCell() { const c = mode === 'jail' ? myJCell() : myPCell(); return Math.abs(pl.x - c.cx) < 2.8 && pl.z > c.cz - 2.4 && pl.z < c.cz + 2.6; }
   // hold-E actions in custody: pick lock (jail), dig tunnel (prison, lockdown, in cell), climb crates (yard)
   function custodyHold(dt, holding) {
     if (!holding) { JUSTICE.fast = false; return; }
-    if (mode === 'jail') { const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0]; if (c.open) return; if (Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) { if (Math.hypot(g.x - c.cx, g.z - c.cz) < 6) { if (JUSTICE.pickT > 0) { chatter.say(g.p, 'What are you doing with that lock?'); SAVE.custody.left += 20; toast('Caught picking the lock! +0:20'); } JUSTICE.pickT = 0; return; } JUSTICE.pickT += dt; if (JUSTICE.pickT >= 6) { setDoor(c, true); audio.blip(1200, 600, 0.2, 'square', 0.08); toast('Lock picked! Get out the back before Diaz sees you', 2400); JUSTICE.pickT = 0; } } else if (inCell()) JUSTICE.fast = true; return; }
+    if (mode === 'jail') { const c = myJCell(), g = JUSTICE.guardsJ[0], gate = myGate();
+      if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) { if (Math.hypot(g.x - c.cx, g.z - c.cz) < 9) { if (JUSTICE.pickT > 0) { chatter.say(g.p, 'What are you doing with that lock?'); SAVE.custody.left += 20; toast('Caught picking the lock! +0:20'); } JUSTICE.pickT = 0; return; } JUSTICE.pickT += dt; if (JUSTICE.pickT >= 6) { setDoor(c, true); audio.blip(1200, 600, 0.2, 'square', 0.08); toast('Cell open! Now the pod gate.', 2400); JUSTICE.pickT = 0; } return; }
+      if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) { if (Math.hypot(g.x - gate.x, g.z - gate.z) < 8) { if (JUSTICE.gateT > 0) { chatter.say(g.p, 'Step away from the gate!'); SAVE.custody.left += 20; toast('Caught at the gate! +0:20'); } JUSTICE.gateT = 0; return; } JUSTICE.gateT += dt; if (JUSTICE.gateT >= 7) { setGate(myPod(), true); audio.blip(1200, 600, 0.2, 'square', 0.08); toast('GATE OPEN! Get up the stairs before Diaz turns around', 2600); JUSTICE.gateT = 0; } return; }
+      if (inCell()) JUSTICE.fast = true; return; }
     if (mode === 'prison') {
       if (jobHold(dt)) return;
       if (Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2 && JUSTICE.phase === 'yard') { JUSTICE.climbT = (JUSTICE.climbT || 0) + dt; if (JUSTICE.climbT > 5) { JUSTICE.climbT = 0; pl.x = JUSTICE.climb.out.x; pl.z = JUSTICE.climb.out.z; toast('Over the wall!'); } return; }
@@ -496,14 +577,14 @@ export function installCrime(ctx) {
     kitchen: { icon: '🍲', name: 'Kitchen duty', desc: 'Grab trays at the kitchen window and serve the mess tables.', need: 6, cut: 18, kind: 'carry', from: () => JUSTICE.kitchenWin, to: (j) => JUSTICE.messTables[j.n % JUSTICE.messTables.length], col: '#c0c4cc', verb: 'tray' },
     plates: { icon: '🔧', name: 'License plates', desc: 'Stamp plates in the workshop. Hold at the press.', need: 6, cut: 24, kind: 'hold', at: () => JUSTICE.press, hold: 3.5, verb: 'plate', act: 'STAMP PLATE' },
     yard: { icon: '🗑️', name: 'Yard cleanup', desc: 'Pick up trash all over the yard.', need: 8, cut: 12, kind: 'pick', verb: 'trash' },
-    mop: { icon: '🧽', name: 'Mop the cell block', desc: 'Mop the spills in front of the cells. Hold on each one.', need: 5, cut: 16, kind: 'spots', hold: 2.2, verb: 'spill', act: 'MOP' },
+    mop: { icon: '🧽', name: 'Mop the cell block', desc: 'Mop the spills in front of the cells in your pod. Hold on each one.', need: 5, cut: 16, kind: 'spots', hold: 2.2, verb: 'spill', act: 'MOP' },
   };
   const nearBoard = () => mode === 'prison' && JUSTICE.board && Math.hypot(pl.x - JUSTICE.board.x, pl.z - JUSTICE.board.z) < 2.6;
   function jobMark() { if (!JUSTICE.mark) { JUSTICE.mark = placeRing(0, 0, '#7dff6a'); JUSTICE.mark.visible = false; } return JUSTICE.mark; }
   function jobItems(j) {
     const P = JUSTICE.prison, D = PJOBS[j.id], out = [];
     if (D.kind === 'pick') for (let k = 0; k < D.need; k++) { const x = P.x0 + 6 + Math.random() * 38, z = P.z0 + 20 + Math.random() * 24, m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: ['#1a1a1a', '#e8e2d0', '#a8323a'][k % 3], roughness: 0.7 })); m.scale.y = 0.7; m.position.set(x, 0.5, z); scene.add(m); out.push({ m, x, z }); }
-    if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + 11 + k * 6.5 + Math.random() * 2, z = P.z0 + P.S - 12 + Math.random() * 1.5, m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshStandardMaterial({ color: '#6a5a2a', transparent: true, opacity: 0.75, roughness: 0.1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.37, z); scene.add(m); out.push({ m, x, z }); }
+    if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + (myPod() === 'f' ? 33 : 7) + k * 3.6 + Math.random() * 1.2, z = P.z0 + P.S - 12.5 + Math.random() * 2, m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshStandardMaterial({ color: '#6a5a2a', transparent: true, opacity: 0.75, roughness: 0.1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.37, z); scene.add(m); out.push({ m, x, z }); }
     return out;
   }
   function carryProp(on, col) { const p = me(); if (JUSTICE.prop) { p.root.remove(JUSTICE.prop); JUSTICE.prop = null; } if (on) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: col })); m.position.set(0, 1.15, 0.42); p.root.add(m); JUSTICE.prop = m; } }
@@ -514,7 +595,7 @@ export function installCrime(ctx) {
     const j = JUSTICE.job, D = PJOBS[j.id]; j.n++; workDone(D.cut); toast(`${D.icon} ${D.name} ${j.n}/${D.need} · -${fmtT(D.cut)}`, 1300);
     if (j.n >= D.need) { const C = SAVE.custody; C.jobs = (C.jobs || 0) + 1; const bonus = 30; workDone(bonus); stopJob();
       toast(`✔ ${D.name} done · good behavior -${fmtT(bonus)} · ${fmtT(C.left)} left`, 3200);
-      if (JUSTICE.phase === 'lockdown') { const c = JUSTICE.prisonCells[0]; pl.x = c.cx; pl.z = c.cz + 0.5; toast('A C.O. walks you back to your cell for lockdown', 2400); } }
+      if (JUSTICE.phase === 'lockdown') { const c = myPCell(); pl.x = c.cx; pl.z = c.cz + 0.5; toast('A C.O. walks you back to your cell for lockdown', 2400); } }
   }
   function jobTick(dt) {
     const j = JUSTICE.job; if (!j) return; const D = PJOBS[j.id], mk = jobMark(); let goal = null;
@@ -928,11 +1009,116 @@ export function installCrime(ctx) {
   }
   function shopExit() { if (SHOP && SHOP.kind === 'booking') return courtAct('tocourt'); if (SHOP && SHOP.kind === 'court' && mode === 'court') { toast('Make your plea'); return; } closeShop(); }
   $('ckDone').onclick = shopExit;
+  /* ---------- FISTS: punch combos (jab, cross, hook), block, knockdowns. People can fight back; inmates pick fights. ----------
+     Punch: left click / PUNCH button with fists out (0 or the ✋ slot). Block: hold Q / BLOCK. A soft lock turns you to the closest
+     person in front of you. Third hit of a quick combo is a heavy hook that knocks people back. */
+  const FIGHT = { combo: 0, comboT: 0, cd: 0, punchT: 0, arm: 0, block: false, lastHitT: -99, instigator: false, breakT: 0, beefT: 70, wasFire: false };
+  const fcss = document.createElement('style'); fcss.textContent = `
+  #ckPunch,#ckBlock{position:fixed;z-index:31;border-radius:50%;display:none;align-items:center;justify-content:center;flex-direction:column;font:900 11px Poppins,sans-serif;color:#120a1c;border:3px solid #000;user-select:none;-webkit-user-select:none;touch-action:none}
+  #ckPunch{right:max(14px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 290px);width:78px;height:78px;background:#ff6b5e}#ckPunch b,#ckBlock b{font-size:26px;line-height:1}
+  #ckBlock{right:calc(max(14px,env(safe-area-inset-right)) + 90px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 300px);width:60px;height:60px;background:#22e6ff}#ckBlock b{font-size:20px}
+  #ckPunch.hit{transform:scale(.9)}#ckBlock.on{transform:scale(.9);box-shadow:0 0 0 4px rgba(34,230,255,.5)}
+  body.touch.playing.unarmed:not(.driving):not(.incourt) #ckPunch,body.touch.playing.unarmed:not(.driving):not(.incourt) #ckBlock{display:flex}
+  #ckFoe{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 104px);transform:translateX(-50%);z-index:11;display:none;width:min(240px,60vw);font:800 11px Poppins,sans-serif;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000}#ckFoe i{display:block;height:8px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:3px}#ckFoe i b{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ffb300)}`;
+  document.head.appendChild(fcss);
+  const fdiv = document.createElement('div'); fdiv.innerHTML = '<div id="ckPunch"><b>👊</b>PUNCH</div><div id="ckBlock"><b>🛡️</b>BLOCK</div><div id="ckFoe"><span></span><i><b></b></i></div>'; document.body.appendChild(fdiv);
+  { const pb = $('ckPunch'), bb = $('ckBlock');
+    const on = (e) => { e.preventDefault(); e.stopPropagation(); pb.classList.add('hit'); punch(); }, off = () => pb.classList.remove('hit');
+    pb.addEventListener('touchstart', on, { passive: false }); pb.addEventListener('touchend', off); pb.addEventListener('mousedown', on); pb.addEventListener('mouseup', off);
+    const bon = (e) => { e.preventDefault(); e.stopPropagation(); FIGHT.touchBlock = true; bb.classList.add('on'); }, boff = () => { FIGHT.touchBlock = false; bb.classList.remove('on'); };
+    bb.addEventListener('touchstart', bon, { passive: false }); bb.addEventListener('touchend', boff); bb.addEventListener('touchcancel', boff); bb.addEventListener('mousedown', bon); bb.addEventListener('mouseup', boff); }
+  const FOE_LINES = { start: ['You looking at me?', "You're in my spot.", 'Square up!', 'Wrong yard, new fish.', 'Run me your commissary.'], hurt: ['Ugh!', 'Oof!', 'Hey!', 'Ow!'], ko: ['...', 'Okay okay!', 'I give!'], back: ['Oh, you wanna go?', 'Big mistake.', "Let's go then!"] };
+  const pick = (L) => L[Math.floor(Math.random() * L.length)];
+  function fightTargets() {
+    let L = [];
+    if (mode === 'free') L = [...ctx.peds(), ...police.officers, ...(ctx.targets ? ctx.targets() : [])];
+    else if (mode === 'prison') L = JUSTICE.inmates.filter((m) => m.p.root.visible);
+    else if (mode === 'jail') L = (JUSTICE.jInmates || []).filter((m) => m.pod === myPod());
+    return L.filter((t) => !(t.down > 0));
+  }
+  function punch() {
+    if (K.w >= 0 || ctx.inCar() || K.dead || state !== 'play' || FIGHT.cd > 0 || FIGHT.block || police.stun > 0) return;
+    FIGHT.combo = FIGHT.comboT > 0 ? (FIGHT.combo + 1) % 3 : 0; FIGHT.comboT = 0.75; FIGHT.cd = [0.26, 0.3, 0.55][FIGHT.combo]; FIGHT.punchT = FIGHT.combo === 2 ? 0.32 : 0.2; FIGHT.arm = FIGHT.combo === 1 ? 1 : 0;
+    const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let best = null, bs = 1e9;
+    for (const t of fightTargets()) { const dx = t.x - pl.x, dz = t.z - pl.z, d = Math.hypot(dx, dz); if (d > 2.3) continue; const facing = (dx * fx + dz * fz) / (d || 1), score = d - facing * 0.9; if ((facing > 0.25 || d < 1.4) && score < bs) { bs = score; best = t; } }
+    audio.blip(260, 120, 0.07, 'triangle', 0.05);
+    if (!best) return;
+    pl.yaw = Math.atan2(best.x - pl.x, best.z - pl.z); me().root.rotation.y = pl.yaw;
+    hitFoe(best, [9, 11, 20][FIGHT.combo] + Math.round(Math.random() * 3), FIGHT.combo === 2);
+  }
+  function hitFoe(t, dmg, heavy) {
+    const at = new THREE.Vector3(t.x, 1.45, t.z); popDmg(at, dmg, heavy); burst(at, '#ffffff', heavy ? 6 : 3, 0.05); audio.blip(heavy ? 90 : 140, 50, 0.1, 'square', heavy ? 0.16 : 0.1);
+    FIGHT.lastHitT = T; FIGHT.foe = t;
+    if (t.gangHit) { t.gangHit(dmg); return; }
+    const cop = police.officers.includes(t), inmate = mode !== 'free', first = !(t.fight > 0);
+    if (inmate && first && !(t.hostile)) FIGHT.instigator = true;
+    t.maxhp = t.maxhp || (cop ? 60 : inmate ? 45 : 30); t.hp = (t.hp ?? t.maxhp) - dmg; t.flinch = heavy ? 0.5 : 0.25;
+    const kb = heavy ? 1.1 : 0.35, a = Math.atan2(t.x - pl.x, t.z - pl.z), p = { x: t.x + Math.sin(a) * kb, z: t.z + Math.cos(a) * kb }; city.collide(p, 0.35); t.x = p.x; t.z = p.z;
+    const ko = t.hp <= 0;
+    if (ko) { t.hp = t.maxhp; t.fight = 0; t.hostile = false;
+      if (cop) { police.knock(t); crime(2, 'Knocked out an officer', 'kocop' + Math.random()); }
+      else if (inmate) { t.down = 9; t.p.root.rotation.x = -Math.PI / 2; chatter.bubble(t.p, pick(FOE_LINES.ko), 1.6); SAVE.respect = (SAVE.respect || 0) + 1; save(); cash(30 + Math.round(Math.random() * 30), `commissary · respect ${SAVE.respect}`); big('K.O.'); }
+      else { knockPed(t); crime(1, 'Knocked someone out', 'ko' + Math.random()); big('K.O.'); }
+      return; }
+    if (Math.random() < 0.35) chatter.bubble(t.p, pick(FOE_LINES.hurt), 0.9);
+    if (cop) { crime(2, 'Assaulted an officer', 'aoff'); return; }
+    if (inmate) { if (first) chatter.bubble(t.p, pick(FOE_LINES.back), 1.6); t.fight = 14; return; }
+    crime(1, 'Assault', 'assault');
+    if (first) { if (t.brave === undefined) t.brave = Math.random() < 0.5; if (t.brave) { t.fight = 10; t.flee = 0; chatter.bubble(t.p, pick(FOE_LINES.back), 1.6); } else { t.flee = 5; const r = Math.random() * 6.28; t.tx = t.x + Math.cos(r) * 30; t.tz = t.z + Math.sin(r) * 30; } }
+    else if (t.fight > 0) t.fight = Math.max(t.fight, 6);
+  }
+  // fists up, swings and flinches drawn on top of the normal walk animation (call after animPerson)
+  function fightPose(p, st) {
+    const A = p.arms; if (!A) return;
+    if (st.down) return;
+    const guard = st.guard ? 1 : 0;
+    for (let k = 0; k < 2; k++) { const s = k ? 1 : -1; A[k].up.rotation.x = -1.15 * guard + A[k].up.rotation.x * (1 - guard); A[k].fore.rotation.x = -1.7 * guard + A[k].fore.rotation.x * (1 - guard); A[k].up.rotation.z = s * -0.28 * guard; }
+    if (st.swing > 0) { const k = st.arm || 0, e = Math.sin(Math.min(1, st.swing) * Math.PI); A[k].up.rotation.x = -1.15 - 0.5 * e; A[k].fore.rotation.x = -1.7 * (1 - e); A[k].up.rotation.z = (k ? 1 : -1) * -0.1; if (st.hook) A[k].up.rotation.y = (k ? 1 : -1) * 0.6 * e; }
+    if (st.block) for (let k = 0; k < 2; k++) { A[k].up.rotation.x = -1.6; A[k].fore.rotation.x = -2.1; A[k].up.rotation.z = (k ? 1 : -1) * 0.5; }
+    if (st.flinch > 0) p.hips.rotation.x = -0.25 * Math.min(1, st.flinch * 3); else if (p.hips.rotation.x < 0) p.hips.rotation.x = 0;
+  }
+  // an NPC in a fight: close in, wind up (you can see it coming), swing. Block cuts the damage, stepping back makes it miss.
+  function foeTick(t, dt) {
+    if (!(t.fight > 0)) return false;
+    t.fight -= dt; t.flinch = Math.max(0, (t.flinch || 0) - dt);
+    const d = Math.hypot(pl.x - t.x, pl.z - t.z);
+    if (d > 20 || ctx.inCar() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
+    t.tx = pl.x; t.tz = pl.z;
+    if (t.wind > 0) { t.wind -= dt; if (t.wind <= 0) { t.swingT = 0.25; const dd = Math.hypot(pl.x - t.x, pl.z - t.z); if (dd < 1.7) { const blk = FIGHT.block, dmg = blk ? 2 : 6 + Math.round(Math.random() * 4); hurtMe(dmg); popDmg(new THREE.Vector3(pl.x, 1.5, pl.z), dmg, false); audio.blip(blk ? 400 : 120, blk ? 300 : 60, 0.08, 'square', 0.12); if (blk) toast('Blocked!', 500); } else audio.blip(300, 200, 0.05, 'triangle', 0.04); } }
+    else if (d < 1.5 && !(t.flinch > 0)) { t.atk = (t.atk ?? 0.6) - dt; if (t.atk <= 0) { t.atk = 0.9 + Math.random() * 0.7; t.wind = 0.42; t.sarm = Math.random() < 0.5 ? 0 : 1; } }
+    t.swingT = Math.max(0, (t.swingT || 0) - dt);
+    return true;
+  }
+  const foePose = (t) => fightPose(t.p, { guard: t.fight > 0, swing: t.wind > 0 ? 0.25 : t.swingT > 0 ? t.swingT / 0.25 : 0, arm: t.sarm, flinch: t.flinch, down: t.down > 0 });
+  function fightTick(dt) {
+    FIGHT.cd = Math.max(0, FIGHT.cd - dt); FIGHT.comboT = Math.max(0, FIGHT.comboT - dt); FIGHT.punchT = Math.max(0, FIGHT.punchT - dt); FIGHT.breakT = Math.max(0, FIGHT.breakT - dt);
+    const unarmed = K.w < 0 && !ctx.inCar() && state === 'play';
+    FIGHT.block = unarmed && (inp.k.has('KeyQ') || !!FIGHT.touchBlock);
+    // desktop: left click punches with fists out (one punch per click)
+    if (unarmed && !inp.touch) { if (inp.fire && !FIGHT.wasFire) punch(); FIGHT.wasFire = inp.fire; }
+    // the player's arms
+    if (unarmed) { const near = fightTargets().some((t) => t.fight > 0 && Math.hypot(t.x - pl.x, t.z - pl.z) < 6); fightPose(me(), { guard: near || FIGHT.comboT > 0 || FIGHT.block, swing: FIGHT.punchT > 0 ? FIGHT.punchT / (FIGHT.combo === 2 ? 0.32 : 0.2) : 0, arm: FIGHT.arm, hook: FIGHT.combo === 2, block: FIGHT.block }); }
+    // foe health bar for whoever you're fighting
+    const f = FIGHT.foe, show = f && !(f.down > 0) && T - FIGHT.lastHitT < 4 && f.maxhp && !f.gangHit;
+    $('ckFoe').style.display = show ? 'block' : 'none'; if (show) { $('ckFoe').querySelector('span').textContent = f.tag || (mode !== 'free' ? 'INMATE' : police.officers.includes(f) ? 'OFFICER' : 'CIVILIAN'); $('ckFoe').querySelector('b').style.width = `${Math.max(0, f.hp / f.maxhp) * 100}%`; }
+    // peds that fight back (moved by the game's ped loop toward tx/tz; we handle the swings)
+    if (mode === 'free') for (const q of ctx.peds()) if (q.fight > 0) foeTick(q, dt);
+  }
+  // custody: someone picks a fight now and then; guards break up fights they see
+  function custodyFights(dt, pool, guards, inYard) {
+    const C = SAVE.custody; if (!C) return;
+    FIGHT.beefT -= dt;
+    if (FIGHT.beefT <= 0 && inYard) { FIGHT.beefT = 55 + Math.random() * 60; const cand = pool.filter((m) => !(m.down > 0) && !(m.fight > 0) && Math.hypot(m.x - pl.x, m.z - pl.z) < 28);
+      if (cand.length && Math.random() < ((SAVE.respect || 0) >= 3 ? 0.3 : 0.85)) { const m = cand[Math.floor(Math.random() * cand.length)]; m.fight = 16; m.hostile = true; FIGHT.instigator = false; chatter.say(m.p, pick(FOE_LINES.start), { vol: 0.7 }); toast(`⚠ ${m.tag || 'An inmate'} wants to fight! Punch back, block, or find a guard.`, 3200); } }
+    const fighting = pool.some((m) => m.fight > 0 && Math.hypot(m.x - pl.x, m.z - pl.z) < 4) || T - FIGHT.lastHitT < 1.5;
+    if (fighting && !FIGHT.breakT) { const g = guards.find((g) => !g.tower && Math.hypot(g.x - pl.x, g.z - pl.z) < 10);
+      if (g) { FIGHT.breakT = 6; for (const m of pool) { m.fight = 0; m.hostile = false; } const add = FIGHT.instigator ? 30 : 10; C.left += add; chatter.say(g.p, 'BREAK IT UP!'); toast(FIGHT.instigator ? `Caught starting a fight · +${fmtT(add)}` : `Guards broke it up · +${fmtT(add)} for fighting`, 2600); FIGHT.instigator = false; } }
+  }
   /* ---------- prompts / interact ---------- */
   function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
   function label() {
     if (state !== 'play') return '';
-    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = JUSTICE.jailCells[0]; if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) return 'HOLD: PICK LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
+    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = myJCell(), gate = myGate(); if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) return 'HOLD: PICK CELL LOCK'; if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) return 'HOLD: PICK GATE LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
     if (ctx.inCar()) return ''; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); } const P = nearPlace(); if (P) return P.label ? P.label : P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
     return '';
   }
@@ -946,7 +1132,7 @@ export function installCrime(ctx) {
       const ranked = INTERIORS.map((R) => ({ R, d: Math.hypot(pl.x - R.cx, pl.z - (R.fz + R.D / 2)) })).sort((a, b) => a.d - b.d);
       for (const { R, d } of ranked) { const inn = R.inside(pl.x, pl.z); const gl = night * (d < 120 ? 1 : 0); for (const m of R.glassMats || []) m.emissiveIntensity = lerp(m.emissiveIntensity, gl * 0.85, Math.min(1, dt * 2)); if (R.spill) { R.spill.visible = night > 0.05 && d < 120; R.spill.material.opacity = lerp(R.spill.material.opacity, night * 0.26, Math.min(1, dt * 2)); } }
       ck_lights.forEach((l, i) => { const e = ranked[i]; if (!e) { l.intensity = 0; return; } const R = e.R, inn = R.inside(pl.x, pl.z), want = inn ? 1.6 + night * 1.6 : e.d < 45 ? night * 1.8 : 0; l.position.set(R.cx, Math.min(R.h - 1, 4.2), R.fz + R.D / 2); l.distance = Math.max(22, R.D * 1.6); l.intensity = lerp(l.intensity, want, Math.min(1, dt * 3)); }); }
-    T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison'); for (const R of INTERIORS) { const inn = R.inside(pl.x, pl.z); if (R.roof.visible === inn) R.roof.visible = !inn; } for (const g of GLINT) { g.rotation.y += dt * 1.2; g.material.emissiveIntensity = 0.4 + Math.max(0, Math.sin(T * 3 + g.position.x * 5 + g.position.z)) * 0.8; } if (ARMS) { const near = Math.hypot(pl.x - (ARMS.spots[0] ? ARMS.spots[0].x : pl.x), pl.z - (ARMS.spots[0] ? ARMS.spots[0].z : pl.z)) < 45; for (const l of STORE_LIGHTS) l.visible = near; }
+    T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison'); if (JUSTICE.base) { const inB = JUSTICE.base.inside(pl.x, pl.z); for (const l of JUSTICE.baseLights) l.intensity = inB ? 2.4 : 0; } for (const R of INTERIORS) { const inn = R.inside(pl.x, pl.z); if (R.roof.visible === inn) R.roof.visible = !inn; } for (const g of GLINT) { g.rotation.y += dt * 1.2; g.material.emissiveIntensity = 0.4 + Math.max(0, Math.sin(T * 3 + g.position.x * 5 + g.position.z)) * 0.8; } if (ARMS) { const near = Math.hypot(pl.x - (ARMS.spots[0] ? ARMS.spots[0].x : pl.x), pl.z - (ARMS.spots[0] ? ARMS.spots[0].z : pl.z)) < 45; for (const l of STORE_LIGHTS) l.visible = near; }
     if (CT.on || CT.npcs.length) courtNpcTick(dt);
     if (!playing || state !== 'play') { $('ckAct').style.display = 'none'; return; }
     const inCar = ctx.inCar(), car = ctx.car();
@@ -954,6 +1140,7 @@ export function installCrime(ctx) {
     K.cd -= dt; if (K.w >= 0) { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0) { K.reload -= dt; if (K.reload <= 0) { const n = Math.min(w.mag - A.mag, A.res); A.mag += n; A.res -= n; } }
       const firing = !inCar && (inp.fire || !!inp.fs || inp.quick > 0); inp.quick = Math.max(0, inp.quick - dt); K.spin = clamp(K.spin + (w.spin && firing ? dt * 1.4 : -dt * 2), 0, 1); if (firing) { fire(); if (!w.auto && !inp.touch) inp.fire = false; } }
     gunFeel(dt, K.w >= 0 && mode === 'free' && !inCar);
+    fightTick(dt);
     tickProj(dt);
   for (const s of STAFF) { s.t += dt;
       if (s.walk) { const W = s.walk; s.tx = s.tx ?? W.x1; const dx = s.tx - s.x; if (Math.abs(dx) < 0.3) { s.tx = s.tx === W.x1 ? W.x0 : W.x1; s.zz = W.z0 + Math.random() * (W.z1 - W.z0); } s.x += Math.sign(dx) * 1.2 * dt; s.z += ((s.zz ?? s.z) - s.z) * Math.min(1, dt); s.p.root.position.set(s.x, 0.3, s.z); s.p.root.rotation.y = Math.sign(dx) > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(s.p, 1.2, dt); }
@@ -1010,5 +1197,5 @@ export function installCrime(ctx) {
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
 }
