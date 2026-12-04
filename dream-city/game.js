@@ -203,7 +203,7 @@ function onKey(c) {
   if (c === 'KeyT') { const t = prompt('Say something to the city:'); if (t) { const msg = t.slice(0, 80); netSend({ t: 'chat', name: SAVE.name || 'Rider', text: msg }); feed(`${SAVE.name || 'You'}: ${msg}`); } }
 }
 
-/* character creator: live 3D preview + every style option (shared with Hold the Block) */
+/* character creator: live 3D preview + every style option */
 const stage = new PreviewStage(scene, camera); let afterCreate = null;
 function openCreator(then) {
   afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); $('title').classList.remove('on'); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
@@ -302,7 +302,7 @@ function update(dt) {
   document.body.classList.toggle('driving', !!pl.car);
 }
 
-/* ---------- PHONE (same setup as Dirt Bike Crew / Hold the Block): lock screen + apps, job offers that buzz in ---------- */
+/* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
 const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const money = (n) => '$' + Math.round(n).toLocaleString();

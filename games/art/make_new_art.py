@@ -1,4 +1,4 @@
-"""Cover art for Hold the Block, Dream City Takeover and Glitch Beam (2400x1500 JPGs in games/).
+"""Cover art for Dream City Takeover and Glitch Beam (2400x1500 JPGs in games/).
 Illustrated backgrounds drawn here + the series' own Perci / ChatGPT drawings (charkit) + BROKE-pilot portrait.
 Run from the repo root: python3 games/art/make_new_art.py"""
 import sys, math, random
@@ -73,35 +73,6 @@ def bot(d, x, base, s, col=(30, 26, 40)):
     d.rectangle([x - 130 * s, base - 300 * s, x - 50 * s, base - 270 * s], fill=col + (255,)); d.ellipse([x - 150 * s, base - 300 * s, x - 120 * s, base - 270 * s], fill=(255, 40, 60, 255))
 
 # ---------------- HOLD THE BLOCK ----------------
-def hold_the_block():
-    im = vgrad(W, H, [(0, (40, 20, 90)), (0.45, (230, 90, 110)), (0.72, (255, 170, 90)), (1, (255, 200, 120))])
-    im.alpha_composite(glow((1400, 1400), (255, 220, 140), 330, 230), (1400 - 700, 900 - 700))
-    sea = Image.new('RGBA', (W, 120), (60, 110, 170, 255)); im.alpha_composite(sea, (0, 1000))
-    skyline(im, 1040, [(70, 30, 80), (90, 40, 100), (60, 30, 70)], 4, (255, 190, 120), alpha=255)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 1040, W, H], fill=(70, 40, 60, 255))
-    for x in range(0, W, 120): d.line([(x, 1040), (x - 300, H)], fill=(90, 55, 75, 255), width=6)
-    for x, h in ((160, 760), (2260, 820), (1900, 600)): palm(d, x, 1060, h, (40, 15, 40, 255), 0.12 if x < 1200 else -0.12)
-    # BROKE-pilot looms in the sky with his bots on the street
-    im.alpha_composite(glow((1000, 1000), (255, 30, 50), 320, 220), (1700 - 500, 560 - 500))
-    im.alpha_composite(broke(560), (1700 - 280, 560 - 280))
-    d = ImageDraw.Draw(im)
-    for i, (x, s) in enumerate(((1450, 0.9), (1640, 1.05), (1880, 1.2), (2080, 0.95))): bot(d, x, 1180 + i * 10, s)
-    beam(im, [(2000, 870), (1250, 1010), (760, 1060)], (255, 40, 60), 18)
-    # ChatGPT firing, Perci hyped
-    g = trim(gpt_fig(arm=1.0)); g = g.resize((int(g.width * 1.85), int(g.height * 1.85)), Image.LANCZOS)
-    im.alpha_composite(glow((1100, 1100), (0, 220, 255), 330, 160), (-80, 520))
-    im.alpha_composite(g, (-120, H - g.height + 40))
-    beam(im, [(-120 + int(g.width * 0.985), H - g.height + 40 + int(g.height * 0.33)), (1340, 720), (1560, 640)], (0, 230, 255), 30)
-    p = waist_up(trim(perci('up', ('happy', 'teeth', 'cocky'), WIDE, 2.2, couch=False, table=False)))
-    p = p.resize((int(p.width * 0.95), int(p.height * 0.95)), Image.LANCZOS)
-    im.alpha_composite(p, (760, H - p.height + 30))
-    band = Image.new('RGBA', (W, 170), (14, 8, 26, 200)); im.alpha_composite(band, (0, H - 170))
-    title(im, 'PERCI SHORTI', 'HOLD THE BLOCK', None, y=200); dd = ImageDraw.Draw(im); f = F(ANTON, 96)
-    dd.text((W / 2 + 8, H - 85 + 10), 'BROKE-PILOT WANTS YOUR BLOCK', font=f, fill=INK, anchor='mm', stroke_width=8, stroke_fill=INK); dd.text((W / 2, H - 85), 'BROKE-PILOT WANTS YOUR BLOCK', font=f, fill=(255, 255, 255), anchor='mm', stroke_width=8, stroke_fill=INK)
-    wm(im); im.convert('RGB').save('games/block-art.jpg', quality=86, optimize=True)
-
-# ---------------- DREAM CITY TAKEOVER ----------------
 def car(d, x, y, s, col, dark):
     d.rounded_rectangle([x, y - 120 * s, x + 640 * s, y], 50 * s, fill=col)
     d.polygon([(x + 150 * s, y - 115 * s), (x + 250 * s, y - 210 * s), (x + 440 * s, y - 210 * s), (x + 540 * s, y - 115 * s)], fill=col)
@@ -173,4 +144,4 @@ def glitch_beam():
     wm(im); im.convert('RGB').save('games/beam-art.jpg', quality=86, optimize=True)
 
 if __name__ == '__main__':
-    hold_the_block(); dream_city(); glitch_beam(); print('saved block-art.jpg, dream-art.jpg, beam-art.jpg')
+    dream_city(); glitch_beam(); print('saved dream-art.jpg, beam-art.jpg')

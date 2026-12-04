@@ -1,4 +1,4 @@
-"""Glitch Beam cover (v3): bright isometric puzzle board, nothing like the Hold the Block street scene.
+"""Glitch Beam cover (v3): bright isometric puzzle board.
 Run from the repo root: python3 games/art/make_beam_art.py"""
 import math, random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
