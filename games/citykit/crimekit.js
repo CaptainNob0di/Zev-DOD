@@ -2,7 +2,7 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=18';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=21';
 import { GunInspect } from './gunshop.js';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
@@ -25,7 +25,7 @@ export function installCrime(ctx) {
   #ckTask{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:11;font:800 12px Poppins,sans-serif;color:#7dff6a;background:rgba(14,10,24,.55);border-radius:10px;padding:6px 12px;display:none;white-space:nowrap;pointer-events:none}#ckTask.warn{color:#ff7a5a}
   #ckBar{position:fixed;left:50%;bottom:max(56px,calc(env(safe-area-inset-bottom) + 50px));transform:translateX(-50%);z-index:11;display:flex;gap:5px}
   #ckBar .slot{width:52px;height:46px;border-radius:10px;background:rgba(14,10,24,.5);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 9px Poppins,sans-serif;cursor:pointer}#ckBar .slot.on{box-shadow:0 0 0 2px #ffd60a inset}#ckBar .slot b{font-size:18px;line-height:1}
-  #ckCross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;pointer-events:none;display:none}#ckCross:before,#ckCross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#ckCross:before{left:10px;top:0;width:2px;height:22px}#ckCross:after{top:10px;left:0;height:2px;width:22px}body.armed #ckCross{display:block}#ckCross{width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 3px #000;transition:transform .08s,border-color .08s}#ckCross:before{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30}#ckCross:after{display:none}body.ads #ckCross{width:22px;height:22px;margin:-11px 0 0 -11px}body.hitm #ckCross{border-color:#ff3b30;transform:scale(1.35)}
+  #ckCross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;pointer-events:none;display:none}#ckCross:before,#ckCross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#ckCross:before{left:10px;top:0;width:2px;height:22px}#ckCross:after{top:10px;left:0;height:2px;width:22px}body.armed #ckCross{display:block}#ckCross{width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 3px #000;transition:transform .08s,border-color .08s}#ckCross:before{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30}#ckCross:after{display:none}body.ads #ckCross{width:22px;height:22px;margin:-11px 0 0 -11px}#ckCross.onT{border-color:#ff3b30;box-shadow:0 0 8px #ff3b30,inset 0 0 3px #000}#ckLock{position:fixed;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:none;z-index:11;display:none}#ckLock i{position:absolute;inset:0;border:2px solid #ff3b30;border-radius:4px;transform:rotate(45deg) scale(.6);box-shadow:0 0 6px #ff3b30}#ckLock b{position:absolute;left:2px;right:2px;top:52px;height:5px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden}#ckLock u{display:block;height:100%;background:#ff3b30;width:100%}.ckPop{position:fixed;z-index:12;pointer-events:none;font:900 15px Impact,Anton,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;animation:ckPop .75s ease-out forwards}.ckPop.hd{color:#ffd60a;font-size:19px}@keyframes ckPop{to{transform:translateY(-44px);opacity:0}}body.hitm #ckCross{border-color:#ff3b30;transform:scale(1.35)}
   #ckAct{position:fixed;left:50%;bottom:max(108px,calc(env(safe-area-inset-bottom) + 102px));transform:translateX(-50%);z-index:12;font:16px Anton,Impact,sans-serif;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:3px solid #000;border-radius:12px;padding:8px 14px;display:none;white-space:nowrap;cursor:pointer;user-select:none}
   #ckBig{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:13;font:clamp(60px,14vw,120px) Anton,Impact,sans-serif;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s;pointer-events:none}#ckBig.on{opacity:1}
   #ckHurt{position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
@@ -70,6 +70,38 @@ export function installCrime(ctx) {
   function buildBar() { const L = loadout(); $('ckBar').innerHTML = `<div class="slot ${K.w < 0 ? 'on' : ''}" data-w="-1"><b>✋</b>FISTS</div>` + L.map((i, n) => `<div class="slot ${i === K.w ? 'on' : ''}" data-w="${i}"><b>${WEAPONS[i].icon}</b><em></em></div>`).join('');
     $('ckBar').querySelectorAll('.slot').forEach((s) => { const f = (e) => { e.preventDefault(); e.stopPropagation(); pickWeapon(+s.dataset.w); }; s.addEventListener('touchstart', f, { passive: false }); s.addEventListener('click', f); }); }
   const ray = new THREE.Raycaster();
+  /* ---------- gunfight feel: lock-on marker, aim assist, recoil, spread bloom, headshots, damage pops ---------- */
+  K.bloom = 0; K.rec = 0;
+  const lockEl = document.createElement('div'); lockEl.id = 'ckLock'; lockEl.innerHTML = '<i></i><b><u></u></b>'; document.body.appendChild(lockEl);
+  let LOCK = null; const _lv = new THREE.Vector3(), _lf = new THREE.Vector3();
+  const hostiles = () => [...(ctx.targets ? ctx.targets() : []), ...police.officers.filter((o) => police.stars > 0 || (o.hp ?? 60) < 60)];
+  const adsNow = () => !!((inp.btn && inp.btn.aim) || (inp.fs && inp.fs.m > 0.05));
+  function findLock() {
+    camera.getWorldDirection(_lf); let best = null, ba = 9; const maxA = inp.touch ? 0.3 : 0.16;
+    for (const t of hostiles()) { if (t.down > 0) continue; _lv.set(t.x - camera.position.x, 1.3 - camera.position.y, t.z - camera.position.z); const d = _lv.length(); if (d > 60 || d < 2) continue; _lv.divideScalar(d); const a = Math.acos(Math.min(1, _lv.dot(_lf))); if (a < maxA && a < ba && !city.blocked(pl.x, pl.z, t.x, t.z, 1.4)) { ba = a; best = t; } }
+    return best ? { t: best, a: ba } : null;
+  }
+  function popDmg(p, n, head) {
+    const v = p.clone().project(camera); if (v.z > 1) return; const e = document.createElement('div'); e.className = 'ckPop' + (head ? ' hd' : ''); e.textContent = (head ? 'HEAD ' : '') + n;
+    e.style.left = (v.x * 0.5 + 0.5) * innerWidth - 14 + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight - 10 + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 800);
+  }
+  function gunFeel(dt, armedNow) {
+    K.bloom = Math.max(0, K.bloom - dt * 0.1);
+    if (K.rec > 0 && ctx.cam) { const r = Math.min(K.rec, dt * 0.6); ctx.cam.pitch += r; K.rec -= r; }
+    const L = armedNow ? findLock() : null; LOCK = L ? L.t : null;
+    const cross = $('ckCross'); const w = K.w >= 0 ? WEAPONS[K.w] : null;
+    if (cross && w) { const mv = inp.move(), sp = (w.spread * (Math.hypot(mv.x, mv.y) > 0.2 ? 1.6 : 1) * (adsNow() ? 0.6 : 1) + K.bloom) * (w.pellets ? 1.4 : 1), sz = clamp(26 + sp * 520, 26, 92); cross.style.width = cross.style.height = sz + 'px'; cross.style.margin = -sz / 2 + 'px 0 0 ' + -sz / 2 + 'px'; cross.classList.toggle('onT', !!(L && L.a < 0.05)); }
+    if (L) {
+      const t = L.t, v = new THREE.Vector3(t.x, 1.25, t.z).project(camera); lockEl.style.display = v.z < 1 ? 'block' : 'none'; lockEl.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; lockEl.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
+      lockEl.querySelector('u').style.width = clamp(((t.hp ?? 60) / (t.maxhp || (police.officers.includes(t) ? 60 : 60))) * 100, 4, 100) + '%';
+      // gentle magnetism toward the target while aiming or firing (stronger on touch)
+      if (ctx.cam && adsNow() && w && !w.zoom) {
+        const dx = t.x - camera.position.x, dz = t.z - camera.position.z, hd = Math.hypot(dx, dz) || 1, wantYaw = Math.atan2(dx, dz), wantPitch = Math.atan2(-(1.25 - camera.position.y), hd) + 0.13, k = Math.min(1, dt * (inp.touch ? 5 : 2.6));
+        ctx.cam.yaw += wrapA(wantYaw - ctx.cam.yaw) * k * 0.55; ctx.cam.pitch += (wantPitch - ctx.cam.pitch) * k * 0.45;
+      }
+    } else lockEl.style.display = 'none';
+  }
+  const kickFor = (w) => (w.pellets ? 0.07 : w.id === 'sniper' ? 0.09 : w.id === 'revolver' ? 0.055 : w.auto ? 0.011 : 0.02);
   function rayS(o, d, c, r) { const oc = new THREE.Vector3().subVectors(o, c), b = oc.dot(d), cc = oc.lengthSq() - r * r, h = b * b - cc; if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : null; }
   const FX = [];
   function burst(p, col, n = 10, sz = 0.12) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(sz, 6, 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(p); const v = new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8); scene.add(m); FX.push({ m, t: 0.5, life: 0.5, v }); } }
@@ -80,7 +112,8 @@ export function installCrime(ctx) {
     if (mode !== 'free' || K.w < 0 || ctx.inCar()) return; const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.cd > 0 || K.reload > 0) return;
     if (A.mag <= 0) { reload(); return; }
     A.mag--; K.cd = w.rate * (w.spin ? 1 + 3 * (1 - K.spin) : 1);
-    const mv = inp.move(), sp = w.spread * (Math.hypot(mv.x, mv.y) > 0.2 ? 1.6 : 1) * (w.spin ? 2 - K.spin : 1);
+    const mv = inp.move(), ads = adsNow(), sp = w.spread * (Math.hypot(mv.x, mv.y) > 0.2 ? 1.6 : 1) * (w.spin ? 2 - K.spin : 1) * (ads ? 0.6 : 1) + K.bloom * (ads ? 0.5 : 1);
+    { const kk = kickFor(w) * (ads ? 0.7 : 1); if (ctx.cam) { ctx.cam.pitch -= kk; ctx.cam.yaw += (Math.random() - 0.5) * kk * 0.8; K.rec += kk * 0.75; } K.bloom = Math.min(0.06, K.bloom + (w.auto ? 0.005 : 0.011)); }
     if (w.explosive) launch(w); else for (let k = 0; k < (w.pellets || 1); k++) shootRay(w, sp);
     const mz = muzzle(); burst(mz, '#ffd36a', 3, 0.07); flashLight(mz); sound(w.id);
     if (police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - pl.x, o.z - pl.z) < 35 && !city.blocked(o.x, o.z, pl.x, pl.z))) crime(1, 'Shots fired near a cop', 'shots');
@@ -88,16 +121,20 @@ export function installCrime(ctx) {
   }
   function shootRay(w, sp) {
     ray.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * sp * 2, (Math.random() - 0.5) * sp * 2), camera);
-    const o = ray.ray.origin, d = ray.ray.direction; let bt = w.range, hit = null;
-    // light aim assist toward people / cops in a narrow cone (helps on phones)
-    for (const t of [...ctx.peds(), ...police.officers, ...(ctx.targets ? ctx.targets() : [])]) { if (t.down > 0) continue; const c = new THREE.Vector3(t.x, 1.2, t.z), r = inp.touch ? 0.75 : 0.5; const tt = rayS(o, d, c, r); if (tt !== null && tt < bt) { bt = tt; hit = t; } }
+    const o = ray.ray.origin; let d = ray.ray.direction.clone(), bt = w.range, hit = null, head = false;
+    const all = [...ctx.peds(), ...police.officers, ...(ctx.targets ? ctx.targets() : [])];
+    const scan = () => { for (const t of all) { if (t.down > 0) continue; const c = new THREE.Vector3(t.x, 1.2, t.z), r = inp.touch ? 0.75 : 0.5; let tt = rayS(o, d, c, r), hd = false; const th = rayS(o, d, new THREE.Vector3(t.x, 1.64, t.z), 0.2); if (th !== null && (tt === null || th <= tt + 0.3)) { tt = th; hd = true; } if (tt !== null && tt < bt) { bt = tt; hit = t; head = hd; } } };
+    scan();
+    // aim assist: shots that were close to a locked-on target get bent onto it (phones most of all)
+    if (!hit && LOCK && LOCK.down !== 1 && Math.random() < (inp.touch ? 0.7 : 0.35)) { const tg = new THREE.Vector3(LOCK.x + (Math.random() - 0.5) * 0.5, 1.15 + Math.random() * 0.4, LOCK.z + (Math.random() - 0.5) * 0.5); const d2 = tg.sub(o).normalize(), ang = Math.acos(Math.min(1, d2.dot(d))); if (ang < (inp.touch ? 0.2 : 0.1)) { d = d2; scan(); } }
     const end = o.clone().addScaledVector(d, bt);
     if (hit && city.blocked(pl.x, pl.z, hit.x, hit.z, 1.4)) { hit = null; }
     tracer(muzzle(), end, w.col); burst(end, w.paint ? ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a'][Math.floor(Math.random() * 4)] : '#bbbbbb', w.paint ? 8 : 3, 0.06); if (w.paint) splat(end);
     if (!hit) return;
+    const dmg = head ? w.dmg * 2 : w.dmg; popDmg(end, Math.round(dmg), head);
     document.body.classList.add('hitm'); clearTimeout(shootRay._t); shootRay._t = setTimeout(() => document.body.classList.remove('hitm'), 140);
-    if (hit.gangHit) { hit.gangHit(w.dmg); return; }
-    hit.hp = (hit.hp ?? (police.officers.includes(hit) ? 60 : 30)) - w.dmg;
+    if (hit.gangHit) { hit.gangHit(dmg); return; }
+    hit.hp = (hit.hp ?? (police.officers.includes(hit) ? 60 : 30)) - dmg;
     if (police.officers.includes(hit)) { if (hit.hp <= 0) { police.knock(hit); hit.hp = 60; crime(2, 'Took down an officer', 'cop' + Math.random()); } else crime(2, 'Shot at an officer', 'shotcop'); }
     else { if (hit.hp <= 0) { knockPed(hit); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); } else { crime(1, 'Shot at a civilian', 'civ'); hit.flee = 4; } }
   }
@@ -613,6 +650,7 @@ export function installCrime(ctx) {
     // firing (mouse / FIRE stick / tap), reload, minigun spin
     K.cd -= dt; if (K.w >= 0) { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0) { K.reload -= dt; if (K.reload <= 0) { const n = Math.min(w.mag - A.mag, A.res); A.mag += n; A.res -= n; } }
       const firing = !inCar && (inp.fire || !!inp.fs || inp.quick > 0); inp.quick = Math.max(0, inp.quick - dt); K.spin = clamp(K.spin + (w.spin && firing ? dt * 1.4 : -dt * 2), 0, 1); if (firing) { fire(); if (!w.auto && !inp.touch) inp.fire = false; } }
+    gunFeel(dt, K.w >= 0 && mode === 'free' && !inCar);
     tickProj(dt);
   for (const s of STAFF) { s.t += dt;
       if (s.walk) { const W = s.walk; s.tx = s.tx ?? W.x1; const dx = s.tx - s.x; if (Math.abs(dx) < 0.3) { s.tx = s.tx === W.x1 ? W.x0 : W.x1; s.zz = W.z0 + Math.random() * (W.z1 - W.z0); } s.x += Math.sign(dx) * 1.2 * dt; s.z += ((s.zz ?? s.z) - s.z) * Math.min(1, dt); s.p.root.position.set(s.x, 0.3, s.z); s.p.root.rotation.y = Math.sign(dx) > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(s.p, 1.2, dt); }

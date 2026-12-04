@@ -55,7 +55,7 @@ export function installGangs(C) {
   function spawn(team, col, x, z, d, hair, skin, hp, dmg, gun, crew) {
     const { p, g } = build(col, x, z, hair, skin, gun);
     const m = { id: UID++, p, g, team, col, d, crew, x, z, hp, maxhp: hp, dmg, cd: rnd(0.4, 1.4), down: 0, sp: 0, yaw: rnd(0, 6.28), gang: true, aim: false,
-      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; if (this.team === 'riv') for (const q of MEN) if (q.team === 'riv' && q.d === this.d) q.hostile = true; this.hp -= dmgIn; if (this.hp <= 0) kill(this, by); } };
+      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; if (this.team === 'riv') for (const q of MEN) if (q.team === 'riv' && q.d === this.d) q.hostile = true; this.flinch = 0.28; this.hp -= dmgIn; if (this.hp <= 0) kill(this, by); } };
     MEN.push(m); return m;
   }
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
@@ -146,6 +146,7 @@ export function installGangs(C) {
   /* ---------- AI (host) ---------- */
   const foe = (a, b) => (a.team === 'def' ? b.team === 'raid' : a.team === 'raid' ? b.team === 'def' || b.team === 'cop' : a.team === 'cop' ? b.team === 'raid' || (b.team === 'riv' && b.hostile) : a.team === 'riv' ? !!a.hostile && b.team === 'cop' : false);
   function think(m, dt) {
+    if (m.flinch > 0) { m.flinch -= dt; m.sp = 0; return; }
     let tgt = null, td = 99;
     for (const q of MEN) { if (q.down > 0 || !foe(m, q)) continue; const d = dist(q, m); if (d < 34 && d < td) { td = d; tgt = q; } }
     if (m.team === 'raid' || (m.team === 'riv' && m.hostile)) for (const q of players()) { if (q.car) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
