@@ -188,7 +188,7 @@ function toast(t, ms = 1800) { const e = $('toast'); e.textContent = t; e.classL
 function feed(t) { const d = document.createElement('div'); d.className = 'kf'; d.textContent = t; $('feed').prepend(d); setTimeout(() => d.remove(), 6000); while ($('feed').children.length > 4) $('feed').lastChild.remove(); }
 function paintCash() { $('cash').textContent = '$' + SAVE.cash.toLocaleString(); }
 let AC; function beep(f) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.2); } catch (e) {} }
-function panel(id) { if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
+function panel(id) { if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup', 'keys']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
 function onKey(c) {
   if (state === 'title') return;
   if (state === 'play' && ck.onKey(c)) return;
@@ -492,6 +492,38 @@ async function lobbyPeek() {
 function lobbyUnpeek() { if (PEEK && sb) { try { sb.removeChannel(PEEK); } catch (e) {} } PEEK = null; }
 setTimeout(() => { if (!PEEK && !ch) { const sp = $('lbLive').querySelector('span'); if (sp.textContent === 'CONNECTING…') sp.textContent = 'CITY OFFLINE'; } }, 9000);
 let BACK = 'menu';
+/* ---------- KEYS: every computer key can be remapped (MENU → KEYS, or KEYS in the lobby). Saved per device. ---------- */
+const ACTIONS = [
+  ['KeyW', 'Move forward / gas'], ['KeyS', 'Move back / brake'], ['KeyA', 'Move left / steer left'], ['KeyD', 'Move right / steer right'],
+  ['ArrowLeft', 'Look left'], ['ArrowRight', 'Look right'], ['Space', 'Dash (on foot) / handbrake'], ['KeyC', 'Jump'],
+  ['KeyE', 'Use: car in/out, talk, shop, LOOK at guns'], ['KeyR', 'Reload'], ['Tab', 'Phone'], ['KeyM', 'Menu'],
+  ['KeyY', 'Accept job'], ['KeyN', 'Decline job'], ['KeyT', 'Chat'],
+];
+const keyName = (c) => !c ? '—' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Numpad') ? 'NUM ' + c.slice(6) : ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'CAPS' }[c] || c.toUpperCase());
+SAVE.keys = SAVE.keys || {};   // action default code -> chosen code
+const boundKey = (def) => SAVE.keys[def] || def;
+function applyKeys() {
+  // pressed key -> the action's default code; a default key that now belongs to nobody does nothing.
+  // Secondary keys (F = use, O = phone, ↑/↓ = move) stay as extras unless you bind them to something else.
+  const m = {}; for (const [def] of ACTIONS) { const k = boundKey(def); if (k !== def) m[k] = def; }
+  const used = new Set(ACTIONS.map(([d]) => boundKey(d))); for (const [def] of ACTIONS) if (boundKey(def) !== def && !used.has(def)) m[def] = '';
+  for (const extra of ['KeyF', 'KeyO', 'ArrowUp', 'ArrowDown']) if (used.has(extra) && !(extra in m)) { const owner = ACTIONS.find(([d]) => boundKey(d) === extra); if (owner) m[extra] = owner[0]; }
+  inp.map = Object.keys(m).length ? m : null; paintHelpKeys();
+}
+function keysView(waiting) {
+  $('keyRows').innerHTML = ACTIONS.map(([def, label]) => `<div class="krow"><span>${label}</span><button class="kbtn ${waiting === def ? 'wait' : ''} ${boundKey(def) !== def ? 'chg' : ''}" data-k="${def}">${waiting === def ? 'PRESS A KEY…' : keyName(boundKey(def))}</button></div>`).join('')
+    + '<div class="krow fixed"><span>Pick gun · fists</span><b>1-9 · 0</b></div><div class="krow fixed"><span>Shoot · aim</span><b>MOUSE L · MOUSE R</b></div><div class="krow fixed"><span>Back / close</span><b>ESC</b></div>';
+  $('keyRows').querySelectorAll('.kbtn').forEach((b) => (b.onclick = () => { const def = b.dataset.k; keysView(def);
+    inp.capture = (code) => { if (code === 'Escape') { keysView(); return; } if (/^Digit[0-9]$/.test(code)) { toast('1-9 and 0 pick guns'); keysView(); return; }
+      const other = ACTIONS.find(([d]) => d !== def && boundKey(d) === code); if (other) { SAVE.keys[other[0]] = boundKey(def); toast(`${keyName(code)} was on "${other[1]}" — swapped`, 1800); }
+      SAVE.keys[def] = code; for (const k of Object.keys(SAVE.keys)) if (SAVE.keys[k] === k) delete SAVE.keys[k]; save(); applyKeys(); keysView(); }; }));
+}
+function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('Space'))} dash · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyM'))} menu`; }
+$('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
+$('lbKeys').onclick = () => { BACK = 'title'; keysView(); panel('keys'); };
+$('kReset').onclick = () => { SAVE.keys = {}; save(); applyKeys(); keysView(); toast('Keys reset'); };
+$('kDone').onclick = () => { inp.capture = null; const to = BACK; BACK = 'menu'; panel(to); };
+applyKeys();
 $('lbStyle').onclick = () => { openCreator(() => { save(); lobbyCast(); panel('title'); }); $('crTitle').textContent = 'YOUR CHARACTER'; $('crDone').textContent = 'SAVE'; };
 $('lbCrew').onclick = () => { $('inName').value = SAVE.name || ''; $('inCrew').value = SAVE.crew || ''; panel('setup'); };
 $('lbHelp').onclick = () => { BACK = 'title'; panel('help'); };
@@ -532,5 +564,5 @@ function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f =
 paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck };

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><script>try{if(!/[?&]v=18/.test(location.search)&&location.protocol!=="file:")location.replace(location.pathname+"?v=18"+location.hash)}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
+<head><script>try{if(!/[?&]v=19/.test(location.search)&&location.protocol!=="file:")location.replace(location.pathname+"?v=19"+location.hash)}catch(e){}</script><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -70,6 +70,8 @@ h2{font:40px Anton;margin:0 0 10px;color:#ffd60a;letter-spacing:1px}
 .help{text-align:left;font-size:14px;line-height:1.6;background:rgba(0,0,0,.35);padding:14px 18px;border-radius:14px}.help b{color:#ffd60a}
 a.back{position:fixed;left:14px;top:12px;z-index:41;color:#fff;font:700 13px Poppins;text-decoration:none;opacity:.85}
 body.playing a.back{display:none}
+#keyRows{text-align:left;margin:8px 0 10px;max-height:52vh;overflow:auto}.krow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);font:600 13px Poppins,sans-serif}.krow b{font:16px Anton,Impact,sans-serif;letter-spacing:1px;opacity:.7}
+.kbtn{min-width:96px;padding:7px 10px;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:18px Anton,Impact,sans-serif;letter-spacing:1px;cursor:pointer}.kbtn.chg{border-color:#ffd60a;color:#ffd60a}.kbtn.wait{background:#ffd60a;color:#120a1c;animation:kw .7s infinite}@keyframes kw{50%{opacity:.6}}body.touch #mKeys,body.touch #lbKeys{display:none}
 #gpsBar{left:calc(max(12px,env(safe-area-inset-left)) + 146px);top:max(12px,env(safe-area-inset-top));display:none;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:14px;background:linear-gradient(135deg,#3a1a6a,#1d0f38);border:2px solid #c86bff;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:min(330px,46vw)}
 #gpsBar.on{display:flex}#gpsBar.soon{animation:gpsPulse .8s infinite}@keyframes gpsPulse{50%{box-shadow:0 0 0 4px rgba(200,107,255,.55),0 6px 20px rgba(0,0,0,.45)}}
 #gpsA{font:900 34px/1 Poppins,sans-serif;width:44px;height:44px;border-radius:12px;background:#c86bff;color:#120a1c;display:grid;place-items:center;flex:0 0 44px}
@@ -156,7 +158,7 @@ body.ads #ckCross{transform:scale(.7)}
    <button class="lbb lbin" style="animation-delay:.3s" id="lbHelp"><span class="ic">❔</span><span>HOW TO PLAY<small>Controls, crime, phone</small></span></button>
   </div>
  </div>
- <div class="lb-top"><button id="lbSound">🔊 SOUND</button></div>
+ <div class="lb-top"><button id="lbKeys">⌨ KEYS</button><button id="lbSound">🔊 SOUND</button></div>
  <div class="lb-r">
   <div class="lb-live off" id="lbLive"><i></i><span>CONNECTING…</span></div>
   <div class="lb-card" id="lbCard"></div>
@@ -173,6 +175,7 @@ body.ads #ckCross{transform:scale(.7)}
  <button class="btn alt" id="mCh">CHALLENGES</button>
  <button class="btn alt" id="mGarage">GARAGE + DREAM MOTORS</button>
  <button class="btn alt" id="mStyle">EDIT YOUR CHARACTER</button>
+ <button class="btn alt" id="mKeys">KEYS (REMAP)</button>
  <button class="btn alt" id="mCrew">CREW</button>
  <button class="btn dim" id="mSound">CITY SOUND: ON</button><button class="btn dim" id="mVoices">NPC VOICES: OFF</button>
  <button class="btn dim" id="mHelp">HOW TO PLAY</button></div></div>
@@ -185,8 +188,9 @@ body.ads #ckCross{transform:scale(.7)}
 <div class="creator" id="creator"><div class="cpanel"><h2 id="crTitle">CREATE YOUR CHARACTER</h2><div id="crRows"></div><button class="cbtn" id="crDone">ENTER THE CITY</button></div></div>
 <div class="scr" id="garage"><div class="box"><h2>GARAGE</h2><div id="garRows"></div><button class="btn back2">DONE</button></div></div>
 <div class="scr" id="crew"><div class="box"><h2>CREW</h2><input class="field" id="crewName" maxlength="18" placeholder="Crew name"><button class="btn" id="crewSave">SAVE CREW</button><div id="crewList"></div><button class="btn dim back2">BACK</button></div></div>
+<div class="scr" id="keys"><div class="box"><h2>KEYS</h2><p class="sub">Tap a key, then press the new one. Taking a key that is already used swaps the two. Esc cancels.</p><div id="keyRows"></div><button class="btn dim" id="kReset">RESET TO DEFAULTS</button><button class="btn" id="kDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h2>HOW TO PLAY</h2><div class="help">
- <b>Same controls as Laser Tag.</b> <b>Computer:</b> WASD move or drive · drag the mouse or ← → to look · <b>Space DASH</b> on foot (handbrake in a car) · C jump · E get in / out of your car (far away? E calls it over) · M or Esc menu · Tab / O phone · T talk to the city · <b>Mouse / FIRE stick shoots</b> · 1-9 pick a gun (0 = fists) · R reload.<br>
+ <b>Same controls as Laser Tag.</b> <b>Your keys:</b> <span id="helpKeys"></span> (change them in MENU → KEYS).<br><b>Computer (defaults):</b> WASD move or drive · drag the mouse or ← → to look · <b>Space DASH</b> on foot (handbrake in a car) · C jump · E get in / out of your car (far away? E calls it over) · M or Esc menu · Tab / O phone · T talk to the city · <b>Mouse / FIRE stick shoots</b> · 1-9 pick a gun (0 = fists) · R reload.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE (and steer). Right stick LOOK turns your view. DASH blinks you forward. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
  <b>Take over the city:</b> each block is a district with a flag. Start TURF TAKEOVER, stand in the ring on foot for 8 seconds and the district turns your crew color for everyone online.<br>
  <b>Phone:</b> tap 📱 (or Tab). Jobs buzz in (Y accept, N decline), start challenges, call Big Mike for your car, Big Dee for ammo, Rosa for tacos, Attorney Lee for a warrant, map, garage, bank and your police record.<br>
@@ -194,6 +198,6 @@ body.ads #ckCross{transform:scale(.7)}
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=18"></script>
+<script type="module" src="game.js?v=19"></script>
 </body>
 </html>

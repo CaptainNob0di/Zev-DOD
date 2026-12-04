@@ -344,8 +344,10 @@ export function driveCar(c, inp, dt, city) {
 export class Input {
   constructor(el, opts = {}) {
     this.k = new Set(); this.mx = 0; this.my = 0; this.look = { dx: 0, dy: 0 }; this.fire = false; this.touch = matchMedia('(pointer:coarse)').matches; this.btn = {};
-    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; this.k.add(e.code); if (opts.onKey) opts.onKey(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); });
-    addEventListener('keyup', (e) => this.k.delete(e.code));
+    // this.map (optional) turns a pressed key into the default key of the action it is bound to ('' = unbound). this.capture grabs the next key (for rebinding).
+    this.map = null; this.capture = null; const tr = (code) => (this.map && code in this.map ? this.map[code] : code);
+    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; } const c = tr(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) || c !== e.code) e.preventDefault(); if (!c) return; this.k.add(c); if (opts.onKey) opts.onKey(c); });
+    addEventListener('keyup', (e) => { const c = tr(e.code); if (c) this.k.delete(c); });
     addEventListener('blur', () => this.k.clear());
     // mouse look: pointer lock on click (desktop)
     el.addEventListener('mousedown', (e) => { if (this.touch) return; if (document.pointerLockElement !== el && opts.lock !== false) el.requestPointerLock?.(); if (e.button === 0) this.fire = true; if (e.button === 2) this.btn.aim = true; });
