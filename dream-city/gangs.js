@@ -10,7 +10,7 @@ const UPG = {
   rec:   { ic: '🧍', name: 'Recruits',  base: 500, max: 4, now: (l) => `${2 + l} defenders per district`, next: (l) => `${3 + l} per district` },
   armor: { ic: '🦺', name: 'Body armor', base: 600, max: 5, now: (l) => `${70 + l * 25} HP each`, next: (l) => `${95 + l * 25} HP each` },
   wpn:   { ic: '🔫', name: 'Weapons',   base: 700, max: 5, now: (l) => `${['Pistols', 'Pistols', 'SMGs', 'SMGs', 'Rifles', 'Rifles'][l]} · ${7 + l * 3} dmg`, next: (l) => `${['Pistols', 'SMGs', 'SMGs', 'Rifles', 'Rifles', 'Rifles'][l + 1]} · ${10 + l * 3} dmg` },
-  watch: { ic: '🔭', name: 'Lookouts',  base: 400, max: 3, now: (l) => `${15 + l * 15}s raid warning`, next: (l) => `${30 + l * 15}s raid warning` },
+  watch: { ic: '🔭', name: 'Lookouts',  base: 400, max: 3, now: (l) => `${8 + l * 4}s to set up when you arrive`, next: (l) => `${12 + l * 4}s to set up` },
   bank:  { ic: '💰', name: 'Treasury',  base: 900, max: 5, now: (l) => `$${Math.round(10 * (1 + 0.6 * l))}/min per district`, next: (l) => `$${Math.round(10 * (1 + 0.6 * (l + 1)))}/min per district` },
 };
 const SKINS = [0, 1, 2, 3, 4, 5];
@@ -23,7 +23,7 @@ export function installGangs(C) {
   const U = SAVE.crewUp;
   const rivalOf = (name) => RIVALS.find((r) => r.name === name);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const stats = () => ({ n: 2 + U.rec, hp: 70 + U.armor * 25, dmg: 7 + U.wpn * 3, gun: GUNS[U.wpn], warn: 15 + U.watch * 15 });
+  const stats = () => ({ n: 2 + U.rec, hp: 70 + U.armor * 25, dmg: 7 + U.wpn * 3, gun: GUNS[U.wpn], warn: 8 + U.watch * 4 });
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   // rival crews start with a few fixed districts (same on every device, older than any real claim so players' claims win merges)
@@ -37,7 +37,7 @@ export function installGangs(C) {
   const mine = (id) => owner(id) === myCrew();
   const players = () => [{ id: N.id, x: pl.x, z: pl.z, car: !!pl.car, me: true }, ...N.peers()];
   const upOf = (crew) => { if (crew === myCrew()) return U; const p = N.peers().find((q) => q.crew === crew && q.up); return Object.assign({ rec: 0, armor: 0, wpn: 0, watch: 0, bank: 0 }, p ? p.up : {}); };
-  const statsOf = (crew) => { const u = upOf(crew); return { n: 2 + u.rec, hp: 70 + u.armor * 25, dmg: 7 + u.wpn * 3, gun: GUNS[u.wpn], warn: 15 + u.watch * 15, armor: u.armor, wpn: u.wpn }; };
+  const statsOf = (crew) => { const u = upOf(crew); return { n: 2 + u.rec, hp: 70 + u.armor * 25, dmg: 7 + u.wpn * 3, gun: GUNS[u.wpn], warn: 8 + u.watch * 4, armor: u.armor, wpn: u.wpn }; };
   const nearPl = (o, r) => players().some((q) => dist(q, o) < r);
 
   /* ---------- shared gang simulation ----------
@@ -94,14 +94,20 @@ export function installGangs(C) {
     }
   }
 
-  /* ---------- raids ---------- */
+  /* ---------- raids ----------
+     A raid STAGES first: the rival crew gathers outside one of your districts and your phone buzzes. Nothing happens until a
+     player actually rolls up (within ARRIVE metres); then lookouts give you a few seconds to set up and the raiders move in.
+     Nobody shows up within STAGE seconds = the rivals get bored and back off (no loss). */
+  const ARRIVE = 110, STAGE = 240;
   let RAID = null, VIEW = null, nextRaid = rnd(50, 75), nextWar = rnd(120, 200), income = 0;
   const dname = (id) => DISTRICTS.find((d) => d.id === id)?.name || 'a district';
   // events reach every device; each one decides what it means for the player
   function announce(e) { N.send(Object.assign({ t: 'gev' }, e)); handle(e); }
   function handle(e) {
     const me = e.crew === myCrew();
-    if (e.ev === 'warn') { toast(me ? `⚠ ${e.rv} are moving on ${dname(e.d)} in ${e.sec}s` : `${e.rv} are raiding ${dname(e.d)}`, me ? 3500 : 2000); feed(`⚠ ${e.rv} raid ${dname(e.d)}`); if (me && phoneBuzz) phoneBuzz(); }
+    if (e.ev === 'stage') { toast(me ? `⚠ ${e.rv} are gathering near ${dname(e.d)}. Get there to defend it (GPS set)` : `${e.rv} are eyeing ${dname(e.d)}`, me ? 4200 : 2000); feed(`⚠ ${e.rv} gathering at ${dname(e.d)}`); if (me && phoneBuzz) phoneBuzz(); }
+    else if (e.ev === 'warn') toast(me ? `${e.rv} spotted you. They hit ${dname(e.d)} in ${e.sec}s. Get in position!` : `${e.rv} are raiding ${dname(e.d)}`, me ? 3500 : 2000);
+    else if (e.ev === 'gone') { feed(`${e.rv} backed off ${dname(e.d)}`); if (me) toast(`${e.rv} backed off ${dname(e.d)}`, 2400); }
     else if (e.ev === 'on') toast(me ? `${e.rv} are at ${dname(e.d)}! Defend it!` : `${e.rv} hit ${dname(e.d)}`, 2400);
     else if (e.ev === 'won') { feed(`${e.crew.replace(/^SOLO-/, '')} held ${dname(e.d)}`); if (me) { SAVE.cash += e.pay; SAVE.raids.won++; save(); paintCash(); toast(`✔ ${dname(e.d)} HELD · +$${e.pay}`, 3000); } }
     else if (e.ev === 'lost') { feed(`${e.rv} took ${dname(e.d)} from ${e.crew.replace(/^SOLO-/, '')}`); if (me) { SAVE.raids.lost++; save(); toast(`✖ ${dname(e.d)} LOST to ${e.rv}`, 3200); } }
@@ -110,12 +116,11 @@ export function installGangs(C) {
   function startRaid() {
     const owned = DISTRICTS.filter((d) => owner(d.id) && nearPl(d, 400)); if (!owned.length || RAID) return;
     const ps = players(), d = owned[Math.floor(Math.random() * owned.length)], rv = RIVALS[Math.floor(Math.random() * RIVALS.length)], crew = owner(d.id), S = statsOf(crew);
-    RAID = { d, rv, crew, state: 'warn', t: S.warn, prog: 0, men: [], total: 3 + Math.min(4, Math.floor(SAVE.raids.won / 3)), life: 0, tough: Math.min(6, SAVE.raids.won) };
-    announce({ ev: 'warn', d: d.id, rv: rv.name, crew, sec: S.warn });
+    RAID = { d, rv, crew, state: 'stage', t: STAGE, prog: 0, men: [], total: 3 + Math.min(4, Math.floor(SAVE.raids.won / 3)), life: 0, tough: Math.min(6, SAVE.raids.won) };
+    announce({ ev: 'stage', d: d.id, rv: rv.name, crew });
   }
   function launchRaid() {
     const R = RAID; R.state = 'on'; R.life = 0; announce({ ev: 'on', d: R.d.id, rv: R.rv.name, crew: R.crew });
-    if (!nearPl(R.d, 170)) { R.abstract = rnd(20, 35); return; }
     R.cops = []; for (let k = 0; k < 2 + (R.tough > 3 ? 1 : 0); k++) { const pp = edge(R.d, rnd(50, 62)); R.cops.push(spawn('cop', '#27407a', pp.x, pp.z, R.d, '#222', 1, 90, 8, 'pistol', 'POLICE')); }
     for (let k = 0; k < R.total; k++) { const pp = edge(R.d, rnd(38, 55)); R.men.push(spawn('raid', R.rv.col, pp.x, pp.z, R.d, R.rv.hair, R.rv.skin, 55 + R.tough * 7, 6 + R.tough, R.tough > 3 ? 'smg' : 'pistol', R.rv.name)); }
   }
@@ -129,10 +134,13 @@ export function installGangs(C) {
   }
   function tickRaid(dt) {
     const R = RAID; if (!R) return; const S = statsOf(R.crew);
+    if (R.state === 'stage') { R.t -= dt;
+      if (nearPl(R.d, ARRIVE)) { R.state = 'warn'; R.t = S.warn; announce({ ev: 'warn', d: R.d.id, rv: R.rv.name, crew: R.crew, sec: S.warn }); }
+      else if (R.t <= 0) { RAID = null; nextRaid = rnd(110, 190); announce({ ev: 'gone', d: R.d.id, rv: R.rv.name, crew: R.crew }); }
+      return; }
     if (R.state === 'warn') { R.t -= dt; if (R.t <= 0) launchRaid(); return; }
     R.life += dt;
     const defs = MEN.filter((m) => m.team === 'def' && m.d === R.d && m.down <= 0), alive = R.men.filter((m) => m.down <= 0);
-    if (R.abstract !== undefined) { R.abstract -= dt; if (R.abstract <= 0) { const dp = S.n * (1 + S.armor * 0.25 + S.wpn * 0.25) * 1.4, rp = R.total * (1 + R.tough * 0.08); endRaid(Math.random() > dp / (dp + rp)); } return; }
     const inRing = alive.filter((m) => dist(m, R.d) < 8).length, defNear = defs.filter((m) => dist(m, R.d) < 16).length, plIn = players().filter((q) => dist(q, R.d) < 9).length;
     R.prog = Math.max(0, Math.min(100, R.prog + dt * (inRing ? 5 * inRing - 4 * defNear - 6 * plIn : -4)));
     if (R.prog >= 100) endRaid(true); else if (!alive.length || R.life > 200) endRaid(false);
@@ -217,7 +225,7 @@ export function installGangs(C) {
   const raidNow = () => (N.host() ? (RAID && { rv: RAID.rv.name, d: RAID.d.id, crew: RAID.crew, state: RAID.state, t: RAID.t, prog: RAID.prog }) : VIEW);
   function html() {
     const S = statsOf(myCrew()), held = DISTRICTS.filter((d) => mine(d.id)).length, R = raidNow();
-    let h = `<div class="pcard" style="margin-top:8px"><b>Crew defense</b><small>${held} district${held === 1 ? '' : 's'} · ${S.n} defenders each · raids held ${SAVE.raids.won} / lost ${SAVE.raids.lost}</small>${R && R.crew === myCrew() ? `<small style="color:#ff6b5e">${R.state === 'warn' ? `⚠ ${R.rv} incoming in ${Math.ceil(R.t)}s` : `⚔ ${R.rv} at ${dname(R.d)} · ${Math.round(R.prog)}% lost`}</small>` : ''}</div><div class="plist">`;
+    let h = `<div class="pcard" style="margin-top:8px"><b>Crew defense</b><small>${held} district${held === 1 ? '' : 's'} · ${S.n} defenders each · raids held ${SAVE.raids.won} / lost ${SAVE.raids.lost}</small>${R && R.crew === myCrew() ? `<small style="color:#ff6b5e">${R.state === 'stage' ? `⚠ ${R.rv} gathering at ${dname(R.d)} · go defend it` : R.state === 'warn' ? `⚠ ${R.rv} incoming in ${Math.ceil(R.t)}s` : `⚔ ${R.rv} at ${dname(R.d)} · ${Math.round(R.prog)}% lost`}</small>` : ''}</div><div class="plist">`;
     for (const k of Object.keys(UPG)) { const u = UPG[k], max = U[k] >= u.max;
       h += `<div class="pfr"><span class="pav sm" style="background:#222">${u.ic}</span><div><b>${u.name} <span style="opacity:.6">Lv ${U[k] + 1}</span></b><small>${u.now(U[k])}${max ? ' · MAX' : ' → ' + u.next(U[k])}</small></div>${max ? '' : `<button class="pbtn yes" data-up="${k}">$${price(k).toLocaleString()}</button>`}</div>`; }
     return h + '</div>';
@@ -232,5 +240,7 @@ export function installGangs(C) {
     return out;
   }
   const targets = () => (N.host() ? MEN.filter((m) => (m.team === 'raid' || m.team === 'riv') && m.down <= 0) : [...PUP.values()].filter((q) => (q.team === 'raid' || q.team === 'riv') && !(q.down > 0)));
-  return { tick, html, bind, dots, targets, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
+  // where the GPS should send you when your crew is under attack
+  function alert() { const R = raidNow(); if (!R || R.crew !== myCrew()) return null; const d = DISTRICTS.find((q) => q.id === R.d); return d ? { x: d.x, z: d.z, label: `Defend ${d.name} · ${R.rv}` } : null; }
+  return { tick, html, bind, dots, targets, alert, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
 }

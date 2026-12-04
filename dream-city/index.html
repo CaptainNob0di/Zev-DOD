@@ -74,7 +74,7 @@ body.playing a.back{display:none}
 #keyRows{text-align:left;margin:8px 0 10px;max-height:52vh;overflow:auto}.krow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);font:600 13px Poppins,sans-serif}.krow b{font:16px Anton,Impact,sans-serif;letter-spacing:1px;opacity:.7}
 .kbtn{min-width:96px;padding:7px 10px;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:18px Anton,Impact,sans-serif;letter-spacing:1px;cursor:pointer}.kbtn.chg{border-color:#ffd60a;color:#ffd60a}.kbtn.wait{background:#ffd60a;color:#120a1c;animation:kw .7s infinite}@keyframes kw{50%{opacity:.6}}body.touch #mKeys,body.touch #lbKeys{display:none}
 #gpsBar{left:calc(max(12px,env(safe-area-inset-left)) + 146px);top:max(12px,env(safe-area-inset-top));display:none;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:14px;background:linear-gradient(135deg,#3a1a6a,#1d0f38);border:2px solid #c86bff;box-shadow:0 6px 20px rgba(0,0,0,.45);max-width:min(330px,46vw)}
-#gpsBar.on{display:flex}#gpsBar.soon{animation:gpsPulse .8s infinite}@keyframes gpsPulse{50%{box-shadow:0 0 0 4px rgba(200,107,255,.55),0 6px 20px rgba(0,0,0,.45)}}
+#gpsBar.on{display:flex}#gpsBar.soon{animation:gpsPulse .8s infinite}#gpsBar.rer{border-color:#ffb300}#gpsBar.rer #gpsA{background:#ffb300}@keyframes gpsPulse{50%{box-shadow:0 0 0 4px rgba(200,107,255,.55),0 6px 20px rgba(0,0,0,.45)}}
 #gpsA{font:900 34px/1 Poppins,sans-serif;width:44px;height:44px;border-radius:12px;background:#c86bff;color:#120a1c;display:grid;place-items:center;flex:0 0 44px}
 #gpsBar b{display:block;font:20px/1.05 Anton,Impact,sans-serif;letter-spacing:.5px}#gpsBar small{display:block;font:700 11px Poppins;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gpsBar em{display:block;font:800 10px Poppins;font-style:normal;color:#e2b8ff}
 #where{line-height:1.25}#where b{color:#ffd60a}
@@ -201,6 +201,6 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=29"></script>
+<script type="module" src="game.js?v=30"></script>
 </body>
 </html>

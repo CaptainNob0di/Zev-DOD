@@ -265,9 +265,11 @@ export function installCrime(ctx) {
       plane(2.3, 0.42, posterTex([['JUDGE HARMON', '900 38px Anton, Impact, sans-serif', 60]], '#c9a227', '#2a1a10'), cx - 2.2, 1.55, bz - 4.83, Math.PI);
       cyl(0.09, 0.22, '#3a2412', cx + 1.4, 2.08, bz - 4.0); bx(0.32, 0.05, 0.32, '#3a2412', cx + 1.4, 2.04, bz - 4.0, false); { const gv = bx(0.5, 0.07, 0.07, '#3a2412', cx + 0.9, 2.15, bz - 4.0, false); gv.rotation.z = 0.2; }
       for (const sx of [-1, 1]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 12), sm('#e8dcc0', 0.6)); col.position.set(cx + sx * 6.2, 2.8, bz - 0.9); scene.add(col); }
-      for (const [dx, lk, who] of [[-4, { skin: 1, hair: 'fade', hairCol: '#222222', top: 'suit', topCol: '#1b2a4a', pants: '#1b2a4a', shoes: '#111111' }, 'PROSECUTOR'], [4, { skin: 3, hair: 'bun', hairCol: '#2a1a10', top: 'suit', topCol: '#4a1a2a', pants: '#4a1a2a', shoes: '#111111' }, 'PUBLIC DEFENDER']]) { bx(0.7, 0.5, 0.7, '#2a2a30', cx + dx, 0.5, bz - 11.4, false); seatNPC(lk, cx + dx, bz - 11.4, 0, who, 0.78); }
+      const CF = COURTFOLK; for (const [dx, lk, who] of [[-4, { skin: 1, hair: 'fade', hairCol: '#222222', top: 'suit', topCol: '#1b2a4a', pants: '#1b2a4a', shoes: '#111111' }, 'PROSECUTOR'], [4, { skin: 3, hair: 'bun', hairCol: '#2a1a10', top: 'suit', topCol: '#4a1a2a', pants: '#4a1a2a', shoes: '#111111' }, 'PUBLIC DEFENDER']]) { bx(0.7, 0.5, 0.7, '#2a2a30', cx + dx, 0.5, bz - 11.4, false); CF[who === 'PROSECUTOR' ? 'pros' : 'pd'] = seatNPC(lk, cx + dx, bz - 11.4, 0, who, 0.78); }
       seatNPC({ skin: 4, hair: 'long', hairCol: '#222222', top: 'tank', topCol: '#7a5aa8', pants: '#222222' }, cx - 2.8, bz - 6.3, 0, 'COURT REPORTER', 0.78); bx(1.3, 0.8, 0.8, '#6a4424', cx - 2.8, 0.7, bz - 5.6, 1.2); bx(0.7, 0.5, 0.7, '#2a2a30', cx - 2.8, 0.5, bz - 6.3, false);
-      staff({ skin: 2, hair: 'fade', top: 'jacket', topCol: '#7a6a4a', pants: '#3a3a2a', shoes: '#111111', cap: true, capCol: '#3a3a2a' }, cx - 6.4, bz - 7.2, Math.PI * 0.75, 'BAILIFF').fixed = true;
+      (CF.bailiff = staff({ skin: 2, hair: 'fade', top: 'jacket', topCol: '#7a6a4a', pants: '#3a3a2a', shoes: '#111111', cap: true, capCol: '#3a3a2a' }, cx - 6.4, bz - 7.2, Math.PI * 0.75, 'BAILIFF')).fixed = true;
+      // gallery pews where you wait for your case to be called
+      for (const pz of [bz - 15, bz - 18]) for (const sx of [-1, 1]) { bx(5.2, 0.1, 0.8, '#7a5030', cx + sx * 4.2, 0.75, pz, false); bx(5, 0.42, 0.6, '#3a2a1a', cx + sx * 4.2, 0.5, pz, false); bx(5.2, 0.9, 0.1, '#6a4424', cx + sx * 4.2, 1.2, pz - 0.42, false); }
       plane(2.4, 2.4, posterTex([['⚖', '200px serif', 220]], '#3a2a1a', '#e8c86a'), cx, 5.4, bz - 0.3, Math.PI);
       for (const sx of [-1, 1]) { cyl(0.04, 4, '#cfcfcf', cx + sx * 6, 2.3, bz - 1.4); bx(1.3, 0.8, 0.02, sx < 0 ? '#1b2a4a' : '#7a1010', cx + sx * 6 + 0.66, 3.9, bz - 1.4, false); }
       bx(2.2, 1.1, 2, '#6a4424', cx + 6.5, 0.85, bz - 7, true); bx(0.6, 1, 0.6, '#3a2a1a', cx + 6.5, 1.0, bz - 6.6, false);
@@ -299,7 +301,7 @@ export function installCrime(ctx) {
       plane(3.2, 0.6, posterTex([['FITTING ROOMS', '900 46px Anton, Impact, sans-serif', 190]], '#111', '#ff4fd8'), x0 + 4.4, 3.3, bz - 2.35, Math.PI);
       const mir = new THREE.Mesh(new THREE.PlaneGeometry(2, 3), new THREE.MeshStandardMaterial({ color: '#cfe8f0', metalness: 0.9, roughness: 0.05 })); mir.position.set(cx + 6, 2.2, bz - 0.26); mir.rotation.y = Math.PI; scene.add(mir); },
   };
-  const GLINT = [];
+  const GLINT = [], COURTFOLK = {};
   function storefront(cx, z0, w, d, h, col, name, signCol, clerkLook, clerkName, kind, id) {
     const style = { pd: ['#e4e8ee', 'tile'], court: ['#efe6d8', 'marble'], jewelry: ['#f4f0ea', 'marble'], clothes: ['#f6f2ee', 'wood'] }[id === 'pd' ? 'pd' : id === 'court' ? 'court' : /jewel/.test(id) ? 'jewelry' : /thread|cloth/.test(id) ? 'clothes' : 'pd'];
     const R = walkIn(cx, z0, w, d, h, col, style[0], style[1]);
@@ -381,13 +383,26 @@ export function installCrime(ctx) {
       for (const [bx, bz] of [[x0 + 12, z0 + 20], [x0 + 40, z0 + 30]]) city.bench(bx, bz, 0);
       // the weak spot: a stack of crates by the left wall you can climb
       const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.4), new THREE.MeshStandardMaterial({ color: '#8a6a3a' })); crate.position.set(x0 + 1.4, 1.5, z0 + 30); scene.add(crate); JUSTICE.climb = { x: x0 + 2.5, z: z0 + 30, out: { x: x0 - 3, z: z0 + 30 } };
+      // KITCHEN (front left) with a serving window, MESS tables in the middle, WORKSHOP (back right) with the plate press, the JOB BOARD by the rules
+      const hut = (cx2, cz2, w, d, col, label, face) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4, d), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })); m.position.set(cx2, 2.3, cz2); m.castShadow = true; scene.add(m); city.solid(cx2 - w / 2, cz2 - d / 2, cx2 + w / 2, cz2 + d / 2, 4, 'bldg'); sign(label, cx2, 4.8, cz2 + face * (d / 2 + 0.05), Math.min(w - 1, 6), '#3a3a30', '#ffffff', face > 0 ? 0 : Math.PI); };
+      hut(x0 + 8, z0 + 11, 9, 6, '#c9c4b8', 'KITCHEN', 1);
+      { const win = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); win.position.set(x0 + 8, 1.9, z0 + 14.05); scene.add(win); const sill = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.8), barMat); sill.position.set(x0 + 8, 1.3, z0 + 14.4); scene.add(sill); }
+      JUSTICE.kitchenWin = { x: x0 + 8, z: z0 + 15.4 };
+      JUSTICE.messTables = [];
+      for (let k = 0; k < 3; k++) { const tx = x0 + 18 + k * 8, tz = z0 + 38; const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), barMat); top.position.set(tx, 1.05, tz); scene.add(top); for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.1, 0.45), barMat); b.position.set(tx, 0.62, tz + sz * 1.2); scene.add(b); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), barMat); leg.position.set(tx, 0.65, tz); scene.add(leg); JUSTICE.messTables.push({ x: tx, z: tz - 1.9 }); }
+      sign('MESS HALL', x0 + 26, 2.6, z0 + 35.4, 5, '#3a3a30', '#ffffff', Math.PI);
+      hut(x0 + 51, z0 + 34, 8, 8, '#a8a294', 'WORKSHOP', -1);
+      { const press = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#3a5a7a', metalness: 0.5, roughness: 0.5 })); press.position.set(x0 + 45.6, 1.1, z0 + 34); scene.add(press); const pl2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.45), new THREE.MeshStandardMaterial({ color: '#f2d45a' })); pl2.position.set(x0 + 45.6, 1.95, z0 + 34); scene.add(pl2); }
+      JUSTICE.press = { x: x0 + 44.4, z: z0 + 34 };
+      { const bd = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3), new THREE.MeshBasicMaterial({ map: textTex('WORK DETAIL', 512, 366, '#2a5a3a', '#ffffff', '900 64px Anton, Impact, sans-serif'), side: THREE.DoubleSide })); bd.position.set(x0 + 27, 2.6, z0 + 8); bd.rotation.y = Math.PI; scene.add(bd); const bp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), barMat); bp.position.set(x0 + 27, 1.2, z0 + 8.1); scene.add(bp); }
+      JUSTICE.board = { x: x0 + 27, z: z0 + 9.6 };
       JUSTICE.prison = { x0, z0, S, gate, gateSolid, gx, out: { x: gx, z: z0 - 6 }, tunnelOut: { x: x0 + 11, z: z0 + S + 4 } };
       for (let k = 0; k < 3; k++) { const g = makePerson(GUARD_LOOK); scene.add(g.root); const t = tagSprite('C.O. ' + ['MARSH', 'OKAFOR', 'BELL'][k], '#3a3a30', '#ffffff', 2); t.position.y = 2.25; g.root.add(t); JUSTICE.guardsP.push({ p: g, x: x0 + 10 + k * 12, z: z0 + 20, tx: x0 + 10, tz: z0 + 20 }); }
       for (let k = 0; k < 7; k++) { const p = makePerson(Object.assign({}, JUMPSUIT, { skin: k % 6, hair: ['fade', 'twists', 'bun', 'long', 'fade', 'ponytail', 'twists'][k], body: k % 3 === 2 ? 'female' : 'male' })); scene.add(p.root); JUSTICE.inmates.push({ p, x: x0 + 8 + k * 5, z: z0 + 25, tx: x0 + 8 + k * 5, tz: z0 + 25 }); }
     }
   }
   function rulesTex() { const c = document.createElement('canvas'); c.width = 512; c.height = 308; const g = c.getContext('2d'); g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, 512, 308); g.fillStyle = '#3a3a30'; g.fillRect(0, 0, 512, 56); g.fillStyle = '#fff'; g.font = '900 36px Impact, sans-serif'; g.textAlign = 'center'; g.fillText('PRISON RULES', 256, 42); g.fillStyle = '#1a1a1a'; g.font = '700 22px Poppins, sans-serif'; g.textAlign = 'left';
-    ['1. LOCKDOWN = be in your cell.', '2. No fighting guards or inmates.', '3. Stay off the walls and fences.', '4. Work the laundry = less time.', '5. Break a rule = more time.'].forEach((t, i) => g.fillText(t, 22, 96 + i * 44)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+    ['1. LOCKDOWN = be in your cell.', '2. No fighting guards or inmates.', '3. Stay off the walls and fences.', '4. Work a job = less time (board).', '5. Break a rule = more time.'].forEach((t, i) => g.fillText(t, 22, 96 + i * 44)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   
   /* ---------- charges, warrant ---------- */
   function addCharge(why, stars) { SAVE.pending.push({ why, stars, t: Date.now() }); if (SAVE.pending.length > 20) SAVE.pending.shift(); save(); }
@@ -403,28 +418,28 @@ export function installCrime(ctx) {
   }
   function wearJumpsuit(on) { ctx.wear(on ? JUMPSUIT : null); if (!on) holdGun(); }
   function startCustody(kind, secs) {
-    if (ctx.inCar()) ctx.exitCar(); police.clear(); if (ctx.onArrest) ctx.onArrest(); K.service = null; mode = kind; SAVE.custody = { kind, left: secs }; save(); JUSTICE.digT = 0; JUSTICE.pickT = 0; JUSTICE.laundry = null;
+    if (ctx.inCar()) ctx.exitCar(); police.clear(); if (ctx.onArrest) ctx.onArrest(); K.service = null; mode = kind; SAVE.custody = { kind, left: secs, cut: (SAVE.custody && SAVE.custody.cut) || 0, jobs: (SAVE.custody && SAVE.custody.jobs) || 0 }; save(); JUSTICE.digT = 0; JUSTICE.pickT = 0; stopJob();
     wearJumpsuit(true);
     if (kind === 'jail') { const c = JUSTICE.jailCells[0]; setDoor(c, false); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`JAIL: ${fmtT(secs)}. Wait it out, or pick the lock (E) when Officer Diaz isn't looking.`, 3600); }
-    else { const c = JUSTICE.prisonCells[0]; JUSTICE.phase = 'lockdown'; JUSTICE.phaseT = 20; setDoor(c, false); JUSTICE.prisonCells.forEach((x) => setDoor(x, false)); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`${N.prison}: ${fmtT(secs)}. Read the rules in the yard. Dig out (hold E in your cell) or do your time.`, 4200); }
+    else { const c = JUSTICE.prisonCells[0]; JUSTICE.phase = 'lockdown'; JUSTICE.phaseT = 20; setDoor(c, false); JUSTICE.prisonCells.forEach((x) => setDoor(x, false)); pl.x = c.cx; pl.z = c.cz + 0.5; toast(`${N.prison}: ${fmtT(secs)}. Work jobs at the WORK DETAIL board to cut your time, or dig out (hold E in your cell).`, 4600); }
     K.hp = 100; K.dead = false; cam.init = false;
   }
   function release(how) {
-    const was = mode; mode = 'free'; SAVE.custody = null; save(); wearJumpsuit(false);
-    if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast('Released. Time served. Clean record.', 2600); }
+    const was = mode, cutT = SAVE.custody ? SAVE.custody.cut || 0 : 0; mode = 'free'; SAVE.custody = null; save(); stopJob(); wearJumpsuit(false);
+    if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast(cutT ? `Released. Your work cut ${fmtT(cutT)} off your sentence. Clean record.` : 'Released. Time served. Clean record.', 3200); }
     JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false));
   }
   function escaped(kind) {
-    mode = 'free'; SAVE.custody = null; SAVE.priors++; addCharge(kind === 'prison' ? 'Prison break' : 'Escaped custody', kind === 'prison' ? 4 : 3); issueWarrant(kind === 'prison' ? 'Prison break' : 'Escaped custody'); save();
+    stopJob(); mode = 'free'; SAVE.custody = null; SAVE.priors = (SAVE.priors || 0) + 1; addCharge(kind === 'prison' ? 'Prison break' : 'Escaped custody', kind === 'prison' ? 4 : 3); issueWarrant(kind === 'prison' ? 'Prison break' : 'Escaped custody'); save();
     police.crime(kind === 'prison' ? 4 : 3, kind === 'prison' ? 'PRISON BREAK!' : 'JAILBREAK!'); big('ESCAPED');
     wearJumpsuit(false);
   }
   const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   
   /* ---------- court ---------- */
-  function sentenceFor(S, guilty) { const k = guilty ? 0.6 : 1; if (S <= 2) return { kind: 'service', fine: 75 * S, secs: 0 }; if (S <= 5) return { kind: 'jail', fine: 60 * S, secs: Math.round(S * 15 * k) }; return { kind: 'prison', fine: 80 * S, secs: Math.round(Math.min(300, S * 22) * k) }; }
+  function sentenceFor(S, guilty) { const k = guilty ? 0.6 : 1; if (S <= 2) return { kind: 'service', fine: 75 * S, secs: 0 }; if (S <= 5) return { kind: 'jail', fine: 60 * S, secs: Math.round(S * 35 * k) }; return { kind: 'prison', fine: 80 * S, secs: Math.round(Math.min(1200, S * 75) * k) }; }
   function trial(plea) {
-    const S = severity() + (SAVE.warrant ? 1 : 0), odds = clamp(0.45 - S * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - SAVE.priors * 0.1, 0.05, 0.85);
+    const S = severity() + (SAVE.warrant ? 1 : 0), odds = clamp(0.45 - S * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - (SAVE.priors || 0) * 0.1, 0.05, 0.85);
     audio.blip(180, 90, 0.18, 'square', 0.12); setTimeout(() => audio.blip(180, 90, 0.18, 'square', 0.12), 260);
     if (plea === 'not' && Math.random() < odds) { SAVE.pending = []; SAVE.warrant = null; SAVE.court = null; JUSTICE.lawyer = false; save(); chatter.say(JUSTICE.court.clerk.p, 'Not guilty. You are free to go.'); toast('NOT GUILTY! Case dismissed.', 2600); closeShop(); if (mode === 'court') { mode = 'free'; } return; }
     const sen = sentenceFor(S, plea === 'guilty'); JUSTICE.lawyer = false; SAVE.court = null; SAVE.warrant = null;
@@ -448,7 +463,7 @@ export function installCrime(ctx) {
     for (const m of JUSTICE.inmates) { if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; continue; } m.p.root.visible = true; if (Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); } const a = Math.atan2(m.tx - m.x, m.tz - m.z); m.x += Math.sin(a) * 1 * dt; m.z += Math.cos(a) * 1 * dt; m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, 1, dt); }
     if (!custody) { JUSTICE.status = SAVE.warrant ? `⚠ WARRANT · ${SAVE.warrant.why}` : SAVE.court ? `⚖ COURT DATE · ${fmtT(Math.max(0, (SAVE.court.due - Date.now()) / 1000))} · ${N.court}` : ''; return; }
     // serving time (hold SERVE in your bunk to sleep it off 6x faster)
-    const C = SAVE.custody, fast = JUSTICE.fast && inCell() ? 6 : 1; C.left -= dt * fast; if (Math.random() < dt) save();
+    const C = SAVE.custody, fast = JUSTICE.fast && inCell() ? 2 : 1; C.left -= dt * fast; if (Math.random() < dt) save();
     if (C.left <= 0) return release('served');
     if (mode === 'jail') {
       const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0], watching = Math.hypot(g.x - c.cx, g.z - c.cz) < 6;
@@ -459,9 +474,9 @@ export function installCrime(ctx) {
       if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); toast(JUSTICE.phase === 'yard' ? 'YARD TIME: doors open' : 'LOCKDOWN: back to your cell!', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, JUSTICE.phase === 'yard')); JUSTICE.outside = 0; }
       const inside = pl.x > P.x0 && pl.x < P.x0 + P.S && pl.z > P.z0 && pl.z < P.z0 + P.S;
       if (!inside) return escaped('prison');
-      if (JUSTICE.phase === 'lockdown' && !inCell()) { JUSTICE.outside += dt; if (JUSTICE.outside > 8) { JUSTICE.outside = 0; C.left += 30; toast('RULE BROKEN: out of cell at lockdown. +0:30', 2200); pl.x = cell.cx; pl.z = cell.cz + 0.5; setDoor(cell, false); } }
-      if (JUSTICE.laundry) { const L = JUSTICE.laundry; const tgt = L.carrying ? JUSTICE.laundryDoor : JUSTICE.laundryBin; if (Math.hypot(tgt.x - pl.x, tgt.z - pl.z) < 2.2) { if (L.carrying) { L.n++; C.left = Math.max(1, C.left - 12); toast(`Laundry ${L.n}/4 · -0:12`); } L.carrying = !L.carrying; if (L.n >= 4) { JUSTICE.laundry = null; toast('Laundry shift done'); } } K.goal = { x: tgt.x, z: tgt.z }; }
-      JUSTICE.status = `PRISON · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT / 20 * 100)}%` : ''}${JUSTICE.laundry ? ` · laundry ${JUSTICE.laundry.n}/4` : ''}`;
+      if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job) { JUSTICE.outside += dt; if (JUSTICE.outside > 8) { JUSTICE.outside = 0; C.left += 30; toast('RULE BROKEN: out of cell at lockdown. +0:30', 2200); pl.x = cell.cx; pl.z = cell.cz + 0.5; setDoor(cell, false); } }
+      jobTick(dt);
+      JUSTICE.status = `PRISON · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT / 20 * 100)}%` : ''}${JUSTICE.job ? ` · ${PJOBS[JUSTICE.job.id].icon} ${JUSTICE.job.n}/${PJOBS[JUSTICE.job.id].need}` : ' · jobs at the WORK DETAIL board'}`;
     }
   }
   function inCell() { const c = mode === 'jail' ? JUSTICE.jailCells[0] : JUSTICE.prisonCells[0]; return Math.abs(pl.x - c.cx) < 2.8 && pl.z > c.cz - 2.4 && pl.z < c.cz + 2.6; }
@@ -470,17 +485,72 @@ export function installCrime(ctx) {
     if (!holding) { JUSTICE.fast = false; return; }
     if (mode === 'jail') { const c = JUSTICE.jailCells[0], g = JUSTICE.guardsJ[0]; if (c.open) return; if (Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) { if (Math.hypot(g.x - c.cx, g.z - c.cz) < 6) { if (JUSTICE.pickT > 0) { chatter.say(g.p, 'What are you doing with that lock?'); SAVE.custody.left += 20; toast('Caught picking the lock! +0:20'); } JUSTICE.pickT = 0; return; } JUSTICE.pickT += dt; if (JUSTICE.pickT >= 6) { setDoor(c, true); audio.blip(1200, 600, 0.2, 'square', 0.08); toast('Lock picked! Get out the back before Diaz sees you', 2400); JUSTICE.pickT = 0; } } else if (inCell()) JUSTICE.fast = true; return; }
     if (mode === 'prison') {
+      if (jobHold(dt)) return;
       if (Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2 && JUSTICE.phase === 'yard') { JUSTICE.climbT = (JUSTICE.climbT || 0) + dt; if (JUSTICE.climbT > 5) { JUSTICE.climbT = 0; pl.x = JUSTICE.climb.out.x; pl.z = JUSTICE.climb.out.z; toast('Over the wall!'); } return; }
       if (inCell()) { if (JUSTICE.phase === 'lockdown') { const near = JUSTICE.guardsP.some((g) => !g.tower && Math.hypot(g.x - pl.x, g.z - pl.z) < 6); if (near) { if (JUSTICE.digT > 2) { SAVE.custody.left += 30; toast('A guard heard you digging! Tunnel found. +0:30'); JUSTICE.digT = 0; } return; } JUSTICE.digT += dt; if (JUSTICE.digT >= 20) { JUSTICE.digT = 0; pl.x = JUSTICE.prison.tunnelOut.x; pl.z = JUSTICE.prison.tunnelOut.z; toast('Through the tunnel!', 1500); } } else JUSTICE.fast = true; return; }
-      if (Math.hypot(pl.x - JUSTICE.laundryBin.x, pl.z - JUSTICE.laundryBin.z) < 2.5 && !JUSTICE.laundry) { JUSTICE.laundry = { n: 0, carrying: false }; toast('Laundry job: carry 4 bags to the laundry room (-0:12 each)'); }
     }
+  }
+  /* ---------- prison jobs: pick one at the WORK DETAIL board, every unit of work cuts time off your sentence ---------- */
+  const PJOBS = {
+    laundry: { icon: '🧺', name: 'Laundry', desc: 'Carry dirty laundry from the blue bin to the laundry room.', need: 5, cut: 20, kind: 'carry', from: () => JUSTICE.laundryBin, to: () => JUSTICE.laundryDoor, col: '#e8e8f0', verb: 'bag' },
+    kitchen: { icon: '🍲', name: 'Kitchen duty', desc: 'Grab trays at the kitchen window and serve the mess tables.', need: 6, cut: 18, kind: 'carry', from: () => JUSTICE.kitchenWin, to: (j) => JUSTICE.messTables[j.n % JUSTICE.messTables.length], col: '#c0c4cc', verb: 'tray' },
+    plates: { icon: '🔧', name: 'License plates', desc: 'Stamp plates in the workshop. Hold at the press.', need: 6, cut: 24, kind: 'hold', at: () => JUSTICE.press, hold: 3.5, verb: 'plate', act: 'STAMP PLATE' },
+    yard: { icon: '🗑️', name: 'Yard cleanup', desc: 'Pick up trash all over the yard.', need: 8, cut: 12, kind: 'pick', verb: 'trash' },
+    mop: { icon: '🧽', name: 'Mop the cell block', desc: 'Mop the spills in front of the cells. Hold on each one.', need: 5, cut: 16, kind: 'spots', hold: 2.2, verb: 'spill', act: 'MOP' },
+  };
+  const nearBoard = () => mode === 'prison' && JUSTICE.board && Math.hypot(pl.x - JUSTICE.board.x, pl.z - JUSTICE.board.z) < 2.6;
+  function jobMark() { if (!JUSTICE.mark) { JUSTICE.mark = placeRing(0, 0, '#7dff6a'); JUSTICE.mark.visible = false; } return JUSTICE.mark; }
+  function jobItems(j) {
+    const P = JUSTICE.prison, D = PJOBS[j.id], out = [];
+    if (D.kind === 'pick') for (let k = 0; k < D.need; k++) { const x = P.x0 + 6 + Math.random() * 38, z = P.z0 + 20 + Math.random() * 24, m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: ['#1a1a1a', '#e8e2d0', '#a8323a'][k % 3], roughness: 0.7 })); m.scale.y = 0.7; m.position.set(x, 0.5, z); scene.add(m); out.push({ m, x, z }); }
+    if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + 11 + k * 6.5 + Math.random() * 2, z = P.z0 + P.S - 12 + Math.random() * 1.5, m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshStandardMaterial({ color: '#6a5a2a', transparent: true, opacity: 0.75, roughness: 0.1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.37, z); scene.add(m); out.push({ m, x, z }); }
+    return out;
+  }
+  function carryProp(on, col) { const p = me(); if (JUSTICE.prop) { p.root.remove(JUSTICE.prop); JUSTICE.prop = null; } if (on) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: col })); m.position.set(0, 1.15, 0.42); p.root.add(m); JUSTICE.prop = m; } }
+  function startJob(id) { stopJob(); const j = { id, n: 0, carrying: false, holdT: 0 }; j.items = jobItems(j); JUSTICE.job = j; const D = PJOBS[id]; toast(`${D.icon} ${D.name}: ${D.need} ${D.verb}s · -${fmtT(D.cut)} each`, 2600); }
+  function stopJob() { const j = JUSTICE.job; if (j) for (const it of j.items || []) if (!it.got) scene.remove(it.m); JUSTICE.job = null; carryProp(false); K.goal = null; if (JUSTICE.mark) JUSTICE.mark.visible = false; }
+  function workDone(sec) { const C = SAVE.custody; if (!C) return; C.left = Math.max(1, C.left - sec); C.cut = (C.cut || 0) + sec; audio.blip(880, 1320, 0.12, 'triangle', 0.08); }
+  function jobUnit() {
+    const j = JUSTICE.job, D = PJOBS[j.id]; j.n++; workDone(D.cut); toast(`${D.icon} ${D.name} ${j.n}/${D.need} · -${fmtT(D.cut)}`, 1300);
+    if (j.n >= D.need) { const C = SAVE.custody; C.jobs = (C.jobs || 0) + 1; const bonus = 30; workDone(bonus); stopJob();
+      toast(`✔ ${D.name} done · good behavior -${fmtT(bonus)} · ${fmtT(C.left)} left`, 3200);
+      if (JUSTICE.phase === 'lockdown') { const c = JUSTICE.prisonCells[0]; pl.x = c.cx; pl.z = c.cz + 0.5; toast('A C.O. walks you back to your cell for lockdown', 2400); } }
+  }
+  function jobTick(dt) {
+    const j = JUSTICE.job; if (!j) return; const D = PJOBS[j.id], mk = jobMark(); let goal = null;
+    if (D.kind === 'carry') { goal = j.carrying ? D.to(j) : D.from(); if (Math.hypot(goal.x - pl.x, goal.z - pl.z) < 2.2) { if (j.carrying) { j.carrying = false; carryProp(false); jobUnit(); } else { j.carrying = true; carryProp(true, D.col); } } }
+    else if (D.kind === 'pick') { let bd = 1e9; for (const it of j.items) { if (it.got) continue; const d = Math.hypot(it.x - pl.x, it.z - pl.z); if (d < 1.6) { it.got = true; scene.remove(it.m); jobUnit(); if (!JUSTICE.job) return; continue; } if (d < bd) { bd = d; goal = it; } } }
+    else if (D.kind === 'hold') goal = D.at();
+    else if (D.kind === 'spots') { let bd = 1e9; for (const it of j.items) { if (it.got) continue; const d = Math.hypot(it.x - pl.x, it.z - pl.z); if (d < bd) { bd = d; goal = it; } } }
+    if (!JUSTICE.job) return;
+    K.goal = goal ? { x: goal.x, z: goal.z } : null;
+    if (goal) { mk.visible = true; mk.position.set(goal.x, 0.36, goal.z); mk.scale.setScalar(1 + Math.sin(T * 5) * 0.12); } else mk.visible = false;
+  }
+  // the hold-E part of plates / mopping; returns true if it used the hold
+  function jobHold(dt) {
+    const j = JUSTICE.job; if (!j) return false; const D = PJOBS[j.id];
+    if (D.kind === 'hold') { const a = D.at(); if (Math.hypot(a.x - pl.x, a.z - pl.z) > 2.2) return false; j.holdT += dt; if (Math.random() < dt * 6) audio.blip(240, 200, 0.04, 'square', 0.04); if (j.holdT >= D.hold) { j.holdT = 0; jobUnit(); } return true; }
+    if (D.kind === 'spots') { const it = j.items.find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8); if (!it) return false; j.holdT += dt; it.m.material.opacity = 0.75 * (1 - j.holdT / D.hold); if (j.holdT >= D.hold) { j.holdT = 0; it.got = true; scene.remove(it.m); jobUnit(); } return true; }
+    return false;
+  }
+  function jobLabel() { const j = JUSTICE.job; if (!j) return ''; const D = PJOBS[j.id];
+    if (D.kind === 'hold' && Math.hypot(D.at().x - pl.x, D.at().z - pl.z) < 2.2) return `HOLD: ${D.act} ${Math.round(j.holdT / D.hold * 100)}%`;
+    if (D.kind === 'spots' && j.items.some((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8)) return `HOLD: ${D.act} ${Math.round(j.holdT / D.hold * 100)}%`; return ''; }
+  function jobsPanel() {
+    const C = SAVE.custody || {}, j = JUSTICE.job;
+    $('ckHi').textContent = `C.O. Marsh: "Work keeps you out of trouble. And it gets you home sooner." · ${fmtT(C.left || 0)} left${C.cut ? ` · ${fmtT(C.cut)} cut so far` : ''}`;
+    let h = '<h4>JOBS</h4>';
+    for (const [id, D] of Object.entries(PJOBS)) { const on = j && j.id === id;
+      h += `<div class="sr"><div><b>${D.icon} ${D.name}${on ? ` · ${j.n}/${D.need}` : ''}</b><small>${D.desc} -${fmtT(D.cut)} per ${D.verb}, -${fmtT(D.cut * D.need + 30)} for the full shift.</small></div><button data-act="${on ? 'jobquit' : 'job:' + id}">${on ? 'QUIT' : j ? 'SWITCH' : 'START'}</button></div>`; }
+    h += `<p class="dim" style="font-size:12px">Finish a shift for a 0:30 good-behavior bonus. On a work detail you're excused from lockdown. Sleeping in your bunk only runs the clock 2x.</p>`;
+    return h;
   }
   function courtPanel(P) {
     const custody = P.kind === 'booking', S = severity();
     $('ckHi').textContent = custody ? 'Sgt. Reyes: "You are under arrest. Here are your charges."' : SAVE.pending.length || SAVE.warrant ? 'Judge Harmon: "This court is in session. How do you plead?"' : 'Judge Harmon: "No case against you today. Stay out of trouble."';
     let h = `<h4>CHARGES ${S ? '· severity ' + S : ''}</h4>${chargeSheet()}${SAVE.warrant ? `<p class="warn">⚠ Warrant: ${SAVE.warrant.why}</p>` : ''}`;
     if (custody) { h += row('Post bail and leave', `Court date in 4:00 at ${N.court}. Miss it = warrant.`, 150 + 100 * S, 'bail'); h += row('See the judge now', 'An officer takes you to court.', 0, 'tocourt', false, 'GO'); h += row('Call Attorney Lee', 'Better odds in court.', 300, 'hire', JUSTICE.lawyer, JUSTICE.lawyer ? 'HIRED' : null); }
-    else if (S || SAVE.warrant) { const sen = sentenceFor(S + (SAVE.warrant ? 1 : 0), true), odds = clamp(0.45 - (S + (SAVE.warrant ? 1 : 0)) * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - SAVE.priors * 0.1, 0.05, 0.85);
+    else if (S || SAVE.warrant) { const sen = sentenceFor(S + (SAVE.warrant ? 1 : 0), true), odds = clamp(0.45 - (S + (SAVE.warrant ? 1 : 0)) * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - (SAVE.priors || 0) * 0.1, 0.05, 0.85);
       h += row('Hire Attorney Lee', '+30% odds of not guilty.', 300, 'hire', JUSTICE.lawyer, JUSTICE.lawyer ? 'HIRED' : null);
       h += row('Plead GUILTY', `Lighter sentence: ${sen.kind === 'service' ? 'community service' : sen.kind + ' ' + fmtT(sen.secs)} + ${money(sen.fine)} fine.`, 0, 'guilty', false, 'GUILTY');
       h += row('Plead NOT GUILTY', `Go to trial. ${Math.round(odds * 100)}% chance you walk. Lose = full sentence.`, 0, 'notguilty', false, 'TRIAL');
@@ -500,6 +570,235 @@ export function installCrime(ctx) {
     if (a === 'recall') { if (pay(500)) { SAVE.warrant = null; save(); toast('Warrant recalled'); } return false; }
     return false;
   }
+  /* ---------- COURT: the docket (wait your turn while other defendants go first) + a talk-it-out hearing ----------
+     Walking up to Judge Harmon (or being escorted from booking / turning yourself in) puts you in the gallery. 2-4 other
+     defendants are on the docket ahead of you: each one walks to the stand, pleads and gets a verdict. Then your name is
+     called and the hearing plays out as a conversation with the judge, the prosecutor and (if you hired him) Attorney Lee. */
+  const SPK = {
+    judge: { n: 'JUDGE HARMON', c: '#ffd60a', a: '⚖' }, bailiff: { n: 'BAILIFF', c: '#c9a46a', a: 'B' }, pros: { n: 'PROSECUTOR', c: '#5aa0ff', a: 'P' },
+    lee: { n: 'ATTORNEY LEE', c: '#2a9d8f', a: 'L' }, pd: { n: 'PUBLIC DEFENDER', c: '#c77dba', a: 'D' },
+  };
+  const DOCKET_NAMES = ['Marcus Bell', 'Tanya Ruiz', 'Dwayne "Biscuit" Cole', 'Kelly Nguyen', 'Ray Delgado', 'Shonda Price', 'Lou Moretti', 'Jasmine Hart', 'Tommy Two-Tone', 'Ava Brooks', 'Derrick Lane', 'Nina Patel', 'Pete "Rollerblade" Kim', 'Gloria Vance'];
+  const CASES = [
+    { ch: 'shoplifting at Dream Mart', plea: 'Not guilty, Your Honor! I was gonna pay!', pros: 'It was eleven bags of chips.', v: 'Guilty. Two hundred dollar fine.', out: 'free', re: 'Man...' },
+    { ch: 'jaywalking on Ocean Dr', plea: 'Guilty. I was late for work.', v: 'Fifty dollar fine. Use the crosswalk.', out: 'free', re: 'Yes, Your Honor.' },
+    { ch: 'street racing on Sunset Blvd', plea: 'Not guilty!', pros: 'We have dashcam of you doing one-twenty.', v: 'Guilty. Thirty days, county jail.', out: 'jail', re: 'This is so unfair!' },
+    { ch: 'disturbing the peace', plea: 'Not guilty. My music was not that loud.', v: 'Case dismissed. Turn it down.', out: 'free', re: 'Thank you!' },
+    { ch: 'possession of a stolen scooter', plea: 'Not guilty. I found it.', def: 'My client bought it in good faith, Your Honor.', v: 'Not guilty. Return the scooter.', out: 'free', re: 'Yes!' },
+    { ch: 'assault at the Neon Lounge', plea: 'He swung first!', pros: 'Three witnesses say otherwise.', v: 'Guilty. Six months, state prison.', out: 'jail', re: 'Nooo!' },
+    { ch: '47 unpaid parking tickets', plea: 'Guilty... all of them.', v: 'Pay the nine hundred forty dollars or lose the car.', out: 'free', re: 'Can I pay in installments?' },
+    { ch: 'selling fake gun permits', plea: 'Not guilty.', pros: 'He sold one to an undercover officer.', v: 'Guilty. Ninety days.', out: 'jail', re: '...' },
+    { ch: 'feeding the pigeons on Palm Ave', plea: 'Guilty, and I would do it again.', v: 'Ten dollar fine. The court is not amused.', out: 'free', re: 'They were hungry!' },
+    { ch: 'driving without a license', plea: 'Not guilty. I left it at home.', v: 'Bring it in by Friday and this goes away.', out: 'free', re: 'Will do.' },
+    { ch: 'spray painting a police cruiser', plea: 'Not guilty!', pros: 'You signed your name on the hood.', v: 'Guilty. Sixty days and you pay for the paint.', out: 'jail', re: 'Worth it.' },
+    { ch: 'running a fake taxi service', plea: 'Guilty. Business was slow.', v: 'Five hundred dollar fine. Get a real license.', out: 'free', re: 'Okay, okay.' },
+    { ch: 'breaking into the Dream Arms back room', plea: 'I was looking for the bathroom!', pros: 'With bolt cutters?', v: 'Guilty. Four months, state prison.', out: 'jail', re: 'Bathroom was locked...' },
+  ];
+  const CF = COURTFOLK;
+  const CT = { on: false, tok: 0, speed: 1, skip: false, phase: 'wait', npcs: [], docket: [], idx: 0, escorted: false, mod: 0 };
+  const CANCEL = { cancel: true };
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const ccss = document.createElement('style'); ccss.textContent = `
+  #ckCourt{position:fixed;inset:0;z-index:46;display:none;pointer-events:none;font-family:Poppins,sans-serif;color:#fff}#ckCourt.on{display:block}
+  #ckCourt .cdk{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:min(560px,calc(100% - 20px));background:rgba(18,10,32,.9);border:2px solid #c9a227;border-radius:14px;padding:8px 10px;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  .cdk .ct{display:flex;align-items:center;gap:8px;font:16px Anton,Impact,sans-serif;letter-spacing:1px;color:#ffd60a}.cdk .ct small{margin-left:auto;font:800 11px Poppins,sans-serif;color:#fff;letter-spacing:0}
+  .cdk .cq{display:flex;gap:5px;overflow-x:auto;margin-top:6px;scrollbar-width:none}.cdk .cq::-webkit-scrollbar{display:none}
+  .cdk .cq span{flex:0 0 auto;font:700 11px Poppins,sans-serif;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.08);white-space:nowrap;border:2px solid transparent}
+  .cq .done{opacity:.4;text-decoration:line-through}.cq .now{background:#ffd60a;color:#120a1c}.cq .you{border-color:#ff78c8}.cq .you.now{background:#ff78c8;color:#120a1c}
+  .cdk .cb{display:flex;gap:6px;margin-top:7px}.cdk .cb button{flex:1;padding:7px 6px;border-radius:10px;border:2px solid #000;background:#2a1d40;color:#fff;font:800 11px Poppins,sans-serif;cursor:pointer}.cdk .cb button.y{background:#ffd60a;color:#120a1c}.cdk .cb button:disabled{opacity:.4}
+  #ckCourt .cbox{position:absolute;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(560px,calc(100% - 20px));max-height:58vh;overflow:auto;background:rgba(22,12,38,.96);border:3px solid #ffd60a;border-radius:18px;padding:12px 14px;pointer-events:auto;box-shadow:0 -6px 24px rgba(0,0,0,.45)}
+  .cbox .chd{display:flex;align-items:center;gap:10px}.cbox .cav{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:900 18px Poppins,sans-serif;color:#120a1c;flex:0 0 42px;border:3px solid #000}
+  .cbox .cnm{font:19px Anton,Impact,sans-serif;letter-spacing:1px}.cbox .cnm small{display:block;font:700 10px Poppins,sans-serif;letter-spacing:0;opacity:.6}.cbox .ccash{margin-left:auto;font:20px Anton,Impact,sans-serif;color:#7dff6a}
+  .cbox .clog{font-size:12px;margin:8px 0 0;border-left:3px solid rgba(255,255,255,.15);padding-left:8px}.cbox .clog div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.5}.cbox .clog div b{font-weight:800}
+  .cbox .csay{font:600 16px/1.4 Poppins,sans-serif;margin:8px 0 2px;min-height:2.8em}.cbox .ctap{display:block;text-align:right;font:700 10px Poppins,sans-serif;opacity:.55}.cbox .ctap.off{visibility:hidden}
+  .cbox .cx .charges{margin:2px 0 6px}.cchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.cchips span{font:700 11px Poppins,sans-serif;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.08)}.cchips b{color:#ff78c8}.cchips i{font-style:normal;color:#ffd60a}.cbox .copts{display:grid;gap:7px;margin-top:6px}
+  .copts button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:12px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 14px Poppins,sans-serif;cursor:pointer}
+  .copts button i{font-style:normal;font-size:20px}.copts button span{flex:1}.copts button small{display:block;font:600 11px Poppins,sans-serif;opacity:.8}.copts button em{font-style:normal;font:900 13px Poppins,sans-serif}
+  .copts button.alt{background:#2a1d40;color:#fff;border-color:#4a3a66}.copts button.bad{background:#ff6b5e}.copts button.good{background:#7dff6a}.copts button:disabled{opacity:.4}
+  .cverd{font:clamp(42px,12vw,66px)/1 Anton,Impact,sans-serif;text-align:center;letter-spacing:3px;margin:8px 0 2px;text-shadow:0 4px 0 #000}.cverd.g{color:#7dff6a}.cverd.r{color:#ff4d5e}.cverd small{display:block;font:700 13px Poppins,sans-serif;letter-spacing:0;color:#fff;text-shadow:none;margin-top:6px}
+  .codds{display:flex;align-items:center;gap:8px;font:800 11px Poppins,sans-serif;margin:6px 0}.codds div{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}.codds i{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ffd60a,#7dff6a);transition:width .5s}
+  @media (max-height:520px){#ckCourt .cbox{max-height:62vh;padding:8px 12px}.cbox .csay{font-size:14px;min-height:2.4em}.cdk .cb{display:none}.copts button{padding:7px 10px}}`;
+  document.head.appendChild(ccss);
+  const cdiv = document.createElement('div'); cdiv.id = 'ckCourt'; cdiv.innerHTML = `<div class="cdk"><div class="ct">⚖ DOCKET · ${N.court}<small id="ccAhead"></small></div><div class="cq" id="ccQ"></div><div class="cb" id="ccB"></div></div>
+    <div class="cbox" id="ccBox"><div class="chd"><div class="cav" id="ccAv"></div><div class="cnm" id="ccNm"></div><div class="ccash" id="ccCash"></div></div><div class="clog" id="ccLog"></div><div class="csay" id="ccSay"></div><span class="ctap" id="ccTap">TAP TO CONTINUE ▸</span><div class="cx" id="ccX"></div><div class="copts" id="ccOpts"></div></div>`;
+  document.body.appendChild(cdiv);
+  $('ccBox').addEventListener('click', (e) => { if (!e.target.closest('button')) CT.skip = true; });
+  function chargeChips() { const G = new Map(); for (const c of SAVE.pending) { const g = G.get(c.why) || { n: 0, stars: c.stars }; g.n++; G.set(c.why, g); }
+    return `<div class="cchips">${[...G].map(([why, g]) => `<span>${why}${g.n > 1 ? ` <b>×${g.n}</b>` : ''} <i>${'★'.repeat(g.stars)}</i></span>`).join('')}</div>`; }
+  const meName = () => (ctx.playerName ? ctx.playerName() : SAVE.name) || 'Rider';
+  const spk = (k) => SPK[k] || (k === 'you' ? { n: meName().toUpperCase(), c: '#ff78c8', a: meName()[0].toUpperCase(), sub: 'YOU' } : typeof k === 'object' ? k : { n: String(k).toUpperCase(), c: '#bbbbbb', a: String(k)[0] });
+  const LOG = [];
+  function check(tok) { if (tok !== CT.tok) throw CANCEL; }
+  async function pause(ms, tok) { const t0 = performance.now(); for (;;) { check(tok); if (CT.skip) { CT.skip = false; return; } if ((performance.now() - t0) * CT.speed >= ms) return; await frame(); } }
+  // one line of dialogue: speaker chip, typewriter text, speech bubble in the room, then a beat to read it (tap skips)
+  async function line(who, text, person, hold) {
+    const tok = CT.tok, S = spk(who); check(tok);
+    $('ccAv').textContent = S.a; $('ccAv').style.background = S.c; $('ccNm').innerHTML = `<span style="color:${S.c}">${S.n}</span>${S.sub ? `<small>${S.sub}</small>` : ''}`; $('ccTap').classList.remove('off');
+    $('ccLog').innerHTML = LOG.slice(-2).map((l) => `<div><b style="color:${l.c}">${l.n}:</b> ${l.t}</div>`).join('');
+    if (person) chatter.say(person, text.length > 70 ? text.slice(0, 68) + '…' : text, { vol: 0.7 });
+    CT.skip = false; let i = 0;
+    while (i < text.length) { check(tok); if (CT.skip) { CT.skip = false; i = text.length; } else i = Math.min(text.length, i + Math.max(1, Math.round(CT.speed * 1.6))); $('ccSay').textContent = text.slice(0, i); await frame(); }
+    await pause(hold ?? (900 + text.length * 30), tok);
+    LOG.push({ n: S.n, c: S.c, t: text }); if (LOG.length > 8) LOG.shift();
+  }
+  // show a set of choices and wait for one: [{k, icon, label, sub, cls, right, off}]
+  function choose(opts, tok) {
+    $('ccTap').classList.add('off');
+    return new Promise((res, rej) => {
+      $('ccOpts').innerHTML = opts.map((o) => `<button data-k="${o.k}" class="${o.cls || ''}" ${o.off ? 'disabled' : ''}>${o.icon ? `<i>${o.icon}</i>` : ''}<span>${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</span>${o.right ? `<em>${o.right}</em>` : ''}</button>`).join('');
+      $('ccOpts').querySelectorAll('button').forEach((b) => (b.onclick = () => { if (tok !== CT.tok) return rej(CANCEL); $('ccOpts').innerHTML = ''; audio.blip(660, 880, 0.06, 'square', 0.05); res(b.dataset.k); }));
+      const watch = () => { if (tok !== CT.tok) { $('ccOpts').innerHTML = ''; rej(CANCEL); } else if ($('ccOpts').children.length) requestAnimationFrame(watch); }; requestAnimationFrame(watch);
+    });
+  }
+  const gavel = (n = 2) => { for (let k = 0; k < n; k++) setTimeout(() => audio.blip(170, 80, 0.16, 'square', 0.14), k * 230); };
+  function paintDocket() {
+    const ahead = CT.docket.length - CT.idx;
+    $('ccQ').innerHTML = CT.docket.map((d, k) => `<span class="${k < CT.idx ? 'done' : k === CT.idx && CT.phase === 'wait' ? 'now' : ''}">#${d.no} ${d.name.split(' ')[0]}</span>`).join('') + `<span class="you ${CT.phase === 'hear' ? 'now' : ''}">#${CT.myNo} YOU</span>`;
+    $('ccAhead').textContent = CT.phase === 'hear' ? 'YOUR CASE' : ahead > 0 ? `${ahead} ahead of you` : 'You are next';
+    $('ccB').innerHTML = CT.phase === 'wait' ? `<button id="ccFast" class="${CT.speed > 1 ? 'y' : ''}">⏩ ${CT.speed > 1 ? 'FAST' : 'SPEED UP'}</button><button id="ccLee" ${JUSTICE.lawyer ? 'disabled' : ''}>${JUSTICE.lawyer ? '✔ LEE HIRED' : '📞 HIRE LEE $300'}</button>${CT.escorted ? '' : '<button id="ccOut">🚪 LEAVE</button>'}` : '';
+    $('ccCash').textContent = money(SAVE.cash);
+    const f = $('ccFast'); if (f) f.onclick = () => { CT.speed = CT.speed > 1 ? 1 : 2.6; paintDocket(); };
+    const l = $('ccLee'); if (l) l.onclick = () => { if (pay(300)) { JUSTICE.lawyer = true; toast('Attorney Lee is on his way'); } paintDocket(); };
+    const o = $('ccOut'); if (o) o.onclick = () => { leaveCourt(); toast(SAVE.court ? 'You left. Your court date still stands.' : 'You left the courthouse.', 2200); };
+  }
+  /* --- docket NPCs: sit in the gallery pews, walk to the stand, walk out --- */
+  function courtRoom() { return JUSTICE.court.room; }
+  function spawnDefendant(k) {
+    const R = courtRoom(), look = { skin: Math.floor(Math.random() * 6), hair: ['fade', 'twists', 'bun', 'long', 'ponytail'][Math.floor(Math.random() * 5)], hairCol: ['#1d1410', '#2a1a10', '#e8d070', '#b0302a', '#111111'][Math.floor(Math.random() * 5)], top: ['tank', 'jacket', 'hoodie', 'suit'][Math.floor(Math.random() * 4)], topCol: ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff'][Math.floor(Math.random() * 7)], pants: ['#1c1c22', '#3a5a9a', '#3a2a20'][k % 3], shoes: '#f2f2f2', cap: Math.random() < 0.3, chain: Math.random() < 0.3, body: Math.random() < 0.45 ? 'female' : 'male' };
+    const p = makePerson(look), side = k % 2 ? 1 : -1, row = Math.floor(k / 2), seat = { x: R.cx + side * (3 + (k % 3) * 1.2), z: R.bz - 15 - row * 3 };
+    p.root.position.set(seat.x, 0.8 - 0.85, seat.z); scene.add(p.root);
+    const n = { p, x: seat.x, z: seat.z, seat, sit: true, path: [], yaw: 0 }; CT.npcs.push(n); return n;
+  }
+  function walk(n, pts) { n.sit = false; n.path = pts.slice(); }
+  function courtNpcTick(dt) {
+    for (const n of CT.npcs) {
+      if (n.path.length) { const t = n.path[0], dx = t.x - n.x, dz = t.z - n.z, d = Math.hypot(dx, dz), v = 1.7 * CT.speed; if (d < 0.15) { n.path.shift(); if (!n.path.length && n.gone) { scene.remove(n.p.root); n.dead = true; } continue; } const s = Math.min(d, v * dt); n.x += dx / d * s; n.z += dz / d * s; n.yaw = Math.atan2(dx, dz); animPerson(n.p, v, dt); }
+      else { if (n.face !== undefined) n.yaw += wrapA(n.face - n.yaw) * Math.min(1, dt * 6); animPerson(n.p, 0, dt, false, false, n.sit); }
+      n.p.root.position.set(n.x, n.sit ? 0.8 - 0.85 : 0.28, n.z); n.p.root.rotation.y = n.yaw;
+    }
+    CT.npcs = CT.npcs.filter((n) => !n.dead);
+  }
+  const arrived = async (n, tok, max = 9000) => { const t0 = performance.now(); while (n.path.length && (performance.now() - t0) * CT.speed < max) { check(tok); await frame(); } };
+  /* --- one defendant's case, start to finish --- */
+  async function npcCase(d, tok) {
+    const R = courtRoom(), J = JUSTICE.court.clerk.p, n = d.npc, stand = { x: R.cx, z: R.bz - 6.2 }, aisle = { x: R.cx, z: R.bz - 13.6 };
+    paintDocket();
+    await line('bailiff', `Case number ${d.no}. The People versus ${d.name}. Step forward.`, CF.bailiff && CF.bailiff.p);
+    walk(n, [{ x: n.x, z: aisle.z }, aisle, stand]); await arrived(n, tok); n.face = 0;
+    await line('judge', `${d.name.split(' ')[0]}, you are charged with ${d.c.ch}. How do you plead?`, J);
+    await line({ n: d.name.toUpperCase(), c: '#bbbbbb', a: d.name[0], sub: 'DEFENDANT' }, d.c.plea, n.p);
+    if (d.c.pros) await line('pros', d.c.pros, CF.pros && CF.pros.p);
+    if (d.c.def) await line('pd', d.c.def, CF.pd && CF.pd.p);
+    gavel(); await line('judge', d.c.v, J, 1400);
+    await line({ n: d.name.toUpperCase(), c: '#bbbbbb', a: d.name[0], sub: 'DEFENDANT' }, d.c.re, n.p, 700);
+    n.gone = true; n.face = undefined;
+    if (d.c.out === 'jail') walk(n, [{ x: R.cx - 4, z: R.bz - 7 }, { x: R.cx - 7.5, z: R.bz - 7.6 }]);   // the bailiff takes them through the side door
+    else walk(n, [aisle, { x: R.cx, z: R.fz + 0.8 }]);
+    await pause(900, tok);
+  }
+  /* --- your hearing --- */
+  const baseOdds = () => { const S = severity() + (SAVE.warrant ? 1 : 0); return clamp(0.45 - S * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - (SAVE.priors || 0) * 0.1, 0.05, 0.85); };
+  const oddsNow = () => clamp(baseOdds() + CT.mod, 0.03, 0.92);
+  const oddsBar = () => `<div class="codds">TRIAL ODDS<div><i style="width:${Math.round(oddsNow() * 100)}%"></i></div>${Math.round(oddsNow() * 100)}%</div>`;
+  const senTxt = (s) => (s.kind === 'service' ? 'community service' : `${s.kind === 'jail' ? 'county jail' : 'state prison'} ${fmtT(s.secs)}`) + ` + ${money(s.fine)} fine`;
+  async function hearing(tok) {
+    const R = courtRoom(), J = JUSTICE.court.clerk.p, name = meName();
+    CT.phase = 'hear'; paintDocket();
+    await line('bailiff', `Case number ${CT.myNo}. The People versus ${name}. Step up to the stand.`, CF.bailiff && CF.bailiff.p);
+    pl.x = JUSTICE.court.x; pl.z = JUSTICE.court.z; pl.yaw = 0; me().root.rotation.y = 0; if (ctx.moved) ctx.moved();
+    await pause(700, tok);
+    const S = severity();
+    $('ccX').innerHTML = `<b style="font:15px Anton,Impact;color:#22e6ff;letter-spacing:1px">CHARGES · severity ${S}</b>${chargeChips()}${SAVE.warrant ? `<p class="warn">⚠ Warrant: ${SAVE.warrant.why}</p>` : ''}`;
+    await line('judge', `${name}. You are charged with ${SAVE.pending.length} count${SAVE.pending.length === 1 ? '' : 's'}. Severity ${S}.${S >= 10 ? ' That is a long list.' : ''}`, J, 1700);
+    if (SAVE.warrant) await line('judge', `And there is an active warrant: ${SAVE.warrant.why.toLowerCase()}.`, J);
+    if (SAVE.priors) await line('pros', `The defendant has ${SAVE.priors} prior${SAVE.priors > 1 ? 's' : ''}, Your Honor. The People ask for the maximum.`, CF.pros && CF.pros.p);
+    else if (S >= 8) await line('pros', 'The People will be asking for prison time, Your Honor.', CF.pros && CF.pros.p);
+    if (JUSTICE.lawyer) await line('lee', 'Attorney Lee for the defense. My client is ready, Your Honor.');
+    // plea
+    for (;;) {
+      const sen = sentenceFor(S + (SAVE.warrant ? 1 : 0), true), full = sentenceFor(S + (SAVE.warrant ? 1 : 0), false);
+      $('ccX').innerHTML = `${chargeChips()}${SAVE.warrant ? `<p class="warn">⚠ Warrant: ${SAVE.warrant.why}</p>` : ''}${oddsBar()}`;
+      await line('judge', 'How do you plead?', J, 200);
+      const k = await choose([
+        { k: 'guilty', icon: '🙇', label: 'Plead GUILTY', sub: `Deal: ${senTxt(sen)}`, cls: 'alt' },
+        { k: 'not', icon: '✊', label: 'Plead NOT GUILTY', sub: `Go to trial. Lose = ${senTxt(full)}`, right: `${Math.round(oddsNow() * 100)}%` },
+        ...(JUSTICE.lawyer ? [] : [{ k: 'hire', icon: '📞', label: 'Call Attorney Lee', sub: '+30% trial odds', right: money(300), cls: 'good', off: SAVE.cash < 300 }]),
+        ...(SAVE.warrant && JUSTICE.lawyer ? [{ k: 'recall', icon: '📄', label: 'Have Lee recall the warrant', sub: 'Warrant gone, charges stay', right: money(500), cls: 'alt', off: SAVE.cash < 500 }] : []),
+      ], tok);
+      if (k === 'hire') { if (pay(300)) { JUSTICE.lawyer = true; paintDocket(); await line('you', 'Your Honor, I want my lawyer.'); await line('lee', 'Sorry I am late, Your Honor. I represent the defendant.', null, 1200); } continue; }
+      if (k === 'recall') { if (pay(500)) { SAVE.warrant = null; save(); await line('lee', 'Your Honor, we move to recall the warrant. It was a paperwork error.'); gavel(1); await line('judge', 'Granted. The warrant is recalled. The charges stand.', J); } continue; }
+      if (k === 'guilty') {
+        await line('you', 'Guilty, Your Honor.');
+        await line('judge', 'The court appreciates your honesty. I will accept the deal.', J);
+        return finish({ win: false, sen: sentenceFor(severity() + (SAVE.warrant ? 1 : 0), true) }, tok);
+      }
+      break;
+    }
+    // trial: say your piece
+    await line('you', 'Not guilty, Your Honor.');
+    await line('judge', 'Very well. We go to trial. The defendant may address the court.', J, 400);
+    const heavy = SAVE.pending.some((c) => /officer|cop|shot|murder|prison/i.test(c.why));
+    const opts = [
+      { k: 'sorry', icon: '🙏', label: '"I\'m sorry. It won\'t happen again."', sub: 'Show remorse', cls: 'alt' },
+      { k: 'self', icon: '🛡️', label: '"It was self-defense."', sub: heavy ? 'Risky with charges like these' : 'Could work', cls: 'alt' },
+      { k: 'there', icon: '🤷', label: '"I wasn\'t even there."', sub: 'Big gamble', cls: 'alt' },
+      { k: 'mouth', icon: '😤', label: '"This court is a joke!"', sub: 'Feels good. Probably a mistake.', cls: 'bad' },
+    ];
+    if (JUSTICE.lawyer) opts.unshift({ k: 'lee', icon: '⚖️', label: 'Let Attorney Lee do the talking', sub: 'Best move with a lawyer', cls: 'good' });
+    $('ccX').innerHTML = oddsBar();
+    const say = await choose(opts, tok);
+    if (say === 'lee') { await line('lee', 'Your Honor, the evidence is thin and the witnesses contradict each other.'); CT.mod += 0.1; await line('judge', 'Noted, counselor.', J); }
+    else if (say === 'sorry') { await line('you', 'I am sorry, Your Honor. It will not happen again.'); CT.mod += 0.06; await line('judge', 'Remorse is noted.', J); }
+    else if (say === 'self') { await line('you', 'It was self-defense. I had no choice.'); if (heavy) { CT.mod -= 0.06; await line('pros', 'Self-defense? Against police officers?', CF.pros && CF.pros.p); } else { CT.mod += 0.1; await line('judge', 'The court will consider that.', J); } }
+    else if (say === 'there') { await line('you', 'I was not even there, Your Honor!'); if (Math.random() < 0.4) { CT.mod += 0.14; await line('pros', 'Uh... the witness is not sure about the face, Your Honor.', CF.pros && CF.pros.p); } else { CT.mod -= 0.1; await line('pros', 'We have you on three different cameras.', CF.pros && CF.pros.p); } }
+    else { await line('you', 'This whole court is a joke!'); gavel(3); CT.mod -= 0.2; addCharge('Contempt of court', 1); await line('judge', 'Order! That is contempt of court. One more charge.', J); }
+    $('ccX').innerHTML = oddsBar();
+    await line('pros', 'The People rest, Your Honor.', CF.pros && CF.pros.p, 700);
+    if (JUSTICE.lawyer) await line('lee', 'The defense rests.', null, 600);
+    // the verdict, with a beat of suspense
+    await line('judge', 'The court has reached a verdict.', J, 300);
+    $('ccX').innerHTML = `${oddsBar()}<div class="cverd" id="ccV">· · ·</div>`; $('ccTap').classList.add('off');
+    for (let k = 0; k < 6; k++) { audio.blip(110 + k * 12, 100 + k * 12, 0.09, 'triangle', 0.08); await pause(260, tok); }
+    const win = Math.random() < oddsNow();
+    return finish({ win, sen: win ? null : sentenceFor(severity() + (SAVE.warrant ? 1 : 0), false) }, tok);
+  }
+  async function finish(v, tok) {
+    const J = JUSTICE.court.clerk.p; gavel(2);
+    $('ccX').innerHTML = v.win ? `<div class="cverd g">NOT GUILTY<small>Case dismissed. Your record is clean.</small></div>` : `<div class="cverd r">GUILTY<small>${senTxt(v.sen)}</small></div>`;
+    await line('judge', v.win ? 'Not guilty. You are free to go.' : v.sen.kind === 'service' ? `Guilty. ${money(v.sen.fine)} fine and community service.` : v.sen.kind === 'jail' ? `Guilty. ${fmtT(v.sen.secs)} in county jail.` : `Guilty. ${fmtT(v.sen.secs)} in ${N.prison.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}.`, J, 300);
+    await choose([{ k: 'ok', icon: v.win ? '🎉' : '⛓️', label: v.win ? 'Walk out free' : v.sen.kind === 'service' ? 'Start community service' : 'Go with the bailiff', cls: v.win ? 'good' : '' }], tok);
+    endCourt(); applyVerdict(v);
+  }
+  function applyVerdict(v) {
+    JUSTICE.lawyer = false; SAVE.court = null; SAVE.warrant = null;
+    if (v.win) { SAVE.pending = []; save(); toast('NOT GUILTY! Case dismissed.', 2600); mode = 'free'; return; }
+    const sen = v.sen; cash(-Math.min(SAVE.cash, sen.fine)); mode = 'free';
+    if (sen.kind === 'service') { SAVE.pending = []; save(); startService(); toast(`GUILTY: fine ${money(sen.fine)} + community service (pick up 6 bags of trash)`, 3200); }
+    else { SAVE.pending = []; save(); startCustody(sen.kind, sen.secs); }
+  }
+  async function runCourt(tok) {
+    try {
+      for (CT.idx = 0; CT.idx < CT.docket.length; CT.idx++) await npcCase(CT.docket[CT.idx], tok);
+      await hearing(tok);
+    } catch (e) { if (e !== CANCEL) { console.error(e); endCourt(); } }
+  }
+  function enterCourt() {
+    const R = courtRoom(); if (!R) return;
+    if (!(SAVE.pending.length || SAVE.warrant)) { chatter.say(JUSTICE.court.clerk.p, 'No case against you today. Stay out of trouble.'); toast('Judge Harmon: "No case against you today."', 2200); return; }
+    CT.escorted = mode === 'court'; CT.on = true; CT.tok++; CT.speed = 1; CT.mod = 0; CT.phase = 'wait'; LOG.length = 0;
+    if (SAVE.court) { SAVE.court.due = Math.max(SAVE.court.due, Date.now() + 300000); save(); }   // checked in: the clock stops while you wait
+    SHOP = JUSTICE.court; state = 'shop'; document.exitPointerLock?.(); document.body.classList.add('incourt');
+    pl.x = R.cx + 1.4; pl.z = R.bz - 14.2; pl.yaw = 0; me().root.rotation.y = 0; if (ctx.moved) ctx.moved();
+    // 2-4 people ahead of you on the docket
+    const n = 2 + Math.floor(Math.random() * 3), names = DOCKET_NAMES.slice().sort(() => Math.random() - 0.5), cases = CASES.slice().sort(() => Math.random() - 0.5), base = 100 + Math.floor(Math.random() * 800);
+    CT.docket = []; for (let k = 0; k < n; k++) { const d = { no: base + k, name: names[k], c: cases[k] }; d.npc = spawnDefendant(k); CT.docket.push(d); }
+    CT.myNo = base + n; $('ccX').innerHTML = ''; $('ccOpts').innerHTML = ''; $('ccSay').textContent = ''; $('ccLog').innerHTML = '';
+    cdiv.classList.add('on'); paintDocket(); gavel(1);
+    toast(CT.escorted ? 'Escorted to court. Wait for your name to be called.' : `You're on the docket. ${n} cases ahead of you.`, 2600);
+    runCourt(CT.tok);
+  }
+  function endCourt() { CT.tok++; CT.on = false; cdiv.classList.remove('on'); for (const n of CT.npcs) scene.remove(n.p.root); CT.npcs = []; $('ccOpts').innerHTML = ''; $('ccX').innerHTML = ''; closeShop(); }
+  function leaveCourt() { if (CT.escorted) return; const R = courtRoom(); endCourt(); pl.x = R.cx; pl.z = R.fz - 2; if (ctx.moved) ctx.moved(); }
   /* ---------- the gun store + PD building ---------- */
   /* ---------- DREAM ARMS: a real walk-in gun store (door, window wall, shelves, wall racks, glass counter, clerk) ---------- */
   const MCACHE = new Map(); const mc = (c, r = 0.8, m = 0) => { const k = c + r + m; let x = MCACHE.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); MCACHE.set(k, x); } return x; };
@@ -596,7 +895,7 @@ export function installCrime(ctx) {
   /* ---------- shop panel ---------- */
   let SHOP = null;
   function row(label, sub, price, act, disabled, btnText) { return `<div class="sr"><div><b>${label}</b><small>${sub}</small></div><button data-act="${act}" ${disabled ? 'disabled' : ''}>${btnText || money(price)}</button></div>`; }
-  function openPlace(P, focus) { SHOP = P; state = 'shop'; document.exitPointerLock?.(); if (P.kind === 'court') { pl.yaw = 0; me().root.rotation.y = 0; } if (P.clerk) chatter.say(P.clerk.p, { arms: 'Best selection in the city.', pd: police.stars ? 'Hands where I can see them.' : 'How can I help you?', court: 'This court is in session.' }[P.kind] || 'Hey.'); $('ckShop').classList.toggle('court', P.kind === 'court'); document.body.classList.toggle('incourt', P.kind === 'court'); $('ckShop').classList.add('on'); draw(); }
+  function openPlace(P, focus) { if (P.kind === 'court') { enterCourt(); return; } SHOP = P; state = 'shop'; document.exitPointerLock?.(); if (P.kind === 'court') { pl.yaw = 0; me().root.rotation.y = 0; } if (P.clerk) chatter.say(P.clerk.p, { arms: 'Best selection in the city.', pd: police.stars ? 'Hands where I can see them.' : 'How can I help you?', court: 'This court is in session.' }[P.kind] || 'Hey.'); $('ckShop').classList.toggle('court', P.kind === 'court'); document.body.classList.toggle('incourt', P.kind === 'court'); $('ckShop').classList.add('on'); draw(); }
   function closeShop() { $('ckShop').classList.remove('on'); document.body.classList.remove('incourt'); SHOP = null; state = 'play'; }
   function draw() {
     const P = SHOP; if (!P) return; let h = ''; $('ckTitle').textContent = P.name; $('ckCash').textContent = money(SAVE.cash);
@@ -609,11 +908,14 @@ export function installCrime(ctx) {
       h += row('Pay off your wanted level', `${police.stars} ★ · $100 per star`, 100 * police.stars, 'payfine', !police.stars, police.stars ? null : 'CLEAN');
       h += row('Turn yourself in', 'Go before the judge now (clears a warrant if you win or serve).', 0, 'surrender', !(SAVE.pending.length || SAVE.warrant), 'SURRENDER');
       h += `<h4>HOW IT WORKS</h4><p class="dim" style="font-size:12px">1-2 ★ officers chase, tase and arrest. 3+ ★ they shoot and more units join. Lose them by staying out of sight. BUSTED = booking here, then bail or court. Skip court, flee after serious crimes or escape custody = WARRANT.</p>`;
-    } else if (P.kind === 'court' || P.kind === 'booking') h += courtPanel(P);
+    } else if (P.kind === 'jobs') h += jobsPanel();
+    else if (P.kind === 'court' || P.kind === 'booking') h += courtPanel(P);
     $('ckRows').innerHTML = h; $('ckRows').querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act)));
   }
   function act(a) {
     if (SHOP && (SHOP.kind === 'court' || SHOP.kind === 'booking') && courtAct(a)) return;
+    if (a.startsWith('job:')) { startJob(a.slice(4)); closeShop(); return; }
+    if (a === 'jobquit') { stopJob(); toast('Quit the job'); draw(); return; }
     if (a.startsWith('buyg:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.price)) { SAVE.guns2[w.id] = true; save(); AMMO[w.id] = { mag: w.mag, res: w.reserve }; pickWeapon(i); toast(`${w.name} is yours`); } }
     else if (a.startsWith('arm:')) pickWeapon(+a.slice(4));
     else if (a.startsWith('ammo:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.ammoP)) { AMMO[w.id] = { mag: w.mag, res: w.reserve }; toast(`${w.name}: ammo full`); } }
@@ -630,11 +932,11 @@ export function installCrime(ctx) {
   function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
   function label() {
     if (state !== 'play') return '';
-    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = JUSTICE.jailCells[0]; if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) return 'HOLD: PICK LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (!JUSTICE.laundry && Math.hypot(pl.x - JUSTICE.laundryBin.x, pl.z - JUSTICE.laundryBin.z) < 2.5) return 'HOLD: LAUNDRY JOB'; return ''; }
+    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = JUSTICE.jailCells[0]; if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) return 'HOLD: PICK LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
     if (ctx.inCar()) return ''; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); } const P = nearPlace(); if (P) return P.label ? P.label : P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
     return '';
   }
-  function interact() { if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
+  function interact() { if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
@@ -645,6 +947,7 @@ export function installCrime(ctx) {
       for (const { R, d } of ranked) { const inn = R.inside(pl.x, pl.z); const gl = night * (d < 120 ? 1 : 0); for (const m of R.glassMats || []) m.emissiveIntensity = lerp(m.emissiveIntensity, gl * 0.85, Math.min(1, dt * 2)); if (R.spill) { R.spill.visible = night > 0.05 && d < 120; R.spill.material.opacity = lerp(R.spill.material.opacity, night * 0.26, Math.min(1, dt * 2)); } }
       ck_lights.forEach((l, i) => { const e = ranked[i]; if (!e) { l.intensity = 0; return; } const R = e.R, inn = R.inside(pl.x, pl.z), want = inn ? 1.6 + night * 1.6 : e.d < 45 ? night * 1.8 : 0; l.position.set(R.cx, Math.min(R.h - 1, 4.2), R.fz + R.D / 2); l.distance = Math.max(22, R.D * 1.6); l.intensity = lerp(l.intensity, want, Math.min(1, dt * 3)); }); }
     T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison'); for (const R of INTERIORS) { const inn = R.inside(pl.x, pl.z); if (R.roof.visible === inn) R.roof.visible = !inn; } for (const g of GLINT) { g.rotation.y += dt * 1.2; g.material.emissiveIntensity = 0.4 + Math.max(0, Math.sin(T * 3 + g.position.x * 5 + g.position.z)) * 0.8; } if (ARMS) { const near = Math.hypot(pl.x - (ARMS.spots[0] ? ARMS.spots[0].x : pl.x), pl.z - (ARMS.spots[0] ? ARMS.spots[0].z : pl.z)) < 45; for (const l of STORE_LIGHTS) l.visible = near; }
+    if (CT.on || CT.npcs.length) courtNpcTick(dt);
     if (!playing || state !== 'play') { $('ckAct').style.display = 'none'; return; }
     const inCar = ctx.inCar(), car = ctx.car();
     // firing (mouse / FIRE stick / tap), reload, minigun spin
@@ -682,8 +985,10 @@ export function installCrime(ctx) {
     if (Math.random() < dt * 0.2) { SAVE.ammo2 = AMMO; save(); }
   }
   function onKey(c) {
+    if (CT.on) { if (c === 'Space' || c === 'Enter' || c === 'KeyE') CT.skip = true; else if (c === 'Escape' && CT.phase === 'wait') leaveCourt(); return true; }
     if (state === 'shop') { if (c === 'Escape' || c === 'KeyE') shopExit(); return true; }
     if (state === 'inspect') { if (c === 'Escape' || c === 'KeyE' || c === 'KeyS' || c === 'ArrowDown') INSP.close(); else if (c === 'KeyA' || c === 'ArrowLeft') INSP.go(-1); else if (c === 'KeyD' || c === 'ArrowRight') INSP.go(1); return true; }
+    if (c === 'KeyE' && nearBoard()) { interact(); return true; }
     if (mode !== 'free') return ['KeyE', 'KeyF', 'Space', 'KeyG'].includes(c);   // custody: no cars, no dash
     if (c === 'KeyE' && interact()) return true;
     if (/^Digit[0-9]$/.test(c)) { const n = +c.slice(-1); if (n === 0) pickWeapon(-1); else { const L = loadout(); if (L[n - 1] !== undefined) pickWeapon(L[n - 1]); } return true; }
@@ -702,8 +1007,8 @@ export function installCrime(ctx) {
   return { storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
-      if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, tp = new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
+      if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
 }
