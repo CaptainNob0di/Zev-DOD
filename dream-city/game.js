@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=20';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { initLocalSky } from './localsky.js?v=1';
-import { installGangs } from './gangs.js?v=2';
+import { installGangs } from './gangs.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=20';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=20';

@@ -160,7 +160,7 @@ export function installGangs(C) {
       m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw;
     }
     snapT += dt;
-    if (snapT > 0.2) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, m.team === 'raid' ? 1 : 0, m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'raid' ? m.crew : RAIDLESS, m.d.id]), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
+    if (snapT > 0.1) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, m.team === 'raid' ? 1 : 0, m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'raid' ? m.crew : RAIDLESS, m.d.id]), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
   }
   const RAIDLESS = '';
 
@@ -169,14 +169,15 @@ export function installGangs(C) {
     VIEW = m.raid || null; const now = performance.now(), seen = new Set();
     for (const a of m.men) {
       const [id, raid, col, x, z, yaw, hp, down, aim, sp, , did] = a; seen.add(id); let q = PUP.get(id);
-      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : '#111', raid ? rv?.skin : undefined, raid ? 'pistol' : 'smg'); q = { id, p, g, team: raid ? 'raid' : 'def', col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); } }; PUP.set(id, q); }
-      q.tx = x; q.tz = z; q.tyaw = yaw; q.hp = hp; q.dwn = down; q.aim = aim; q.ssp = sp; q.seen = now;
+      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : '#111', raid ? rv?.skin : undefined, raid ? 'pistol' : 'smg'); q = { id, p, g, team: raid ? 'raid' : 'def', col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; PUP.set(id, q); }
+      const ds = Math.max(0.05, (now - (q.seen || now - 100)) / 1000); q.vx = Math.max(-6, Math.min(6, (x - q.tx) / ds)); q.vz = Math.max(-6, Math.min(6, (z - q.tz) / ds));
+      q.tx = x; q.tz = z; q.tyaw = yaw; q.hp = hp; if (!q.hitDown) q.dwn = down; if (!down) q.hitDown = false; q.aim = aim; q.ssp = sp; q.seen = now;
     }
     for (const [id, q] of PUP) if (!seen.has(id)) { scene.remove(q.p.root); PUP.delete(id); }
   }
   function puppetTick(dt) {
     for (const q of PUP.values()) {
-      const k = 1 - Math.exp(-dt * 8); q.x += (q.tx - q.x) * k; q.z += (q.tz - q.z) * k; q.yaw += wrapA(q.tyaw - q.yaw) * k;
+      const k = 1 - Math.exp(-dt * 14), ex = Math.min(0.25, (performance.now() - q.seen) / 1000); q.x += (q.tx + q.vx * ex - q.x) * k; q.z += (q.tz + q.vz * ex - q.z) * k; q.yaw += wrapA(q.tyaw - q.yaw) * k;
       const dwn = !!q.dwn; if (dwn && !(q.down > 0)) { q.p.root.rotation.x = -Math.PI / 2; q.g.visible = false; } else if (!dwn && q.down > 0) q.p.root.rotation.x = 0; q.down = dwn ? 1 : 0;
       if (!dwn) { q.g.visible = !!q.aim; animPerson(q.p, q.ssp, dt, !!q.aim, false, false, 0); }
       q.p.root.position.set(q.x, city.groundAt(q.x, q.z) + (dwn ? 0.35 : 0), q.z); q.p.root.rotation.y = q.yaw;
