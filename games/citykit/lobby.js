@@ -96,6 +96,7 @@ export function lobbyTicker(el, lines) { let i = 0; const go = () => { el.classL
 export const LOBBY_CSS = `
 .lb{position:fixed;inset:0;z-index:40;display:none;pointer-events:none;font-family:Poppins,sans-serif;color:#fff}
 .lb.on{display:block}
+body:has(.scr.on) .lb,body:has(.creator.on) .lb{display:none!important}
 .lb:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,4,20,.86) 0%,rgba(10,4,20,.55) 34%,rgba(10,4,20,0) 58%),linear-gradient(0deg,rgba(10,4,20,.75) 0%,rgba(10,4,20,0) 26%);pointer-events:none}
 .lb-l{position:absolute;left:max(28px,env(safe-area-inset-left));top:0;bottom:0;width:min(440px,44vw);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:52px 0 46px;pointer-events:auto}
 .lb-kick{font:800 13px Poppins;letter-spacing:5px;color:var(--a2);text-shadow:0 0 12px var(--a2)}

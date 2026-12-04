@@ -251,7 +251,7 @@ function update(dt) {
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; const armed = ck.armed() && ck.state === 'play', ads = armed && (inp.btn.aim || (inp.fs && inp.fs.m > 0.05)), zm = armed && ck.WEAPONS[ck.K.w].zoom;
     animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - 0.13);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? 0.4 : 0.76) : 1); camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
-    cam.update(pl.x, pl.y, pl.z, dt, look, { dist: ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6, side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
+    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6, side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
     document.body.classList.toggle('ads', !!ads);
     $('spd').textContent = myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'PRESS E / CAR TO DRIVE' : '';
   }

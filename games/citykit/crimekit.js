@@ -3,6 +3,7 @@
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
 import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police } from './citykit.js';
+import { GunInspect } from './gunshop.js';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
   const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
@@ -362,6 +363,7 @@ export function installCrime(ctx) {
   /* ---------- DREAM ARMS: a real walk-in gun store (door, window wall, shelves, wall racks, glass counter, clerk) ---------- */
   const MCACHE = new Map(); const mc = (c, r = 0.8, m = 0) => { const k = c + r + m; let x = MCACHE.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); MCACHE.set(k, x); } return x; };
   function bxm(w, h, d, mat, x, y, z, sol, shadow = true) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof mat === 'string' ? mc(mat) : mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); if (sol) city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, sol === true ? y + h / 2 + 0.2 : sol, 'wall'); return m; }
+  const SPOTS = []; let ARMS = null, INSP = null;
   function buildArmsStore(L) {
     const cx = L.x0 + 30, zf = L.z0 + 6, W = 28, D = 18, H = 9, CH = 4.6, zb = zf + D, T = 0.5, base = 0.27;
     const wall = mc('#4a3d36', 0.9), slat = mc('#3b3d46', 0.7), wood = mc('#6a4a2c', 0.8), red = mc('#b5121b', 0.6), steel = mc('#3a3d44', 0.5, 0.5);
@@ -391,7 +393,8 @@ export function installCrime(ctx) {
     sign('OPEN', cx + 9.5, 3.4, zf - 0.6, 3.2, '#10131c', '#7dff6a', Math.PI);
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.6, 6.4, zf - 0.6); t.rotation.y = Math.PI; scene.add(t); }
     const wp = (i) => WEAPONS.find((w) => w.id === i);
-    const show = (id, x, y, z, ry, sc, tagPos) => { const w = wp(id), g = makeGun(id); g.rotation.set(0, ry, 0); g.scale.setScalar(sc); g.position.set(x, y, z); scene.add(g); if (tagPos) { const t = tagSprite(`${w.name}  ${money(w.price)}`, '#120a1c', '#ffd60a', 2.9); t.position.set(tagPos[0], tagPos[1], tagPos[2]); scene.add(t); } return g; };
+    const LONG = ['rifle', 'shotgun', 'sniper', 'minigun', 'glauncher', 'rpg'];
+    const show = (id, x, y, z, ry, sc, tagPos) => { const w = wp(id), g = makeGun(id); { const out = Math.abs(z - zb) < 2 ? { x: 0, z: -1 } : x < cx ? { x: 1, z: 0 } : { x: -1, z: 0 }, at = new THREE.Vector3(x, y, z); SPOTS.push({ wall: out.z ? 'HEAVY HARDWARE' : out.x > 0 ? 'HANDGUNS + SMGs' : 'RIFLES + SHOTGUNS', i: WEAPONS.indexOf(w), id, name: w.name, price: w.price, long: LONG.includes(id), mesh: g, home: g.position, rot: ry, at, view: at.clone().add(new THREE.Vector3(out.x * 1.5, 0.12, out.z * 1.5)), x: x + out.x * 2.1, z: z + out.z * 2.1 }); } g.rotation.set(0, ry, 0); g.scale.setScalar(sc); g.position.set(x, y, z); scene.add(g); if (tagPos) { const t = tagSprite(`${w.name}  ${money(w.price)}`, '#120a1c', '#ffd60a', 2.9); t.position.set(tagPos[0], tagPos[1], tagPos[2]); scene.add(t); } return g; };
     const bracket = (x, y, z, sx, sz) => bxm(sx, 0.07, sz, steel, x, y, z, false, false);
     // back wall: heavy hardware
     bxm(W - 1, 3.6, 0.12, slat, cx, 2.9, zb - T / 2 - 0.08, false, false);
@@ -430,6 +433,17 @@ export function installCrime(ctx) {
     sign('LOOK AROUND. ASK BIG DEE.', cx + 9, 2.8, zb - T / 2 - 0.2, 8, '#14151a', '#ffffff', Math.PI);
     const clerk = staff({ skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, cx + 2, zf + 11.2, Math.PI, 'GUNSMITH: BIG DEE');
     const pz = zf + 7.8, P = { id: 'arms', name: N.arms, kind: 'arms', x: cx, z: pz, clerk, ring: placeRing(cx, pz, '#b5121b') }; PLACES.push(P);
+    // up-close inspect for every gun on the walls (walk up, LOOK, BUY / EQUIP / AMMO, ◀ ▶ along the shelf)
+    for (const s of SPOTS) s.home = s.mesh.position.clone();
+    SPOTS.sort((a, b) => (a.x - b.x) || (a.z - b.z));
+    ARMS = { spots: SPOTS, inside: (x, z) => x > cx - W / 2 && x < cx + W / 2 && z > zf + 0.3 && z < zb, near: (x, z, r = 1.9) => { let b = null, bd = r; for (const s of SPOTS) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; b = s; } } return b; } };
+    INSP = new GunInspect(camera, ARMS, {
+      info: (sp) => { const w = WEAPONS[sp.i], A = AMMO[w.id], rps = 1 / w.rate; return { owned: ownedG(sp.i), equipped: K.w === sp.i, canAfford: SAVE.cash >= w.price, desc: w.desc, ammo: `Ammo ${A.mag}/${A.res}`, ammoPrice: w.ammoP,
+        stats: [['DAMAGE', (w.dmg * (w.pellets || 1)) / 160, String(w.dmg * (w.pellets || 1))], ['FIRE RATE', rps / 14, rps.toFixed(1) + '/s'], ['RANGE', w.range / 220, Math.round(w.range) + 'm'], ['MAG', w.mag / 120, String(w.mag)], ['ACCURACY', 1 - w.spread * 9, w.spread < 0.01 ? 'pin' : w.spread < 0.04 ? 'tight' : 'wide']] }; },
+      buy: (sp) => { act('buyg:' + sp.i); chatter.say(clerk.p, ['Good pick.', 'That one hits hard.', 'Treat her right.', 'Pleasure doing business.'][Math.floor(Math.random() * 4)]); },
+      equip: (sp) => act('arm:' + sp.i), ammo: (sp) => act('ammo:' + sp.i),
+      close: () => { state = 'play'; me().root.visible = true; },
+    }, '#b5121b');
     city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']);
   }
   function buildStores() {
@@ -476,16 +490,16 @@ export function installCrime(ctx) {
   function label() {
     if (state !== 'play') return '';
     if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = JUSTICE.jailCells[0]; if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.5)) < 1.8) return 'HOLD: PICK LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (!JUSTICE.laundry && Math.hypot(pl.x - JUSTICE.laundryBin.x, pl.z - JUSTICE.laundryBin.z) < 2.5) return 'HOLD: LAUNDRY JOB'; return ''; }
-    if (ctx.inCar()) return ''; const P = nearPlace(); if (P) return P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
+    if (ctx.inCar()) return ''; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); } const P = nearPlace(); if (P) return P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
     return '';
   }
-  function interact() { if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; const P = nearPlace(); if (!P) return false; if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
+  function interact() { if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
   function tick(dt, playing) {
     T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison');
-    if (!playing || state !== 'play') return;
+    if (!playing || state !== 'play') { $('ckAct').style.display = 'none'; return; }
     const inCar = ctx.inCar(), car = ctx.car();
     // firing (mouse / FIRE stick / tap), reload, minigun spin
     K.cd -= dt; if (K.w >= 0) { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0) { K.reload -= dt; if (K.reload <= 0) { const n = Math.min(w.mag - A.mag, A.res); A.mag += n; A.res -= n; } }
@@ -522,6 +536,7 @@ export function installCrime(ctx) {
   }
   function onKey(c) {
     if (state === 'shop') { if (c === 'Escape' || c === 'KeyE') shopExit(); return true; }
+    if (state === 'inspect') { if (c === 'Escape' || c === 'KeyE' || c === 'KeyS' || c === 'ArrowDown') INSP.close(); else if (c === 'KeyA' || c === 'ArrowLeft') INSP.go(-1); else if (c === 'KeyD' || c === 'ArrowRight') INSP.go(1); return true; }
     if (mode !== 'free') return ['KeyE', 'KeyF', 'Space', 'KeyG'].includes(c);   // custody: no cars, no dash
     if (c === 'KeyE' && interact()) return true;
     if (/^Digit[0-9]$/.test(c)) { const n = +c.slice(-1); if (n === 0) pickWeapon(-1); else { const L = loadout(); if (L[n - 1] !== undefined) pickWeapon(L[n - 1]); } return true; }
@@ -534,6 +549,7 @@ export function installCrime(ctx) {
   buildStores(); buildJustice(); buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   return { makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+    camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; } return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
     get mode() { return mode; }, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
 }

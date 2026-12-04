@@ -3,6 +3,7 @@
    Play as Perci or ChatGPT, zap bots, grab drops, survive the clock. Civilians walk the block: don't hit them. */
 import { PreviewStage, styleEditor, randomLook, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeBlaster, holdItem, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, rng, textTex, makeCar, driveCar, CAR_MODELS, Traffic, CityAudio, Chatter, Police } from '../games/citykit/citykit.js';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
+import { buildGunShop, GunInspect } from '../games/citykit/gunshop.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_K = 'htb_save_v1';
@@ -270,6 +271,7 @@ function hurt(dmg) { if (pl.dead) return; lastHurt = T; const s = Math.min(pl.sh
 /* ---------- keys ---------- */
 function onKey(c) {
   if (state === 'shop' && (c === 'Escape' || c === 'KeyE')) { shopExit(); return; }
+  if (state === 'inspect') { if (c === 'Escape' || c === 'KeyE' || c === 'KeyS' || c === 'ArrowDown') GINSP.close(); else if (c === 'KeyA' || c === 'ArrowLeft') GINSP.go(-1); else if (c === 'KeyD' || c === 'ArrowRight') GINSP.go(1); return; }
   if (state === 'play' && mode !== 'match') { if (c === 'Tab' || c === 'KeyO') { phToggle(); return; } if (c === 'KeyY' && PH.offers[0]) { acceptOffer(PH.offers[0]); return; } if (c === 'KeyN' && PH.offers[0]) { declineOffer(PH.offers[0]); return; } if (c === 'Escape' && PH.open) { phToggle(false); return; } }
   if (c === 'Escape' || c === 'KeyP') { if (state === 'play') { state = 'pause'; show('pause'); } else if (state === 'pause') { state = 'play'; show('game'); } return; }
   if (state === 'title' && (c === 'Enter' || c === 'Space')) enterRoam(false);
@@ -315,7 +317,8 @@ const BOLTS = [];
 function spawnBolt(from, v, dmg) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a3a' })); m.position.copy(from); scene.add(m); BOLTS.push({ m, v, t: 2.2, dmg }); sound('enemy'); }
 function nearestTarget(b) { let best = { x: pl.x, z: pl.z, dead: pl.dead }, bd = pl.dead ? 1e9 : Math.hypot(pl.x - b.x, pl.z - b.z); for (const q of NET.peers.values()) { if (q.tx === undefined || q.dead) continue; const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < bd) { bd = d; best = { x: q.x, z: q.z, dead: false }; } } return best; }
 function update(dt) {
-  T += dt;
+  T += dt; if (GSHOP) GSHOP.update(pl.x, pl.z, T);
+  if (state === 'inspect') { GINSP.update(dt); $('tAct').style.display = 'none'; $('actK').style.display = 'none'; return; }
   if (state !== 'play') return;
   const auth = !NET.on || NET.host; netTick(dt);
   if (auth && mode === 'match') { matchT -= dt; if (matchT <= 0) { if (NET.on) NET.send({ t: 'end' }); endMatch(true); return; }
@@ -354,7 +357,7 @@ function update(dt) {
     if (pl.reload > 0) { pl.reload -= dt; if (pl.reload <= 0) { const need = w.mag - pl.ammo[pl.w], n = Math.min(need, pl.res[pl.w]); pl.ammo[pl.w] += n; pl.res[pl.w] -= n; } }
     if (inp.fire || tFire) { fire(); if (!w.auto && !inp.touch) inp.fire = false; }
   }
-  if (!DRV.car) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : 4.4, side: 0.7, h: 1.55 });
+  if (!DRV.car) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: aiming() ? (WEAPONS[pl.w].zoom ? 1.6 : 2.8) : GSHOP && GSHOP.inside(pl.x, pl.z) ? 3.4 : 4.4, side: 0.7, h: 1.55 });
   camera.fov = lerp(camera.fov, aiming() && WEAPONS[pl.w].zoom ? 30 : innerWidth < innerHeight ? 74 : 62, Math.min(1, dt * 10)); camera.updateProjectionMatrix();
   // ally AI: follows, shoots nearest bot in sight
   if (ally) ally.p.root.visible = !NET.on;
@@ -486,6 +489,7 @@ SAVE.up = SAVE.up || { mag: 0, dmg: 0 };
 const cash = (n, why) => { SAVE.cash = Math.max(0, SAVE.cash + n); save(); if (why) toast(`${n >= 0 ? '+' : '-'}$${Math.abs(n)} ${why}`, 1400); };
 const money = (n) => '$' + Math.round(n).toLocaleString();
 const owned = (i) => !!SAVE.guns[i];
+let GSHOP = null, GINSP = null;
 const loadout = () => WEAPONS.map((w, i) => i).filter((i) => (NET.on && i < 3) || owned(i));
 function pickWeapon(i) { if (!loadout().includes(i)) { toast(i < 3 ? 'Buy it at the Zap Shack' : 'Buy it at Block Arms'); return; } pl.w = i; pl.reload = 0; pl.spin = 0; swapGun(); buildBar(); }
 function cycleWeapon(dir) { const L = loadout(), k = L.indexOf(pl.w); pickWeapon(L[(k + dir + L.length) % L.length]); }
@@ -537,13 +541,20 @@ function buildBlock() {
     for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz);
     city.building(L.x0 + 30, L.z0 + 46, 50, 18, 12, ['#7fd6c8', '#5aa9d6', '#f4f4f4']);
   });
-  // BLOCK ARMS: the gun store. Racks of guns on the wall behind the glass, gunsmith at the counter
-  { const L = lotAt(2, 1), cx = L.x0 + 30, z0 = L.z0 + 4;
-    storefront(cx, z0, 28, 22, 9, '#3a3330', 'BLOCK ARMS', '#b5121b', { skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, 'GUNSMITH: BIG DEE', 'arms', 'arms');
-    sign('GUNS · AMMO · ARMOR', cx, 5.3, z0 + 1.9, 15, '#b5121b', '#ffffff', Math.PI);
-    const rack = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 0.2), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.8 })); rack.position.set(cx, 2.1, z0 + 4.4); scene.add(rack);
-    WEAPONS.filter((w) => w.gun).forEach((w, k) => { const gm = makeGun(w.id); gm.rotation.set(0, Math.PI / 2, 0); gm.scale.setScalar(2.2); gm.position.set(cx - 6 + (k % 5) * 3, 1.4 + Math.floor(k / 5) * 1.3, z0 + 4.2); scene.add(gm); });
-    for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ map: textTex('◎', 128, 128, '#ffffff', '#b5121b', '900 120px sans-serif') })); t.position.set(cx + sx * 12.5, 2.2, z0 + 1.95); t.rotation.y = Math.PI; scene.add(t); }
+  // BLOCK ARMS: walk-in gun store. Long guns on the back pegboard, handguns on the left wall, ammo + armor on the right,
+  // Big Dee behind the counter. Walk up to any piece to look at it up close (GunInspect).
+  { const L = lotAt(2, 1), cx = L.x0 + 30, z0 = L.z0 + 6, LONG = ['rifle', 'shotgun', 'sniper', 'minigun', 'glauncher', 'rpg'];
+    GSHOP = buildGunShop(scene, city, { cx, z0, w: 26, d: 20, h: 6, name: 'BLOCK ARMS', accent: '#b5121b', makeGun, guns: WEAPONS.map((w, i) => ({ i, id: w.id, name: w.name, price: w.price, long: LONG.includes(w.id), gun: w.gun })).filter((q) => q.gun) });
+    sign('BLOCK ARMS', cx, 8.2, z0 - 0.3, 18, '#b5121b', '#ffffff', Math.PI); sign('WALK IN · GUNS · AMMO', cx, 4.25, z0 - 0.3, 11, '#111111', '#ffd60a', Math.PI);
+    const C = GSHOP.clerk, c = staff({ skin: 0, hair: 'fade', top: 'tank', topCol: '#2d3a2a', topCol2: '#b5121b', pants: '#2b2b26', cap: true, capCol: '#2d3a2a', chain: true }, C.x, C.z, C.face, 'GUNSMITH: BIG DEE');
+    PLACES.push({ id: 'arms', name: 'BLOCK ARMS', kind: 'arms', x: GSHOP.counter.x, z: GSHOP.counter.z, clerk: c, ring: placeRing(GSHOP.counter.x, GSHOP.counter.z, '#b5121b') });
+    GINSP = new GunInspect(camera, GSHOP, {
+      info: (sp) => { const w = WEAPONS[sp.i], rps = 1 / w.rate; return { owned: owned(sp.i), equipped: pl.w === sp.i, canAfford: SAVE.cash >= w.price, desc: w.desc, ammo: `Ammo ${pl.ammo[sp.i] ?? w.mag}/${pl.res[sp.i] ?? w.reserve}`, ammoPrice: w.ammoP,
+        stats: [['DAMAGE', (w.dmg * (w.pellets || 1)) / 160, String(w.dmg * (w.pellets || 1))], ['FIRE RATE', rps / 14, rps.toFixed(1) + '/s'], ['RANGE', w.range / 220, Math.round(w.range) + 'm'], ['MAG', w.mag / 120, String(w.mag)], ['ACCURACY', 1 - w.spread * 9, w.spread < 0.01 ? 'pin' : w.spread < 0.04 ? 'tight' : 'wide']] }; },
+      buy: (sp) => { shopAct('buyg:' + sp.i); chatter.say(c.p, ['Good pick.', 'That one hits hard.', 'Treat her right.', 'Pleasure doing business.'][Math.floor(Math.random() * 4)]); },
+      equip: (sp) => shopAct('arm:' + sp.i), ammo: (sp) => shopAct('ammo:' + sp.i),
+      close: () => { state = 'play'; me.root.visible = true; document.body.classList.add('playing'); },
+    }, '#b5121b');
     city.building(L.x0 + 30, L.z0 + 46, 50, 18, 13, ['#f6c27a', '#6ab0de', '#ffffff']); }
   for (const L of [A, B]) { city.building(L.x0 + 30, L.z0 + 48, 50, 18, 14 + (L.i % 2) * 8, ['#b39ddb', '#7cc4ec', '#fafafa']); for (const [lx, lz] of [[L.x0 + 1.5, L.z0 + 1.5], [L.x1 - 1.5, L.z0 + 1.5]]) city.lamp(lx, lz); }
 }
@@ -765,6 +776,7 @@ function nearLotCar() { let best = null, bd = 3.6; for (const c of LOT_CARS) { c
 function interact() {
   if (state !== 'play' || mode === 'match') return false;
   if (DRV.car) return carToggle();
+  if (GSHOP && GSHOP.inside(pl.x, pl.z)) { const sp = GSHOP.near(pl.x, pl.z); if (sp) { state = 'inspect'; me.root.visible = false; GINSP.open(sp); return true; } }
   const P = nearPlace(); if (P) { openPlace(P); return true; }
   const lc = nearLotCar(); if (lc) { openPlace(PLACES.find((p) => p.id === 'motors'), lc.model); return true; }
   const q = chatter.nearest(people().filter((x) => !PLACES.some((P) => P.clerk === x)), pl, 2.8); if (q) { chatter.say(q.p, chatter.pick('talk')); q.p.root.rotation.y = Math.atan2(pl.x - q.x, pl.z - q.z); q.flee = 0; q.tx = q.x; q.tz = q.z; return true; }
@@ -774,6 +786,7 @@ function interact() {
 function actLabel() {
   if (mode === 'match' || state !== 'play') return '';
   if (DRV.car) return 'GET OUT';
+  if (GSHOP && GSHOP.inside(pl.x, pl.z)) { const sp = GSHOP.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); }
   const P = nearPlace(); if (P) return P.kind === 'cars' ? 'TALK TO RICK' : P.kind === 'hq' ? 'MISSIONS' : P.kind === 'arms' ? 'GUN STORE' : 'SHOP';
   const lc = nearLotCar(); if (lc) return `${CAR_MODELS[lc.model].name.toUpperCase()} · ${money(lc.price)}`;
   if (JOB && JOB.kind === 'cardeliver' && Math.hypot(JOB.car.x - pl.x, JOB.car.z - pl.z) < 4.5) return 'DRIVE THE DELIVERY';
@@ -1178,4 +1191,4 @@ $('bPlay').onclick = () => { audio.start(); if (NET.on) netLeave(); enterRoam(fa
 $('bQuit').onclick = $('bMenu').onclick = () => { if (NET.on) netLeave(); if (DRV.car) carToggle(); endJob(); if (MISSION) endMission(false); mode = 'match'; document.body.classList.remove('roam'); state = 'title'; show('title'); };
 $('bAgain').onclick = () => { if (NET.on) startMatch(); else enterRoam(true); };
 addEventListener('pagehide', () => { if (NET.ch) try { NET.ch.untrack(); } catch (e) {} });
-window.HTB = { TERR, THUGS, CREWS, crewTick, claimTerr, startRaid, provoke, get RAID() { return RAID; }, __W: WEAPONS, __pick: pickWeapon, get modeX() { return mode; },  PH, phToggle, phApp, acceptOffer, randomOffer, startDefend, CONTACTS, __civs: CIVS, traffic, audio, chatter,  __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
+window.HTB = { get GSHOP() { return GSHOP; }, get GINSP() { return GINSP; }, onKey, TERR, THUGS, CREWS, crewTick, claimTerr, startRaid, provoke, get RAID() { return RAID; }, __W: WEAPONS, __pick: pickWeapon, get modeX() { return mode; },  PH, phToggle, phApp, acceptOffer, randomOffer, startDefend, CONTACTS, __civs: CIVS, traffic, audio, chatter,  __truck: P_TRUCK, __hit: (b) => hitBot(b, 999, false, 'you'), __hurt: hurt, NET, enterRoam, interact, openPlace, shopAct, closeShop, PLACES, LOT_CARS, STAFF, DRV, get JOB() { return JOB; }, get MISSION() { return MISSION; }, get mode() { return mode; }, SAVE, carToggle,  pl, BOTS, CIVS, startMatch, get state() { return state; }, inp, cam, city, fire, nextWave, endMatch, update };
