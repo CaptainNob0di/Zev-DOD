@@ -7,6 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { GPS, feet } from '../games/citykit/gps.js';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, 
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
-const { renderer, scene, camera, follow } = makeRenderer($('cv'));
+const RR = makeRenderer($('cv')), { renderer, scene, camera, follow } = RR;
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
 const DISTRICTS = [];
 const DEALER = { x: 0, z: 0 }; const SELLERS = []; const SHOWCARS = [];
@@ -27,7 +28,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, RESERVED = new Set(['3,3', ...Object.values(CRIME_BLOCKS).map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 const city = makeCity(scene, { blocks: 7, block: 62, road: 16, seed: 23, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
@@ -75,6 +76,9 @@ function enterExit() {
 }
 
 /* ---------- traffic + pedestrians ---------- */
+// smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
+const MERGED = mergeStatic(city.group);
+const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
 const TRAFFIC = [], PEDS = [];
 const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
 for (let i = 0; i < 16; i++) { const m = Object.keys(CAR_MODELS)[i % 5], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? -1 : 1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
@@ -89,6 +93,68 @@ const ck = installCrime({ scene, city, camera, cam, inp, audio, chatter, SAVE, s
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
   spawn: () => ({ x: DEALER.x + 6, z: DEALER.z - 4 }), moved: () => { cam.init = false; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play' });
+
+/* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
+   Bought items live in SAVE.ward; what you wear is just part of SAVE.look, so other players see it too. */
+SAVE.ward = SAVE.ward || []; if (SAVE.look.chain === true && !SAVE.ward.includes('ch_gold')) SAVE.ward.push('ch_gold');
+const SLOT_OFF = { chain: { chain: false, cuban: false }, watch: { watch: false }, ears: { ears: false }, rings: { rings: false }, grill: { grill: false }, shades: { shades: false }, cap: { cap: false } };
+const JEWELRY = [
+  { id: 'ch_gold', slot: 'chain', name: 'Gold rope chain', price: 400, set: { chain: true, cuban: false } }, { id: 'ch_silver', slot: 'chain', name: 'Silver chain', price: 300, set: { chain: 'silver', cuban: false } },
+  { id: 'ch_rose', slot: 'chain', name: 'Rose gold chain', price: 500, set: { chain: 'rose', cuban: false } }, { id: 'ch_cuban', slot: 'chain', name: 'Cuban link (double)', price: 1800, set: { chain: 'gold', cuban: true } },
+  { id: 'ch_iced', slot: 'chain', name: 'Iced-out chain + diamond', price: 2500, set: { chain: 'iced', cuban: true } },
+  { id: 'w_gold', slot: 'watch', name: 'Gold watch', price: 600, set: { watch: 'gold' } }, { id: 'w_silver', slot: 'watch', name: 'Silver watch', price: 450, set: { watch: 'silver' } }, { id: 'w_iced', slot: 'watch', name: 'Iced-out watch', price: 3000, set: { watch: 'iced' } },
+  { id: 'e_studs', slot: 'ears', name: 'Gold studs', price: 150, set: { ears: 'studs' } }, { id: 'e_hoops', slot: 'ears', name: 'Gold hoops', price: 250, set: { ears: 'hoops' } }, { id: 'e_dia', slot: 'ears', name: 'Diamond studs', price: 1200, set: { ears: 'diamonds' } },
+  { id: 'r_gold', slot: 'rings', name: 'Gold rings', price: 200, set: { rings: 'gold' } }, { id: 'r_iced', slot: 'rings', name: 'Iced rings', price: 900, set: { rings: 'iced' } },
+  { id: 'g_gold', slot: 'grill', name: 'Gold grill', price: 700, set: { grill: 'gold' } }, { id: 'g_iced', slot: 'grill', name: 'Iced grill', price: 2000, set: { grill: 'iced' } },
+  { id: 's_gold', slot: 'shades', name: 'Gold-frame shades', price: 180, set: { shades: 'gold' } },
+];
+const CLOTHES = [
+  { id: 't_jacket', slot: 'top', name: 'Track jacket', price: 0, set: { top: 'jacket' } }, { id: 't_tank', slot: 'top', name: 'Tank top', price: 0, set: { top: 'tank' } },
+  { id: 't_tee', slot: 'top', name: 'Graphic tee', price: 60, set: { top: 'tee' } }, { id: 't_hoodie', slot: 'top', name: 'Pullover hoodie', price: 120, set: { top: 'hoodie' } }, { id: 't_puffer', slot: 'top', name: 'Puffer jacket', price: 350, set: { top: 'puffer' } },
+  { id: 'h_cap', slot: 'cap', name: 'Snapback cap', price: 0, set: { cap: true, capStyle: 'cap' } }, { id: 'h_beanie', slot: 'cap', name: 'Beanie', price: 45, set: { cap: true, capStyle: 'beanie' } },
+];
+const COLORWAYS = [['topCol', 'Top color', ['#d22b3a', '#2a6fd6', '#111111', '#ffffff', '#2a9d8f', '#9b59ff', '#ffb300', '#ff78c8', '#7a7a80', '#3a5a2a', '#e8d8b0']], ['topCol2', 'Logo / trim', ['#e23a5a', '#ffffff', '#ffd60a', '#22e6ff', '#111111', '#7dff6a']], ['pants', 'Pants', ['#25304a', '#111111', '#3a2a20', '#7a7a80', '#e8e2d0', '#2a5a3a', '#6a2a3a']], ['shoes', 'Shoes', ['#f4f4f4', '#111111', '#d22b3a', '#ffd60a', '#22e6ff', '#ff4fd8', '#7dff6a']], ['capCol', 'Hat color', ['#121212', '#d22b3a', '#2a6fd6', '#ffd60a', '#ffffff', '#9b59ff', '#2a5a3a']]];
+const owns = (it) => it.price === 0 || SAVE.ward.includes(it.id), wearing = (look, it) => Object.entries(it.set).every(([k, v]) => (look[k] ?? false) === v || (k === 'capStyle' && v === 'cap' && !look.capStyle));
+let BOUT = null, TRY = null;
+function boutDraw() {
+  const B = BOUT, sw = (c) => `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px;background:${c};box-shadow:0 0 0 2px rgba(255,255,255,.25)"></span>`;
+  let h = `<p class="sub" style="margin:0 0 6px">${B.hello} · <b style="color:#7dff6a">$${SAVE.cash.toLocaleString()}</b></p>`;
+  const groups = {}; for (const it of B.items) (groups[it.slot] = groups[it.slot] || []).push(it);
+  for (const [slot, items] of Object.entries(groups)) {
+    h += `<h4 class="bh">${{ chain: 'CHAINS', watch: 'WATCHES', ears: 'EARRINGS', rings: 'RINGS', grill: 'GRILLS', shades: 'SHADES', top: 'TOPS', cap: 'HATS' }[slot]}</h4>`;
+    for (const it of items) { const own = owns(it), on = wearing(TRY, it), saved = wearing(SAVE.look, it);
+      h += `<div class="bi ${on ? 'on' : ''}" data-try="${it.id}"><div><b>${it.name}</b><small>${own ? (saved ? 'WEARING' : 'OWNED') : '$' + it.price.toLocaleString()}</small></div>${own ? `<button class="opt" data-wear="${it.id}">${saved ? '✓ ON' : 'WEAR'}</button>` : `<button class="opt buy" data-buy="${it.id}" ${SAVE.cash < it.price ? 'disabled' : ''}>BUY</button>`}</div>`; }
+    if (SLOT_OFF[slot]) h += `<button class="opt off" data-off="${slot}">${slot === 'cap' ? 'NO HAT' : 'TAKE OFF ' + slot.toUpperCase()}</button>`;
+  }
+  if (B.colors) h += '<h4 class="bh">COLORWAYS (FREE)</h4>' + COLORWAYS.map(([k, n, cs]) => `<div class="srow"><span>${n}</span><div>${cs.map((c) => `<button class="opt ${TRY[k] === c ? 'on' : ''}" data-col="${k}" data-v="${c}" style="background:${c}"></button>`).join('')}</div></div>`).join('');
+  $('crRows').innerHTML = h;
+  const tryIt = (look) => { TRY = look; stage.show(TRY, {}, { x: pl.x, z: pl.z }); boutDraw(); };
+  $('crRows').querySelectorAll('[data-try]').forEach((el) => (el.onclick = (e) => { if (e.target.closest('button')) return; const it = B.items.find((x) => x.id === el.dataset.try); tryIt(Object.assign({}, TRY, it.set)); }));
+  $('crRows').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { const it = B.items.find((x) => x.id === b.dataset.buy); if (SAVE.cash < it.price) { toast('Not enough cash'); return; } SAVE.cash -= it.price; SAVE.ward.push(it.id); Object.assign(SAVE.look, it.set); save(); paintCash(); beep(990); chatter.say(B.clerk.p, B.thanks[Math.floor(Math.random() * B.thanks.length)]); toast(`${it.name} is yours`); tryIt(Object.assign({}, SAVE.look)); }));
+  $('crRows').querySelectorAll('[data-wear]').forEach((b) => (b.onclick = () => { const it = B.items.find((x) => x.id === b.dataset.wear); Object.assign(SAVE.look, it.set); save(); tryIt(Object.assign({}, SAVE.look)); }));
+  $('crRows').querySelectorAll('[data-off]').forEach((b) => (b.onclick = () => { Object.assign(SAVE.look, SLOT_OFF[b.dataset.off]); save(); tryIt(Object.assign({}, SAVE.look)); }));
+  $('crRows').querySelectorAll('[data-col]').forEach((b) => (b.onclick = () => { SAVE.look[b.dataset.col] = b.dataset.v; save(); tryIt(Object.assign({}, SAVE.look)); }));
+}
+function openBoutique(B) {
+  BOUT = B; TRY = Object.assign({}, SAVE.look); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on'); $('crTitle').textContent = B.name; $('crDone').textContent = 'DONE';
+  stage.show(TRY, {}, { x: pl.x, z: pl.z }); boutDraw(); chatter.say(B.clerk.p, B.hi);
+}
+function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); stage.hide(); rebuildMe(); panel(null); }
+const BOUTIQUES = [], SPARKLE = [];
+{ const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
+    Object.assign(P, { icon, color, label: short.toUpperCase(), onOpen: () => openBoutique(B) }); const B = { P, name, short, icon, hello, hi, thanks, items, colors, clerk: P.clerk, L }; BOUTIQUES.push(B); return B; };
+  const J = mk(SHOP_BLOCKS.jewelry, 'ICE BOX JEWELERS', 'Ice Box Jewelers', '💎', '#7fe8ff', '#1a1f2e', '#0f6a8a', { body: 'female', skin: 3, hair: 'bun', hairCol: '#1d1410', top: 'jacket', topCol: '#111111', topCol2: '#ffd60a', pants: '#111111', cap: false, chain: 'iced', ears: 'diamonds', watch: 'gold', rings: 'iced' }, 'JEWELER: DIAMOND DANA',
+    'Dana: "Everything in the case shines. Tap a piece to try it on."', 'Let me see you shine.', ['Now THAT catches the light.', 'You wear it well.', 'Ice looks good on you.'], JEWELRY, false);
+  const C = mk(SHOP_BLOCKS.clothes, 'DRIP CITY THREADS', 'Drip City Threads', '👕', '#ff4fd8', '#f2e9e4', '#ff4fd8', { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#ff78c8', top: 'puffer', topCol: '#ff4fd8', topCol2: '#111111', pants: '#111111', shoes: '#ffffff', cap: true, capStyle: 'beanie', capCol: '#111111', chain: 'silver', shades: 'gold' }, 'STYLIST: RICO',
+    'Rico: "Try anything on. Colors are free."', 'What are we feeling today?', ['Drip confirmed.', 'Fresh. Very fresh.', 'Now you look like Dream City.'], CLOTHES, true);
+  // window displays: sparkling case for the jeweler, mannequins for the clothes shop
+  { const X = J.L.x0 + 31, Z = J.L.z0 + 4; const cs = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 1), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.4 })); cs.position.set(X - 9, 0.75, Z - 0.6); scene.add(cs);
+    for (let k = 0; k < 6; k++) { const g = new THREE.Mesh(k % 2 ? new THREE.OctahedronGeometry(0.16, 0) : new THREE.TorusGeometry(0.16, 0.04, 8, 18), new THREE.MeshStandardMaterial({ color: k % 3 ? '#ffcc33' : '#e8fbff', metalness: 0.55, roughness: 0.2, emissive: k % 3 ? '#ffcc33' : '#e8fbff', emissiveIntensity: 0.6 })); g.position.set(X - 11.3 + k * 0.9, 1.45, Z - 0.6); g.userData.spin = 1; scene.add(g); SPARKLE.push(g); }
+    ck.sign('DIAMONDS · CHAINS', X, 5.2, Z + 1.9, 12, '#0b0f1a', '#7fe8ff', Math.PI); }
+  { const X = C.L.x0 + 31, Z = C.L.z0 + 4; [{ top: 'hoodie', topCol: '#d22b3a', topCol2: '#111111', cap: true, capStyle: 'beanie', capCol: '#111111', chain: 'gold' }, { top: 'puffer', topCol: '#ffb300', topCol2: '#111111', cap: false, shades: 'gold' }, { body: 'female', hair: 'long', top: 'tee', topCol: '#9b59ff', topCol2: '#ffffff', cap: false, ears: 'hoops' }].forEach((lk, k) => {
+      const m = makePerson(Object.assign({ skin: 5, hair: 'fade', hairCol: '#e8e2d0', pants: '#111111', shoes: '#f4f4f4' }, lk)); m.root.position.set(X - 11 + k * 1.6, 0.25, Z - 0.8); m.root.rotation.y = Math.PI; scene.add(m.root); });
+    ck.sign('HOODIES · PUFFERS · HATS', X, 5.2, Z + 1.9, 12, '#ffffff', '#ff4fd8', Math.PI); }
+}
 
 /* ---------- Dream Coins ---------- */
 const COINS = []; const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20), coinMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', metalness: 0.9, roughness: 0.25, emissive: '#7a5a00', emissiveIntensity: 0.4 });
@@ -210,7 +276,7 @@ function openCreator(then) {
   $('crTitle').textContent = then ? 'CREATE YOUR CHARACTER' : 'STYLE'; $('crDone').textContent = then ? 'ENTER THE CITY' : 'SAVE';
   styleEditor($('crRows'), SAVE.look, () => { save(); stage.show(SAVE.look); }); stage.show(SAVE.look, {}, { x: pl.x, z: pl.z });
 }
-$('crDone').onclick = () => { $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
+$('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
 /* garage / dealer */
 function garageView() {
   const near = Math.hypot(DEALER.x - pl.x, DEALER.z - pl.z) < 60;
@@ -270,12 +336,15 @@ function update(dt) {
     if (pl.car && Math.hypot(c.x - myCar.x, c.z - myCar.z) < 3.4) { myCar.speed *= -0.3; const a = Math.atan2(myCar.x - c.x, myCar.z - c.z); myCar.x += Math.sin(a) * 0.6; myCar.z += Math.cos(a) * 0.6; }
   }
   // pedestrians wander sidewalks and hop out of the way of cars
+  for (const c of TRAFFIC) c.root.visible = Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < Q.viewDist * 1.4;
   for (const q of PEDS) { if (q.down > 0) continue; q.flee = Math.max(0, (q.flee || 0) - dt); const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d < 1) { const s = city.randomSidewalk(); if (Math.hypot(s.x - q.x, s.z - q.z) < 80) { q.tx = s.x; q.tz = s.z; } }
     let sp = q.sp; if (pl.car && Math.hypot(myCar.x - q.x, myCar.z - q.z) < 6) { const a = Math.atan2(q.x - myCar.x, q.z - myCar.z); q.x += Math.sin(a) * 6 * dt; q.z += Math.cos(a) * 6 * dt; sp = 5; }
     if (q.flee > 0) sp = 4.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); if (p.hit) { q.tx = q.x; q.tz = q.z; } q.x = p.x; q.z = p.z;
+    const far = Math.hypot(q.x - camera.position.x, q.z - camera.position.z) > Q.viewDist; q.p.root.visible = !far; if (far) continue;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); }
   for (const d of DISTRICTS) d.cloth.rotation.y = Math.sin(T * 2 + d.x) * 0.3;
   for (const sc of SHOWCARS) { sc.car.root.rotation.y += dt * 0.35; sc.t.rotation.y += dt * 0.35; }
+  for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
   target = null; updateCh(dt); netTick(dt); ck.tick(dt, true); phoneTick(dt);
@@ -373,7 +442,7 @@ function phDraw() {
       + `<div class="pcard"><small>Warrant</small><b style="color:${SAVE.warrant ? '#ff6b6b' : '#7cff6b'}">${SAVE.warrant ? 'ACTIVE · ' + SAVE.warrant.why : 'None'}</b>${SAVE.court ? `<small>Court date in ${Math.max(0, Math.ceil((SAVE.court.due - Date.now()) / 1000))} s. Go to the courthouse.</small>` : ''}</div>`
       + `<div class="pcard"><small>Pending charges</small>${(SAVE.pending || []).length ? (SAVE.pending || []).map((c) => `<b>${c.why || c}</b>`).join('') : '<b>None</b>'}<small>Priors: ${SAVE.priors || 0}</small></div><div class="pfoot">Call Attorney Lee to recall a warrant, or Sgt. Reyes to pay a 1-2 star fine.</div>`;
   } else if (PH.app === 'settings') {
-    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
+    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
@@ -383,7 +452,7 @@ function phDraw() {
   el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); if (pl.car) enterExit(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
-  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
+  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
   el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
   el.querySelectorAll('[data-gps]').forEach((b) => (b.onclick = () => { const v = b.dataset.gps; if (v === 'clear') { WP = null; gps.clear(); } else { const d = DESTS()[+v]; setPin(d.x, d.z, d.name); } phDraw(); }));
   if (PH.app === 'map') { drawBigMap(); mapInput(); }
@@ -395,6 +464,7 @@ const MAPV = { cx: 0, cz: 0, z: 1.4, follow: true };
 function DESTS() {
   const P = (k) => ck.PLACES.find((p) => p.kind === k), L = [];
   if (gps.dest && !WP) L.push({ icon: '🎯', name: 'Objective', x: gps.dest.x, z: gps.dest.z });
+  for (const B of BOUTIQUES) L.push({ icon: B.icon, name: B.short, x: B.P.x, z: B.P.z });
   L.push({ icon: '🚗', name: 'Dream Motors', x: DEALER.x, z: DEALER.z }, { icon: '🔫', name: 'Dream Arms', x: P('arms').x, z: P('arms').z }, { icon: '🚓', name: 'Dream City PD', x: P('pd').x, z: P('pd').z }, { icon: '⚖️', name: 'Courthouse', x: P('court').x, z: P('court').z });
   if (myCar && !pl.car) L.push({ icon: '🚘', name: 'Your car', x: myCar.x, z: myCar.z, car: true });
   const open = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; if (open) L.push({ icon: '🏴', name: 'Nearest turf', x: open.x, z: open.z });
@@ -519,6 +589,8 @@ function keysView(waiting) {
       SAVE.keys[def] = code; for (const k of Object.keys(SAVE.keys)) if (SAVE.keys[k] === k) delete SAVE.keys[k]; save(); applyKeys(); keysView(); }; }));
 }
 function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('Space'))} dash · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyM'))} menu`; }
+$('mGfx').onclick = () => { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
+setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
 $('lbKeys').onclick = () => { BACK = 'title'; keysView(); panel('keys'); };
 $('kReset').onclick = () => { SAVE.keys = {}; save(); applyKeys(); keysView(); toast('Keys reset'); };
@@ -532,7 +604,7 @@ $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 
 
 /* ---------- boot ---------- */
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; try { update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); } }
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (state === 'play') Q.tick(raw); try { update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); } }
 function begin() {
   audio.start();
   const n = $('inName').value.trim().slice(0, 16), c = $('inCrew').value.trim().toUpperCase().slice(0, 18);
@@ -563,6 +635,8 @@ function dash() { if (pl.dcd > 0) return; pl.dcd = 6; const mv = inp.move(), f =
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
 paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
+// boot screen: fade out once the first frames (and their shader compiles) are done
+{ const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck };
