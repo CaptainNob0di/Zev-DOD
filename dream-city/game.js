@@ -4,12 +4,13 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=18';
+import { installCrime } from '../games/citykit/crimekit.js?v=20';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { initLocalSky } from './localsky.js?v=1';
+import { installGangs } from './gangs.js?v=1';
 import { GPS, feet } from '../games/citykit/gps.js';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=18';
-import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=18';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=20';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, makeCar, driveCar, CAR_MODELS, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -104,7 +105,7 @@ for (let i = 0; i < 34; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
-const ck = installCrime({ scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(),
+const ck = installCrime({ scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), targets: () => (typeof G !== 'undefined' ? G.targets() : []),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => { if (pl.car) enterExit(); }, peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -259,7 +260,7 @@ function netMsg(m) {
   else if (m.t === 'turfs') { for (const id in m.all) if (!TURF[id] || TURF[id].t < m.all[id].t) TURF[id] = m.all[id]; paintTurf(); }
   else if (m.t === 'chat') feed(`${m.name}: ${m.text}`);
 }
-function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew()); $('crewList').innerHTML = `<div class="crewHead" style="border-color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</div>` + (mates.length ? mates.map((o) => `<div>● ${o.meta.name}</div>`).join('') : '<div class="dim">No crewmates online. Share your crew name so friends can join it.</div>') + `<div class="dim" style="margin-top:8px">Everyone in the city: ${[...OTHERS.values()].map((o) => o.meta.name).join(', ') || 'just you right now'}</div>`; }
+function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew()); $('crewList').innerHTML = `<div class="crewHead" style="border-color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</div>` + (mates.length ? mates.map((o) => `<div>● ${o.meta.name}</div>`).join('') : '<div class="dim">No crewmates online. Share your crew name so friends can join it.</div>') + `<div class="dim" style="margin-top:8px">Everyone in the city: ${[...OTHERS.values()].map((o) => o.meta.name).join(', ') || 'just you right now'}</div>` + G.html(); G.bind($('crewList'), crewView); }
 let netT = 0;
 function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), car: !!pl.car }); }
   for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
@@ -308,7 +309,7 @@ function garageView() {
 function update(dt) {
   T += dt;
   if (state === 'create') { stage.update(dt); return; }
-  if (state !== 'play') { if (state === 'title' || (state === 'menu' && lobby.on)) { lobby.show(); lobby.update(dt); follow(lobby.g.position.x - 60, lobby.g.position.z); LSKY.update(dt, camera.position.x, camera.position.z); } return; }
+  if (state !== 'play') { if (state === 'title' || (state === 'menu' && lobby.on)) { lobby.show(); lobby.update(dt); follow(lobby.g.position.x - 60, lobby.g.position.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); } return; }
   if (lobby.on) lobby.hide();
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
@@ -334,7 +335,7 @@ function update(dt) {
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; const armed = ck.armed() && ck.state === 'play', ads = armed && (inp.btn.aim || (inp.fs && inp.fs.m > 0.05)), zm = armed && ck.WEAPONS[ck.K.w].zoom;
     animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - 0.13);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? 0.4 : 0.76) : 1); camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
-    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * (ck.indoors() ? 0.72 : 1), side: ads ? 0.65 : armed ? 0.55 : 0.4, h: ads ? 1.55 : 1.6 });
+    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * (ck.indoors() ? 0.72 : 1), side: ads ? 0.7 : armed ? 0.95 : 0.4, h: ads ? 1.55 : 1.6 });
     document.body.classList.toggle('ads', !!ads);
     $('spd').textContent = myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'PRESS E / CAR TO DRIVE' : '';
   }
@@ -364,7 +365,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); ck.tick(dt, true); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); ck.tick(dt, true); G.tick(dt); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = clamp(1 - (pl.x - (city.roadC(0) + city.B * 0.75)) / 50, 0, 1), crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -372,8 +373,8 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z);
-  const dots = [...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night));
+  const dots = [...G.dots(), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
   if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
   for (const c of PARKED) if (c.own) dots.push({ x: c.x, z: c.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
@@ -392,6 +393,7 @@ function update(dt) {
 /* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
 const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
+const G = installGangs({ scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
   clearCh(); const far = (o, m) => { let q, n = 0; do { q = city.randomSidewalk(); n++; } while (n < 60 && Math.hypot(q.x - o.x, q.z - o.z) < m); return q; };
@@ -440,7 +442,7 @@ function phDraw() {
     h += `<div class="pfoot">Challenges done: ${SAVE.stats.challenges}</div>`;
   } else if (PH.app === 'crew') {
     const mine = Object.values(TURF).filter((t) => t.crew === myCrew()).length, mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew());
-    h = `<h4>CREW</h4><div class="pcard"><b style="color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</b><small>Districts held</small><div class="ppay">${mine} / ${DISTRICTS.length}</div></div><div class="plist">` + (mates.length ? mates.map((o) => `<div class="pfr"><span class="pav sm" style="background:${SAVE.crewCol}">${(o.meta.name || '?')[0]}</span><div><b>${o.meta.name}</b><small>online now</small></div></div>`).join('') : '<div class="pcard"><small>No crewmates online. Share your crew name with friends.</small></div>') + '</div>';
+    h = `<h4>CREW</h4><div class="pcard"><b style="color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</b><small>Districts held</small><div class="ppay">${mine} / ${DISTRICTS.length}</div></div><div class="plist">` + (mates.length ? mates.map((o) => `<div class="pfr"><span class="pav sm" style="background:${SAVE.crewCol}">${(o.meta.name || '?')[0]}</span><div><b>${o.meta.name}</b><small>online now</small></div></div>`).join('') : '<div class="pcard"><small>No crewmates online. Share your crew name with friends.</small></div>') + '</div>' + G.html();
   } else if (PH.app === 'calls') {
     h = '<h4>CALLS</h4><div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
   } else if (PH.app === 'call') {
@@ -467,7 +469,7 @@ function phDraw() {
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
-  el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
+  G.bind(el, phDraw); el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); if (pl.car) enterExit(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
   el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
@@ -657,4 +659,4 @@ requestAnimationFrame(frame);
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
-window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY };
+window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get G() { return G; }, TURF, DISTRICTS, claim, myCrew };

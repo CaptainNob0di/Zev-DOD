@@ -27,6 +27,13 @@ export function makeRenderer(canvas) {
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top, hor, sunDir; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, top, pow(h,0.55)); float s = max(dot(vP, sunDir),0.0); c += vec3(1.0,0.9,0.7)*pow(s,180.0)*1.2 + vec3(1.0,0.85,0.6)*pow(s,8.0)*0.18; gl_FragColor = vec4(c,1.0); }' }));
   scene.add(sky);
+  // image-based lighting: a small procedural sky/ground environment so glass, paint and skin pick up real-looking reflections and soft ambient fill
+  try {
+    const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(vec3(0.82,0.9,0.95), vec3(0.28,0.5,0.85), pow(vP.y,0.5)) : mix(vec3(0.5,0.47,0.42), vec3(0.18,0.17,0.16), clamp(-vP.y*2.0,0.0,1.0)); c += vec3(2.2,1.9,1.4) * pow(max(dot(vP, normalize(vec3(0.5,0.75,0.25))),0.0), 60.0); gl_FragColor = vec4(c,1.0); }' })));
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.4; pm.dispose();
+  } catch (e) { }
   function follow(x, z) { sun.position.set(x + 120, 180, z + 60); sun.target.position.set(x, 0, z); sky.position.set(x, 0, z); }
   function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 74 : 62; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); resize();
@@ -265,6 +272,7 @@ export function makePerson(look = LOOK0, opts = {}) {
   }
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.34, 6, 14), topM); torso.scale.set(fem ? 0.98 : 1.15, fem ? 0.96 : 1, 0.72); torso.position.y = 0.36;
   if (fem) { const hipM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), pantsM); hipM.scale.set(1.12, 0.62, 0.78); hipM.position.y = 0.04; hips.add(hipM); const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.16, 14), topM); waist.scale.z = 0.75; waist.position.y = 0.16; hips.add(waist); } torso.castShadow = true; hips.add(torso);
+  { const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 18), smat('#1a1a1e', 0.5)); belt.scale.set(fem ? 1 : 1.12, 1, 0.72); belt.position.y = 0.17; hips.add(belt); const bk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.012), smat('#c9a227', 0.3, 0.8)); bk.position.set(0, 0.17, 0.152); hips.add(bk); }
   if (L.top === 'tank') { const print = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), smat(L.topCol2)); print.position.set(0, 0.42, 0.155); hips.add(print); }
   if (L.top === 'jacket') { for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.02), smat('#ffffff')); st.position.set(s * 0.2, 0.36, 0.13); hips.add(st); } }
   if (L.top === 'suit') { const tie = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.02), smat('#00d0f0', 0.4)); tie.position.set(0, 0.4, 0.155); hips.add(tie); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.02), smat('#f4f4f4')); sh.position.set(0, 0.48, 0.15); hips.add(sh); }
@@ -300,6 +308,11 @@ export function makePerson(look = LOOK0, opts = {}) {
     if (fem) for (const s of [-1, 1]) { const lash = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.01), smat('#120a10')); lash.position.set(s * 0.058, 0.05, 0.155); lash.rotation.z = -s * 0.25; head.add(lash); }
     if (fem) { const lips = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.016, 0.02), smat('#b0485a', 0.5)); lips.position.set(0, -0.07, 0.148); head.add(lips); }
     for (const s of [-1, 1]) { const ey = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), smat('#ffffff', 0.3)); ey.position.set(s * 0.058, 0.02, 0.142); head.add(ey); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), smat(L.eye || '#3a2010', 0.2)); pu.position.set(s * 0.058, 0.02, 0.162); head.add(pu); const ear = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), skin); ear.position.set(s * 0.155, 0, 0); head.add(ear); }
+    // face detail: brows, nose, mouth so the head reads as a person from the game camera
+    const brM = smat(L.hairCol && L.hairCol !== '#e8e2d0' ? L.hairCol : '#2a1a10', 0.9);
+    for (const s of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.012), brM); br.position.set(s * 0.058, 0.062, 0.15); br.rotation.z = -s * 0.12; head.add(br); }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), skin); nose.scale.set(0.9, 1.2, 1.1); nose.position.set(0, -0.012, 0.16); head.add(nose);
+    if (!fem) { const mo = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.01), smat('#3a1c1c', 0.6)); mo.position.set(0, -0.07, 0.149); head.add(mo); }
     const hm = smat(L.hairCol, 0.9);
     if (L.hair === 'twists') { for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, tw = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.12, 3, 6), k % 3 ? hm : smat(L.hl || '#9b59ff', 0.8)); tw.position.set(Math.cos(a) * 0.12, 0.13, Math.sin(a) * 0.12 - 0.02); tw.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); head.add(tw); } }
     else if (L.hair === 'long') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hm); h.position.y = 0.02; head.add(h); const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), hm); back.position.set(0, -0.2, -0.08); back.scale.z = 0.5; head.add(back); }
@@ -331,7 +344,7 @@ export function animPerson(p, speed, dt, aim = false, air = false, sit = false, 
   p.legs[0].thigh.rotation.x = air ? -0.6 : sw; p.legs[1].thigh.rotation.x = air ? 0.3 : -sw;
   p.legs[0].shin.rotation.x = air ? 0.9 : Math.max(0, Math.sin(p.phase + 1.2)) * (0.3 + run * 0.9); p.legs[1].shin.rotation.x = air ? 0.5 : Math.max(0, Math.sin(p.phase + 1.2 + Math.PI)) * (0.3 + run * 0.9);
   p.arms[0].up.rotation.x = -sw * 0.8; p.arms[0].fore.rotation.x = -0.3 - run * 0.5;
-  if (aim) { const ap = clamp(aimPitch, -0.7, 0.7); p.arms[1].up.rotation.x = -1.45 + ap; p.arms[1].up.rotation.z = 0.12; p.arms[1].fore.rotation.x = -0.1; p.arms[0].up.rotation.x = -1.3 + ap; p.arms[0].up.rotation.z = -0.55; p.arms[0].fore.rotation.x = -0.5; p.hips.rotation.y = -0.18; p.legs[0].thigh.rotation.x *= 0.6; p.legs[1].thigh.rotation.x *= 0.6; }
+  if (aim) { const ap = clamp(aimPitch, -0.7, 0.7), A = p.aimArm ?? 1, S = A === 1 ? 1 : -1, ga = p.arms[A], sa = p.arms[1 - A]; ga.up.rotation.x = -1.45 + ap; ga.up.rotation.z = 0.12 * S; ga.fore.rotation.x = -0.1; sa.up.rotation.x = -1.3 + ap; sa.up.rotation.z = -0.55 * S; sa.fore.rotation.x = -0.5; p.hips.rotation.y = -0.18 * S; p.legs[0].thigh.rotation.x *= 0.6; p.legs[1].thigh.rotation.x *= 0.6; }
   else { p.arms[1].up.rotation.x = sw * 0.8; p.arms[1].up.rotation.z = 0; p.arms[1].fore.rotation.x = -0.3 - run * 0.5; p.arms[0].up.rotation.z = 0; }
   p.hips.position.y = 0.95 + (speed > 0.3 && !air ? Math.abs(Math.sin(p.phase)) * 0.05 * (0.5 + run) : 0);
   p.hips.rotation.x = run * 0.12; if (!aim) p.hips.rotation.y = 0; p.head.rotation.x = -run * 0.08 + (aim ? clamp(aimPitch, -0.7, 0.7) * 0.6 : 0);
