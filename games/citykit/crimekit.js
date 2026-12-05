@@ -2,8 +2,9 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=33';
-import { GunInspect } from './gunshop.js?v=2';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=34';
+import { posePerson } from './fitness.js?v=1';
+import { GunInspect } from './gunshop.js?v=3';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
   const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
@@ -137,7 +138,7 @@ export function installCrime(ctx) {
     if (!hit && LOCK && LOCK.down !== 1 && Math.random() < (inp.touch ? 0.7 : 0.35)) { const tg = new THREE.Vector3(LOCK.x + (Math.random() - 0.5) * 0.5, 1.15 + Math.random() * 0.4, LOCK.z + (Math.random() - 0.5) * 0.5); const d2 = tg.sub(o).normalize(), ang = Math.acos(Math.min(1, d2.dot(d))); if (ang < (inp.touch ? 0.2 : 0.1)) { d = d2; scan(); } }
     const end = o.clone().addScaledVector(d, bt);
     if (hit && city.blocked(pl.x, pl.z, hit.x, hit.z, 1.4)) { hit = null; }
-    tracer(muzzle(), end, w.col); burst(end, w.paint ? ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a'][Math.floor(Math.random() * 4)] : '#bbbbbb', w.paint ? 8 : 3, 0.06); if (w.paint) splat(end);
+    { const m0 = muzzle(); tracer(m0, end, w.col); if (ctx.onShot) ctx.onShot(m0, end, w.col); } burst(end, w.paint ? ['#ff4fd8', '#22e6ff', '#ffd60a', '#7dff6a'][Math.floor(Math.random() * 4)] : '#bbbbbb', w.paint ? 8 : 3, 0.06); if (w.paint) splat(end);
     if (!hit) return;
     const dmg = head ? w.dmg * 2 : w.dmg; popDmg(end, Math.round(dmg), head);
     document.body.classList.add('hitm'); clearTimeout(shootRay._t); shootRay._t = setTimeout(() => document.body.classList.remove('hitm'), 140);
@@ -356,7 +357,7 @@ export function installCrime(ctx) {
   const lotAt = () => null;
   const severity = () => Math.min(15, SAVE.pending.reduce((a, c) => a + c.stars, 0));
   const myPod = () => (SAVE.look && SAVE.look.body === 'female' ? 'f' : 'm'), myPCell = () => JUSTICE.prisonCells[myPod() === 'f' ? 3 : 0], myJCell = () => JUSTICE.jailCells[myPod() === 'f' ? 3 : 0], myGate = () => JUSTICE.base.gates[myPod()];
-  const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false };
+  const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false, fit: [], visitCd: 0 };
   const JUMPSUIT = { top: 'tank', topCol: '#ff7a1a', topCol2: '#ffffff', pants: '#ff7a1a', shoes: '#f4f4f4', cap: false, chain: false };
   const GUARD_LOOK = { skin: 2, hair: 'fade', top: 'jacket', topCol: '#6a6a5a', pants: '#3a3a30', shoes: '#111', cap: true, capCol: '#3a3a30', chain: false };
   
@@ -458,16 +459,135 @@ export function installCrime(ctx) {
       // cell block along the back wall (6 cells, yours is the first)
       // housing: POD A (men) on the left, POD B (women) on the right, a fence between them, 3 cells each
       JUSTICE.prisonCells = [...cellRow(x0 + 6, z0 + S - 9, 3, 6, 5), ...cellRow(x0 + 32, z0 + S - 9, 3, 6, 5)];
-      sign('POD A · MEN', x0 + 15, 4.4, z0 + S - 9.2, 8, '#1b2a4a', '#ffffff', Math.PI); sign('POD B · WOMEN', x0 + 41, 4.4, z0 + S - 9.2, 8, '#5a1a4a', '#ffffff', Math.PI);
       for (const [px, col] of [[x0 + 15, '#59708f'], [x0 + 41, '#8a6a8f']]) { const f = new THREE.Mesh(new THREE.BoxGeometry(19, 0.02, 5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })); f.position.set(px, 0.36, z0 + S - 11.5); scene.add(f); }
-      { const fx = x0 + 28.5, fz0 = z0 + S - 14; for (let k = 0; k <= 14 / 0.4; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 3.4, 6), barMat); bar.position.set(fx, 2.0, fz0 + k * 0.4); scene.add(bar); } const rl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 14), barMat); rl.position.set(fx, 3.6, fz0 + 7); scene.add(rl); city.solid(fx - 0.15, fz0, fx + 0.15, z0 + S, 3.4, 'bldg'); }
+      /* ===== CELL HOUSE: one roofed, two-tier building over both pods. Front wall with three entrances (POD A, MAIN HALL, POD B),
+         a guard hallway down the middle with the control booth, catwalks + stairs to the upper tier, dayroom tables and TVs. ===== */
+      { const HZ = z0 + 40, BZ = z0 + S - 0.5, LX = x0 + 0.5, RX = x0 + S - 0.5, MX = (LX + RX) / 2, conc = sm('#bdb6a8', 0.92), trim = sm('#5d5f63', 0.5, 0.6), lamp = sm('#fff8e6', 0.5, 0, '#fff4d6');
+        const roofG = new THREE.Group(); scene.add(roofG);
+        { const f = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, 0.04, BZ - HZ), sm('#9a9c98', 0.45)); f.position.set(MX, 0.36, (HZ + BZ) / 2); f.receiveShadow = true; scene.add(f); }
+        const doors = [[x0 + 13, x0 + 17, 'POD A · MEN'], [x0 + 26.9, x0 + 30.1, 'MAIN HALL'], [x0 + 40, x0 + 44, 'POD B · WOMEN']];
+        let px = LX; for (const [a, b] of [...doors, [RX, RX]]) { if (a - px > 0.05) bx(a - px, 3, 0.5, conc, (px + a) / 2, 1.8, HZ, true); px = b; }
+        for (const [a, b, lab] of doors) { bx(0.25, 3, 0.7, trim, a, 1.8, HZ, false); bx(0.25, 3, 0.7, trim, b, 1.8, HZ, false); roofG.add(sign(lab, (a + b) / 2, 3.75, HZ - 0.3, Math.max(3.2, b - a + 0.6), '#2a2e36', '#ffd60a', Math.PI)); }
+        { const up = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, 3, 0.5), conc); up.position.set(MX, 4.8, HZ); up.castShadow = true; roofG.add(up);
+          for (let sx = LX + 3; sx < RX - 2; sx += 4.2) { if (doors.some(([a, b]) => sx > a - 1 && sx < b + 1)) continue; const w = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 0.06), sm('#1d2530', 0.2, 0.3)); w.position.set(sx, 4.7, HZ - 0.28); roofG.add(w); }
+          const r = new THREE.Mesh(new THREE.BoxGeometry(RX - LX + 1, 0.35, BZ - HZ + 1), sm('#55565a', 0.9)); r.position.set(MX, 6.5, (HZ + BZ) / 2); r.castShadow = true; roofG.add(r);
+          for (const [ax, az] of [[x0 + 12, HZ + 6], [x0 + 44, HZ + 10]]) { const u = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 2.2), sm('#8c9096', 0.6, 0.4)); u.position.set(ax, 7.35, az); roofG.add(u); } }
+        for (const lz of [HZ + 3.2, HZ + 8.2, HZ + 13.5]) bx(RX - LX - 3, 0.08, 0.35, lamp, MX, 6.05, lz, false);
+        // the guard hallway: walls both sides, barred sally-port gates (locked) into each pod, control booth, infirmary door at the end
+        for (const X of [x0 + 26, x0 + 31]) { bx(0.4, 6, 4.75, conc, X, 3.3, HZ + 2.62, true); bx(0.4, 6, BZ - (HZ + 7), conc, X, 3.3, (HZ + 7 + BZ) / 2, true); bx(0.4, 3, 2, conc, X, 4.8, HZ + 6, false);
+          for (let k = 0; k <= 6; k++) cyl(0.035, 3, barMat, X, 1.8, HZ + 5.05 + k * 0.32); city.solid(X - 0.15, HZ + 5, X + 0.15, HZ + 7, 3, 'cell'); }
+        for (const sx of [x0 + 26.6, x0 + 30.4]) bx(0.12, 0.01, BZ - HZ - 1, sm('#e8c21a', 0.6), sx, 0.38, (HZ + BZ) / 2, false);
+        { const cz = HZ + 13, glass = new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+          bx(4.6, 1.1, 4, trim, x0 + 28.5, 0.85, cz, false); city.solid(x0 + 26.2, cz - 2, x0 + 30.8, cz + 2, 2.8, 'wall');
+          const g = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.5, 3.9), glass); g.position.set(x0 + 28.5, 2.15, cz); scene.add(g); bx(4.8, 0.15, 4.2, trim, x0 + 28.5, 2.95, cz, false);
+          for (let k = 0; k < 3; k++) bx(0.7, 0.45, 0.05, sm('#123', 0.3, 0, '#3ad1ff'), x0 + 27.3 + k * 1.2, 1.75, cz - 1.2, false);
+          sign('CONTROL', x0 + 28.5, 3.35, cz - 2.1, 3, '#7a1010', '#ffffff', Math.PI);
+          const co = makePerson(GUARD_LOOK); scene.add(co.root); posePerson(co, 'sit', 0, { x: x0 + 28.5, z: cz + 0.4, yaw: Math.PI, seat: 0.82 }, 0.3); const t = tagSprite('C.O. REYES', '#3a3a30', '#ffffff', 2); t.position.y = 2.25; co.root.add(t); }
+        bx(1.6, 2.5, 0.06, sm('#d7dde3', 0.5), x0 + 28.5, 1.6, BZ - 0.25, false); sign('INFIRMARY', x0 + 28.5, 3.2, BZ - 0.3, 3, '#ffffff', '#c1121f', Math.PI);
+        // dayroom: steel tables with stools, a TV on each pod's hallway wall
+        for (const tx of [x0 + 9, x0 + 21, x0 + 36, x0 + 48]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); }
+        for (const [tx, s] of [[x0 + 25.75, -1], [x0 + 31.25, 1]]) { bx(0.08, 0.9, 1.6, sm('#0b0b10', 0.3), tx, 2.6, HZ + 2.5, false); bx(0.02, 0.78, 1.45, sm('#113', 0.3, 0, '#4fa3ff'), tx + s * 0.05, 2.6, HZ + 2.5, false); }
+        // upper tier: cells above the ground-floor cells, a catwalk with railings, stairs up from the dayroom
+        for (const [cx0, sx0] of [[x0 + 6, x0 + 2], [x0 + 32, x0 + 50.6]]) { const zf = z0 + S - 9, n = 3, w = 6;
+          bx(n * w, 2.85, 0.3, conc, cx0 + n * w / 2, 4.9, zf + 5, false);
+          for (let k = 0; k <= n; k++) bx(0.3, 2.85, 5, conc, cx0 + k * w, 4.9, zf + 2.5, false);
+          for (let k = 0; k < n; k++) { for (let b = 0; b < 18; b++) cyl(0.03, 2.7, barMat, cx0 + k * w + 0.2 + b * 0.32, 4.95, zf); bx(w, 0.08, 0.08, barMat, cx0 + k * w + w / 2, 5.0, zf, false);
+            bx(0.9, 0.15, 2, sm('#6f7a86', 0.6), cx0 + k * w + 1.2, 4.1, zf + 3.6, false); }
+          const c0 = Math.min(cx0, sx0), c1 = Math.max(cx0 + n * w, sx0 + 3.5), cl = c1 - c0, cm = (c0 + c1) / 2;
+          bx(cl, 0.15, 1.6, trim, cm, 3.52, zf - 0.8, false); bx(cl, 0.06, 0.06, barMat, cm, 4.55, zf - 1.58, false); bx(cl, 0.05, 0.05, barMat, cm, 4.05, zf - 1.58, false);
+          for (let x = c0; x <= c1 + 0.01; x += 1.5) bx(0.06, 1, 0.06, barMat, x, 4.05, zf - 1.58, false);
+          for (let k = 0; k < 12; k++) bx(3, 0.1, 0.5, trim, sx0 + 1.5, 0.3 + (k + 1) * 0.27, zf - 7.4 + k * 0.5 + 0.25, false);
+          for (const ex of [sx0, sx0 + 3]) bx(0.08, 1, 6.2, barMat, ex, 2.4, zf - 4.4, false);
+          city.solid(sx0, zf - 7.4, sx0 + 3, zf - 1.6, 3.4, 'wall'); }
+        INTERIORS.push({ cx: MX, fz: HZ, D: BZ - HZ, h: 6, w: RX - LX, roof: roofG, glassMats: [], inside: (x, z) => x > LX && x < RX && z > HZ + 0.3 && z < BZ });
+      }
+      /* ===== VISITATION: a hallway in from the yard, four booths with glass partitions and handset phones. Sit down (USE) and someone comes to see you. ===== */
+      { const VX0 = x0 + 44, VX1 = x0 + S - 0.5, VZ0 = z0 + 20.5, VZ1 = z0 + 29.5, VH = 4, GZ = z0 + 26.5, wv = sm('#d2cbbd', 0.9), trim = sm('#5d5f63', 0.5, 0.6), roofV = new THREE.Group(); scene.add(roofV);
+        { const f = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0, 0.04, VZ1 - VZ0), sm('#c9ccd2', 0.5)); f.position.set((VX0 + VX1) / 2, 0.37, (VZ0 + VZ1) / 2); scene.add(f); }
+        bx(0.4, VH, 1.3, wv, VX0, 0.3 + VH / 2, VZ0 + 0.65, true); bx(0.4, VH, VZ1 - (VZ0 + 3.7), wv, VX0, 0.3 + VH / 2, (VZ0 + 3.7 + VZ1) / 2, true); bx(0.4, VH - 3, 2.4, wv, VX0, 3.3 + (VH - 3) / 2, VZ0 + 2.5, false);
+        bx(VX1 - VX0, VH, 0.4, wv, (VX0 + VX1) / 2, 0.3 + VH / 2, VZ1, true);
+        bx(VX1 - VX0, 1.6, 0.4, wv, (VX0 + VX1) / 2, 1.1, VZ0, true);
+        { const up = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0, VH - 1.6, 0.4), wv); up.position.set((VX0 + VX1) / 2, 1.9 + (VH - 1.6) / 2, VZ0); roofV.add(up);
+          const r = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0 + 0.8, 0.3, VZ1 - VZ0 + 0.8), sm('#55565a', 0.9)); r.position.set((VX0 + VX1) / 2, VH + 0.45, (VZ0 + VZ1) / 2); r.castShadow = true; roofV.add(r); }
+        sign('VISITATION', VX0 - 0.25, 3.75, VZ0 + 2.5, 3.4, '#1b3a5a', '#ffffff', -Math.PI / 2);
+        bx(VX1 - VX0 - 2, 0.06, 0.3, sm('#fff8e6', 0.5, 0, '#fff4d6'), (VX0 + VX1) / 2, VH + 0.1, VZ0 + 3, false); bx(VX1 - VX0 - 2, 0.06, 0.3, sm('#fff8e6', 0.5, 0, '#fff4d6'), (VX0 + VX1) / 2, VH + 0.1, VZ1 - 1.5, false);
+        // the partition: knee wall, counter ledges both sides, thick glass, wall above
+        const PX0 = VX0 + 0.2; bx(VX1 - PX0, 0.8, 0.25, wv, (PX0 + VX1) / 2, 0.7, GZ, false); bx(VX1 - PX0, 1.7, 0.25, wv, (PX0 + VX1) / 2, 3.45, GZ, false);
+        for (const s of [-1, 1]) bx(VX1 - PX0, 0.06, 0.45, sm('#8a8f96', 0.4, 0.5), (PX0 + VX1) / 2, 1.12, GZ + s * 0.33, false);
+        { const g = new THREE.Mesh(new THREE.PlaneGeometry(VX1 - PX0, 1.5), new THREE.MeshPhysicalMaterial({ color: '#d6efff', transparent: true, opacity: 0.22, roughness: 0.03, depthWrite: false, side: THREE.DoubleSide })); g.position.set((PX0 + VX1) / 2, 1.85, GZ); scene.add(g); }
+        city.solid(PX0, GZ - 0.15, VX1, GZ + 0.15, VH, 'wall');
+        for (const dx of [x0 + 46, x0 + 48.8, x0 + 51.6, x0 + 54.4]) { bx(0.08, 1.7, VZ1 - (GZ - 1.9), sm('#4a5a6a', 0.6), dx, 1.15, (GZ - 1.9 + VZ1) / 2, false); city.solid(dx - 0.06, GZ - 1.9, dx + 0.06, VZ1, 1.7, 'wall'); }
+        bx(1.2, 2.4, 0.05, sm('#5a4a3a', 0.7), x0 + 50.2, 1.5, VZ1 - 0.23, false); sign('VISITORS', x0 + 50.2, 3.0, VZ1 - 0.26, 2, '#1b3a5a', '#ffffff', Math.PI);
+        const yardOK = () => mode === 'prison' && JUSTICE.phase === 'yard' && state === 'play';
+        const VISITORS = [
+          { name: 'AUNTIE RAE', look: { body: 'female', hair: 'bun', skin: 3, top: 'jacket', topCol: '#b03a6a', pants: '#2a2a3a' }, lines: ['Baby, are you eating in here?', 'I put something on your books. Stay out the way.'], give: () => { SAVE.cash += 150; return '💵 Auntie Rae put $150 on your books'; } },
+          { name: 'ATTY. GOLDMAN', look: { skin: 0, hair: 'fade', top: 'suit', topCol: '#1d2433', pants: '#1d2433', shoes: '#111' }, lines: ['I filed a motion this morning.', 'Keep your record clean and I can get time knocked off.'], give: () => { const C = SAVE.custody, cut = Math.min(90, C.left * 0.25); C.left -= cut; return `⚖ Your lawyer's motion went through · -${fmtT(cut)}`; } },
+          { name: 'COUSIN DRE', look: { skin: 4, hair: 'twists', top: 'hoodie', topCol: '#2a6a3a', pants: '#3a3a44' }, lines: ['The block is still yours, I got it locked down.', 'Hold your head. We outside when you touch down.'], give: () => { SAVE.cash += 250; return '💵 Dre slipped $250 into your commissary'; } },
+          { name: 'LIL SIS', look: { body: 'female', hair: 'ponytail', skin: 2, top: 'hoodie', topCol: '#7a4ad8', pants: '#2a2a3a' }, lines: ['I drew you a picture!', 'Hurry up and come home, okay?'], give: () => { SAVE.custody.left = Math.max(1, SAVE.custody.left - 20); return '💜 Good-behavior credit · -0:20'; } },
+        ];
+        const MY = ['Appreciate you for coming.', "I'm good in here, for real.", 'Tell everybody I said wassup.', "I'll be home soon."];
+        for (let i = 0; i < 4; i++) { const bx2 = x0 + 47.4 + i * 2.8;
+          cyl(0.22, 0.45, trim, bx2, 0.6, GZ - 0.9); cyl(0.22, 0.45, trim, bx2, 0.6, GZ + 0.9);
+          for (const s of [-1, 1]) { bx(0.1, 0.24, 0.08, sm('#111', 0.4), bx2 - 0.95, 1.65, GZ + s * 0.18, false); bx(0.04, 0.5, 0.04, sm('#111', 0.4), bx2 - 0.95, 1.3, GZ + s * 0.2, false); }
+          sign(String(i + 1), bx2, 2.85, GZ - 0.14, 0.7, '#1b3a5a', '#ffffff', Math.PI);
+          JUSTICE.fit.push({ kind: 'visit', label: 'VISITATION · SIT DOWN', x: bx2, z: GZ - 0.9, yaw: 0, r: 1.1, y0: 0.3, seat: 0.84, ok: yardOK, run: {
+            start(A) { A.pose = 'sit'; if ((JUSTICE.visitCd || 0) > 0) { A.msg = `No visitors on the list right now · next visit in ${fmtT(JUSTICE.visitCd)}`; A.none = true; return; }
+              const V = VISITORS[Math.floor(Math.random() * VISITORS.length)], p = makePerson(Object.assign({}, V.look)); scene.add(p.root); const tg = tagSprite(V.name, '#1b3a5a', '#ffffff', 1.6); tg.position.y = 2.2; p.root.add(tg);
+              A.vis = { V, p, said: 0 }; p.root.position.set(x0 + 50.2, 0.3, VZ1 - 0.6); },
+            update(A, dt) { if (A.none) return A.t > 0.4; const v = A.vis, st = A.st, sx = st.x, sz = GZ + 0.9;
+              if (A.t < 1.6) { const k = A.t / 1.6, x = lerp(x0 + 50.2, sx, k), z = lerp(VZ1 - 0.6, sz, Math.min(1, k * 1.4)); v.p.root.rotation.set(0, Math.atan2(sx - x, sz - z) || Math.PI, 0); v.p.root.position.set(x, 0.3, z); animPerson(v.p, 1.4, dt); }
+              else { A.pose = 'phone'; posePerson(v.p, 'phone', 0, { x: sx, z: sz, yaw: Math.PI, seat: 0.84 }, 0.3); }
+              if (A.t > 2 && v.said === 0) { v.said = 1; chatter.say(v.p, v.V.lines[0]); }
+              if (A.t > 4.4 && v.said === 1) { v.said = 2; chatter.say(me(), MY[Math.floor(Math.random() * MY.length)]); }
+              if (A.t > 6.6 && v.said === 2) { v.said = 3; chatter.say(v.p, v.V.lines[1]); }
+              if (A.t > 9) { A.msg = v.V.give(); JUSTICE.visitCd = 90; save(); return true; } return false; },
+            end(A) { if (A.vis) { scene.remove(A.vis.p.root); A.vis = null; } } } }); }
+        INTERIORS.push({ cx: (VX0 + VX1) / 2, fz: VZ0, D: VZ1 - VZ0, h: VH, w: VX1 - VX0, roof: roofV, glassMats: [], inside: (x, z) => x > VX0 && x < VX1 && z > VZ0 && z < VZ1 });
+      }
+      /* ===== YARD GYM (left side): rubber mats, two benches with racks, two pull-up bars, a dumbbell rack ===== */
+      { const gx0 = x0 + 3, gx1 = x0 + 15, gz0 = z0 + 17, gz1 = z0 + 27, ok = () => mode === 'prison' && JUSTICE.phase === 'yard' && state === 'play', iron = sm('#2a2c30', 0.35, 0.7), steel = sm('#8d939b', 0.35, 0.6), pad = sm('#7a1d1d', 0.7);
+        bx(gx1 - gx0, 0.04, gz1 - gz0, sm('#26282c', 0.95), (gx0 + gx1) / 2, 0.37, (gz0 + gz1) / 2, false);
+        sign('YARD GYM', x0 + 9, 3.1, gz0 - 0.2, 3.6, '#26282c', '#ffd60a', Math.PI); bx(0.12, 2.6, 0.12, steel, x0 + 7.2, 1.6, gz0 - 0.15, false); bx(0.12, 2.6, 0.12, steel, x0 + 10.8, 1.6, gz0 - 0.15, false);
+        for (const bxp of [x0 + 5, x0 + 8.5]) { const bz0 = z0 + 20;
+          bx(0.45, 0.12, 1.4, pad, bxp, 0.69, bz0, false); bx(0.12, 0.34, 0.12, steel, bxp, 0.5, bz0 - 0.55, false); bx(0.12, 0.34, 0.12, steel, bxp, 0.5, bz0 + 0.55, false);
+          for (const s of [-1, 1]) { bx(0.08, 1.25, 0.08, steel, bxp + s * 0.55, 0.95, bz0 - 0.62, false); bx(0.14, 0.06, 0.14, steel, bxp + s * 0.55, 1.45, bz0 - 0.55, false); }
+          city.solid(bxp - 0.3, bz0 - 0.75, bxp + 0.3, bz0 + 0.75, 0.75, 'prop');
+          JUSTICE.fit.push({ kind: 'bench', x: bxp, z: bz0, yaw: 0, y0: 0.3, top: 0.75, ok }); }
+        for (const pz of [z0 + 19.5, z0 + 23]) { const px0 = x0 + 12.8;
+          for (const s of [-1, 1]) bx(0.12, 2.9, 0.12, steel, px0 + s * 0.75, 1.75, pz, false); cyl(0.035, 1.6, steel, px0, 2.85, pz).rotation.z = Math.PI / 2;
+          JUSTICE.fit.push({ kind: 'pullup', x: px0, z: pz, yaw: 0, y0: 0.3, barH: 2.55, ok }); }
+        { const rz = z0 + 25.4; bx(3.4, 0.08, 0.6, steel, x0 + 7, 0.95, rz, false); bx(3.4, 0.08, 0.6, steel, x0 + 7, 0.55, rz, false); for (const s of [-1, 1]) bx(0.08, 0.9, 0.6, steel, x0 + 7 + s * 1.65, 0.75, rz, false);
+          for (let k = 0; k < 6; k++) for (const ly of [1.05, 0.65]) { const dx = x0 + 5.6 + k * 0.55; cyl(0.06, 0.08, iron, dx, ly, rz - 0.12).rotation.x = Math.PI / 2; cyl(0.06, 0.08, iron, dx, ly, rz + 0.12).rotation.x = Math.PI / 2; }
+          city.solid(x0 + 5.2, rz - 0.35, x0 + 8.8, rz + 0.35, 1.1, 'prop');
+          for (const cx2 of [x0 + 6, x0 + 8]) JUSTICE.fit.push({ kind: 'curl', x: cx2, z: rz - 1.4, yaw: 0, y0: 0.3, ok }); }
+      }
+      /* ===== BASKETBALL COURT (middle of the yard): painted half court, regulation-height hoop with a net ===== */
+      { const cx = x0 + 29, cz0 = z0 + 15, cz1 = z0 + 30, cw = 15, hz = z0 + 28.6, rimY = 0.3 + 3.05;
+        const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), u = 512 / 15, X = (m) => 256 + m * u, Y = (m) => 512 - m * u;   // m from baseline
+        g.fillStyle = '#3c6e8f'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#b5523a'; g.fillRect(X(-2.45), Y(5.8), 4.9 * u, 5.8 * u);
+        g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.strokeRect(3, 3, 506, 506); g.strokeRect(X(-2.45), Y(5.8), 4.9 * u, 5.8 * u);
+        g.beginPath(); g.arc(256, Y(5.8), 1.8 * u, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.moveTo(X(-6.6), 512); g.lineTo(X(-6.6), Y(1.4)); g.arc(256, Y(1.4), 6.75 * u, Math.PI - Math.acos(6.6 / 6.75), Math.acos(6.6 / 6.75), false); g.lineTo(X(6.6), 512); g.stroke();
+        g.beginPath(); g.arc(256, 0, 1.8 * u, 0, Math.PI); g.stroke();
+        g.font = '900 34px Impact, sans-serif'; g.fillStyle = 'rgba(255,255,255,.55)'; g.textAlign = 'center'; g.fillText('DREAM STATE', 256, 150);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const fl = new THREE.Mesh(new THREE.PlaneGeometry(cw, cz1 - cz0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 })); fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.37, (cz0 + cz1) / 2); fl.receiveShadow = true; scene.add(fl);
+        const white = sm('#f4f4f4', 0.5), steel = sm('#5d6168', 0.4, 0.6);
+        cyl(0.11, 3.8, steel, cx, 2.2, cz1 + 0.6); bx(0.14, 0.14, 1.3, steel, cx, 3.85, cz1 - 0.05, false); city.solid(cx - 0.2, cz1 + 0.4, cx + 0.2, cz1 + 0.8, 4, 'prop');
+        bx(1.8, 1.05, 0.06, white, cx, rimY + 0.55, hz + 0.6, false); bx(0.59, 0.45, 0.07, sm('#c1121f', 0.5), cx, rimY + 0.35, hz + 0.59, false); bx(0.5, 0.36, 0.08, white, cx, rimY + 0.35, hz + 0.585, false);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.02, 8, 24), sm('#ff5a1a', 0.4, 0.5)); rim.rotation.x = Math.PI / 2; rim.position.set(cx, rimY, hz); scene.add(rim);
+        bx(0.06, 0.04, 0.36, sm('#ff5a1a', 0.4, 0.5), cx, rimY, hz + 0.42, false);
+        const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.15, 0.42, 14, 3, true), new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 })); net.geometry.translate(0, -0.21, 0); net.position.set(cx, rimY, hz); net.userData.dynamic = true; scene.add(net);
+        city.bench(x0 + 38.5, z0 + 22, 0);
+        const ok = () => mode === 'prison' && JUSTICE.phase === 'yard' && state === 'play';
+        JUSTICE.fit.push({ kind: 'hoops', label: 'SHOOT HOOPS', x: cx, z: hz, r: 0, y0: 0.3, area: { x0: cx - cw / 2, x1: cx + cw / 2, z0: cz0, z1: cz1 }, hoop: { x: cx, y: rimY, z: hz, net }, face: { x: 0, z: -1 }, ok });
+      }
       // laundry + rules board + hoop + benches
       const lau = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 7), new THREE.MeshStandardMaterial({ color: '#c9c4b8' })); lau.position.set(x0 + S - 7, 2.3, z0 + 16); scene.add(lau); city.solid(x0 + S - 12, z0 + 12.5, x0 + S - 2, z0 + 19.5, 4, 'bldg'); sign('LAUNDRY', x0 + S - 7, 4.8, z0 + 12.4, 6, '#3a3a30', '#ffffff', Math.PI);
       JUSTICE.laundryDoor = { x: x0 + S - 12.8, z: z0 + 16 }; JUSTICE.laundryBin = { x: x0 + 10, z: z0 + 30 };
       const bin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: '#2a5a9a' })); bin.position.set(JUSTICE.laundryBin.x, 0.85, JUSTICE.laundryBin.z); scene.add(bin);
       const rules = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.6), new THREE.MeshBasicMaterial({ map: rulesTex(), side: THREE.DoubleSide })); rules.position.set(x0 + 20, 2.6, z0 + 8); rules.rotation.y = Math.PI; scene.add(rules); const rp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), barMat); rp.position.set(x0 + 20, 1.2, z0 + 8.1); scene.add(rp);
-      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.04, 6, 16), new THREE.MeshStandardMaterial({ color: '#ff6a1a' })); hoop.rotation.x = Math.PI / 2; hoop.position.set(x0 + 30, 3.1, z0 + 24); scene.add(hoop); const bb = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.1), new THREE.MeshStandardMaterial({ color: '#ffffff' })); bb.position.set(x0 + 30, 3.6, z0 + 24.5); scene.add(bb);
-      for (const [bx, bz] of [[x0 + 12, z0 + 20], [x0 + 40, z0 + 30]]) city.bench(bx, bz, 0);
+      for (const [bx2, bz2] of [[x0 + 18, z0 + 33], [x0 + 40, z0 + 33]]) city.bench(bx2, bz2, 0);
       // the weak spot: a stack of crates by the left wall you can climb
       const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.4), new THREE.MeshStandardMaterial({ color: '#8a6a3a' })); crate.position.set(x0 + 1.4, 1.5, z0 + 30); scene.add(crate); JUSTICE.climb = { x: x0 + 2.5, z: z0 + 30, out: { x: x0 - 3, z: z0 + 30 } };
       // KITCHEN (front left) with a serving window, MESS tables in the middle, WORKSHOP (back right) with the plate press, the JOB BOARD by the rules
@@ -548,14 +668,23 @@ export function installCrime(ctx) {
     if (SAVE.warrant && !custody && !police.stars) for (const o of police.officers) { if (o.down > 0) continue; const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (d < (ctx.inCar() ? 10 : 18) && !city.blocked(o.x, o.z, pl.x, pl.z)) { police.crime(2, 'Officer recognized you: WARRANT'); chatter.say(o.p, 'Hey! You got a warrant!'); break; } }
     for (const g of JUSTICE.guardsJ) { g.x += g.dir * 1.3 * dt; if (g.x > g.x1) g.dir = -1; if (g.x < g.x0) g.dir = 1; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = g.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(g.p, 1.3, dt); }
     const P = JUSTICE.prison;
-    for (const g of JUSTICE.guardsP) { if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; } if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } const a = Math.atan2(g.tx - g.x, g.tz - g.z); g.x += Math.sin(a) * 1.2 * dt; g.z += Math.cos(a) * 1.2 * dt; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = a; animPerson(g.p, 1.2, dt); }
+    // walk with collision; returns false once stuck against a wall for a moment
+    const walkC = (o, a, sp, dt) => { if (sp <= 0) return true; const q = city.collide({ x: o.x + Math.sin(a) * sp * dt, z: o.z + Math.cos(a) * sp * dt }, 0.35, 0.35), mv = Math.hypot(q.x - o.x, q.z - o.z); o.x = q.x; o.z = q.z; if (mv < sp * dt * 0.3) { o.stuck = (o.stuck || 0) + dt; if (o.stuck > 1.2) { o.stuck = 0; return false; } } else o.stuck = 0; return true; };
+    if (!JUSTICE.gymSet && JUSTICE.inmates.length > 5) { JUSTICE.gymSet = true; const F = JUSTICE.fit.filter((f) => ['pullup', 'curl', 'bench'].includes(f.kind)); JUSTICE.inmates[1].gym = F.find((f) => f.kind === 'pullup'); JUSTICE.inmates[2].gym = F.filter((f) => f.kind === 'bench')[1]; JUSTICE.inmates[5].gym = F.find((f) => f.kind === 'curl'); }
+    JUSTICE.visitCd = Math.max(0, (JUSTICE.visitCd || 0) - dt);
+    for (const g of JUSTICE.guardsP) { if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; } if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } const a = Math.atan2(g.tx - g.x, g.tz - g.z); if (!walkC(g, a, 1.2, dt)) { g.tx = g.x; g.tz = g.z; } g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = a; animPerson(g.p, 1.2, dt); }
     for (const m of JUSTICE.inmates) {
       if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; m.fight = 0; continue; } m.p.root.visible = true;
       if (m.down > 0) { m.down -= dt; if (m.down <= 0) m.p.root.rotation.x = 0; else { m.p.root.position.set(m.x, 0.45, m.z); continue; } }
       const fighting = mode === 'prison' && foeTick(m, dt);
       if (!fighting && Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); }
+      if (!fighting && m.gym && mode === 'prison' && JUSTICE.phase === 'yard') { const G = m.gym, taken = Math.hypot(pl.x - G.x, pl.z - G.z) < 2.6;
+        if (taken) { if (m.onGym) { m.onGym = false; m.p.root.rotation.set(0, 0, 0); m.x = G.x - 1.2; m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * 20; } }
+        else if (Math.hypot(G.x - m.x, G.z - m.z) < 0.6) { m.onGym = true; posePerson(m.p, G.kind, Math.sin(T * 2.1 + m.x) * 0.5 + 0.5, G, 0.3); continue; }
+        else if (!(m.gymOff > 0)) { m.tx = G.x; m.tz = G.z; } m.gymOff = Math.max(0, (m.gymOff || 0) - dt); }
+      if (m.onGym) { m.onGym = false; m.p.root.rotation.set(0, 0, 0); }
       const dd = Math.hypot(m.tx - m.x, m.tz - m.z), a = Math.atan2(m.tx - m.x, m.tz - m.z), sp = fighting ? (dd > 1.2 && !(m.flinch > 0) && !(m.wind > 0) ? 2.8 : 0) : 1;
-      m.x += Math.sin(a) * sp * dt; m.z += Math.cos(a) * sp * dt; m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, sp, dt); if (fighting || m.flinch > 0) foePose(m); }
+      if (!walkC(m, a, sp, dt)) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); m.gymOff = 8; } m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; animPerson(m.p, sp, dt); if (fighting || m.flinch > 0) foePose(m); }
     if (!custody) { JUSTICE.status = SAVE.warrant ? `⚠ WARRANT · ${SAVE.warrant.why}` : SAVE.court ? `⚖ COURT DATE · ${fmtT(Math.max(0, (SAVE.court.due - Date.now()) / 1000))} · ${N.court}` : ''; return; }
     // serving time (hold SERVE in your bunk to sleep it off 6x faster)
     const C = SAVE.custody, fast = JUSTICE.fast && inCell() ? 2 : 1; C.left -= dt * fast; if (Math.random() < dt) save();
@@ -1080,7 +1209,7 @@ export function installCrime(ctx) {
     audio.blip(260, 120, 0.07, 'triangle', 0.05);
     if (!best) return;
     pl.yaw = Math.atan2(best.x - pl.x, best.z - pl.z); me().root.rotation.y = pl.yaw;
-    hitFoe(best, [9, 11, 20][FIGHT.combo] + Math.round(Math.random() * 3), FIGHT.combo === 2);
+    hitFoe(best, Math.round(([9, 11, 20][FIGHT.combo] + Math.round(Math.random() * 3)) * (K.punchMul ? K.punchMul() : 1)), FIGHT.combo === 2);
   }
   function hitFoe(t, dmg, heavy) {
     const at = new THREE.Vector3(t.x, 1.45, t.z); popDmg(at, dmg, heavy); burst(at, '#ffffff', heavy ? 6 : 3, 0.05); audio.blip(heavy ? 90 : 140, 50, 0.1, 'square', heavy ? 0.16 : 0.1);
@@ -1154,11 +1283,11 @@ export function installCrime(ctx) {
   function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
   function label() {
     if (state !== 'play') return '';
-    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = myJCell(), gate = myGate(); if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) return 'HOLD: PICK CELL LOCK'; if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) return 'HOLD: PICK GATE LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
+    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = myJCell(), gate = myGate(); if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) return 'HOLD: PICK CELL LOCK'; if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) return 'HOLD: PICK GATE LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (mode === 'prison' && K.fitLabel) { const fl = K.fitLabel(); if (fl) return fl; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; if (inCell()) return JUSTICE.phase === 'lockdown' ? 'HOLD: DIG TUNNEL' : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
     if (ctx.inCar()) return ''; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); } const P = nearPlace(); if (P) return P.label ? P.label : P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
     return '';
   }
-  function interact() { if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
+  function interact() { if (state === 'play' && mode === 'prison' && K.fitUse && K.fitUse()) return true; if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;

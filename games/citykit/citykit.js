@@ -1007,17 +1007,19 @@ export class Police {
     // light bars flash when chasing
     for (const c of this.cars) { const on = W > 0 && (c.chasing || c.extra), ph = Math.sin(this.t * 14) > 0; c.lights.red.emissiveIntensity = on ? (ph ? 2.5 : 0.1) : 0.15; c.lights.blue.emissiveIntensity = on ? (ph ? 0.1 : 2.5) : 0.15; }
     // reinforcements at 3+ stars
-    if (W >= 3 && this.cars.filter((c) => c.extra).length < W - 2 && Math.random() < dt * 0.22) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
+    if (W >= 4 && this.cars.filter((c) => c.extra).length < W - 3 && Math.random() < dt * 0.18) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
     if (W >= 2 && this.officers.filter((o) => o.extra).length < Math.max(1, W - 1) && Math.random() < dt * 0.2) { let at; do at = C.randomSidewalk(); while (Math.hypot(at.x - player.x, at.z - player.z) < 45 || Math.hypot(at.x - player.x, at.z - player.z) > 90); const o = this.addOfficer(at); o.extra = true; }
     let seen = false, near = 1e9;
     // police only know where you are while someone can see you; otherwise they search around your last known position
     if (W > 0 && !this.lastKnown) this.lastKnown = { x: player.x, z: player.z };
-    const LK = this.lastKnown || { x: player.x, z: player.z }, hot = (this.unseen || 0) < 2.5, searchR = 40 + 12 * W;
+    const LK = this.lastKnown || { x: player.x, z: player.z }, hot = (this.unseen || 0) < 2, searchR = 30 + 8 * W;
+    // they notice what's in front of them: a vision cone, not eyes in the back of the head
+    const inView = (x, z, yaw, range, fov) => { const dx = player.x - x, dz = player.z - z, d = Math.hypot(dx, dz); if (d > range) return false; if (d < 6) return true; return Math.abs(wrapA(Math.atan2(dx, dz) - yaw)) < fov / 2; };
     const searchPt = (o) => { if (!o.sp || Math.hypot(o.sp.x - o.x, o.sp.z - o.z) < 6) { const a = Math.random() * 6.28, r = Math.random() * searchR * .7; o.sp = { x: LK.x + Math.cos(a) * r, z: LK.z + Math.sin(a) * r }; } return o.sp; };
     // officers on foot
     for (const o of this.officers) {
       if (o.down > 0) { o.down -= dt; if (o.down <= 0) { if (o.extra) { this.scene.remove(o.p.root); o.gone = true; } else { o.p.root.rotation.x = 0; } } continue; }
-      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && !player.aboveStreet && d < 45 && !C.blocked(o.x, o.z, player.x, player.z);
+      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && !player.aboveStreet && inView(o.x, o.z, o.p.root.rotation.y, 35, 2.0) && !C.blocked(o.x, o.z, player.x, player.z);
       if (sees) { seen = true; near = Math.min(near, d); }
       let tx, tz, sp;
       if (W > 0 && (sees || (hot && d < 60))) { tx = player.x; tz = player.z; sp = 5.2; }
@@ -1028,7 +1030,7 @@ export class Police {
       o.p.root.position.set(o.x, C.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = Math.atan2(mx, mz); animPerson(o.p, stop ? 0 : sp, dt, W >= 2 && sees && d < 14);
       // stun-taser from 2 stars
       o.cd -= dt;
-      if (W >= 3 && sees && d < 40 && o.cd <= 0) { o.cd = (W >= 5 ? 0.9 : W >= 4 ? 1.25 : 1.7) + Math.random() * 0.8; const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx + (Math.random() - 0.5) * 1.1, 0, dz + (Math.random() - 0.5) * 1.1).normalize().multiplyScalar(34); const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff2a3a' : '#2a6aff' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1.6, dmg: 6 + W * 2 }); ev.shots = (ev.shots || 0) + 1; }
+      if (W >= 4 && sees && d < 30 && o.cd <= 0) { o.cd = (W >= 5 ? 0.9 : W >= 4 ? 1.25 : 1.7) + Math.random() * 0.8; const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx + (Math.random() - 0.5) * 1.1, 0, dz + (Math.random() - 0.5) * 1.1).normalize().multiplyScalar(34); const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff2a3a' : '#2a6aff' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1.6, dmg: 6 + W * 2 }); ev.shots = (ev.shots || 0) + 1; }
       else if (W >= 1 && W < 3 && sees && d < 14 && d > 2 && o.cd <= 0 && !player.inCar) { o.cd = 2.2 + Math.random(); const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx, 0, dz).normalize().multiplyScalar(30); const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffe23a' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1 }); }
     }
     this.officers = this.officers.filter((o) => !o.gone);
@@ -1042,8 +1044,8 @@ export class Police {
       const gas = turning ? 0 : c.chasing ? (d > 7 ? 1 : 0.2) : 0.45, brake = turning ? 0.6 : c.chasing && d < 5 ? 1 : 0;
       c.stuck = (c.stuck || 0) + (Math.abs(c.speed) < 1 && gas > 0.3 ? dt : -dt); c.stuck = Math.max(0, c.stuck);
       if (c.stuck > 1.5) { c.rev = 1.2; c.stuck = 0; } if (c.rev > 0) { c.rev -= dt; driveCar(c, { gas: 0, brake: 1, steer: -Math.sign(err) }, dt, C); }
-      else driveCar(c, { gas: c.chasing ? gas : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);
-      if (c.chasing) { const sees = !player.aboveStreet && !C.blocked(c.x, c.z, player.x, player.z); if (sees && dP < 60) { seen = true; near = Math.min(near, dP); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
+      else driveCar(c, { gas: c.chasing ? gas * (Math.abs(c.speed) > 22 ? .55 : .9) : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);
+      if (c.chasing) { const sees = !player.aboveStreet && inView(c.x, c.z, c.yaw, 50, 2.1) && !C.blocked(c.x, c.z, player.x, player.z); if (sees) { seen = true; near = Math.min(near, dP); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
       if (player.inCar && player.car && dP < 3.6) { const a = Math.atan2(player.car.x - c.x, player.car.z - c.z); player.car.x += Math.sin(a) * (3.6 - dP) * 0.5; player.car.z += Math.cos(a) * (3.6 - dP) * 0.5; player.car.speed *= 0.85; }
     }
     // arrest: an officer next to you on foot, or a cop car boxing in your stopped car
@@ -1057,8 +1059,8 @@ export class Police {
       this.unseen = seen ? 0 : this.unseen + dt;
       // out of the search zone and unseen for a bit: they lose you completely; hiding inside it still sheds a star now and then
       const outside = Math.hypot(player.x - LK.x, player.z - LK.z) > searchR;
-      if (outside && this.unseen > 7 + W * 2.5) { this.stars = 0; this.unseen = 0; this.clear(); ev.lost = true; ev.escaped = true; }
-      else if (this.unseen > 18 + W * 4) { this.stars--; this.unseen = 0; if (!this.stars) this.clear(); ev.lost = true; }
+      if (outside && this.unseen > 3.5 + W * 1.7) { this.stars = 0; this.unseen = 0; this.clear(); ev.lost = true; ev.escaped = true; }
+      else if (this.unseen > 9 + W * 3.6) { this.stars--; this.unseen = 0; if (!this.stars) this.clear(); ev.lost = true; }
       ev.searchR = searchR; ev.lastKnown = LK;
     }
     ev.seen = seen; ev.near = near; ev.arrest = this.arrestT; return ev;

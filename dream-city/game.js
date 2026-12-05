@@ -4,27 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=33';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
-import { initLocalSky } from './localsky.js?v=4';
-import { installGangs, RIVALS } from './gangs.js?v=12';
+import { installCrime } from '../games/citykit/crimekit.js?v=34';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=3';
+import { initLocalSky } from './localsky.js?v=5';
+import { installGangs, RIVALS } from './gangs.js?v=13';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=3';
-import { GPS, feet } from '../games/citykit/gps.js?v=5';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=33';
-import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=33';
+import { installSignals } from './signals.js?v=4';
+import { GPS, feet } from '../games/citykit/gps.js?v=6';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=34';
+import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=34';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=3';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=5';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=3';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=8';
-import { createBloom, createLightBudget } from './post.js?v=2';
-import { installPlaces } from './places.js?v=15';
-import { inShop } from './shops.js?v=6';
+import { roadSurface, streetDetails } from './streets.js?v=4';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=9';
+import { createBloom, createLightBudget } from './post.js?v=3';
+import { installPlaces } from './places.js?v=16';
+import { inShop, SHOP_SPOTS } from './shops.js?v=8';
+import { installFitness } from '../games/citykit/fitness.js?v=1';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=1';
-import { installNetwork } from './network.js?v=4';
+import { installOps } from './ops.js?v=2';
+import { installNetwork } from './network.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -312,12 +313,22 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => (typeof G !== 'undefined' ? G.targets() : []),
+const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...pvpTargets()], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
   spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
+
+/* ---------- FITNESS: gym machines in the city, yard gym + hoops + visiting booths in prison. STR = harder punches, CARDIO = faster sprint ---------- */
+const FIT = installFitness({ scene, SAVE, save, toast, audio, pl, me: () => me,
+  canStart: (running) => state === 'play' && !pl.car && !carTransition && !ck.K.dead && !ck.stunned() && ck.state === 'play' && (running || !PH.open) });
+for (const st of ck.JUSTICE.fit) FIT.add(st);
+ck.K.fitLabel = () => { const t = FIT.target(); return t && t.name; };
+ck.K.fitUse = () => { const st = FIT.near(); if (!st) return false; FIT.start(st); return true; };
+ck.K.punchMul = FIT.punchMul;
+let gymsAdded = 0;
+function addGyms() { if (gymsAdded === SHOP_SPOTS.length) return; for (const S of SHOP_SPOTS.slice(gymsAdded)) for (const g of S.gear || []) FIT.add(Object.assign({ ok: () => !ck.custody() }, g)); gymsAdded = SHOP_SPOTS.length; }
 
 /* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
    Bought items live in SAVE.ward; what you wear is just part of SAVE.look, so other players see it too. */
@@ -479,6 +490,7 @@ function lifeAction(code) {
 
 function homeTarget() {
   if (pl.car || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return null;
+  { const ft = FIT.target(); if (ft) return ft; }
   const near = (x, z, r) => Math.hypot(pl.x - x, pl.z - z) < r;
   const floor = floorAt(pl);
   for (const home of HOMES) {
@@ -743,19 +755,59 @@ function netSync() {
   $('players').textContent = `${all.length}/${MAX} IN CITY`; crewView();
 }
 function netMsg(m) {
-  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
+  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
   else if (m.t === 'turf') { claim(m.id, m.crew, m.col, false); feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id)?.name || 'a district'}`); }
   else if (m.t === 'hello') netSend({ t: 'turfs', all: TURF });
   else if (m.t === 'turfs') { for (const id in m.all) if (!TURF[id] || TURF[id].t < m.all[id].t) TURF[id] = m.all[id]; paintTurf(); }
   else if (m.t === 'gsnap' || m.t === 'ghit' || m.t === 'gev') G.onMsg(m);
   else if (m.t === 'chat') feed(`${m.name}: ${m.text}`);
+  else if (m.t === 'pvp' && m.to === meId) pvpHit(m);
+  else if (m.t === 'pvpko' && m.to === meId) { feed(`💀 You knocked out ${String(m.name || 'a rider').slice(0, 20)} · +$75 street rep`); PROG.credit(75); }
+  else if (m.t === 'shot') pvpTracer(m);
 }
+/* ---------- PvP: other riders are fair game (fists and guns). The victim's own client applies the damage.
+   No friendly fire inside a crew, no hits inside your apartment, 8 s of protection after a knockout, and cops
+   who see you jump a player give you a star. Players in custody can only fight other players in custody. ---------- */
+const PVP = { protectT: 3, warnT: 0, assaultT: 0, fx: [] };
+function pvpSafe() { return PVP.protectT > 0 || (typeof homeInside === 'function' && homeInside()); }
+function sameCrew(o) { const c = myCrew(); return !c.startsWith('SOLO-') && o.meta && o.meta.crew === c; }
+function pvpTargets() {
+  const out = []; if (ck.K.dead) return out;
+  for (const [id, o] of OTHERS) {
+    if (o.tx === undefined || o.inCar || o.ko || o.safe || !o.p.root.visible || sameCrew(o) || o.cu !== ck.custody()) continue;
+    if (!o.foe) o.foe = { id, pvp: true, p: o.p, get x() { return o.x; }, get z() { return o.z; }, get down() { return o.ko ? 1 : 0; },
+      gangHit(dmg) { if (o.ko || o.safe) return; netSend({ t: 'pvp', to: id, dmg: Math.round(Math.min(80, dmg)), by: SAVE.name || 'Rider' });
+        if (PVP.assaultT <= 0 && !ck.custody() && ck.police.officers.some((c) => !(c.down > 0) && Math.hypot(c.x - pl.x, c.z - pl.z) < 40 && !city.blocked(c.x, c.z, pl.x, pl.z))) { PVP.assaultT = 25; ck.crime(1, 'Assault', 'pvp'); } } };
+    out.push(o.foe);
+  }
+  return out;
+}
+function pvpHit(m) {
+  if (ck.K.dead || pvpSafe()) return; const o = OTHERS.get(m.from); if (o && sameCrew(o)) return;
+  const was = ck.K.dead; ck.hurtMe(clamp(+m.dmg || 0, 0, 80)); const who = String(m.by || 'A rider').slice(0, 20);
+  if (PVP.warnT <= 0) { PVP.warnT = 6; feed(`⚔ ${who} is attacking you!`); }
+  if (!was && ck.K.dead) { netSend({ t: 'pvpko', to: m.from, name: SAVE.name || 'Rider' }); feed(`💀 ${who} knocked you out`); PVP.protectT = 10; }
+}
+function pvpShot(a, b, col) { if (ch) netSend({ t: 'shot', a: [a.x, a.y, a.z].map((v) => +v.toFixed(2)), b: [b.x, b.y, b.z].map((v) => +v.toFixed(2)), c: col }); }
+function pvpTracer(m) {
+  if (!Array.isArray(m.a) || !Array.isArray(m.b) || !m.a.concat(m.b).every(Number.isFinite)) return;
+  if (Math.hypot(m.a[0] - pl.x, m.a[2] - pl.z) > 160) return;
+  const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...m.a), new THREE.Vector3(...m.b)]), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: /^#[0-9a-f]{3,6}$/i.test(m.c) ? m.c : '#ffd27a', transparent: true }));
+  scene.add(l); PVP.fx.push({ l, t: .12 }); const d = Math.hypot(m.a[0] - pl.x, m.a[2] - pl.z); audio.blip(140, 60, .07, 'square', .12 * Math.max(.05, 1 - d / 120));
+}
+function pvpTick(dt) {
+  PVP.protectT = Math.max(0, PVP.protectT - dt); PVP.warnT -= dt; PVP.assaultT -= dt;
+  for (let i = PVP.fx.length - 1; i >= 0; i--) { const f = PVP.fx[i]; f.t -= dt; f.l.material.opacity = Math.max(0, f.t / .12); if (f.t <= 0) { scene.remove(f.l); f.l.geometry.dispose(); f.l.material.dispose(); PVP.fx.splice(i, 1); } }
+}
+
 function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew()); $('crewList').innerHTML = `<div class="crewHead" style="border-color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</div>` + (mates.length ? mates.map((o) => `<div>● ${o.meta.name}</div>`).join('') : '<div class="dim">No crewmates online. Share your crew name so friends can join it.</div>') + `<div class="dim" style="margin-top:8px">Everyone in the city: ${[...OTHERS.values()].map((o) => o.meta.name).join(', ') || 'just you right now'}</div>` + G.html(); G.bind($('crewList'), crewView); }
 let netT = 0;
-function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car }); }
+function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp) }); }
   for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
     const visible = Math.hypot(o.x - pl.x, o.z - pl.z) < Q.viewDist * 1.35;
     o.p.root.visible = visible && (!o.inCar || !!o.c.open);
+    if (!o.hpBar || o.hpBar.parent !== o.p.root) { o.hpBar = new THREE.Mesh(new THREE.PlaneGeometry(.8, .07), new THREE.MeshBasicMaterial({ color: '#3ddc84', depthTest: false })); o.hpBar.renderOrder = 9; o.hpBar.position.y = 2.55; o.p.root.add(o.hpBar); }
+    { const hp = Number.isFinite(o.hp) ? clamp(o.hp, 0, 100) : 100; o.hpBar.visible = hp < 100 && !o.ko && !sameCrew(o); o.hpBar.scale.x = Math.max(.02, hp / 100); o.hpBar.position.x = -.4 * (1 - hp / 100); o.hpBar.material.color.set(hp > 50 ? '#3ddc84' : hp > 25 ? '#ffd60a' : '#ff4d4d'); o.hpBar.quaternion.copy(camera.quaternion).premultiply(o.p.root.quaternion.clone().invert()); }
     o.c.root.visible = visible && o.inCar;
     if (!visible) continue;
     if (o.inCar) { o.c.x = o.x; o.c.z = o.z; o.c.yaw = o.yaw; o.c.root.position.set(o.x, 0, o.z); o.c.root.rotation.y = o.yaw; if (o.c.open) seatRider(o.p, o.c, dt); } else { o.p.root.position.set(o.x, o.ty ?? city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = o.yaw; animPerson(o.p, Math.abs(o.sp), dt); } } }
@@ -878,7 +930,7 @@ function update(dt) {
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn();
   const disabled = ck.state !== 'play' || ck.stunned() || ck.K.dead;
-  const frozen = disabled || PH.open || !!occupiedHome()?.moving;
+  const frozen = disabled || PH.open || FIT.active || !!occupiedHome()?.moving;
   look.dx += turn * dt / .0032;
   look.dy += st.pitch * dt / .0032;
   pl.dcd = Math.max(0, (pl.dcd || 0) - dt);
@@ -928,7 +980,7 @@ function update(dt) {
   } else {
     const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
     const sprint = !ck.armed() && inp.k.has('ShiftLeft');
-    const sp = frozen ? 0 : sprint ? 8 : 5.5;
+    const sp = frozen ? 0 : (sprint ? 8 : 5.5) * (sprint ? FIT.runMul() : 1 + (FIT.runMul() - 1) * .4);
     const damping = 1 - Math.exp(-dt * (pl.ground ? 15 : 5));
     pl.vx = frozen ? 0 : lerp(pl.vx || 0, (f.x * -mv.y - rx * mv.x) * sp, damping);
     pl.vz = frozen ? 0 : lerp(pl.vz || 0, (f.z * -mv.y - rz * mv.x) * sp, damping);
@@ -956,7 +1008,8 @@ function update(dt) {
     me.root.rotation.set(0, pl.yaw, 0);
     const armed = ck.armed() && ck.state === 'play', ads = armed && !PH.open && (inp.btn.aim || (inp.fs && inp.fs.m > .05));
     const zm = ads && ck.WEAPONS[ck.K.w].zoom;
-    animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - .13);
+    animPerson(me, FIT.active ? FIT.animSp() : pl.sp, dt, armed && !FIT.active, !pl.ground && !FIT.active, false, cam.pitch - .13);
+    FIT.pose(me);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? .4 : .76) : 1);
     if (Math.abs(camera.fov - wantFov) > .1) {
       camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10);
@@ -1011,7 +1064,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1036,7 +1089,7 @@ function update(dt) {
   // GPS: challenge target > crime objective (court date, community service) > your own waypoint
   if (gps.dest) dots.push({ x: gps.dest.x, z: gps.dest.z, c: '#c86bff', r: 8, edge: true, ring: true, icon: '📍' });
   map.s += ((pl.car ? 0.36 - Math.min(0.12, Math.abs(myCar.speed) * 0.004) : 0.55) - map.s) * Math.min(1, dt * 2);
-  { const P = ck.police, zone = P && P.stars > 0 && (P.unseen || 0) > 2.5 && P.lastKnown ? { x: P.lastKnown.x, z: P.lastKnown.z, r: 40 + 12 * P.stars } : null;
+  { const P = ck.police, zone = P && P.stars > 0 && (P.unseen || 0) > 2.5 && P.lastKnown ? { x: P.lastKnown.x, z: P.lastKnown.z, r: 30 + 8 * P.stars } : null;
     map.draw(pl.x, pl.z, cam.yaw, dots, { zone, route: (g, s) => gps.drawRoute(g, s, Math.max(3, 9 * s)) }); }
   paintNav(nav);
   const here = DISTRICTS.find((d) => pl.x > d.L.x0 - 8 && pl.x < d.L.x1 + 8 && pl.z > d.L.z0 - 8 && pl.z < d.L.z1 + 8);
@@ -1459,7 +1512,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

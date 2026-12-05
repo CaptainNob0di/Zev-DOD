@@ -3,7 +3,7 @@
    side, a lit ceiling, corner columns, and an interior styled for the shop on the sign. A counter in the middle is
    where you buy things (handled by places.js through SHOP_SPOTS). Materials are shared, so the static merger still
    folds everything into a few draw calls per city cell. */
-import { THREE } from '../games/citykit/citykit.js?v=33';
+import { THREE } from '../games/citykit/citykit.js?v=34';
 
 export const SHOP_H = 4.4, DOOR = 2.6;
 export const SHOP_SPOTS = [];      // { x, z, name, kind } counter positions, read by places.js
@@ -60,7 +60,8 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
   bx(mat('reg', { color: '#1d1f24', metalness: .4, roughness: .4 }), .5, .32, .4, .9, 1.58, .1); bx(glow('regscr', '#7dff6a', .6, 1), .42, .22, .02, .9, 1.62, -.1);
   bx(glow('menu' + kind, A, .55, 1.3), 3, .9, .08, 0, H - .9, .1);   // lit menu board hanging over the counter
   const seats = [];   // world-space seats (x, z, facing yaw, seat height) for seated customers
-  SHOP_SPOTS.push({ x: cx, z: cz - 1.75, cx, cz, w, d, name, kind, seats });
+  const gear = [];   // usable workout machines (gyms)
+  SHOP_SPOTS.push({ x: cx, z: cz - 1.75, cx, cz, w, d, name, kind, seats, gear });
 
   /* ---- each quadrant (outside the door aisles) gets furniture for this kind of shop ---- */
   const qw = w / 2 - DOOR / 2 - 1.1, qd = d / 2 - DOOR / 2 - 1.1;
@@ -96,7 +97,7 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
       case 'salon': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2) { const [x, z] = along(t); bx(black, .2, 2.2, 1.4, x + (long ? 0 : .9), 1.4, z + (long ? .9 : 0), ry + Math.PI / 2); bx(mat('mirror', { color: '#dfe7ee', metalness: .95, roughness: .05 }), .05, 1.4, 1.1, x + (long ? 0 : .78), 1.6, z + (long ? .78 : 0), ry + Math.PI / 2); add(CYL, metal, .5, .45, .5, x, .5, z); bx(accent, .7, .18, .7, x, .85, z); bx(accent, .7, .8, .15, x - (long ? 0 : .32), 1.3, z - (long ? .32 : 0), ry + (long ? 0 : Math.PI / 2)); solid(cx + x - .5, cz + z - .5, cx + x + .5, cz + z + .5, 1.2, 'prop'); } break;
       case 'money': { const [x, z] = across(0); bx(lit('teller', '#4a2f1e', .5), long ? L : 1, 1.1, long ? 1 : L, x, .85, z, 0, 1.2); bx(GLASS(), long ? L : .05, 1.2, long ? .05 : L, x, 2, z); for (let t = -L / 2 + 1; t < L / 2; t += 2.2) { const [ax, az] = along(t); bx(glow('tscr', '#7fe8ff', .5, 1), .5, .35, .04, ax, 1.65, az); } break; }
       case 'arcade': for (let t = -L / 2 + .6; t <= L / 2 - .6; t += 1.1) for (const s2 of [-1, 1]) { const [x0, z0] = along(t), x = x0 + (long ? 0 : s2 * .6), z = z0 + (long ? s2 * .6 : 0), face = long ? (s2 > 0 ? 0 : Math.PI) : (s2 > 0 ? Math.PI / 2 : -Math.PI / 2); bx(black, .85, 2, .8, x, 1.3, z, face, 2); const cols = ['#22e6ff', '#ff3df0', '#ffd60a', '#7dff6a']; bx(glow('arc' + (Math.abs(Math.round(x * 3 + z)) % 4), cols[Math.abs(Math.round(x * 3 + z)) % 4], .9, 1.5), .62, .5, .03, x + Math.sin(face) * .41, 1.75, z + Math.cos(face) * .41, face); } break;
-      case 'gym': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2) { const [x, z] = along(t); if (q.k % 2) { bx(black, .8, .25, 1.8, x, .43, z, ry, .6); bx(metal, .06, 1, .06, x - .35, .8, z + (long ? .8 : 0), ry); bx(metal, .06, 1, .06, x + .35, .8, z + (long ? .8 : 0), ry); bx(glow('tread', '#22e6ff', .5, 1), .5, .3, .05, x, 1.35, z + (long ? .85 : 0), ry); } else { bx(black, .5, .45, 1.5, x, .5, z, ry, .6); add(CYL, metal, .05, 2, .05, x, 1.25, z).rotation.z = Math.PI / 2; for (const s2 of [-1, 1]) add(CYL, black, .5, .12, .5, x + s2 * .9, 1.25, z).rotation.z = Math.PI / 2; } } break;
+      case 'gym': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2) { const [x, z] = along(t); if (q.k % 2) { bx(black, .8, .25, 1.8, x, .43, z, ry, .6); bx(metal, .06, 1, .06, x - .35, .8, z + (long ? .8 : 0), ry); bx(metal, .06, 1, .06, x + .35, .8, z + (long ? .8 : 0), ry); bx(glow('tread', '#22e6ff', .5, 1), .5, .3, .05, x, 1.35, z + (long ? .85 : 0), ry); gear.push({ kind: 'tread', x: cx + x, z: cz + z, yaw: ry, y0: 0, deck: .56, r: 1.3 }); } else { bx(black, .5, .45, 1.5, x, .5, z, ry, .6); add(CYL, metal, .05, 2, .05, x, 1.25, z).rotation.z = Math.PI / 2; for (const s2 of [-1, 1]) add(CYL, black, .5, .12, .5, x + s2 * .9, 1.25, z).rotation.z = Math.PI / 2; gear.push({ kind: 'bench', x: cx + x, z: cz + z, yaw: ry, y0: 0, top: .73, r: 1.3 }); } } break;
     }
   }
   return kind;
