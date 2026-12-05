@@ -1,5 +1,6 @@
 /* Dream City crews: rival NPC crews that raid territory, defenders that hold yours, and crew upgrades. */
 import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=31';
+import { inShop } from './shops.js?v=6';
 
 export const RIVALS = [
   { name: 'NEON VIPERS', col: '#39ff14', hair: '#111111', skin: 2 },
@@ -61,11 +62,19 @@ export function installGangs(C) {
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
   function kill(m, by) { m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (by && m.team === 'raid') reward(by, 60, 'Raider down +$60'); else if (by && m.team === 'riv') reward(by, 25, 'Rival down +$25'); }
   function remove(m) { scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }
+  // a clear street spot: never inside a shop or pushed into a wall
+  function freeSpot(cx, cz, r0, r1) { let p = null;
+    for (let k = 0; k < 24; k++) { const a = rnd(0, 6.28), r = rnd(r0, r1); p = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; const q = { x: p.x, z: p.z }; city.collide(q, 0.5, 0); if (Math.hypot(q.x - p.x, q.z - p.z) < .05 && !inShop(p.x, p.z)) return p; }
+    return city.randomSidewalk ? city.randomSidewalk() : p; }
   function step(m, dt, tx, tz, spd) {
-    const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < 0.6) { m.sp = 0; return; }
-    const v = Math.min(spd, d / dt), p = { x: m.x + dx / d * v * dt, z: m.z + dz / d * v * dt }; city.collide(p, 0.4, 0); m.x = p.x; m.z = p.z; m.sp = v; m.yaw += wrapA(Math.atan2(dx, dz) - m.yaw) * Math.min(1, dt * 10);
+    const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < 0.6) { m.sp = 0; m.stuck = 0; return; }
+    // stuck against something? sidestep around it, and after 6 s hop to a clear spot near where we're heading
+    if (d < (m.best ?? 1e9) - 0.4) { m.best = d; m.stuck = 0; } else m.stuck = (m.stuck || 0) + dt;
+    if (m.stuck > 6) { const q = freeSpot(tx, tz, Math.min(d * .6, 8), Math.min(d * .6, 8) + 6); m.x = q.x; m.z = q.z; m.stuck = 0; m.best = 1e9; m.side = 0; return; }
+    let ux = dx / d, uz = dz / d; if (m.stuck > 1.2) { m.side = m.side || (Math.random() < .5 ? 1 : -1); const sx = -uz * m.side, sz = ux * m.side; ux = ux * .3 + sx; uz = uz * .3 + sz; const n = Math.hypot(ux, uz); ux /= n; uz /= n; if (m.stuck > 3.5 && !m.flip) { m.side = -m.side; m.flip = 1; } } else m.flip = 0;
+    const v = Math.min(spd, d / dt), p = { x: m.x + ux * v * dt, z: m.z + uz * v * dt }; city.collide(p, 0.4, 0); m.x = p.x; m.z = p.z; m.sp = v; m.yaw += wrapA(Math.atan2(ux, uz) - m.yaw) * Math.min(1, dt * 10);
   }
-  const edge = (d, r) => { const a = rnd(0, 6.28), p = { x: d.x + Math.cos(a) * r, z: d.z + Math.sin(a) * r }; city.collide(p, 0.5, 0); return p; };
+  const edge = (d, r) => freeSpot(d.x, d.z, Math.max(2, r - 3), r + 3);
 
   /* ---------- defenders (host) ---------- */
   const spawned = new Set();
@@ -74,7 +83,7 @@ export function installGangs(C) {
       const crew = owner(d.id), near = nearPl(d, 110), far = !nearPl(d, 170);
       if (crew && near && !spawned.has(d.id)) {
         spawned.add(d.id); const S = statsOf(crew), col = TURF[d.id].col;
-        for (let k = 0; k < S.n; k++) { const a = k / S.n * 6.28 + 0.5, pp = { x: d.x + Math.cos(a) * 6, z: d.z + Math.sin(a) * 6 }; city.collide(pp, 0.5, 0); const m = spawn('def', col, pp.x, pp.z, d, '#111', undefined, S.hp, S.dmg, S.gun, crew); m.post = { x: pp.x, z: pp.z }; m.idx = k; }
+        for (let k = 0; k < S.n; k++) { const a = k / S.n * 6.28 + 0.5; let pp = { x: d.x + Math.cos(a) * 6, z: d.z + Math.sin(a) * 6 }; city.collide(pp, 0.5, 0); if (inShop(pp.x, pp.z)) pp = freeSpot(d.x, d.z, 3, 8); const m = spawn('def', col, pp.x, pp.z, d, '#111', undefined, S.hp, S.dmg, S.gun, crew); m.post = { x: pp.x, z: pp.z }; m.idx = k; }
       } else if ((!crew || far) && spawned.has(d.id)) { spawned.delete(d.id); for (const m of MEN.filter((q) => q.team === 'def' && q.d === d)) remove(m); }
       else if (crew && spawned.has(d.id)) {
         const S = statsOf(crew), have = MEN.filter((q) => q.team === 'def' && q.d === d);
@@ -141,6 +150,8 @@ export function installGangs(C) {
     if (R.state === 'warn') { R.t -= dt; if (R.t <= 0) launchRaid(); return; }
     R.life += dt;
     const defs = MEN.filter((m) => m.team === 'def' && m.d === R.d && m.down <= 0), alive = R.men.filter((m) => m.down <= 0);
+    if (alive.length !== R.lastAlive) { R.lastAlive = alive.length; R.sinceDown = 0; } else R.sinceDown = (R.sinceDown || 0) + dt;
+    if (alive.length === 1 && R.sinceDown > 40 && dist(alive[0], R.d) > 8) { feed(`The last ${R.rv.name} raider ran off`); alive[0].down = 1; return endRaid(false); }
     const inRing = alive.filter((m) => dist(m, R.d) < 8).length, defNear = defs.filter((m) => dist(m, R.d) < 16).length, plIn = players().filter((q) => dist(q, R.d) < 9).length;
     R.prog = Math.max(0, Math.min(100, R.prog + dt * (inRing ? 5 * inRing - 4 * defNear - 6 * plIn : -4)));
     if (R.prog >= 100) endRaid(true); else if (!alive.length || R.life > 200) endRaid(false);

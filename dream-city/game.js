@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=32';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
-import { installGangs, RIVALS } from './gangs.js?v=9';
+import { installGangs, RIVALS } from './gangs.js?v=10';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
@@ -311,7 +311,7 @@ const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventor
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
-  spawn: () => ({ x: DEALER.x + 6, z: DEALER.z - 4 }), moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
+  spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
 
 /* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
    Bought items live in SAVE.ward; what you wear is just part of SAVE.look, so other players see it too. */
@@ -1375,13 +1375,27 @@ function begin() {
   if (!SAVE.made) { SAVE.made = true; save(); return openCreator(enterCity); }
   enterCity();
 }
+/* ---------- where you appear: inside your apartment if you rent one, otherwise at a business ---------- */
+function myLease() { for (const home of HOMES) for (let f = FLOOR_COUNT - 1; f >= 0; f--) if (leaseActive(home, f)) return { home, floor: f }; return null; }
+function businessSpawn() {
+  const job = lifeData().job, list = [SPOTS.taco, SPOTS.maybe, SPOTS.bank].filter((P) => P && P.room);
+  const P = job === 'delivery' && SPOTS.taco ? SPOTS.taco : list[Math.floor(Math.random() * list.length)];
+  return { x: P.room.cx + (Math.random() * 4 - 2), z: P.room.fz - 3.5, y: 0, yaw: Math.PI, name: P.label || P.name };
+}
+// inside = straight into your suite (joining the game); outside = in front of your building (after the hospital)
+function spawnPoint(inside) {
+  const ls = myLease();
+  if (ls) return inside ? { x: ls.home.x + 2, z: ls.home.z - 3, y: levelY(ls.floor), yaw: 0, name: 'your apartment (Suite ' + (ls.floor + 1) + '01)' } : { x: ls.home.x, z: ls.home.entryZ + 2.5, y: 0, yaw: 0, name: ls.home.name };
+  return businessSpawn();
+}
 function enterCity() {
   panel(null);
+  const sp = spawnPoint(true); Object.assign(pl, { x: sp.x, z: sp.z, y: sp.y, vx: 0, vz: 0, vy: 0, yaw: sp.yaw, ground: true }); cam.yaw = sp.yaw;
   spawnMyCar(true);
   syncDrops();
   const equipped = ck.WEAPONS.findIndex(w => w.id === inventory.data().equipped && SAVE.guns2[w.id]);
   if (equipped >= 0) ck.pickWeapon(equipped);
-  paintCash(); paintTurf(); netJoin(); toast(`Welcome to Dream City, ${SAVE.name}`); cam.init = false; ck.start(); PH.offerT = 8; setTimeout(() => PROG.daily(), 1400);
+  paintCash(); paintTurf(); netJoin(); toast(`Welcome to Dream City, ${SAVE.name} · you're at ${sp.name}`, 2600); cam.init = false; ck.start(); PH.offerT = 8; setTimeout(() => PROG.daily(), 1400);
 }
 $('bStart').onclick = () => { if (SAVE.name) { $('inName').value = SAVE.name; $('inCrew').value = SAVE.crew; } panel('setup'); };
 $('bGo').onclick = begin;
