@@ -267,12 +267,13 @@ export function installCrime(ctx) {
     taco(R) { const { cx, fz, bz, x0, x1 } = R, H = R.h || 7;
       const COLS = ['#ff4f6d', '#ffb02e', '#2ec4b6', '#7b5cff', '#ff7a3d', '#3ddc84'];
       for (let row = 0; row < 3; row++) { const z = fz + 3 + row * 4.2; for (let x = x0 + 1; x < x1 - 1; x += 1.1) { const flag = new THREE.Mesh(new THREE.PlaneGeometry(.8, .7), new THREE.MeshStandardMaterial({ color: COLS[(Math.round(x) + row) % COLS.length], side: THREE.DoubleSide, emissive: COLS[(Math.round(x) + row) % COLS.length], emissiveIntensity: .65 })); flag.position.set(x, H - 1.3 - Math.sin((x - x0) / (x1 - x0) * Math.PI) * .45, z); flag.rotation.y = .1; scene.add(flag); } }   // papel picado
-      for (const [px, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3.2, fz + 7.4]) { bx(1.1, .07, 1.1, '#2a7f62', px, 1.2, z, false); bx(.12, 1.1, .12, '#222', px, .65, z, false); for (const dz of [-.8, .8]) bx(.45, .08, .45, '#f2c230', px, .95, z + dz, false); city.solid(px - .6, z - 1.2, px + .6, z + 1.2, 1.3, 'prop'); }
+      R.tables = R.tables || []; for (const [px, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3.2, fz + 7.4]) { R.tables.push({ x: px, z, top: 1.236, round: 0.25, side: sgn }); bx(1.1, .07, 1.1, '#2a7f62', px, 1.2, z, false); bx(.12, 1.1, .12, '#222', px, .65, z, false); for (const dz of [-.8, .8]) bx(.45, .08, .45, '#f2c230', px, .95, z + dz, false); city.solid(px - .6, z - 1.2, px + .6, z + 1.2, 1.3, 'prop'); }
       bx(5, 1, 1, '#e8552b', cx, .8, bz - 1.4, 1.2); for (let k = 0; k < 6; k++) bx(.55, .14, .45, ['#c0392b', '#27ae60', '#f39c12', '#ecf0f1', '#8e44ad', '#d35400'][k], cx - 2 + k * .8, 1.37, bz - 1.4, false);   // salsa bar
       plane(6.4, 1.8, posterTex([["SUNSET TACO'S", '900 46px Anton, Impact, sans-serif', 58], ['TACOS $9 · BURRITO $12', '700 22px Poppins, sans-serif', 105], ['NACHOS $8 · HORCHATA $4', '700 22px Poppins, sans-serif', 140]], '#3a1250', '#ffd23f'), cx, 4.4, bz - .3, Math.PI);
       for (const px of [x0 + .9, x1 - .9]) { bx(.7, .5, .7, '#b5651d', px, .5, bz - .9, false); bx(.35, 1.4, .35, '#2f8f4e', px, 1.45, bz - .9, false); bx(.5, .25, .25, '#2f8f4e', px + .3, 1.6, bz - .9, false); } },
     food(R) { const { cx, fz, bz, x0, x1 } = R;
-      for (const [bxp, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3, fz + 7]) {   // booths: table between two benches
+      R.tables = R.tables || []; for (const [bxp, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3, fz + 7]) {   // booths: table between two benches
+        R.tables.push({ x: bxp, z, top: 1.04, round: 0.3, side: sgn });
         bx(1.4, 0.08, 1.1, '#f2c230', bxp, 1.0, z, false); bx(0.16, 0.95, 0.16, '#333', bxp, 0.5, z, false);
         for (const dz of [-1.05, 1.05]) { bx(1.5, 0.5, 0.6, '#7a2fb5', bxp, 0.5, z + dz, false); bx(1.5, 0.8, 0.14, '#7a2fb5', bxp, 1.1, z + dz * 1.32, false); } city.solid(bxp - 0.8, z - 1.5, bxp + 0.8, z + 1.5, 1.2, 'prop'); }
       plane(6, 1.6, posterTex([['MAYBE MENU', '900 46px Anton, Impact, sans-serif', 60], ['SLIDER $5 · SACK $30', '700 22px Poppins, sans-serif', 110], ['FRIES $4 · SHAKE $6', '700 22px Poppins, sans-serif', 145]], '#2a0f45', '#ffd23f'), cx, 4.6, bz - 0.3, Math.PI);
@@ -864,8 +865,10 @@ export function installCrime(ctx) {
   function jobAnim(dt) {
     for (let i = JUSTICE.wet.length - 1; i >= 0; i--) { const w = JUSTICE.wet[i]; w.t -= dt; if (w.m.material) w.m.material.opacity = Math.min(w.m.material.opacity, Math.max(0, w.t / 5) * (w.m.geometry.type === 'CircleGeometry' ? 0.4 : 1)); if (w.t <= 0) { scene.remove(w.m); JUSTICE.wet.splice(i, 1); } }
     if (TOOLS.suds) for (const b of TOOLS.suds) if (b.visible) { b.userData.life -= dt; b.position.y += dt * 0.05; b.material.opacity = Math.max(0, b.userData.life / 1.2) * 0.85; if (b.userData.life <= 0) b.visible = false; }
-    const j = JUSTICE.job, D = j && PJOBS[j.id]; if (!D || !D.tool || mode !== 'prison') { if (TOOLS.mop && (TOOLS.mop.visible || TOOLS.sponge.visible)) toolProps(null); return; }
-    toolProps(D.tool); const p = me(), working = j.workIt && !j.workIt.got && T - (j.workT || -9) < 0.2, t = T, gy = pl.y || 0.35;
+    const pj = JUSTICE.job, PD = pj && PJOBS[pj.id], ext = mode === 'free' ? K.clean : null;
+    const tool = PD && PD.tool && mode === 'prison' ? PD.tool : ext && ext.tool ? ext.tool : null, j = PD && PD.tool && mode === 'prison' ? pj : ext;
+    if (!tool || ctx.inCar()) { if (TOOLS.mop && (TOOLS.mop.visible || TOOLS.sponge.visible)) toolProps(null); return; }
+    const D = { tool }; toolProps(D.tool); const p = me(), working = j.workIt && !j.workIt.got && (j.working || T - (j.workT || -9) < 0.2), t = T, gy = pl.y || 0.35;
     if (D.tool === 'mop') {
       if (working) { const it = j.workIt, yaw = Math.atan2(it.x - pl.x, it.z - pl.z), fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx; pl.yaw = yaw; p.root.rotation.y = yaw;
         const sw = Math.sin(t * 5.2), fw = Math.cos(t * 2.6) * 0.18, reach = Math.min(1.05, Math.max(0.75, Math.hypot(it.x - pl.x, it.z - pl.z)));
@@ -882,7 +885,7 @@ export function installCrime(ctx) {
     } else {
       if (working) { const it = j.workIt, ph = t * 6.5, r = 0.17, S = new THREE.Vector3(it.x + Math.cos(ph) * r, it.top + 0.035, it.z + Math.sin(ph) * r);
         // step up to the table edge, face the grime, scrub circles; the other hand braces on the table
-        const away = Math.atan2(pl.x - it.x, pl.z - it.z), stand = it.tb.round ? 0.95 : 0.9; pl.x = it.x + Math.sin(away) * stand; pl.z = it.z + Math.cos(away) * stand;
+        const away = Math.atan2(pl.x - it.x, pl.z - it.z), stand = it.tb && it.tb.stand ? it.tb.stand : it.tb && it.tb.round ? 0.95 : 0.9; pl.x = it.x + Math.sin(away) * stand; pl.z = it.z + Math.cos(away) * stand;
         const yaw = away + Math.PI; pl.yaw = yaw; p.root.rotation.y = yaw; p.root.position.set(pl.x, gy, pl.z);
         aimArm(p, 0, S.clone().add(new THREE.Vector3(0, 0.05, 0)), 0.1); const bx2 = it.x + Math.cos(yaw) * 0.35 - Math.sin(yaw) * 0.1, bz2 = it.z - Math.sin(yaw) * 0.35 - Math.cos(yaw) * 0.1; aimArm(p, 1, new THREE.Vector3(bx2, it.top + 0.05, bz2), 0.2);
         handPos(p, 0, TV3); TOOLS.sponge.position.set(TV3.x, it.top + 0.035, TV3.z); TOOLS.sponge.rotation.set(0, yaw + ph * 0.15, 0);
@@ -1474,5 +1477,5 @@ export function installCrime(ctx) {
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', wetMark: (it) => { toolProps(K.clean && K.clean.tool); wetMark(it); }, startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
 }

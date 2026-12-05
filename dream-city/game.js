@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=37';
+import { installCrime } from '../games/citykit/crimekit.js?v=38';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=3';
 import { initLocalSky } from './localsky.js?v=5';
 import { installGangs, RIVALS } from './gangs.js?v=13';
@@ -390,7 +390,7 @@ const OPSYS = installOps({ scene, city, ck, SAVE, save, toast, money: (n) => mon
 // THE NETWORK (network.js): the underground chip empire, the 5th operation
 const NET = installNetwork({ scene, city, ck, SAVE, save, toast, pl, lotAt, chatter, money: (n) => money(n), paintCash: () => paintCash(), beep: (f) => beep(f),
   openApp: () => phApp('network'), redraw: () => phDraw(), notify: (t) => toast(t, 2800), pin: (x, z, n) => setPin(x, z, n) });
-{ const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => (CH && CH.kind === 'tacoshift' && CH.started ? tacoServe() : open0()); }
+{ const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => { if (CH && CH.kind === 'tacoshift' && CH.started) { const it = !CH.cleaning && (CH.mess || []).find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < (q.kind === 'table' ? 2.0 : 1.9)); return it ? startClean(it) : tacoServe(); } return open0(); }; }
 const BOUTIQUES = [], SPARKLE = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
     Object.assign(P, { icon, color, label: short.toUpperCase(), onOpen: () => openBoutique(B) }); const B = { P, name, short, icon, hello, hi, thanks, items, colors, clerk: P.clerk, L }; BOUTIQUES.push(B); return B; };
@@ -517,6 +517,7 @@ function homeTarget() {
     if (near(home.cabinet.x, home.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') };
   }
   { const nt = NET.target(); if (nt) return nt; }
+  if (CH && CH.kind === 'tacoshift' && CH.started && CH.mess && !CH.cleaning) for (const it of CH.mess) if (!it.got && near(it.x, it.z, it.kind === 'table' ? 2.0 : 1.9)) return { name: it.kind === 'table' ? 'WIPE TABLE' : 'MOP SPILL', use: () => startClean(it) };
   if (CH && CH.kind === 'tacoshift' && CH.started && CH.cust && CH.cust.state === 'wait') { const F = SPOTS.taco.stations.front; if (near(F.x, F.z + 1.5, 3.4)) return { name: 'SERVE ORDER', use: tacoServe }; }
   if (CH && CH.kind === 'tacoshift' && CH.started && !CH.cook) for (const st of ['grill', 'salsa', 'drinks']) { const S = SPOTS.taco.stations[st]; if (near(S.x, S.z, 2.2)) return { name: 'USE ' + STATION_NAME[st], use: () => tacoStation(st) }; }
   // any district flag you don't own: take it over
@@ -556,7 +557,7 @@ scatterCoins();
 /* ---------- challenges ---------- */
 let CH = null;   // active challenge
 const ringGeo = new THREE.TorusGeometry(4, 0.35, 8, 32);
-function clearCh() { if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
+function clearCh() { if (typeof ck !== 'undefined') ck.K.clean = null; if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
 function startRace() {
   clearCh(); const pts = []; let p = { x: pl.x, z: pl.z };
   for (let k = 0; k < 8; k++) { let q, tries = 0; do { q = city.randomRoadPoint(); tries++; } while (tries < 40 && (Math.hypot(q.x - p.x, q.z - p.z) < 70 || Math.hypot(q.x - p.x, q.z - p.z) > 170)); pts.push(q); p = q; }
@@ -611,12 +612,31 @@ function tacoStation(st) {
   const item = todo.find((it) => TACO_ITEMS[it].at === st); if (!item) { toast(`The order doesn't need anything from the ${STATION_NAME[st].toLowerCase()}`); return; }
   const S = SPOTS.taco.stations[st]; CH.cook = { item, t: 0, x: S.x, z: S.z }; beep(520);
 }
+/* restaurant cleanup: guests leave messes. Wipe tables with a sponge (circles), mop spills with a real mop. Same animation as the prison jobs. */
+function tacoMess() {
+  const R = SPOTS.taco.room, tables = R.tables || [], table = tables.length && Math.random() < .55; CH.mess = CH.mess || [];
+  let it;
+  if (table) { const tb = tables[Math.floor(Math.random() * tables.length)], a = Math.random() * Math.PI * 2, x = tb.x + Math.sin(a) * .2, z = tb.z + Math.cos(a) * .2;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(.3, 18), new THREE.MeshStandardMaterial({ color: '#7a4a1e', transparent: true, opacity: .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, tb.top + .006, z); scene.add(m);
+    it = { kind: 'table', m, x, z, top: tb.top, tb: { round: tb.round, stand: 1.0 }, t: 0 }; }
+  else { const x = R.cx + (Math.random() - .5) * 8, z = R.fz + 2.5 + Math.random() * Math.max(2, (R.bz - R.fz) - 7);
+    const m = new THREE.Mesh(new THREE.CircleGeometry(.75, 18), new THREE.MeshStandardMaterial({ color: '#c96a1e', transparent: true, opacity: .8, roughness: .1, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, .315, z); scene.add(m);
+    it = { kind: 'floor', m, x, z, t: 0 }; }
+  CH.mess.push(it); CH.objs.push(it.m); toast(it.kind === 'table' ? '🧽 A guest left a messy table — wipe it down' : '🪣 Somebody spilled horchata — grab the mop', 2400);
+}
+function startClean(it) { if (!CH || CH.cleaning) return; CH.cleaning = { it, t: 0, need: it.kind === 'table' ? 2.8 : 2.6 }; ck.K.clean = { tool: it.kind === 'table' ? 'sponge' : 'mop', workIt: it, working: true }; }
+function cleanTick(dt) {
+  if (!CH || !CH.mess) return;
+  for (const it of CH.mess) if (!it.got) { it.t += dt; if (it.t > 60 && !(CH.cleaning && CH.cleaning.it === it)) { it.got = true; scene.remove(it.m); CH.earned = Math.max(0, CH.earned - 10); toast('A guest complained about the mess · -$10'); } }
+  const C = CH.cleaning; if (!C) return; C.t += dt; const it = C.it, k = C.t / C.need; it.m.material.opacity = (it.kind === 'table' ? .85 : .8) * (1 - k);
+  if (k >= 1) { it.got = true; scene.remove(it.m); ck.wetMark(it); CH.earned += 15; beep(990); toast(it.kind === 'table' ? '✨ Table clean · +$15' : '✨ Floor mopped · +$15'); CH.cleaning = null; ck.K.clean = null; CH.mess = CH.mess.filter((q) => !q.got); }
+}
 function tacoServe() {
   const o = CH.order, c = CH.cust; if (!o || !c || c.state !== 'wait') { toast('No customer at the counter yet'); return; }
   const have = CH.carry.slice(), miss = o.items.filter((it) => { const i = have.indexOf(it); if (i >= 0) { have.splice(i, 1); return false; } return true; });
   if (miss.length) { toast('Still need: ' + miss.map((it) => TACO_ITEMS[it].ic + ' ' + TACO_ITEMS[it].name).join(', ')); return; }
   CH.carry = have; const tip = Math.max(0, Math.round(25 * (1 - o.t / o.limit))), got = 40 + tip; CH.earned += got; CH.done++; beep(880);
-  chatter.say(c.p, tip > 15 ? 'That was fast! Gracias!' : 'Thanks!'); toast(`Order served · +$${got}${tip ? ' (tip $' + tip + ')' : ''}`); c.state = 'out'; CH.order = null;
+  chatter.say(c.p, tip > 15 ? 'That was fast! Gracias!' : 'Thanks!'); toast(`Order served · +$${got}${tip ? ' (tip $' + tip + ')' : ''}`); c.state = 'out'; CH.order = null; if (CH.done < CH.need) setTimeout(() => { if (CH && CH.kind === 'tacoshift') tacoMess(); }, 1200);
   if (CH.done >= CH.need) { CH.pay = CH.earned; finishCh(true, 'SHIFT COMPLETE'); }
 }
 /* ---------- car radio ---------- */
@@ -683,7 +703,7 @@ function updateCh(dt) {
       const tip = Math.max(0, Math.round(70 - CH.t)), d = Math.hypot(CH.to.x - px, CH.to.z - pz);
       if (d < 5 && (!CH.employment || (pl.car && !myCar.open))) { r.root.position.set(CH.to.x, 0.25, CH.to.z); chatter.say(r, tip > 25 ? 'Fastest ride in Dream City!' : 'Thanks!'); CH.pay = 120 + tip; return finishCh(true, tip ? `FARE + $${tip} TIP` : 'FARE PAID'); }
       line = `DROP OFF · ${Math.round(d)}m · tip $${tip}`; } }
-  else if (CH.kind === 'tacoshift') { const P = SPOTS.taco, S = P.stations, inside = P.room.inside(pl.x, pl.z);
+  else if (CH.kind === 'tacoshift') { const P = SPOTS.taco, S = P.stations, inside = P.room.inside(pl.x, pl.z); cleanTick(dt);
     if (!CH.started) { target = S.door; line = `GO TO SUNSET TACO'S · ${Math.round(Math.hypot(S.door.x - pl.x, S.door.z - pl.z))}m`; if (inside) { CH.started = true; toast('Shift started! Make each order at the grill, salsa bar or drink machine, then serve it at the counter', 3600); tacoOrder(); } }
     else {
       const c = CH.cust;
@@ -703,6 +723,7 @@ function updateCh(dt) {
       target = o && c && c.state === 'wait' ? (todo.length ? S[TACO_ITEMS[todo[0]].at] : S.front) : null;
       const cooking = CH.cook ? ` · ${TACO_ITEMS[CH.cook.item].ic} ${'▮'.repeat(Math.round(CH.cook.t / TACO_ITEMS[CH.cook.item].t * 5))}${'▯'.repeat(5 - Math.round(CH.cook.t / TACO_ITEMS[CH.cook.item].t * 5))}` : '';
       line = o && c && c.state === 'wait' ? `ORDER ${CH.done + 1}/${CH.need}: ${o.items.map((it) => TACO_ITEMS[it].ic).join(' ')} · ${todo.length ? 'make ' + todo.map((it) => TACO_ITEMS[it].name).join(', ') : 'SERVE AT THE COUNTER'} · ${Math.ceil(o.limit - o.t)}s${cooking}` : `ORDER ${CH.done + 1}/${CH.need} · next customer coming in · $${CH.earned} so far`;
+      { const n = (CH.mess || []).filter((q) => !q.got).length; if (n) line += ` · 🧽 ${n} mess${n > 1 ? 'es' : ''} to clean`; }
     } }
   else if (CH.kind === 'takeover') { const d = CH.d, need = CH.need || 8; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, dd = Math.hypot(d.x - px, d.z - pz), inside = dd < 3.8 && !pl.car && !ck.K.dead;
     const foes = G.threats(d.x, d.z, 9), pct = Math.min(100, Math.round(CH.hold / need * 100)), bar = '▮'.repeat(Math.round(pct / 10)) + '▯'.repeat(10 - Math.round(pct / 10));
@@ -930,7 +951,7 @@ function update(dt) {
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn();
   const disabled = ck.state !== 'play' || ck.stunned() || ck.K.dead;
-  const frozen = disabled || PH.open || FIT.active || !!occupiedHome()?.moving;
+  const frozen = disabled || PH.open || FIT.active || !!(CH && CH.cleaning) || !!occupiedHome()?.moving;
   look.dx += turn * dt / .0032;
   look.dy += st.pitch * dt / .0032;
   pl.dcd = Math.max(0, (pl.dcd || 0) - dt);
@@ -1513,7 +1534,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
