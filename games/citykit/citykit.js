@@ -631,7 +631,7 @@ export function makeCar(model = 'hatch', col) {
 export function driveCar(c, inp, dt, city) {
   const M = c.M; const fwd = inp.gas - inp.brake;
   if (fwd > 0) c.speed += M.accel * fwd * dt * (c.speed < 0 ? 2 : 1);
-  else if (fwd < 0) c.speed += M.accel * 1.4 * fwd * dt * (c.speed > 0 ? 1.6 : 0.5);
+  else if (fwd < 0) c.speed += M.accel * 1.4 * fwd * dt * (c.speed > 0 ? 1.6 * (M.brakeMul || 1) : 0.5);
   else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 4 * dt);
   c.speed = clamp(c.speed, -M.speed * 0.35, M.speed);
   c.steer = lerp(c.steer, inp.steer, 1 - Math.exp(-dt * 8));

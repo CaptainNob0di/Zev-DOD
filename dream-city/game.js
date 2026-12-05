@@ -4,28 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=38';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=3';
-import { initLocalSky } from './localsky.js?v=5';
-import { installGangs, RIVALS } from './gangs.js?v=13';
+import { installCrime } from '../games/citykit/crimekit.js?v=39';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=4';
+import { initLocalSky } from './localsky.js?v=6';
+import { installGangs, RIVALS } from './gangs.js?v=14';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=4';
-import { GPS, feet } from '../games/citykit/gps.js?v=6';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=34';
-import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=34';
+import { installSignals } from './signals.js?v=5';
+import { GPS, feet } from '../games/citykit/gps.js?v=7';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=35';
+import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=35';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=3';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=5';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=4';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=6';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=4';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=9';
-import { createBloom, createLightBudget } from './post.js?v=3';
-import { installPlaces } from './places.js?v=16';
-import { inShop, SHOP_SPOTS } from './shops.js?v=8';
-import { installFitness } from '../games/citykit/fitness.js?v=1';
+import { roadSurface, streetDetails } from './streets.js?v=5';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=10';
+import { createBloom, createLightBudget } from './post.js?v=4';
+import { installPlaces } from './places.js?v=17';
+import { inShop, SHOP_SPOTS } from './shops.js?v=9';
+import { installFitness } from '../games/citykit/fitness.js?v=2';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=2';
-import { installNetwork } from './network.js?v=5';
+import { installOps } from './ops.js?v=3';
+import { installNetwork } from './network.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -152,7 +152,7 @@ function spawnMyCar(near = true) {
     PARKED.splice(PARKED.indexOf(c), 1);
   }
   myCar = makeCar(SAVE.car, SAVE.carCol[SAVE.car]);
-  myCar.own = true;
+  myCar.own = true; applyTune(myCar);
   if (myCar.cabin) {
     myCar.cabin.wear = clamp(Number(SAVE.carWear?.[myCar.model]) || 0, 0, 1);
     showDamage(myCar);
@@ -328,6 +328,14 @@ ck.K.fitLabel = () => { const t = FIT.target(); return t && t.name; };
 ck.K.fitUse = () => { const st = FIT.near(); if (!st) return false; FIT.start(st); return true; };
 ck.K.punchMul = FIT.punchMul;
 let gymsAdded = 0;
+{ const st = document.createElement('style'); st.textContent = `#raceLights{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.8);z-index:70;font:900 120px Anton,Impact,sans-serif;color:#ff2d2d;text-shadow:0 6px 30px rgba(0,0,0,.6),0 0 40px #ff2d2d;opacity:0;transition:.15s;pointer-events:none}#raceLights.on{opacity:1;transform:translate(-50%,-50%) scale(1)}#raceLights.go{color:#3ddc84;text-shadow:0 0 40px #3ddc84}
+#raceInv{position:fixed;left:50%;top:86px;transform:translateX(-50%);z-index:66;display:none;gap:10px;align-items:center;background:rgba(12,14,20,.92);border:2px solid #ffd60a;border-radius:14px;padding:10px 12px;color:#fff;font:600 13px system-ui;max-width:94vw}#raceInv.on{display:flex}#raceInv b{display:block;font:900 15px system-ui}#raceInv small{opacity:.8}#raceInv button{font:900 14px system-ui;border:0;border-radius:10px;padding:10px 14px;background:#ffd60a;color:#111}#raceInv button.no{background:#333;color:#fff}
+#zevShop{position:fixed;inset:0;z-index:68;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}#zevShop.on{display:flex}#zevShop .zevBox{width:min(440px,94vw);max-height:86vh;overflow:auto;background:#0d0d10;border:2px solid #ff2d55;border-radius:18px;padding:14px;color:#fff;font:600 13px system-ui}#zevShop h3{margin:0 0 8px;font:900 26px Anton,Impact,sans-serif;color:#ff2d55;letter-spacing:1px}
+.zevCar{background:#1a1b20;border-radius:12px;padding:8px 10px;margin-bottom:8px}.zevCar b{display:block;font-size:15px}.zevCar small,.zevRow small{display:block;opacity:.7}.zevRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #222}.zevRow i{color:#ff2d55;font-style:normal;letter-spacing:2px}.zevRow button,.zevFull{font:900 13px system-ui;border:0;border-radius:10px;padding:9px 12px;background:#ff2d55;color:#fff;white-space:nowrap}.zevRow button:disabled{background:#333;color:#888}.zevFull{width:100%;margin-top:10px;padding:13px;background:linear-gradient(90deg,#ff2d55,#ffd60a);color:#111}.zevDone{text-align:center;color:#ffd60a;font-weight:900}
+#nosBtn{position:fixed;right:150px;bottom:200px;z-index:40;width:66px;height:66px;border-radius:50%;border:3px solid #22e6ff;background:rgba(10,30,60,.8);color:#22e6ff;font:900 15px system-ui}#nosBtn.cd{opacity:.4}`; document.head.appendChild(st);
+  document.body.insertAdjacentHTML('beforeend', '<div id="raceLights"></div><div id="raceInv"><div><b></b><small></small></div><button class="yes">JOIN</button><button class="no">✕</button></div><div id="zevShop"><div class="zevBox"><h3>ZEV SPORTS</h3><div id="zevBody"></div><button class="zevFull" id="zevClose" style="background:#333;color:#fff">DONE</button></div></div><button id="nosBtn" hidden>NOS</button>');
+  $('raceInv').querySelector('.yes').onclick = raceJoin; $('raceInv').querySelector('.no').onclick = () => { RACE_INV = null; $('raceInv').classList.remove('on'); };
+  $('zevClose').onclick = () => $('zevShop').classList.remove('on'); $('nosBtn').addEventListener('touchstart', (e) => { e.preventDefault(); nitro(); }, { passive: false }); $('nosBtn').onclick = nitro; }
 function addGyms() { if (gymsAdded === SHOP_SPOTS.length) return; for (const S of SHOP_SPOTS.slice(gymsAdded)) for (const g of S.gear || []) FIT.add(Object.assign({ ok: () => !ck.custody() }, g)); gymsAdded = SHOP_SPOTS.length; }
 
 /* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
@@ -558,12 +566,193 @@ scatterCoins();
 let CH = null;   // active challenge
 const ringGeo = new THREE.TorusGeometry(4, 0.35, 8, 32);
 function clearCh() { if (typeof ck !== 'undefined') ck.K.clean = null; if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
-function startRace() {
-  clearCh(); const pts = []; let p = { x: pl.x, z: pl.z };
-  for (let k = 0; k < 8; k++) { let q, tries = 0; do { q = city.randomRoadPoint(); tries++; } while (tries < 40 && (Math.hypot(q.x - p.x, q.z - p.z) < 70 || Math.hypot(q.x - p.x, q.z - p.z) > 170)); pts.push(q); p = q; }
-  const objs = pts.map((q, k) => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: k === pts.length - 1 ? '#7dff6a' : '#ffd60a' })); m.position.set(q.x, 4, q.z); m.visible = k === 0; scene.add(m); return m; });
-  CH = { kind: 'race', name: 'STREET RACE', pts, i: 0, t: 0, objs, pay: 400 }; showCh(); toast('STREET RACE: hit 8 checkpoints!'); if (!pl.car) enterExit();
+/* ---------- STREET RACES: real grid start + 3-2-1 lights, AI racers driving the road grid, live positions.
+   Online, the starter's race is sent as an invite to everyone in the lobby; whoever joins lines up on the same grid. ---------- */
+const RACE_AI = [
+  { name: 'NEON NINA', model: 'sport', col: '#22e6ff', k: .985 }, { name: 'BIG TONE', model: 'muscle', col: '#ff3b3b', k: 1.0 }, { name: 'DRIFT KING', model: 'sport', col: '#ff9f1a', k: 1.02 },
+  { name: 'SLIM', model: 'muscle', col: '#7dff6a', k: .955 }, { name: 'LIL RICO', model: 'sedan', col: '#ffd60a', k: .93 } ];
+const RACE_PAY = [900, 500, 300, 160, 90, 60];
+const raceRng = (seed) => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function raceRoute(seed, sx, sz) {
+  const R = raceRng(seed), RX = city.roadsX, RZ = city.roadsZ, near = (A, v) => A.reduce((b, a, k) => Math.abs(a - v) < Math.abs(A[b] - v) ? k : b, 0);
+  let i = near(RX, sx), j = near(RZ, sz); i = clamp(i, 1, RX.length - 2); j = clamp(j, 1, RZ.length - 2);
+  const start = { x: RX[i], z: RZ[j] }, pts = []; let dir = null;
+  for (let k = 0; k < 8; k++) {
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter((d) => (!dir || !(d[0] === -dir[0] && d[1] === -dir[1])) && i + d[0] >= 0 && i + d[0] < RX.length && j + d[1] >= 0 && j + d[1] < RZ.length);
+    const d = opts[Math.floor(R() * opts.length)]; let n = 1 + Math.floor(R() * 2); while (n-- > 0 && i + d[0] >= 0 && i + d[0] < RX.length && j + d[1] >= 0 && j + d[1] < RZ.length) { i += d[0]; j += d[1]; }
+    pts.push({ x: RX[i], z: RZ[j] }); dir = d; }
+  return { start, pts };
 }
+function gridSlot(R, k) { const a = R.pts[0], dx = a.x - R.start.x, dz = a.z - R.start.z, L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, back = 9 + Math.floor(k / 2) * 8, lat = (k % 2 ? -1 : 1) * 2.8;
+  return { x: R.start.x - fx * back - fz * lat, z: R.start.z - fz * back + fx * lat, yaw: Math.atan2(fx, fz) }; }
+function raceBuild(R, id, host, slot, nAI) {
+  clearCh();
+  const ringM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .9 });
+  const objs = R.pts.map((q, k) => { const m = new THREE.Mesh(ringGeo, ringM(k === R.pts.length - 1 ? '#7dff6a' : '#ffd60a')); m.position.set(q.x, 4, q.z); m.visible = k < 2; if (k === 1) m.material.opacity = .35; scene.add(m); return m; });
+  { const s = gridSlot(R, 0), line = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.2), new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 24; const g = c.getContext('2d'); for (let x = 0; x < 32; x++) for (let y = 0; y < 3; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } const t = new THREE.CanvasTexture(c); return t; })() }));
+    line.rotation.x = -Math.PI / 2; line.rotation.z = -s.yaw; line.position.set(R.start.x - Math.sin(s.yaw) * 5, .32, R.start.z - Math.cos(s.yaw) * 5); scene.add(line); objs.push(line); }
+  const racers = [];
+  const myTop = myCar ? myCar.M.speed : 30, myAcc = myCar ? myCar.M.accel : 12;
+  const freeSlots = [0, 1, 2, 3, 4, 5, 6, 7].filter((q) => q !== slot);
+  for (let k = 0; k < nAI; k++) { const A = RACE_AI[k % RACE_AI.length], car = makeCar(A.model, A.col), gs = gridSlot(R, freeSlots[k]);
+    car.M = Object.assign({}, car.M, { speed: Math.max(26, myTop * A.k * (.97 + Math.random() * .05)), accel: Math.max(9, myAcc * A.k) }); car.x = gs.x; car.z = gs.z; car.yaw = gs.yaw; car.speed = 0; scene.add(car.root); driveCar(car, { gas: 0, brake: 0, steer: 0 }, .001, city);
+    const drv = makePerson({ skin: (k * 2) % 6, hair: ['fade', 'twists', 'long', 'fade', 'bun'][k], top: 'jacket', topCol: A.col, cap: k % 2 === 0, capCol: '#111' }); car.root.add(drv.root); drv.root.position.set(-.38, -.42, -.2); animPerson(drv, 0, .016, false, false, true);
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(A.name, 512, 80, '#111', A.col, '800 40px Poppins, sans-serif'), depthTest: false })); tag.scale.set(2.6, .4, 1); tag.position.y = 2.6; car.root.add(tag);
+    racers.push({ ai: true, name: A.name, col: A.col, car, i: 0, done: false, time: 0, lane: (k % 2 ? -1 : 1) * (1.2 + Math.random() * 1.4), stuck: 0, rev: 0 }); objs.push(car.root); }
+  CH = { kind: 'race', name: host === meId ? 'STREET RACE' : 'STREET RACE · LOBBY', id, host, R, pts: R.pts, i: 0, t: 0, objs, racers, humans: new Map(), phase: 'wait', slot, pay: 0, progT: 0, lastLight: -1 };
+  showCh();
+  // line up: your car on your grid slot, you behind the wheel
+  if (!myCar) spawnMyCar(false);
+  const g = gridSlot(R, slot); if (pl.car || carTransition) leaveCar(true);
+  myCar.x = g.x; myCar.z = g.z; myCar.yaw = g.yaw; myCar.speed = 0; driveCar(myCar, { gas: 0, brake: 0, steer: 0 }, .001, city);
+  pl.x = g.x + Math.cos(g.yaw) * 1.6; pl.z = g.z - Math.sin(g.yaw) * 1.6; pl.y = .25; cam.init = false; startBoard(myCar);
+}
+function startRace() {
+  if (ck.custody()) return;
+  const id = Math.random().toString(36).slice(2, 9), seed = Math.floor(Math.random() * 1e9), R = raceRoute(seed, pl.car ? myCar.x : pl.x, pl.car ? myCar.z : pl.z);
+  const online = ch && [...OTHERS.values()].some((o) => o.meta), waitMs = online ? 15000 : 0;
+  raceBuild(R, id, meId, 0, 5);
+  CH.joined = 1; CH.goMs = performance.now() + waitMs + (online ? 4000 : 6500); CH.phase = online ? 'wait' : 'count';
+  if (online) { netSend({ t: 'raceinv', id, name: SAVE.name || 'Rider', seed, sx: R.start.x, sz: R.start.z, inMs: waitMs + 4000 }); toast('🏁 Race invite sent to everyone in the lobby · starting in 15s', 3000); }
+  else toast('🏁 STREET RACE · 8 checkpoints · beat 5 drivers', 2600);
+}
+/* invites */
+let RACE_INV = null;
+function raceInvite(m) {
+  if (!m || typeof m.id !== 'string' || !Number.isFinite(m.seed) || !Number.isFinite(m.inMs)) return;
+  if (ck.custody() || (CH && CH.kind === 'race')) return;
+  RACE_INV = { m, at: performance.now() }; const el = $('raceInv');
+  el.querySelector('b').textContent = `🏁 ${String(m.name || 'A rider').slice(0, 18)} is starting a street race`;
+  el.classList.add('on');
+}
+function raceInviteTick() {
+  const el = $('raceInv'); if (!RACE_INV) { el.classList.remove('on'); return; }
+  const left = RACE_INV.m.inMs - (performance.now() - RACE_INV.at) - 3000;
+  if (left <= 0 || (CH && CH.kind === 'race')) { RACE_INV = null; el.classList.remove('on'); return; }
+  el.querySelector('small').textContent = `Join in ${Math.ceil(left / 1000)}s · 8 checkpoints · winner takes $${RACE_PAY[0]}`;
+}
+function raceJoin() {
+  const I = RACE_INV; if (!I) return; RACE_INV = null; $('raceInv').classList.remove('on');
+  if (ck.custody()) { toast("Can't race from custody"); return; }
+  const m = I.m, R = raceRoute(m.seed, m.sx, m.sz), slot = 1 + Math.floor(Math.random() * 5);
+  raceBuild(R, m.id, m.from, slot, 0); CH.goMs = I.at + m.inMs; CH.phase = 'wait';
+  netSend({ t: 'racejoin', id: m.id, name: SAVE.name || 'Rider' }); toast('🏁 You joined the race · get to the line', 2400);
+}
+function raceMsg(m) {
+  if (m.t === 'raceinv') return raceInvite(m);
+  if (!CH || CH.kind !== 'race' || m.id !== CH.id) return;
+  if (m.t === 'racejoin' && CH.host === meId) { CH.joined++; const slot = CH.joined - 1; netSend({ t: 'raceslot', id: CH.id, to: m.from, slot });
+    const ai = CH.racers.filter((r) => r.ai && !r.gone); if (ai.length && CH.joined + ai.length > 6) { const r = ai[ai.length - 1]; r.gone = true; scene.remove(r.car.root); }
+    toast(`🏁 ${String(m.name || 'A rider').slice(0, 18)} joined your race`); }
+  if (m.t === 'raceslot' && m.to === meId && CH.phase !== 'go') { const g = gridSlot(CH.R, clamp(+m.slot || 1, 1, 7)); CH.slot = m.slot; myCar.x = g.x; myCar.z = g.z; myCar.yaw = g.yaw; driveCar(myCar, { gas: 0, brake: 0, steer: 0 }, .001, city); }
+  if (m.t === 'raceprog') { const h = CH.humans.get(m.from) || { name: String(m.name || 'Rider').slice(0, 18) }; h.i = +m.i || 0; h.d = +m.d || 0; h.done = !!m.done; h.time = +m.time || 0; CH.humans.set(m.from, h); }
+}
+function raceStandings() {
+  const L = [{ me: true, name: SAVE.name || 'YOU', i: CH.i, d: CH.d || 0, done: CH.done, time: CH.time || 0 }];
+  for (const r of CH.racers) if (!r.gone) L.push({ name: r.name, i: r.i, d: Math.hypot(CH.pts[Math.min(r.i, CH.pts.length - 1)].x - r.car.x, CH.pts[Math.min(r.i, CH.pts.length - 1)].z - r.car.z), done: r.done, time: r.time });
+  for (const [, h] of CH.humans) L.push(h);
+  return L.sort((a, b) => (a.done && b.done) ? a.time - b.time : a.done ? -1 : b.done ? 1 : b.i - a.i || a.d - b.d);
+}
+function raceTick(dt) {
+  const now = performance.now(), toGo = (CH.goMs - now) / 1000, N = CH.pts.length;
+  if (CH.phase !== 'go') {
+    if (myCar) { myCar.speed = 0; }
+    if (toGo > 4) { CH.phase = 'wait'; return `WAITING FOR RACERS · ${Math.ceil(toGo - 4)}s · ${CH.joined || 1} in`; }
+    CH.phase = 'count'; const n = Math.ceil(toGo); if (n !== CH.lastLight) { CH.lastLight = n; raceLight(n > 3 ? '' : n > 0 ? String(n) : 'GO!'); beep(n > 0 ? 440 : 880); }
+    if (toGo <= 0) { CH.phase = 'go'; CH.t0 = now; setTimeout(() => raceLight(''), 900); }
+    return 'GET READY';
+  }
+  const t = (now - CH.t0) / 1000; CH.t = t;
+  // AI drivers: aim down the road at the next checkpoint (own lane), brake for corners, unstick themselves
+  for (const r of CH.racers) { if (r.gone) continue; const c = r.car;
+    if (r.done) { driveCar(c, { gas: 0, brake: 1, steer: 0 }, dt, city); continue; }
+    const q = CH.pts[r.i], prev = r.i ? CH.pts[r.i - 1] : CH.R.start, nx = CH.pts[r.i + 1], sx = q.x - prev.x, sz = q.z - prev.z, sl = Math.hypot(sx, sz) || 1;
+    const tx = q.x - sz / sl * r.lane, tz = q.z + sx / sl * r.lane, d = Math.hypot(tx - c.x, tz - c.z);
+    let corner = 1; if (nx) { const ax = nx.x - q.x, az = nx.z - q.z, cs = (sx * ax + sz * az) / (sl * (Math.hypot(ax, az) || 1)); corner = cs > .7 ? 1 : cs > -.3 ? .45 : .3; }
+    const brakeZone = 10 + c.speed * c.speed / 24, want = c.M.speed * (d < brakeZone ? corner : 1);
+    const ang = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.yaw); let steer = clamp(ang * 2.4, -1, 1), gas = c.speed < want ? 1 : 0, brake = c.speed > want + 1.5 ? 1 : 0;
+    if (Math.abs(c.speed) < 1.2) r.stuck += dt; else r.stuck = 0; if (r.stuck > 1.6) { r.rev = 1.1; r.stuck = 0; }
+    if (r.rev > 0) { r.rev -= dt; gas = 0; brake = 1; steer = -steer; }
+    driveCar(c, { gas, brake, steer }, dt, city);
+    if (d < 10 || (r.i > 0 && ((c.x - q.x) * sx + (c.z - q.z) * sz) > 0 && d < 18)) { r.i++; if (r.i >= N) { r.done = true; r.time = t; feed(`🏁 ${r.name} finished · ${t.toFixed(1)}s`); } } }
+  // bumping: racers (and your car) push each other apart
+  const all = CH.racers.filter((r) => !r.gone).map((r) => r.car); if (pl.car) all.push(myCar);
+  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const A = all[a], B = all[b], dx = B.x - A.x, dz = B.z - A.z, dd = Math.hypot(dx, dz); if (dd > 0 && dd < 2.4) { const k = (2.4 - dd) / 2 / dd; A.x -= dx * k; A.z -= dz * k; B.x += dx * k; B.z += dz * k; A.speed *= .985; B.speed *= .985; A.root.position.set(A.x, A.root.position.y, A.z); B.root.position.set(B.x, B.root.position.y, B.z); } }
+  // you
+  if (!CH.done) { const q = CH.pts[CH.i], px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, d = Math.hypot(q.x - px, q.z - pz); CH.d = d; target = q; CH.objs[CH.i].rotation.y += dt;
+    if (d < 8) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i < N) { CH.objs[CH.i].visible = true; CH.objs[CH.i].material.opacity = .9; if (CH.objs[CH.i + 1] && CH.i + 1 < N) { CH.objs[CH.i + 1].visible = true; CH.objs[CH.i + 1].material.opacity = .35; } }
+      else { CH.done = true; CH.time = t; const place = raceStandings().findIndex((s) => s.me) + 1; if (ch) netSend({ t: 'raceprog', id: CH.id, name: SAVE.name || 'Rider', i: CH.i, d: 0, done: 1, time: t });
+        const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = RACE_PAY[place - 1] || 50; raceLight(place === 1 ? '1ST!' : `P${place}`); setTimeout(() => raceLight(''), 2200);
+        finishCh(true, `${place === 1 ? 'YOU WON' : 'FINISHED P' + place} · ${t.toFixed(1)}s`); return null; } } }
+  if (ch && (CH.progT -= dt) <= 0) { CH.progT = .3; netSend({ t: 'raceprog', id: CH.id, name: SAVE.name || 'Rider', i: CH.i, d: +(CH.d || 0).toFixed(1), done: 0, time: 0 }); }
+  if (t > 300) { finishCh(false, 'RACE TIMED OUT'); return null; }
+  const S = raceStandings(), pos = S.findIndex((s) => s.me) + 1;
+  return `P${pos}/${S.length} · CHECKPOINT ${Math.min(CH.i + 1, N)}/${N} · ${t.toFixed(1)}s · ${Math.round(CH.d || 0)}m · ${S.slice(0, 3).map((s, k) => `${k + 1}.${s.me ? 'YOU' : s.name}`).join(' ')}`;
+}
+function raceLight(txt) { const el = $('raceLights'); el.textContent = txt; el.classList.toggle('on', !!txt); el.classList.toggle('go', txt === 'GO!'); }
+
+/* ---------- ZEV SPORTS: performance auto shop beside Dream Motors. Drive into the bay, buy upgrades or the full build. ---------- */
+const TUNE = { eng: { name: 'Engine', icon: '🔥', desc: 'Top speed +8% per stage', price: [1500, 3000, 5000] }, turbo: { name: 'Turbo', icon: '🌀', desc: 'Acceleration +12% per stage', price: [1200, 2500, 4500] },
+  tires: { name: 'Race Tires', icon: '🛞', desc: 'Grip + cornering per stage', price: [600, 1200, 2000] }, brakes: { name: 'Brakes', icon: '🛑', desc: 'Stops harder per stage', price: [500, 1000, 1800] },
+  susp: { name: 'Suspension', icon: '🔩', desc: 'Lowered, sharper steering', price: [700, 1400, 2400] }, nitro: { name: 'Nitrous', icon: '💨', desc: 'Press N (or the NOS button) for a 3 s boost', price: [3500] } };
+SAVE.tune = SAVE.tune || {};
+const tuneOf = (id) => (SAVE.tune[id] = SAVE.tune[id] || { eng: 0, turbo: 0, tires: 0, brakes: 0, susp: 0, nitro: 0 });
+function applyTune(car) {
+  if (!car || !car.model) return; const base = CAR_MODELS[car.model]; if (!base) return; const T2 = tuneOf(car.model);
+  car.M = Object.assign({}, base, { speed: base.speed * (1 + .08 * T2.eng), accel: base.accel * (1 + .12 * T2.turbo + .04 * T2.eng), grip: base.grip + .25 * T2.tires, turn: (base.turn || 1) * (1 + .05 * T2.tires + .05 * T2.susp), brakeMul: 1 + .25 * T2.brakes });
+  car.tuned = T2;
+  // looks: a wing once the engine/turbo is built, neon underglow on a full build, lowered on suspension
+  if (car.kit) { car.body.remove(car.kit); car.kit = null; }
+  const kit = new THREE.Group(), full = Object.keys(TUNE).every((k) => T2[k] >= TUNE[k].price.length), M = base;
+  if (!M.kind && T2.eng + T2.turbo >= 3) { const wm = new THREE.MeshStandardMaterial({ color: '#111', roughness: .4, metalness: .4 }); const wing = new THREE.Mesh(new THREE.BoxGeometry(M.wid * .9, .06, .38), wm); wing.position.set(0, M.hgt + .02, -M.len / 2 + .3); kit.add(wing); for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.06, .28, .2), wm); st.position.set(s * M.wid * .3, M.hgt - .12, -M.len / 2 + .3); kit.add(st); } }
+  if (full) { const glow = new THREE.Mesh(new THREE.PlaneGeometry(M.wid * .9, M.len * .8), new THREE.MeshBasicMaterial({ color: '#22e6ff', transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = -.25; kit.add(glow); }
+  car.body.add(kit); car.kit = kit; car.body.position.y = -.05 * T2.susp;
+}
+const NOS = { t: 0, cd: 0 };
+function nitro() { if (!pl.car || !myCar.tuned || !myCar.tuned.nitro || NOS.t > 0 || NOS.cd > 0) return; NOS.t = 3; NOS.cd = 12; beep(220); toast('💨 NITROUS!', 900); }
+function nitroTick(dt) {
+  NOS.cd = Math.max(0, NOS.cd - dt); if (NOS.t <= 0) return; NOS.t -= dt;
+  if (pl.car && myCar) { const cap = myCar.M.speed * 1.3; myCar.speed = Math.min(cap, myCar.speed + myCar.M.accel * 1.4 * dt); }
+}
+let ZEV = null;
+function buildZevSports() {
+  const L = lotAt(3, 3); if (!L) return; const x0 = L.x0 + 50, x1 = L.x1 - .6, z0 = L.z0 + 38, z1 = L.z1 - 2, cx = (x0 + x1) / 2, w = x1 - x0, d = z1 - z0, H = 6;
+  const mat = (c, r = .8, m = 0, e) => { const q = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (e) { q.emissive = new THREE.Color(e); q.emissiveIntensity = .9; } return q; };
+  const box = (bw, bh, bd, m, x, y, z, solid) => { const o = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); if (solid) city.solid(x - bw / 2, z - bd / 2, x + bw / 2, z + bd / 2, bh + y - bh / 2, 'bldg'); return o; };
+  const wall = mat('#1c1d22', .6, .3), acc = mat('#ff2d55', .5, .2, '#ff2d55'), floorM = mat('#3a3d44', .25, .3);
+  box(w, .06, d, floorM, cx, .33, (z0 + z1) / 2, false);
+  box(w, H, .4, wall, cx, H / 2 + .3, z1, true); box(.4, H, d, wall, x0, H / 2 + .3, (z0 + z1) / 2, true); box(.4, H, d, wall, x1, H / 2 + .3, (z0 + z1) / 2, true);
+  box(w + .4, 1.6, .5, wall, cx, H - .5, z0, false); box(w + .4, .14, .3, acc, cx, H - 1.35, z0 - .26, false);   // header over the open bay door + neon strip
+  const roofG = new THREE.Group(); scene.add(roofG); { const r = new THREE.Mesh(new THREE.BoxGeometry(w + .8, .3, d + .6), mat('#26272c')); r.position.set(cx, H + .45, (z0 + z1) / 2); roofG.add(r); }
+  { const s = new THREE.Mesh(new THREE.PlaneGeometry(w * .9, 1.4), new THREE.MeshBasicMaterial({ map: textTex('ZEV SPORTS', 1024, 160, '#0d0d10', '#ff2d55', '900 110px Anton, Impact, sans-serif') })); s.position.set(cx, H - .5, z0 - .27); s.rotation.y = Math.PI; scene.add(s); }
+  { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.4, .7), new THREE.MeshBasicMaterial({ map: textTex('PERFORMANCE · TUNING · NOS', 1024, 160, '#ff2d55', '#ffffff', '800 64px Poppins, sans-serif') })); p.position.set(cx, H - 1.75, z0 - .27); p.rotation.y = Math.PI; roofG.add(p); }
+  // bay: lift posts, yellow bay lines, tool chests, tire rack, dyno rollers, a mechanic
+  const by = (z0 + z1) / 2 + 1; for (const s of [-1, 1]) { box(.25, 3.4, .25, mat('#d62828', .5, .5), cx + s * 2.1, 2, by, false); box(.12, .02, d - 4, mat('#ffd60a', .6), cx + s * 2.4, .37, by - 1, false); }
+  box(4.6, .14, .5, mat('#9aa3ad', .4, .7), cx, 3.6, by, false);
+  for (let k = 0; k < 3; k++) box(1.1, 1.2 + (k % 2) * .3, .6, mat(['#d62828', '#1d4ed8', '#111'][k], .4, .5), x0 + 1, .9 + (k % 2) * .15, z0 + 4 + k * 2.2, true);
+  for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.32, .12, 8, 16), mat('#141416', .9)); t.position.set(x1 - .5, .6 + k * .55, z1 - 2 - (k % 2) * .4); t.rotation.y = Math.PI / 2; scene.add(t); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 1.8, 14), mat('#8d939b', .3, .8)); r.rotation.z = Math.PI / 2; r.position.set(cx, .36, by + s * 1.3); scene.add(r); }
+  const mech = makePerson({ skin: 3, hair: 'fade', top: 'jacket', topCol: '#ff2d55', pants: '#1c1d22', shoes: '#111', cap: true, capCol: '#111' }); mech.root.position.set(x1 - 1.4, .33, z0 + 3); mech.root.rotation.y = -Math.PI / 2; scene.add(mech.root);
+  { const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex('MECHANIC: DRE', 640, 96, '#0d0d10', '#ff2d55', '800 40px Poppins, sans-serif') })); t.scale.set(3, .45, 1); t.position.y = 2.3; mech.root.add(t); }
+  const light = new THREE.PointLight('#ffffff', 1.2, 18, 1.5); light.position.set(cx, H - .6, by); scene.add(light);
+  ZEV = { x: cx, z: by, x0, x1, z0, z1, mech, roof: roofG };
+  ck.INTERIORS.push({ cx, fz: z0, D: d, h: H, w, roof: roofG, glassMats: [], inside: (x, z) => x > x0 && x < x1 && z > z0 + .3 && z < z1 });
+}
+function zevPanel() {
+  if (!myCar || !CAR_MODELS[myCar.model]) return; const id = myCar.model, T2 = tuneOf(id), M = CAR_MODELS[id];
+  let left = 0; for (const [k, D] of Object.entries(TUNE)) for (let s = T2[k]; s < D.price.length; s++) left += D.price[s]; const pkg = Math.round(left * .85 / 50) * 50;
+  $('zevBody').innerHTML = `<div class="zevCar"><b>${M.name}</b><small>Top ${Math.round(myCar.M.speed * 2.237)} mph · 0-60 ${(26.8 / myCar.M.accel).toFixed(1)}s · grip ${myCar.M.grip.toFixed(1)}</small></div>` +
+    Object.entries(TUNE).map(([k, D]) => { const lv = T2[k], max = D.price.length, nxt = D.price[lv]; return `<div class="zevRow"><div><b>${D.icon} ${D.name}</b> <i>${'▮'.repeat(lv)}${'▯'.repeat(max - lv)}</i><small>${D.desc}</small></div>${lv >= max ? '<button disabled>MAXED</button>' : `<button data-tune="${k}">$${nxt.toLocaleString()}</button>`}</div>`; }).join('') +
+    (left ? `<button class="zevFull" data-tune="full">⚡ FULL BUILD · EVERYTHING MAXED · $${pkg.toLocaleString()}</button>` : '<p class="zevDone">⚡ FULLY BUILT. Nothing left to bolt on.</p>');
+  $('zevBody').querySelectorAll('[data-tune]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.tune, cost = k === 'full' ? pkg : TUNE[k].price[T2[k]]; if (SAVE.cash < cost) { toast(`Need $${cost.toLocaleString()}`); return; }
+    SAVE.cash -= cost; paintCash(); if (k === 'full') for (const q of Object.keys(TUNE)) T2[q] = TUNE[q].price.length; else T2[k]++;
+    save(); applyTune(myCar); beep(990); chatter.say(ZEV.mech, k === 'full' ? "She's a monster now. Go win something." : 'Bolted on. Feel that?'); toast(k === 'full' ? '⚡ FULL BUILD installed' : `${TUNE[k].icon} ${TUNE[k].name} stage ${T2[k]} installed`); zevPanel(); });
+  $('zevShop').classList.add('on');
+}
+const nearZev = () => ZEV && !(CH && CH.kind === 'race') && pl.car && myCar && Math.hypot(myCar.x - ZEV.x, myCar.z - ZEV.z) < 4.5 && Math.abs(myCar.speed) < 2;
+buildZevSports();
+
 function startDelivery(fromTacos) {
   clearCh(); const TS = SPOTS.taco && SPOTS.taco.stations, from = fromTacos && TS ? { x: TS.door.x, z: TS.door.z - 2 } : city.randomSidewalk(), to = (() => { let q; do q = city.randomSidewalk(); while (Math.hypot(q.x - from.x, q.z - from.z) < 180); return q; })();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), new THREE.MeshStandardMaterial({ color: '#c8935a' })); box.position.set(from.x, 0.6, from.z); scene.add(box);
@@ -687,7 +876,7 @@ function finishCh(ok, msg) {
 }
 function updateCh(dt) {
   if (!CH) return; CH.t += dt; let line = '';
-  if (CH.kind === 'race') { const q = CH.pts[CH.i]; target = q; CH.objs[CH.i].rotation.y += dt; const d = Math.hypot(q.x - (pl.car ? myCar.x : pl.x), q.z - (pl.car ? myCar.z : pl.z)); if (d < 6) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i >= CH.pts.length) { const t = CH.t; const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = 400 + Math.max(0, Math.round((120 - t) * 5)); finishCh(true, `RACE ${t.toFixed(1)}s`); return; } CH.objs[CH.i].visible = true; } line = `CHECKPOINT ${CH.i + 1}/8 · ${CH.t.toFixed(1)}s · ${Math.round(d)}m`; target = q; }
+  if (CH.kind === 'race') { const l = raceTick(dt); if (l === null || !CH) return; line = l; }
   else if (CH.kind === 'oprun') { const left = CH.limit - CH.t, sp = CH.spec; if (left <= 0) { sp.fail && CH.have && sp.fail(); return finishCh(false, 'TOO SLOW!'); } const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z;
     if (!CH.have) { CH.box.rotation.y += dt; target = sp.from; if (Math.hypot(sp.from.x - px, sp.from.z - pz) < 3.2) { CH.have = true; CH.box.visible = false; CH.goal.visible = true; beep(660); toast(sp.pickMsg || 'Loaded'); sp.take && sp.take(); if (sp.stars) ck.crime(sp.stars, 'Moving contraband', 'op' + Math.random()); } }
     else { target = sp.to; if (Math.hypot(sp.to.x - px, sp.to.z - pz) < 3.4) { CH.pay = sp.done() || 0; return finishCh(true, sp.msg || 'DONE'); } }
@@ -785,6 +974,7 @@ function netMsg(m) {
   else if (m.t === 'pvp' && m.to === meId) pvpHit(m);
   else if (m.t === 'pvpko' && m.to === meId) { feed(`💀 You knocked out ${String(m.name || 'a rider').slice(0, 20)} · +$75 street rep`); PROG.credit(75); }
   else if (m.t === 'shot') pvpTracer(m);
+  else if (m.t === 'raceinv' || m.t === 'racejoin' || m.t === 'raceslot' || m.t === 'raceprog') raceMsg(m);
 }
 /* ---------- PvP: other riders are fair game (fists and guns). The victim's own client applies the damage.
    No friendly fire inside a crew, no hits inside your apartment, 8 s of protection after a knockout, and cops
@@ -853,6 +1043,8 @@ function onKey(c) {
   if (c === 'Escape' || c === 'KeyM') { if (state === 'play') { panel('menu'); } else panel(null); return; }
   if (state !== 'play' || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return;
   if (c === 'KeyV' && pl.car) { setCockpit(!cockpit); return; }
+  if ((c === 'KeyE' || c === 'KeyF') && nearZev()) { zevPanel(); return; }
+  if (c === 'KeyN') { nitro(); return; }
   if (c === 'KeyE' || c === 'KeyF') {
     const drop = nearbyDrop(), target = homeTarget();
     if (drop) {
@@ -962,7 +1154,8 @@ function update(dt) {
     else animateBoarding(dt);
     cam.update(pl.x, pl.y, pl.z, dt, look, { dist: 4.6, side: .45, h: 1.65 });
   } else if (pl.car) {
-    const gas = frozen ? 0 : clamp(Math.max(0, -mv.y) + Number(!!inp.btn.gas), 0, 1);
+    const raceHold = CH && CH.kind === 'race' && CH.phase !== 'go';
+    const gas = frozen || raceHold ? 0 : clamp(Math.max(0, -mv.y) + Number(!!inp.btn.gas), 0, 1);
     const brake = frozen ? 0 : clamp(Math.max(0, mv.y) + Number(!!inp.btn.brake), 0, 1);
     throttle = gas;
     driveCar(myCar, { gas, brake, steer: frozen ? 0 : -mv.x, hand: !frozen && inp.k.has('Space') }, dt, city);
@@ -1049,7 +1242,9 @@ function update(dt) {
     $('spd').textContent = drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
       : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : '';
   }
-  if (pl.car) $('tCar').textContent = 'EXIT';
+  if (pl.car) $('tCar').textContent = nearZev() ? 'ZEV SPORTS' : 'EXIT';
+  if (pl.car && nearZev() && !$('zevShop').classList.contains('on')) $('spd').textContent = 'E · ZEV SPORTS UPGRADES';
+  $('nosBtn').hidden = !(pl.car && myCar && myCar.tuned && myCar.tuned.nitro); $('nosBtn').classList.toggle('cd', NOS.cd > 0);
   $('tView').hidden = !pl.car?.cabin;
   engine(pl.car, throttle, cockpit);
   // coins
@@ -1086,7 +1281,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1103,7 +1298,7 @@ function update(dt) {
   hudTimer -= dt;
   if (hudTimer <= 0) {
   hudTimer = Q.level < 2 ? .09 : .048;
-  const dots = [...G.dots(), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
+  const dots = [...G.dots(), ...(CH && CH.kind === 'race' ? CH.racers.filter((r) => !r.gone).map((r) => ({ x: r.car.x, z: r.car.z, c: r.col, r: 5 })) : []), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
   if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
   for (const c of PARKED) if (c.own) dots.push({ x: c.x, z: c.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
@@ -1411,7 +1606,7 @@ function lobbyCast() {
   $('lbWho').textContent = SAVE.name ? `Back in as ${SAVE.name}${SAVE.crew ? ' · ' + SAVE.crew : ''}` : 'Pick a name and a crew';
   $('lbSound').textContent = audio.on ? '🔊 SOUND' : '🔇 SOUND';
 }
-lobbyTicker($('lbTick'), ['🏁 Street races pay $400. Hit all 8 checkpoints.', '🚨 Dream City PD: 3 stars and they start shooting.', '🔫 DREAM ARMS has 10 guns, from a 9mm to a rocket launcher.', '🚗 Big Mike has a full lot at Dream Motors.', '⚖️ Skip your court date and you get a warrant.', '📱 Your phone buzzes with jobs. Y to accept.', '🏴 Same crew name = same crew. Take the city together.', '🌴 Dream Rides: faster drive, bigger tip.']);
+lobbyTicker($('lbTick'), ['🏁 Street races: line up against 5 drivers, or invite the whole lobby. Winner takes $900.', '🔧 ZEV SPORTS by Dream Motors: engine, turbo, tires, NOS, full builds.', '🚨 Dream City PD: 3 stars and they start shooting.', '🔫 DREAM ARMS has 10 guns, from a 9mm to a rocket launcher.', '🚗 Big Mike has a full lot at Dream Motors.', '⚖️ Skip your court date and you get a warrant.', '📱 Your phone buzzes with jobs. Y to accept.', '🏴 Same crew name = same crew. Take the city together.', '🌴 Dream Rides: faster drive, bigger tip.']);
 // live count: peek at the lobby's presence without joining it
 let PEEK = null;
 async function lobbyPeek() {
@@ -1534,7 +1729,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

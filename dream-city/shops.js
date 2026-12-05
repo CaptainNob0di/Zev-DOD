@@ -3,7 +3,7 @@
    side, a lit ceiling, corner columns, and an interior styled for the shop on the sign. A counter in the middle is
    where you buy things (handled by places.js through SHOP_SPOTS). Materials are shared, so the static merger still
    folds everything into a few draw calls per city cell. */
-import { THREE } from '../games/citykit/citykit.js?v=34';
+import { THREE } from '../games/citykit/citykit.js?v=35';
 
 export const SHOP_H = 4.4, DOOR = 2.6;
 export const SHOP_SPOTS = [];      // { x, z, name, kind } counter positions, read by places.js

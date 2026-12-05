@@ -2,7 +2,7 @@
    Time of day comes from the device clock (sunrise/sunset from the weather service when we have them).
    Weather comes from Open-Meteo (free, no key) for the player's rough location (IP-based city level, no prompt).
    Falls back to clock-only + clear skies if anything is blocked. Nothing is stored or sent anywhere except that lookup. */
-import { THREE } from '../games/citykit/citykit.js?v=34';
+import { THREE } from '../games/citykit/citykit.js?v=35';
 const C = (h) => new THREE.Color(h);
 const DAY = { top: C('#4f9ee0'), hor: C('#dff0f8'), fog: C('#cfe6f2') }, DUSK = { top: C('#5a5aa8'), hor: C('#ffb27a'), fog: C('#e7b79a') }, NIGHT = { top: C('#04061a'), hor: C('#151a3d'), fog: C('#0b1030') };
 const OVER = { top: C('#8b97a3'), hor: C('#c4ccd2'), fog: C('#b9c1c7') }, STORM = { top: C('#4a5260'), hor: C('#7b838d'), fog: C('#6d757f') };
