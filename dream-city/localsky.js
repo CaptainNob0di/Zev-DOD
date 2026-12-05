@@ -12,7 +12,7 @@ export function initLocalSky({ scene, RR, camera, toast }) {
   const sky = scene.children.find((o) => o.isMesh && o.material && o.material.isShaderMaterial && o.material.uniforms && o.material.uniforms.sunDir);
   const hemi = scene.children.find((o) => o.isHemisphereLight), sun = RR.sun;
   const W = { code: 0, cloud: 0, temp: null, wind: 0, rise: 6.5, set: 18.5, got: false, place: '' };
-  let nightK = 0, sd = new THREE.Vector3(0.5, 0.75, 0.25), baseFar = 0, lastFar = 0, k = { rain: 0, snow: 0, fog: 0, dark: 0 }, pw = 0, tick = 0, announced = false;
+  let nightK = 0, sd = new THREE.Vector3(0.5, 0.75, 0.25), baseFar = 0, lastFar = 0, k = { rain: 0, snow: 0, fog: 0, dark: 0 }, pw = null, tick = 0, announced = false;
   // rain + snow particles that follow the camera
   const N = 900, rg = new THREE.BufferGeometry(), rp = new Float32Array(N * 6); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   const rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: '#cfe0ee', transparent: true, opacity: 0.55, fog: false, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
@@ -43,7 +43,7 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     const grey = Math.max(cloudy * 0.8, wet ? 0.9 : 0, snowy ? 0.85 : 0, fogy ? 0.9 : 0);
     col = mix3(col, mix3(OVER, STORM, storm ? 1 : wet ? 0.35 : 0), grey * (0.35 + 0.65 * dayK)); if (grey > 0) { const dim = 1 - 0.55 * (1 - dayK); col.top.multiplyScalar(dim); col.hor.multiplyScalar(dim); col.fog.multiplyScalar(dim); }
     if (sky) { sky.material.uniforms.top.value.copy(col.top); sky.material.uniforms.hor.value.copy(col.hor); sky.material.uniforms.sunDir.value.copy(sd).normalize(); sky.visible = true; }
-    scene.background && scene.background.copy(col.hor); if (scene.fog) { scene.fog.color.copy(col.fog); if (scene.fog.far !== lastFar) baseFar = scene.fog.far; const fk = fogy ? 0.22 : wet || snowy ? 0.55 : 1; pw += (fk - pw) * Math.min(1, dt * 0.8) || 0; scene.fog.far = baseFar * (pw || fk); scene.fog.near = scene.fog.far * (fogy ? 0.05 : 0.35); lastFar = scene.fog.far; }
+    scene.background && scene.background.copy(col.hor); if (scene.fog) { scene.fog.color.copy(col.fog); if (scene.fog.far !== lastFar) baseFar = scene.fog.far; const fk = fogy ? 0.22 : wet || snowy ? 0.55 : 1 - cloudy * .20; pw = pw === null ? fk : pw + (fk - pw) * Math.min(1, dt * 0.8); scene.fog.far = baseFar * (pw || fk); scene.fog.near = scene.fog.far * (fogy ? 0.05 : 0.35 - cloudy * .10); lastFar = scene.fog.far; }
     // light: sun by day, cool moon glow at night, dimmer under cloud
     const sunI = 2.4 * dayK * (1 - 0.65 * grey), moon = (1 - dayK) * 0.5;
     if (sun) { sun.intensity = Math.max(sunI, moon); sun.color.set(dayK > 0.3 ? (duskK > 0.3 ? '#ffb27a' : '#fff2dc') : '#9db4ff'); }

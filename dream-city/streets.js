@@ -16,6 +16,14 @@ export function roadSurface() {
     ctx.fillStyle = rand() > .5 ? 'rgba(31,32,34,.21)' : 'rgba(145,144,140,.12)';
     ctx.fillRect(x, y, 13 + rand() * 62, 1 + rand() * 1.3);
   }
+  for (let n = 0; n < 16; n++) {
+    const x = rand() * 512, y = rand() * 512, radius = 10 + rand() * 46;
+    const stain = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    stain.addColorStop(0, 'rgba(21,24,28,.24)');
+    stain.addColorStop(1, 'rgba(21,24,28,0)');
+    ctx.fillStyle = stain;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
   ctx.strokeStyle = 'rgba(22,23,26,.18)';
   for (let seam = 0; seam < 4; seam++) {
     ctx.beginPath();
@@ -61,4 +69,57 @@ export function streetDetails(city) {
   });
   frame.receiveShadow = slots.receiveShadow = true;
   city.group.add(frame, slots);
+  addCurbLeaves(city);
+}
+
+function addCurbLeaves(city) {
+  const rand = rng(821);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const palette = ['#a47124', '#8d4528', '#be8337', '#775139', '#9f592a', '#57502c'];
+  for (let i = 0; i < 125; i++) {
+    const angle = rand() * Math.PI * 2, radius = Math.sqrt(rand()) * 56;
+    ctx.save();
+    ctx.translate(64 + Math.cos(angle) * radius, 64 + Math.sin(angle) * radius);
+    ctx.rotate(rand() * Math.PI * 2);
+    ctx.globalAlpha = .54 + rand() * .46;
+    const length = 2 + rand() * 4;
+    ctx.beginPath();
+    ctx.moveTo(-length, 0);
+    ctx.quadraticCurveTo(-1, -length * .66, length, 0);
+    ctx.quadraticCurveTo(0, length * .72, -length, 0);
+    ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+    ctx.fill();
+    ctx.restore();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshStandardMaterial({ map, alphaTest: .32, roughness: .97, polygonOffset: true, polygonOffsetFactor: -1 });
+  const geometry = new THREE.PlaneGeometry();
+  geometry.rotateX(-Math.PI / 2);
+  const object = new THREE.Object3D();
+  // One batch per road intersection row so distant decals can be culled.
+  for (const x of city.roadsX.slice(1, -1)) {
+    const placements = [];
+    for (const z of city.roadsZ.slice(1, -1)) {
+      for (const side of [-1, 1]) {
+        for (const run of [12, 18, 29]) {
+          placements.push([x + side * (6.7 + rand() * .55), z + side * (run + rand() * 4), 0]);
+          if (rand() > .35) placements.push([x - side * (run + rand() * 4), z + side * (6.7 + rand() * .55), Math.PI / 2]);
+        }
+      }
+    }
+    const leaves = new THREE.InstancedMesh(geometry, material, placements.length);
+    placements.forEach(([px, pz, yaw], i) => {
+      object.position.set(px, .029, pz);
+      object.rotation.y = yaw + (rand() - .5) * .3;
+      object.scale.set(1.15 + rand() * .65, 1, 2.6 + rand() * 2.1);
+      object.updateMatrix();
+      leaves.setMatrixAt(i, object.matrix);
+    });
+    leaves.receiveShadow = true;
+    leaves.name = 'Curb leaf litter';
+    city.group.add(leaves);
+  }
 }
