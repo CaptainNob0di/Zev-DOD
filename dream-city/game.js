@@ -463,6 +463,66 @@ const WX = ['☀️ 84°F · Sunny', '🌤️ 79°F · Clear', '🌅 76°F · Go
 function phToggle(force) { PH.open = force ?? !PH.open; if (PH.open) { document.exitPointerLock?.(); PH.app = PH.offers.length ? 'jobs' : 'home'; } $('phone').classList.toggle('on', PH.open); phDraw(); }
 function phApp(a) { if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
 function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs'); }
+function inventoryMove(ammo,stored,total,limit,take) {
+  const qty = Math.max(0, Math.min(30, take ? stored : ammo, take ? limit-ammo : 240-total));
+  return {qty, ammo: ammo + (take ? qty : -qty), stored: stored + (take ? -qty : qty)};
+}
+/* Dream City inventory, release candidate 1. Uses the existing crime-kit ownership,
+   live ammo and hotbar; only new storage and consumable data live in SAVE.inventoryV1. */
+function inventoryData() {
+  if (!SAVE.inventoryV1 || typeof SAVE.inventoryV1 !== 'object') SAVE.inventoryV1 = {};
+  const d = SAVE.inventoryV1;
+  if (!d.trunks || typeof d.trunks !== 'object') d.trunks = {};
+  d.medkits = Math.max(0, Math.min(5, Math.floor(Number(d.medkits) || 0)));
+  return d;
+}
+function invReady() { return state === 'play' && ck.state === 'play' && !ck.custody() && !ck.K.dead && !ck.stunned() && !pl.car; }
+function invTrunk() {
+  if (!invReady() || !myCar || !myCar.own || !SAVE.cars.includes(SAVE.car) || myCar.open || Math.hypot(pl.x-myCar.x,pl.z-myCar.z)>4.5 || Math.abs(myCar.speed || 0)>1) return null;
+  const d = inventoryData();
+  return d.trunks[SAVE.car] || (d.trunks[SAVE.car] = {});
+}
+function invStoreCount(trunk) { return ck.WEAPONS.reduce((sum,w)=>sum+Math.max(0,Math.floor(Number(trunk[w.id])||0)),0); }
+function invNearArms() { const p = ck.PLACES.find(p=>p.kind==='arms'); return invReady() && p && Math.hypot(pl.x-p.x,pl.z-p.z)<5; }
+function invHTML() {
+  const d=inventoryData(), trunk=invTrunk(), ready=invReady(), guns=ck.WEAPONS.map((w,i)=>({w,i})).filter(({w})=>SAVE.guns2[w.id]);
+  const disabled = v=>v?'':'disabled';
+  let html='<h4>INVENTORY / LOADOUT</h4><div class="pcard"><small>Equipment slot</small><b>'+ (ck.WEAPONS[ck.K.w]?.name || 'Unarmed')+'</b><small>Health '+Math.ceil(ck.K.hp)+'/100 · Armor '+Math.ceil(ck.K.sh)+'/100</small><button class="pbtn wide" data-inv="unequip" '+disabled(ready)+'>UNEQUIP / FISTS</button></div>';
+  html+='<div class="pcard"><b>Backpack · medical supplies</b><small>First aid kit: restores up to 35 health. Capacity: '+d.medkits+'/5</small><div class="prow"><button class="pbtn yes" data-inv="heal" '+disabled(ready&&d.medkits>0&&ck.K.hp<100)+'>USE</button><button class="pbtn" data-inv="buy" '+disabled(invNearArms()&&d.medkits<5&&SAVE.cash>=30)+'>BUY $30</button></div><small>Purchase at the Dream Arms counter.</small></div>';
+  html+='<div class="pcard"><b>Vehicle trunk</b><small>'+ (trunk?'Connected · '+invStoreCount(trunk)+'/240 reserve rounds':'Stand beside your own parked car to access storage.')+'</small></div>';
+  html+='<div class="dcInvGrid">';
+  for(const {w,i} of guns) {
+    const a=ck.AMMO[w.id], count=trunk?Math.max(0,Math.floor(Number(trunk[w.id])||0)):0;
+    html+='<section class="pcard dcInvItem"><b>'+w.icon+' '+w.name+'</b><small>'+w.desc+'</small><small>Loaded '+a.mag+'/'+w.mag+' · Reserve '+a.res+'</small><button class="pbtn wide" data-inv="equip:'+i+'" '+disabled(ready&&ck.K.w!==i)+'>'+ (ck.K.w===i?'EQUIPPED':'EQUIP')+'</button>';
+    if(trunk) html+='<small>In trunk: '+count+'</small><div class="prow"><button class="pbtn" data-inv="store:'+i+'" '+disabled(a.res>0&&invStoreCount(trunk)<240)+'>STORE</button><button class="pbtn" data-inv="take:'+i+'" '+disabled(count>0&&a.res<w.reserve)+'>TAKE</button></div>';
+    html+='</section>';
+  }
+  html+='</div>';
+  if(!guns.length) html+='<div class="pcard"><small>No purchased weapons. Existing equipment from Dream Arms appears here.</small></div>';
+  return html+'<div class="pcard"><b>Current mission</b><small>'+(CH?CH.name:'No active challenge')+'</small></div><div class="pfoot">Trunk transfers up to 30 reserve rounds. Storage is saved per owned car model on this device.</div>';
+}
+function invAction(action) {
+  if(!invReady()) { toast('Inventory actions unavailable right now'); return; }
+  const d=inventoryData();
+  if(action==='unequip'){ck.pickWeapon(-1);return;}
+  if(action==='buy'){
+    if(!invNearArms()||d.medkits>=5||SAVE.cash<30)return;
+    SAVE.cash-=30;d.medkits++;save();paintCash();toast('First aid kit purchased');return;
+  }
+  if(action==='heal'){
+    if(d.medkits<1||ck.K.hp>=100)return;
+    d.medkits--;ck.K.hp=Math.min(100,ck.K.hp+35);save();toast('First aid used');return;
+  }
+  const [op,raw]=action.split(':'),i=Number(raw),w=ck.WEAPONS[i];
+  if(!Number.isInteger(i)||!w||!SAVE.guns2[w.id])return;
+  if(op==='equip'){ck.pickWeapon(i);return;}
+  if(op!=='store'&&op!=='take')return;
+  const trunk=invTrunk(),a=ck.AMMO[w.id];if(!trunk||!a||ck.K.reload>0)return;
+  const v=inventoryMove(a.res,Math.max(0,Math.floor(Number(trunk[w.id])||0)),invStoreCount(trunk),w.reserve,op==='take');
+  if(!v.qty)return;
+  a.res=v.ammo;trunk[w.id]=v.stored;SAVE.ammo2=ck.AMMO;save();toast(v.qty+' reserve rounds '+(op==='take'?'retrieved':'stored'));
+}
+
 function phDraw() {
   $('phClock').textContent = nowStr(); const badge = PH.offers.length; $('phBadge').style.display = badge ? 'block' : 'none'; $('phBadge').textContent = badge; $('hPhone').classList.toggle('buzz', !!badge && !PH.open);
   if (!PH.open) return; const el = $('phScr'); let h = ''; const W = ck.police.stars;
@@ -470,7 +530,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">ACCEPT</button><button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -494,6 +554,8 @@ function phDraw() {
       + '<div class="pdest">' + DESTS().map((d, k) => `<button class="pbtn" data-gps="${k}">${d.icon} ${d.name}</button>`).join('') + '</div>';
   } else if (PH.app === 'garage') {
     h = '<h4>GARAGE</h4>' + SAVE.cars.map((k) => `<div class="pfr"><div><b>${CAR_MODELS[k].name}</b><small>${SAVE.car === k ? 'Current ride' : ''}</small></div><button class="pbtn yes" data-car="${k}">CALL IT</button></div>`).join('') + '<div class="pfoot">Buy more at Dream Motors.</div>';
+  } else if (PH.app === 'inventory') {
+    h = invHTML();
   } else if (PH.app === 'bank') {
     const guns = ck.WEAPONS.filter((w) => SAVE.guns2[w.id]).map((w) => w.name);
     h = `<h4>BANK</h4><div class="pcard"><small>Balance</small><div class="ppay">${money(SAVE.cash)}</div></div><div class="pcard"><small>Earned from jobs + challenges</small><b>${money(SAVE.stats.earned)}</b><small>Jobs ${SAVE.stats.jobs} · Challenges ${SAVE.stats.challenges} · Coins ${SAVE.coins}</small></div><div class="pcard"><small>Cars</small><b>${SAVE.cars.map((k) => CAR_MODELS[k].name).join(', ')}</b><small>Guns</small><b>${guns.join(', ') || 'None yet'}</b></div>`;
@@ -505,6 +567,7 @@ function phDraw() {
     h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
+  el.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>{invAction(b.dataset.inv);phDraw();});
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
@@ -593,7 +656,7 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { drawBigMap(); if (PH.drawT <= 0) { PH.drawT = 0.5; paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { drawBigMap(); if (PH.drawT <= 0) { PH.drawT = 0.5; paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && PH.app==='inventory') { $('phClock').textContent=nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
