@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=28';
+import { installCrime } from '../games/citykit/crimekit.js?v=29';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
 import { installGangs } from './gangs.js?v=7';
@@ -20,6 +20,7 @@ import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=3';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=1';
 import { createBloom, createLightBudget } from './post.js?v=2';
+import { installPlaces } from './places.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -47,7 +48,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
@@ -318,6 +319,9 @@ function openBoutique(B) {
   stage.show(TRY, {}, { x: pl.x, z: pl.z }); boutDraw(); chatter.say(B.clerk.p, B.hi);
 }
 function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); stage.hide(); rebuildMe(); panel(null); }
+// bank, ATMs and Maybe Castle (counter screens pause the world like the shops do)
+const SPOTS = installPlaces({ scene, city, ck, SAVE, save, toast, lotAt, textTex, paintCash: () => paintCash(), money: (n) => money(n), hp: () => ck.K.hp,
+  pause: () => { state = 'counter'; document.exitPointerLock?.(); document.body.classList.remove('playing'); }, resume: () => { state = 'play'; document.body.classList.add('playing'); } });
 const BOUTIQUES = [], SPARKLE = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
     Object.assign(P, { icon, color, label: short.toUpperCase(), onOpen: () => openBoutique(B) }); const B = { P, name, short, icon, hello, hi, thanks, items, colors, clerk: P.clerk, L }; BOUTIQUES.push(B); return B; };
@@ -705,6 +709,7 @@ function update(dt) {
     return;
   }
   if (lobby.on) lobby.hide();
+  SPOTS.tick(dt);
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn();
@@ -1036,7 +1041,7 @@ function phDraw() {
     h = inventory.html();
   } else if (PH.app === 'bank') {
     const guns = ck.WEAPONS.filter((w) => SAVE.guns2[w.id]).map((w) => w.name);
-    h = `<h4>BANK</h4><div class="pcard"><small>Balance</small><div class="ppay">${money(SAVE.cash)}</div></div><div class="pcard"><small>Earned from jobs + challenges</small><b>${money(SAVE.stats.earned)}</b><small>Jobs ${SAVE.stats.jobs} · Challenges ${SAVE.stats.challenges} · Coins ${SAVE.coins}</small></div><div class="pcard"><small>Cars</small><b>${SAVE.cars.map((k) => CAR_MODELS[k].name).join(', ')}</b><small>Guns</small><b>${guns.join(', ') || 'None yet'}</b></div>`;
+    h = `<h4>BANK</h4><div class="pcard"><small>Bank balance</small><div class="ppay">${money(SAVE.bank || 0)}</div><small>Cash on you ${money(SAVE.cash)} · Deposit or withdraw at Dream City Bank or any 🏧 ATM. Banked money is safe from hospital bills.</small></div><div class="pcard"><small>Earned from jobs + challenges</small><b>${money(SAVE.stats.earned)}</b><small>Jobs ${SAVE.stats.jobs} · Challenges ${SAVE.stats.challenges} · Coins ${SAVE.coins}</small></div><div class="pcard"><small>Cars</small><b>${SAVE.cars.map((k) => CAR_MODELS[k].name).join(', ')}</b><small>Guns</small><b>${guns.join(', ') || 'None yet'}</b></div>`;
   } else if (PH.app === 'record') {
     h = `<h4>RECORD · DREAM CITY PD</h4><div class="pcard"><small>Wanted level</small><div class="ppay">${W ? '★'.repeat(W) : 'CLEAN'}</div></div>`
       + `<div class="pcard"><small>Warrant</small><b style="color:${SAVE.warrant ? '#ff6b6b' : '#7cff6b'}">${SAVE.warrant ? 'ACTIVE · ' + SAVE.warrant.why : 'None'}</b>${SAVE.court ? `<small>Court date in ${Math.max(0, Math.ceil((SAVE.court.due - Date.now()) / 1000))} s. Go to the courthouse.</small>` : ''}</div>`
