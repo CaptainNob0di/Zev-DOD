@@ -7,21 +7,21 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=44';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=6';
 import { initLocalSky } from './localsky.js?v=8';
-import { installGangs, RIVALS } from './gangs.js?v=16';
+import { installGangs, RIVALS } from './gangs.js?v=17';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=7';
 import { GPS, feet } from '../games/citykit/gps.js?v=9';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=37';
-import { REFL, makeReflections, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=37';
+import { REFL, makeReflections, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=37';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=8';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=8';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=7';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=12';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=13';
 import { createBloom, createLightBudget } from './post.js?v=6';
-import { installPlaces } from './places.js?v=19';
-import { inShop, SHOP_SPOTS } from './shops.js?v=11';
+import { installPlaces } from './places.js?v=20';
+import { inShop, SHOP_SPOTS } from './shops.js?v=12';
 import { installFitness } from '../games/citykit/fitness.js?v=4';
 import { createSoundscape } from './sound.js?v=7';
 import { installOps } from './ops.js?v=5';
@@ -314,7 +314,7 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...pvpTargets()], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -386,7 +386,7 @@ function openBoutique(B) {
 }
 function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); stage.hide(); rebuildMe(); panel(null); }
 // bank, ATMs and Maybe Castle (counter screens pause the world like the shops do)
-const SPOTS = installPlaces({ scene, city, ck, SAVE, save, toast, lotAt, textTex, pl, chatter,
+const SPOTS = installPlaces({ high: (secs, kind) => getHigh(secs, kind), scene, city, ck, SAVE, save, toast, lotAt, textTex, pl, chatter,
   medkit: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return false; } if ((inv.medkits || 0) >= 5) return false; inv.medkits = (inv.medkits || 0) + 1; return true; },
   restyle: (k) => { const O = STYLE_OPTS[k] || []; if (!O.length) return 'Done'; const cur = SAVE.look[k], nx = O[(O.indexOf(cur) + 1 + Math.floor(Math.random() * (O.length - 1))) % O.length]; SAVE.look[k] = nx; if (k === 'capCol') SAVE.look.cap = true; rebuildMe(); return k === 'hair' ? 'New hairstyle: ' + nx : 'Looking fresh'; }, paintCash: () => paintCash(), money: (n) => money(n), hp: () => ck.K.hp,
   pause: () => { state = 'counter'; document.exitPointerLock?.(); document.body.classList.remove('playing'); }, resume: () => { state = 'play'; document.body.classList.add('playing'); } });
@@ -753,6 +753,60 @@ function zevPanel() {
 }
 const nearZev = () => ZEV && !(CH && CH.kind === 'race') && pl.car && myCar && Math.hypot(myCar.x - ZEV.x, myCar.z - ZEV.z) < 4.5 && Math.abs(myCar.speed) < 2;
 buildZevSports();
+/* ---------- HIGH TIDE effects: mellow haze, slow health regen (gummies kick in late), vape steadies your aim ---------- */
+const HIGH = { t: 0, kind: '', delay: 0 };
+function getHigh(secs, kind) { HIGH.t = Math.max(HIGH.t, secs); HIGH.kind = kind; HIGH.delay = kind === 'gummies' ? 12 : 0; }
+function highTick(dt) {
+  const cv = $('cv'); if (HIGH.t <= 0) { if (cv.style.filter) cv.style.filter = ''; return; }
+  if (HIGH.delay > 0) { HIGH.delay -= dt; if (HIGH.delay <= 0) toast('🍬 …okay, the gummies hit', 1800); return; }
+  HIGH.t -= dt; const k = Math.min(1, HIGH.t / 8);
+  ck.K.hp = Math.min(100, ck.K.hp + dt * (HIGH.kind === 'gummies' ? 1.2 : .6));
+  const w = Math.sin(T * .7) * 12 * k; cv.style.filter = `saturate(${1 + .45 * k}) hue-rotate(${w}deg) contrast(${1 + .06 * k})`;
+  if (HIGH.t <= 0) { cv.style.filter = ''; toast('The buzz wore off', 1400); }
+}
+
+const pickR = (L) => L[Math.floor(Math.random() * L.length)];
+/* ---------- MUGGERS: after dark (and now and then by day) someone rolls up on you on foot. Pay, fight, or run. ---------- */
+const MUG = { m: null, cd: 45, choiceT: 0 };
+{ const st = document.createElement('style'); st.textContent = `#mugUI{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:65;display:none;background:rgba(10,8,14,.92);border:2px solid #ff3b3b;border-radius:16px;padding:12px 14px;color:#fff;font:600 13px system-ui;text-align:center;max-width:92vw}#mugUI.on{display:block}#mugUI b{display:block;font:900 22px Anton,Impact,sans-serif;color:#ff3b3b;letter-spacing:1px}#mugUI .mb{display:flex;gap:8px;justify-content:center;margin-top:10px}#mugUI button{font:900 14px system-ui;border:0;border-radius:10px;padding:11px 14px;color:#111;background:#ffd60a}#mugUI button.f{background:#ff3b3b;color:#fff}#mugUI button.r{background:#22e6ff}#mugUI i{display:block;height:4px;background:#ff3b3b;border-radius:2px;margin-top:8px;transition:width .1s linear}`; document.head.appendChild(st);
+  document.body.insertAdjacentHTML('beforeend', '<div id="mugUI"><b>RUN YOUR POCKETS!</b><span id="mugTxt"></span><div class="mb"><button id="mugPay">PAY</button><button class="f" id="mugFight">FIGHT</button><button class="r" id="mugRun">RUN</button></div><i id="mugBar"></i></div>'); }
+const mugCash = () => Math.min(600, Math.max(20, Math.round(SAVE.cash * .2)));
+function mugSpawn() {
+  const night = LSKY.night > .45, a = pl.yaw + Math.PI + (Math.random() - .5) * 1.2, x = pl.x + Math.sin(a) * 22, z = pl.z + Math.cos(a) * 22;
+  const q = city.collide({ x, z }, .5, 0); if (q.hit) return;
+  const gun = Math.random() < (night ? .4 : .2), p = makePerson({ skin: Math.floor(Math.random() * 6), hair: 'fade', top: 'hoodie', topCol: ['#1a1a1d', '#2b2f3a', '#3a1e1e'][Math.floor(Math.random() * 3)], topCol2: '#111', pants: '#1c1c22', shoes: '#111', cap: true, capStyle: 'beanie', capCol: '#0d0d10', shades: Math.random() < .5, chain: false });
+  if (gun) { const g = ck.makeGun ? ck.makeGun('pistol') : null; if (g) holdItem(p, g); } else { const k = new THREE.Group(), bl = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .22), new THREE.MeshStandardMaterial({ color: '#dfe5ec', metalness: .9, roughness: .2 })); bl.position.z = .14; k.add(bl); const hd = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, .1), new THREE.MeshStandardMaterial({ color: '#111' })); k.add(hd); holdItem(p, k); }
+  p.root.position.set(q.x, .25, q.z); scene.add(p.root);
+  const m = { p, x: q.x, z: q.z, gun, hp: 55, state: 'stalk', t: 0, swingT: 0, down: 0, flinch: 0,
+    get maxhp() { return 55; },
+    gangHit(dmg) { if (m.down > 0) return; m.hp -= dmg; m.flinch = .3; if (m.state !== 'fight') { m.state = 'fight'; mugClose(); } if (m.hp <= 0) { m.down = 1; m.state = 'down'; m.p.root.rotation.x = -Math.PI / 2; const loot = 40 + Math.round(Math.random() * 120); PROG.credit(loot); paintCash(); toast(`You dropped him. Took his stash: +$${loot}`, 2600); feed('🥊 You fought off a mugger'); setTimeout(() => mugClear(), 6000); } } };
+  MUG.m = m;
+}
+function mugOpen() { const m = MUG.m; MUG.choiceT = 6; $('mugTxt').textContent = `${m.gun ? 'He flashes a pistol.' : 'He pulls a knife.'} He wants $${mugCash()}.`; $('mugPay').textContent = `PAY $${mugCash()}`; $('mugUI').classList.add('on'); chatter.say(m.p, pickR(['Run your pockets!', 'Wallet. Now.', 'Don\'t make this hard, run it!'])); audio.blip(220, 140, .3, 'sawtooth', .08); }
+function mugClose() { $('mugUI').classList.remove('on'); MUG.choiceT = 0; }
+function mugClear() { const m = MUG.m; if (m) scene.remove(m.p.root); MUG.m = null; mugClose(); MUG.cd = 90 + Math.random() * 90; }
+function mugRob(hurt) { const take = Math.min(SAVE.cash, mugCash()); SAVE.cash -= take; paintCash(); save(); if (hurt) ck.hurtMe(hurt); toast(take ? `💸 Robbed: -$${take}` : 'He found nothing on you and shoved you down', 2600); feed(`💸 You got mugged${take ? ' for $' + take : ''}`); const m = MUG.m; if (m) { m.state = 'flee'; m.t = 0; } mugClose(); }
+$('mugPay').onclick = () => { if (!MUG.m) return; const take = Math.min(SAVE.cash, mugCash()); SAVE.cash -= take; paintCash(); save(); chatter.say(MUG.m.p, 'Smart.'); toast(`You handed over $${take}`, 2000); MUG.m.state = 'flee'; MUG.m.t = 0; mugClose(); };
+$('mugFight').onclick = () => { if (!MUG.m) return; MUG.m.state = 'fight'; chatter.say(MUG.m.p, 'Oh, you want it?'); mugClose(); };
+$('mugRun').onclick = () => { if (!MUG.m) return; MUG.m.state = 'chase'; MUG.m.t = 0; toast('RUN! Sprint away (Shift / hold the stick)', 1800); mugClose(); };
+function mugTick(dt) {
+  const ok = state === 'play' && !pl.car && !ck.custody() && !ck.K.dead && !homeInside() && !inShop(pl.x, pl.z) && !ck.indoors() && !(CH && CH.kind === 'race');
+  if (!MUG.m) { MUG.cd -= dt; if (MUG.cd <= 0 && ok) { MUG.cd = 30; if (Math.random() < (LSKY.night > .45 ? .5 : .12) && !ck.police.officers.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 40)) mugSpawn(); } return; }
+  const m = MUG.m, d = Math.hypot(pl.x - m.x, pl.z - m.z); m.t += dt; m.flinch = Math.max(0, m.flinch - dt);
+  if (m.state === 'down') return;
+  if (!ok && m.state !== 'flee') { m.state = 'flee'; m.t = 0; mugClose(); }
+  if (ck.police.officers.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < 25) && m.state !== 'flee') { chatter.say(m.p, 'Cops! I\'m out!'); m.state = 'flee'; m.t = 0; mugClose(); }
+  let tx = pl.x, tz = pl.z, sp = 0;
+  if (m.state === 'stalk') { sp = 4.5; if (d < 2.6) { m.state = 'demand'; mugOpen(); } if (m.t > 25) { m.state = 'flee'; m.t = 0; } }
+  else if (m.state === 'demand') { sp = 0; MUG.choiceT -= dt; $('mugBar').style.width = Math.max(0, MUG.choiceT / 6 * 100) + '%'; if (d > 4.5) { m.state = 'chase'; m.t = 0; mugClose(); } else if (MUG.choiceT <= 0) mugRob(m.gun ? 10 : 18); }
+  else if (m.state === 'chase') { sp = 7.2; if (d < 1.4) mugRob(m.gun ? 8 : 14); else if (d > 26 || m.t > 9) { chatter.say(m.p, 'Next time…'); m.state = 'flee'; m.t = 0; toast('You lost him', 1500); } }
+  else if (m.state === 'fight') { sp = d > 1.3 && !(m.flinch > 0) ? 3.4 : 0; m.swingT -= dt; if (d < 1.6 && m.swingT <= 0) { m.swingT = m.gun ? 1.4 : 1.0; const dmg = m.gun ? 9 : 12; ck.hurtMe(dmg); audio.blip(160, 70, .09, 'square', .1); } if (m.gun && d > 4 && m.swingT <= 0) { m.swingT = 1.6; ck.hurtMe(7); audio.blip(900, 120, .12, 'square', .14); } }
+  else if (m.state === 'flee') { const a2 = Math.atan2(m.x - pl.x, m.z - pl.z); tx = m.x + Math.sin(a2) * 10; tz = m.z + Math.cos(a2) * 10; sp = 6.5; if (m.t > 6 || d > 60) return mugClear(); }
+  if (sp > 0) { const a = Math.atan2(tx - m.x, tz - m.z), q = city.collide({ x: m.x + Math.sin(a) * sp * dt, z: m.z + Math.cos(a) * sp * dt }, .4, 0); m.x = q.x; m.z = q.z; m.p.root.rotation.y = a; }
+  else m.p.root.rotation.y = Math.atan2(pl.x - m.x, pl.z - m.z);
+  m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); animPerson(m.p, sp, dt, m.state === 'demand' || m.state === 'fight');
+}
+
 
 function startDelivery(fromTacos) {
   clearCh(); const TS = SPOTS.taco && SPOTS.taco.stations, from = fromTacos && TS ? { x: TS.door.x, z: TS.door.z - 2 } : city.randomSidewalk(), to = (() => { let q; do q = city.randomSidewalk(); while (Math.hypot(q.x - from.x, q.z - from.z) < 180); return q; })();
@@ -1284,7 +1338,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1732,7 +1786,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

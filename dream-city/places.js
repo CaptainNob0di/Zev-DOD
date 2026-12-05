@@ -4,7 +4,7 @@
    - MAYBE CASTLE (original burger joint from the cartoon series): buy food to heal
    Money in the bank is safe: hospital bills only ever come out of the cash in your pocket. */
 import { THREE, mergeStatic, makePerson, animPerson } from '../games/citykit/citykit.js?v=37';
-import { SHOP_SPOTS, ACCENT } from './shops.js?v=11';
+import { SHOP_SPOTS, ACCENT } from './shops.js?v=12';
 
 const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,4,14,.55);backdrop-filter:blur(3px)}
 #ctrUI.on{display:flex}#ctrUI .card{width:min(360px,92vw);border-radius:20px;padding:16px;color:#fff;font:600 13px Poppins,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)}
@@ -18,7 +18,7 @@ const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:c
 #ctrUI .item i{font-size:24px;font-style:normal}#ctrUI .item span{flex:1}#ctrUI .item em{font-style:normal;font:400 18px Anton,Impact,sans-serif;color:#ffd23f}#ctrUI .item:disabled{opacity:.4}
 #ctrUI .close{width:100%;margin-top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px;font:800 12px Poppins,sans-serif;cursor:pointer}`;
 
-export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle, pl, chatter }) {
+export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle, pl, chatter }) {
   SAVE.bank = SAVE.bank || 0; const pre = new Set(scene.children);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'ctrUI'; ui.innerHTML = '<div class="card"></div>'; document.body.appendChild(ui);
@@ -41,6 +41,10 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
     cafe: [F('☕', 'Coffee', 'Hot and strong.', 4, 10), F('🍩', 'Glazed Donut', 'Still warm.', 3, 8), F('🥤', 'Smoothie', 'Fruit and ice.', 6, 20), F('🍦', 'Two Scoops', 'Pick any flavor.', 5, 15)],
     pizza: [F('🍕', 'Slice', 'Cheese or pepperoni.', 4, 15), F('🍕', 'Whole Pie', 'Eight slices.', 20, 100)],
     mart: [F('🍫', 'Snacks', 'Chips and candy.', 3, 10), F('⚡', 'Energy Drink', 'Tastes like lightning.', 5, 15), ODD('🎟️', 'Scratch Ticket', 'Win up to $500.', 10, scratch)],
+    dispensary: [ODD('🌿', 'Pre-Roll', '21+ · Mellow 60s buzz. Slow health regen, everything a little purple.', 15, () => { high && high(60, 'pre-roll'); return 'You feel mellow. Health slowly coming back'; }),
+      ODD('🍬', 'Gummies (10mg)', '21+ · Kicks in slow, lasts 2 minutes. Big health regen.', 25, () => { high && high(120, 'gummies'); return 'The gummies will hit in a minute…'; }),
+      ODD('💨', 'Vape Pen', '21+ · Quick 40s chill. Calms your nerves (less recoil while it lasts).', 30, () => { high && high(40, 'vape'); return 'Smooth. You feel steady'; }),
+      F('🥤', 'Munchies Combo', 'Chips, cookies and a soda.', 8, 35)],
     pharmacy: [ODD('✚', 'First Aid Kit', 'Use it from your item bar.', 40, () => medkit() ? 'First aid kit added to your bar' : 'You already carry 5 kits'), F('🩹', 'Bandages', 'Patch up on the spot.', 15, 25)],
     laundry: [ODD('🧺', 'Wash and Dry', 'Fresh clothes, fresh start.', 5, () => { heal(5); return 'Clothes fresh. +5 health'; })],
     salon: [ODD('💈', 'Fresh Cut', 'Try a new hairstyle.', 25, () => restyle('hair')), ODD('🎨', 'New Hair Color', 'Pick from the wall.', 20, () => restyle('hairCol'))],

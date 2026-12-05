@@ -16,7 +16,7 @@ export const SHOP_KIND = {
   'PIZZA PALACE': 'pizza', 'DREAM MART': 'mart', 'FRESH MARKET': 'mart', 'CORNER LIQUOR': 'mart', 'PALM PHARMACY': 'pharmacy',
   'SUNSET LAUNDRY': 'laundry', 'BAY BARBER': 'salon', 'LOTUS NAILS': 'salon', 'INK STUDIO': 'salon',
   'GULF SHOES': 'retail', 'VINE BOOKS': 'books', 'VINYL CITY': 'retail', 'PHONE FIX': 'retail', 'PEARL PAWN': 'retail',
-  'CITY BANK': 'money', 'CHECK CASHING': 'money', 'GAME VAULT': 'arcade', 'DREAM FITNESS': 'gym', 'SPORTS ZONE': 'gym', 'MIDWEST HARDWARE': 'hardware',
+  'CITY BANK': 'money', 'CHECK CASHING': 'money', 'GAME VAULT': 'arcade', 'DREAM FITNESS': 'gym', 'SPORTS ZONE': 'gym', 'MIDWEST HARDWARE': 'hardware', 'HIGH TIDE': 'dispensary',
 };
 
 const MC = {};
@@ -26,8 +26,8 @@ const lit = (key, c, r = .7) => { const m = mat('l' + key, { color: c, roughness
 const GLASS = () => MC.glass || (MC.glass = new THREE.MeshStandardMaterial({ color: '#d8f0ff', transparent: true, opacity: .18, roughness: .04, metalness: .1, depthWrite: false, envMapIntensity: 1.4 }));
 const FRAME = () => mat('frame', { color: '#2b2f36', roughness: .45, metalness: .6 });
 const PROD = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#ffd60a', '#9b5de5'];
-const FLOORS = { diner: '#c9b79c', noodle: '#3a2a22', cafe: '#d8c3a5', pizza: '#a8442c', mart: '#e9e6df', pharmacy: '#f2f4f6', laundry: '#cfd8dc', salon: '#1f1f24', retail: '#bfb6a8', books: '#6b4a2e', money: '#d9d4c7', arcade: '#16121f', gym: '#2b2b2e', hardware: '#9e9a92' };
-export const ACCENT = { diner: '#d62828', noodle: '#c1121f', cafe: '#2a9d8f', pizza: '#2b7a3d', mart: '#1d4ed8', pharmacy: '#16a34a', laundry: '#0ea5e9', salon: '#a21caf', retail: '#f97316', books: '#7c3aed', money: '#15803d', arcade: '#22e6ff', gym: '#ef4444', hardware: '#ea580c' };
+const FLOORS = { dispensary: '#2b2f2a', diner: '#c9b79c', noodle: '#3a2a22', cafe: '#d8c3a5', pizza: '#a8442c', mart: '#e9e6df', pharmacy: '#f2f4f6', laundry: '#cfd8dc', salon: '#1f1f24', retail: '#bfb6a8', books: '#6b4a2e', money: '#d9d4c7', arcade: '#16121f', gym: '#2b2b2e', hardware: '#9e9a92' };
+export const ACCENT = { dispensary: '#3ddc84', diner: '#d62828', noodle: '#c1121f', cafe: '#2a9d8f', pizza: '#2b7a3d', mart: '#1d4ed8', pharmacy: '#16a34a', laundry: '#0ea5e9', salon: '#a21caf', retail: '#f97316', books: '#7c3aed', money: '#15803d', arcade: '#22e6ff', gym: '#ef4444', hardware: '#ea580c' };
 const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 14), SPH = new THREE.SphereGeometry(.5, 12, 8);
 
 export function buildShop(grp, w, d, cx, cz, name, r, solid) {
@@ -97,6 +97,11 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
       case 'salon': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2) { const [x, z] = along(t); bx(black, .2, 2.2, 1.4, x + (long ? 0 : .9), 1.4, z + (long ? .9 : 0), ry + Math.PI / 2); bx(mat('mirror', { color: '#dfe7ee', metalness: .95, roughness: .05 }), .05, 1.4, 1.1, x + (long ? 0 : .78), 1.6, z + (long ? .78 : 0), ry + Math.PI / 2); add(CYL, metal, .5, .45, .5, x, .5, z); bx(accent, .7, .18, .7, x, .85, z); bx(accent, .7, .8, .15, x - (long ? 0 : .32), 1.3, z - (long ? .32 : 0), ry + (long ? 0 : Math.PI / 2)); solid(cx + x - .5, cz + z - .5, cx + x + .5, cz + z + .5, 1.2, 'prop'); } break;
       case 'money': { const [x, z] = across(0); bx(lit('teller', '#4a2f1e', .5), long ? L : 1, 1.1, long ? 1 : L, x, .85, z, 0, 1.2); bx(GLASS(), long ? L : .05, 1.2, long ? .05 : L, x, 2, z); for (let t = -L / 2 + 1; t < L / 2; t += 2.2) { const [ax, az] = along(t); bx(glow('tscr', '#7fe8ff', .5, 1), .5, .35, .04, ax, 1.65, az); } break; }
       case 'arcade': for (let t = -L / 2 + .6; t <= L / 2 - .6; t += 1.1) for (const s2 of [-1, 1]) { const [x0, z0] = along(t), x = x0 + (long ? 0 : s2 * .6), z = z0 + (long ? s2 * .6 : 0), face = long ? (s2 > 0 ? 0 : Math.PI) : (s2 > 0 ? Math.PI / 2 : -Math.PI / 2); bx(black, .85, 2, .8, x, 1.3, z, face, 2); const cols = ['#22e6ff', '#ff3df0', '#ffd60a', '#7dff6a']; bx(glow('arc' + (Math.abs(Math.round(x * 3 + z)) % 4), cols[Math.abs(Math.round(x * 3 + z)) % 4], .9, 1.5), .62, .5, .03, x + Math.sin(face) * .41, 1.75, z + Math.cos(face) * .41, face); } break;
+      case 'dispensary': { const glassM = mat('dglass', { color: '#cfefff', transparent: true, opacity: .35, roughness: .05, metalness: .1 }), jarM = mat('djar', { color: '#e8fff0', transparent: true, opacity: .55, roughness: .1 }), budM = lit('dbud', '#5fae3e', .7), lidM = lit('dlid', '#1d1f24', .5), leafM = lit('dleaf', '#2f8a3a', .7);
+        for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2.2) { const [x, z] = along(t); bx(black, long ? 1.9 : .8, .9, long ? .8 : 1.9, x, .75, z, 0, 1.2); bx(glassM, long ? 1.9 : .8, .35, long ? .8 : 1.9, x, 1.38, z); bx(accent, long ? 1.9 : .8, .04, long ? .8 : 1.9, x, 1.21, z);
+          for (let k = -2; k <= 2; k++) { const jx = x + (long ? k * .35 : 0), jz = z + (long ? 0 : k * .35); add(CYL, jarM, .1, .2, .1, jx, 1.32, jz); add(CYL, budM, .07, .1, .07, jx, 1.29, jz); add(CYL, lidM, .1, .03, .1, jx, 1.44, jz); } }
+        { const [x, z] = across(S / 2 - .4); for (let k = 0; k < 4; k++) { const [ax, az] = along(-L / 2 + 1 + k * (L - 2) / 3); add(CYL, lit('dpot', '#6b4a2e', .8), .25, .4, .25, ax + (long ? 0 : x), .5, az + (long ? z : 0)); bx(leafM, .5, .5, .5, ax + (long ? 0 : x), 1, az + (long ? z : 0), k); } }
+      } break;
       case 'gym': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2) { const [x, z] = along(t); if (q.k % 2) { bx(black, .8, .25, 1.8, x, .43, z, ry, .6); bx(metal, .06, 1, .06, x - .35, .8, z + (long ? .8 : 0), ry); bx(metal, .06, 1, .06, x + .35, .8, z + (long ? .8 : 0), ry); bx(glow('tread', '#22e6ff', .5, 1), .5, .3, .05, x, 1.35, z + (long ? .85 : 0), ry); gear.push({ kind: 'tread', x: cx + x, z: cz + z, yaw: ry, y0: 0, deck: .56, r: 1.3 }); } else { bx(black, .5, .45, 1.5, x, .5, z, ry, .6); add(CYL, metal, .05, 2, .05, x, 1.25, z).rotation.z = Math.PI / 2; for (const s2 of [-1, 1]) add(CYL, black, .5, .12, .5, x + s2 * .9, 1.25, z).rotation.z = Math.PI / 2; gear.push({ kind: 'bench', x: cx + x, z: cz + z, yaw: ry, y0: 0, top: .73, r: 1.3 }); } } break;
     }
   }

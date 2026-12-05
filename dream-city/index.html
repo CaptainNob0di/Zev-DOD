@@ -139,7 +139,52 @@ body.driving #tCar{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 180px)}
 body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z-index:50;pointer-events:none}</style>
 </head>
 <body>
-<div id="boot" style="position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#3a1a6a,#120a1c 70%);color:#ffd60a;font:900 clamp(40px,9vw,84px)/0.9 Impact,Anton,sans-serif;text-align:center;letter-spacing:1px;transition:opacity .4s">DREAM CITY<br>TAKEOVER<div style="width:min(260px,60vw);height:8px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden"><i id="bootBar" style="display:block;height:100%;width:8%;background:linear-gradient(90deg,#ffd60a,#ff4fd8);transition:width .3s"></i></div><small id="bootTxt" style="font:700 13px system-ui,sans-serif;color:#fff;opacity:.8;letter-spacing:0">Loading the city…</small></div><script>(function(){var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b){clearInterval(t);return}w=Math.min(85,w+(85-w)*0.05);if(b.style.width.indexOf('90')!==0)b.style.width=w+'%'},200)})()</script>
+<div id="boot"><style>
+#boot{position:fixed;inset:0;z-index:99;overflow:hidden;background:linear-gradient(#05030c 0%,#1a0b33 45%,#3a1250 72%,#ff4f8a 100%);transition:opacity .5s;font-family:Impact,Anton,sans-serif;color:#fff}
+#boot .bs{position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 33% 9%,#fff,transparent),radial-gradient(1px 1px at 61% 22%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 12%,#fff,transparent),radial-gradient(1px 1px at 90% 30%,#fff,transparent),radial-gradient(1px 1px at 47% 31%,#fff,transparent),radial-gradient(1px 1px at 22% 36%,#fff,transparent);animation:btw 3s ease-in-out infinite alternate;opacity:.8}
+@keyframes btw{to{opacity:.35}}
+#boot .moon{position:absolute;top:9%;right:14%;width:min(16vw,90px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8e6,#ffd9a0 60%,#e8a85a);box-shadow:0 0 60px 18px rgba(255,200,140,.35)}
+#boot .beam{position:absolute;bottom:22%;width:22vw;max-width:180px;height:120vh;transform-origin:50% 100%;background:linear-gradient(to top,rgba(255,240,200,.35),rgba(255,240,200,0));clip-path:polygon(45% 100%,55% 100%,100% 0,0 0);mix-blend-mode:screen;animation:bsw 6s ease-in-out infinite alternate}
+#boot .beam.b2{left:68%;animation-duration:7.5s;animation-delay:-3s}#boot .beam.b1{left:14%}
+@keyframes bsw{from{transform:rotate(-28deg)}to{transform:rotate(26deg)}}
+#boot svg.sky{position:absolute;left:0;right:0;bottom:16%;width:100%;height:42%}
+#boot .road{position:absolute;left:0;right:0;bottom:0;height:16%;background:linear-gradient(#141018,#07060a);border-top:2px solid #2a2033}
+#boot .road:before{content:'';position:absolute;left:0;right:0;top:45%;height:4px;background:repeating-linear-gradient(90deg,#ffd60a 0 40px,transparent 40px 90px);animation:brd .6s linear infinite;opacity:.8}
+@keyframes brd{to{background-position:-90px 0}}
+#boot .car{position:absolute;bottom:5%;width:90px;height:6px;border-radius:4px;filter:blur(1px)}
+#boot .car.c1{background:linear-gradient(90deg,transparent,#fff6d0);box-shadow:0 0 18px 6px rgba(255,240,190,.6);animation:bcar 2.6s linear infinite}
+#boot .car.c2{bottom:9%;background:linear-gradient(90deg,#ff2d3d,transparent);box-shadow:0 0 16px 5px rgba(255,40,60,.55);animation:bcar2 3.4s linear infinite}
+@keyframes bcar{from{left:-20%}to{left:120%}}@keyframes bcar2{from{left:120%}to{left:-20%}}
+#boot .cop{position:absolute;bottom:0;width:50%;height:30%;opacity:0;mix-blend-mode:screen;animation:bcop 1s steps(1) infinite}
+#boot .cop.r{left:0;background:radial-gradient(ellipse at 10% 100%,rgba(255,30,60,.55),transparent 65%)}#boot .cop.u{right:0;background:radial-gradient(ellipse at 90% 100%,rgba(40,90,255,.6),transparent 65%);animation-delay:.5s}
+@keyframes bcop{0%{opacity:1}50%{opacity:0}}
+#boot .rain{position:absolute;inset:-20% 0 0;background:repeating-linear-gradient(105deg,rgba(255,255,255,.0) 0 14px,rgba(200,220,255,.10) 14px 15px);animation:brn .5s linear infinite;pointer-events:none}
+@keyframes brn{to{transform:translate(-30px,60px)}}
+#boot .mid{position:absolute;left:0;right:0;top:20%;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#boot .pre{font:800 12px system-ui,sans-serif;letter-spacing:6px;color:#ff9ad5;opacity:.9}
+#boot h1{margin:0;font:900 clamp(46px,12vw,110px)/.86 Impact,Anton,sans-serif;letter-spacing:2px;color:#ffd60a;text-shadow:0 0 10px #ff8a1a,0 0 30px rgba(255,79,216,.7),4px 4px 0 #120a1c;position:relative;animation:bgl 4s infinite}
+#boot h1 span{display:block;color:#fff;text-shadow:0 0 12px #ff4fd8,0 0 34px #ff4fd8,4px 4px 0 #120a1c}
+@keyframes bgl{0%,92%,100%{transform:none;filter:none}93%{transform:translate(3px,-2px) skewX(6deg);filter:hue-rotate(60deg)}95%{transform:translate(-4px,1px)}97%{transform:translate(2px,0) skewX(-4deg);filter:hue-rotate(-40deg)}}
+#boot .rate{margin-top:4px;font:900 11px system-ui,sans-serif;letter-spacing:2px;border:2px solid #fff;padding:4px 8px;background:#000;color:#fff}
+#boot .bar{width:min(300px,70vw);height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 20px rgba(255,79,216,.35);margin-top:18px}
+#boot .bar i{display:block;height:100%;width:8%;background:linear-gradient(90deg,#ffd60a,#ff8a1a,#ff4fd8);box-shadow:0 0 14px #ff4fd8;transition:width .3s;position:relative}
+#boot .bar i:after{content:'';position:absolute;right:-3px;top:-4px;width:6px;height:18px;border-radius:3px;background:#fff;box-shadow:0 0 12px 4px #fff}
+#boot #bootTxt{font:800 13px system-ui,sans-serif;color:#fff;opacity:.85;letter-spacing:1px}
+#boot .tip{font:600 13px system-ui,sans-serif;color:#ffd9f0;max-width:min(420px,86vw);min-height:36px;opacity:.9;transition:opacity .4s}
+</style>
+<div class="bs"></div><div class="moon"></div><div class="beam b1"></div><div class="beam b2"></div>
+<svg class="sky" id="bootSky" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice"></svg>
+<div class="road"></div><div class="car c1"></div><div class="car c2"></div><div class="cop r"></div><div class="cop u"></div><div class="rain"></div>
+<div class="mid"><div class="pre">ZEV DOD PRESENTS</div><h1>DREAM CITY<span>TAKEOVER</span></h1><div class="rate">STREET RATED · MATURE</div>
+<div class="bar"><i id="bootBar"></i></div><small id="bootTxt">Loading the city…</small><div class="tip" id="bootTip"></div></div>
+</div><script>(function(){
+var s=document.getElementById('bootSky'),h='',x=0,R=function(a,b){return a+Math.random()*(b-a)};
+[['#120a22',.9,90,190],['#1c0f33',1,130,260]].forEach(function(L,li){x=-20;while(x<1020){var w=R(38,90),bh=R(L[2],L[3]);h+='<rect x="'+x+'" y="'+(300-bh)+'" width="'+w+'" height="'+bh+'" fill="'+L[0]+'"/>';if(li==1){for(var wy=300-bh+10;wy<292;wy+=14)for(var wx=x+6;wx<x+w-8;wx+=12)if(Math.random()<.35)h+='<rect x="'+wx+'" y="'+wy+'" width="6" height="7" fill="'+(Math.random()<.8?'#ffd27a':'#7fd8ff')+'" opacity="'+R(.5,1).toFixed(2)+'"><animate attributeName="opacity" values="1;.2;1" dur="'+R(3,9).toFixed(1)+'s" begin="'+R(0,9).toFixed(1)+'s" repeatCount="indefinite"/></rect>';if(Math.random()<.18)h+='<rect x="'+(x+w/2-1)+'" y="'+(300-bh-26)+'" width="2" height="26" fill="#1c0f33"/><circle cx="'+(x+w/2)+'" cy="'+(300-bh-27)+'" r="3" fill="#ff2d3d"><animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/></circle>'}x+=w+R(2,10)}});
+h+='<text x="300" y="118" font-family="Impact,Anton" font-size="22" fill="#ff4fd8" style="filter:drop-shadow(0 0 6px #ff4fd8)">HIGH TIDE<animate attributeName="opacity" values="1;1;.2;1" dur="2.3s" repeatCount="indefinite"/></text><text x="580" y="100" font-family="Impact,Anton" font-size="20" fill="#22e6ff" style="filter:drop-shadow(0 0 6px #22e6ff)">ZEV SPORTS</text><text x="430" y="175" font-family="Impact,Anton" font-size="18" fill="#ffd60a" style="filter:drop-shadow(0 0 6px #ffd60a)">MAYBE CASTLE<animate attributeName="opacity" values="1;.3;1;1" dur="3.1s" repeatCount="indefinite"/></text>';
+s.innerHTML=h;
+var tips=['Break line of sight and the cops lose you fast.','Zev Sports by Dream Motors: engine, turbo, NOS, full builds.','High Tide Dispensary is open. 21+ only, ID at the door.','Watch your pockets after dark. Muggers work the side streets.','Swing on a C.O. and you are going in the hole.','Crews run the blocks. Take a district, hold it, get paid.','Sunset Taco’s is hiring. Deliver or work the grill.','Find a spoon. Dig. Do not get caught.'],ti=Math.floor(Math.random()*tips.length),tp=document.getElementById('bootTip');
+function nt(){if(!tp||!document.getElementById('boot'))return;tp.style.opacity=0;setTimeout(function(){tp.textContent=tips[ti++%tips.length];tp.style.opacity=.9},400)}nt();var tt=setInterval(function(){if(!document.getElementById('boot')){clearInterval(tt);return}nt()},3200);
+var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b){clearInterval(t);return}w=Math.min(85,w+(85-w)*0.05);if(b.style.width.indexOf('90')!==0)b.style.width=w+'%'},200)})()</script>
 <canvas id="cv"></canvas>
 <a class="back" href="../games/">&larr; Games</a>
 <div class="hud" id="gpsBar"><div id="gpsA">↱</div><div><b id="gpsT"></b><small id="gpsS"></small><em id="gpsE"></em></div></div>
@@ -226,6 +271,6 @@ body:not(.playing) #tView,#tView[hidden]{display:none}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=92"></script>
+<script type="module" src="game.js?v=93"></script>
 </body>
 </html>

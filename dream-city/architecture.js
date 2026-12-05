@@ -6,7 +6,7 @@
    emissive map, so the skyline glows after dark. Textures are shared and UVs are baked per building, so the static
    merger can still collapse the city into a handful of draw calls. */
 import { THREE, rng } from '../games/citykit/citykit.js?v=37';
-import { buildShop } from './shops.js?v=11';
+import { buildShop } from './shops.js?v=12';
 
 const BAYW = 12.8, BAYH = 13.6;          // one facade texture tile = 4 window bays x 4 floors
 const SHOP_H = 4.4;                      // street-level storefront height
@@ -120,7 +120,7 @@ function storefrontTile() {
   const glow = canvasTex('storeg', 512, 256, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); for (const [x, y, w, h, door] of lit) { const gr = g.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, '#f6dcae'); gr.addColorStop(.6, '#d9934a'); gr.addColorStop(1, '#8a5a2c'); g.fillStyle = gr; g.fillRect(x, y, w, h); if (door) { g.fillStyle = '#7a5a30'; g.fillRect(x + 34, 84, 46, 172); } g.fillStyle = '#000'; g.fillRect(x, 120, w, 5); } });
   return { map, glow };
 }
-const SHOPS = ['DREAM MART', 'NEON NOODLES', 'PALM PHARMACY', 'CORAL CAFE', 'SUNSET LAUNDRY', 'HARBOR DELI', 'BAY BARBER', 'LOTUS NAILS', 'MANGO JUICE', 'PEARL PAWN', 'VINE BOOKS', 'GULF SHOES', 'CORNER LIQUOR', 'PIZZA PALACE', 'TACO TOWN', 'GAME VAULT', 'DREAM FITNESS', 'OCEAN SUSHI', 'CITY BANK', 'PHONE FIX', 'HOT WINGS', 'VINYL CITY', 'SCOOP SHOP', 'INK STUDIO', 'BURGER BARN', 'DONUT DEPOT', 'FRESH MARKET', 'CHECK CASHING', 'SPORTS ZONE', 'WING STOP 24', 'NIGHT OWL DINER', 'MIDWEST HARDWARE'];
+const SHOPS = ['DREAM MART', 'NEON NOODLES', 'PALM PHARMACY', 'CORAL CAFE', 'SUNSET LAUNDRY', 'HARBOR DELI', 'BAY BARBER', 'LOTUS NAILS', 'MANGO JUICE', 'PEARL PAWN', 'VINE BOOKS', 'GULF SHOES', 'CORNER LIQUOR', 'PIZZA PALACE', 'HIGH TIDE', 'GAME VAULT', 'DREAM FITNESS', 'OCEAN SUSHI', 'CITY BANK', 'PHONE FIX', 'HOT WINGS', 'VINYL CITY', 'SCOOP SHOP', 'INK STUDIO', 'BURGER BARN', 'DONUT DEPOT', 'FRESH MARKET', 'CHECK CASHING', 'SPORTS ZONE', 'WING STOP 24', 'NIGHT OWL DINER', 'MIDWEST HARDWARE'];
 const SIGN_COLS = [['#ff3d6e', '#1a0710'], ['#22e6ff', '#041218'], ['#ffd60a', '#1a1404'], ['#7dff6a', '#061404'], ['#ff8a3d', '#1a0b04'], ['#c77dff', '#10061a'], ['#ffffff', '#c1121f'], ['#ffffff', '#1d4ed8']];
 let signAtlas;
 function signTex() {
