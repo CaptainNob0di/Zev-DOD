@@ -4,6 +4,7 @@
    - MAYBE CASTLE (original burger joint from the cartoon series): buy food to heal
    Money in the bank is safe: hospital bills only ever come out of the cash in your pocket. */
 import { THREE, mergeStatic } from '../games/citykit/citykit.js?v=28';
+import { SHOP_SPOTS } from './shops.js?v=3';
 
 const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,4,14,.55);backdrop-filter:blur(3px)}
 #ctrUI.on{display:flex}#ctrUI .card{width:min(360px,92vw);border-radius:20px;padding:16px;color:#fff;font:600 13px Poppins,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)}
@@ -17,7 +18,7 @@ const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:c
 #ctrUI .item i{font-size:24px;font-style:normal}#ctrUI .item span{flex:1}#ctrUI .item em{font-style:normal;font:400 18px Anton,Impact,sans-serif;color:#ffd23f}#ctrUI .item:disabled{opacity:.4}
 #ctrUI .close{width:100%;margin-top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px;font:800 12px Poppins,sans-serif;cursor:pointer}`;
 
-export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp }) {
+export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle }) {
   SAVE.bank = SAVE.bank || 0; const pre = new Set(scene.children);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'ctrUI'; ui.innerHTML = '<div class="card"></div>'; document.body.appendChild(ui);
@@ -27,6 +28,30 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
   const M = (n) => money(n);
   const sm = (c, r = 0.6, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || '#000', emissiveIntensity: e ? 0.9 : 0 });
 
+  /* every walk-in city shop: a menu that fits the shop, with real effects */
+  const heal = (n) => (ck.K.hp = Math.min(100, ck.K.hp + n)), armor = (n) => (ck.K.sh = Math.min(100, (ck.K.sh || 0) + n));
+  const F = (ic, n, d, p, h) => ({ ic, n, d, p, ok: () => hp() < 100, why: 'You\'re full', go: () => { heal(h); return `+${h} health`; } });
+  const AR = (ic, n, d, p, a) => ({ ic, n, d, p, ok: () => (ck.K.sh || 0) < 100, why: 'Armor full', go: () => { armor(a); return `+${a} armor`; } });
+  const ODD = (ic, n, d, p, fn) => ({ ic, n, d, p, ok: () => true, go: fn });
+  const scratch = () => { const x = Math.random(); const win = x < .02 ? 500 : x < .1 ? 100 : x < .3 ? 25 : x < .45 ? 10 : 0; if (win) { SAVE.cash += win; return `WINNER! +${M(win)}`; } return 'No luck this time'; };
+  const arcade = () => { const t = Math.floor(Math.random() * 12); const cash = t >= 11 ? 40 : t >= 8 ? 8 : 0; if (cash) SAVE.cash += cash; return cash ? `High score! Prize ${M(cash)}` : `${t * 100} points. Try again`; };
+  const MENUS = {
+    diner: [F('🍔', 'House Burger', 'Stacked and saucy.', 8, 30), F('🍗', 'Wings Basket', 'Ten wings, extra hot.', 10, 35), F('🍱', 'Big Combo', 'Burger, fries and a drink.', 15, 60)],
+    noodle: [F('🍜', 'Neon Ramen', 'Rich broth, soft egg.', 9, 35), F('🍣', 'Roll Platter', 'Eight pieces.', 12, 45), F('🍵', 'Green Tea', 'Calm and warm.', 3, 8)],
+    cafe: [F('☕', 'Coffee', 'Hot and strong.', 4, 10), F('🍩', 'Glazed Donut', 'Still warm.', 3, 8), F('🥤', 'Smoothie', 'Fruit and ice.', 6, 20), F('🍦', 'Two Scoops', 'Pick any flavor.', 5, 15)],
+    pizza: [F('🍕', 'Slice', 'Cheese or pepperoni.', 4, 15), F('🍕', 'Whole Pie', 'Eight slices.', 20, 100)],
+    mart: [F('🍫', 'Snacks', 'Chips and candy.', 3, 10), F('⚡', 'Energy Drink', 'Tastes like lightning.', 5, 15), ODD('🎟️', 'Scratch Ticket', 'Win up to $500.', 10, scratch)],
+    pharmacy: [ODD('✚', 'First Aid Kit', 'Use it from your item bar.', 40, () => medkit() ? 'First aid kit added to your bar' : 'You already carry 5 kits'), F('🩹', 'Bandages', 'Patch up on the spot.', 15, 25)],
+    laundry: [ODD('🧺', 'Wash and Dry', 'Fresh clothes, fresh start.', 5, () => { heal(5); return 'Clothes fresh. +5 health'; })],
+    salon: [ODD('💈', 'Fresh Cut', 'Try a new hairstyle.', 25, () => restyle('hair')), ODD('🎨', 'New Hair Color', 'Pick from the wall.', 20, () => restyle('hairCol'))],
+    retail: [ODD('👟', 'New Kicks', 'A fresh pair of shoes.', 60, () => restyle('shoes')), ODD('🧢', 'Fitted Cap', 'New cap color.', 25, () => restyle('capCol'))],
+    books: [ODD('📚', 'Paperback', 'A quiet minute. +5 health', 6, () => { heal(5); return 'You read a chapter. +5 health'; })],
+    arcade: [ODD('🕹️', 'Play a Round', 'Beat the high score for a prize.', 5, arcade)],
+    gym: [AR('🏋️', 'Training Session', 'Toughen up. +30 armor', 25, 30), AR('🛡️', 'Sports Pads', '+40 armor', 60, 40), F('🥛', 'Protein Shake', '+20 health', 6, 20)],
+    hardware: [AR('🦺', 'Body Armor Vest', '+60 armor', 150, 60), AR('🧤', 'Work Gloves', '+15 armor', 20, 15)],
+  };
+  let menuShop = null;
+  function shopMenu(S) { menuShop = S; show('shop'); }
   function close() { ui.classList.remove('on'); open = null; resume(); }
   function show(kind) { open = kind; ui.classList.add('on'); pause(); draw(); }
   function move(dir) {   // dir +1 deposit, -1 withdraw
@@ -48,6 +73,11 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
       card.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { amt = b.dataset.a === 'all' ? 'all' : +b.dataset.a; draw(); }));
       card.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => move(+b.dataset.d)));
       const ib = card.querySelector('[data-int]'); if (ib) ib.onclick = () => { const n = interest(); if (!n || SAVE.bankDay === today()) return; SAVE.bank += n; SAVE.bankDay = today(); save(); toast(`Interest paid +${M(n)}`); draw(); };
+    } else if (open === 'shop') {
+      const S = menuShop, items = MENUS[S.kind] || MENUS.retail;
+      card.style.background = 'linear-gradient(160deg,#20243a,#0d0f1c)';
+      card.innerHTML = `<h3>${S.name}</h3><div class="sub">Health ${Math.ceil(hp())}/100 · Armor ${Math.ceil(ck.K.sh || 0)} · Cash ${M(SAVE.cash)}</div><div class="menu">${items.map((it, k) => `<button class="item" data-s="${k}" ${SAVE.cash < it.p || !it.ok() ? 'disabled' : ''}><i>${it.ic}</i><span><b>${it.n}</b><br><small>${!it.ok() && it.why ? it.why : it.d}</small></span><em>$${it.p}</em></button>`).join('')}</div><button class="close">CLOSE</button>`;
+      card.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { const it = items[+b.dataset.s]; if (SAVE.cash < it.p || !it.ok()) return; SAVE.cash -= it.p; const msg = it.go(); save(); paintCash(); toast(`${it.n} · ${msg}`, 2200); draw(); }));
     } else if (open === 'maybe') {
       card.style.background = 'linear-gradient(160deg,#4a1d7a,#22093d)';
       const H = hp();
@@ -109,6 +139,8 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
 
   // fold the new buildings' static pieces into a few merged meshes (keeps draw calls low)
   { const g = new THREE.Group(); for (const o of [...scene.children]) if (!pre.has(o) && o.isMesh && !o.children.length && !o.userData.dynamic && o !== atmGroup) g.add(o); scene.add(g); g.updateMatrixWorld(true); mergeStatic(g, 5000); }
+  // counters in every walk-in city shop (no minimap pins: there are too many)
+  for (const S of SHOP_SPOTS) ck.PLACES.push({ id: 'shop' + ck.PLACES.length, name: S.name, kind: 'shop', x: S.x, z: S.z, noDot: true, label: S.name, onOpen: () => (S.kind === 'money' ? show('atm') : shopMenu(S)) });
   let T = 0;
   return {
     get open() { return !!open; }, ATMS, bank, maybe,

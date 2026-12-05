@@ -6,6 +6,7 @@
    emissive map, so the skyline glows after dark. Textures are shared and UVs are baked per building, so the static
    merger can still collapse the city into a handful of draw calls. */
 import { THREE, rng } from '../games/citykit/citykit.js?v=28';
+import { buildShop } from './shops.js?v=3';
 
 const BAYW = 12.8, BAYH = 13.6;          // one facade texture tile = 4 window bays x 4 floors
 const SHOP_H = 4.4;                      // street-level storefront height
@@ -193,10 +194,10 @@ export function building(cx, cz, w, d, h, pal, ctx) {
     box(grp, metal(), w + .3, .5, d + .3, 0, h + .25, 0); topH = h + ch;
   }
   // storefront band all the way round, slightly outset, with a stone/metal band above it
-  const sm = storeMat();
-  const shop = new THREE.Mesh(facadeBox(w + .3, SHOP_H, d + .3, BAYW, SHOP_H, 8), [sm, sm, metal(), metal(), sm, sm]);
-  shop.position.set(0, SHOP_H / 2, 0); shop.receiveShadow = true; grp.add(shop);
-  box(grp, kind === 'glass' ? metal() : stone(), w + .7, .55, d + .7, 0, SHOP_H + .1, 0);
+  // a real walk-in shop on the ground floor: glass all round, a doorway on every side, its own interior
+  const shopCell = Math.floor(r() * SHOPS.length);
+  buildShop(grp, w, d, cx, cz, SHOPS[shopCell], r, solid);
+  { const bm = kind === 'glass' ? metal() : stone(); for (const sg of [-1, 1]) { box(grp, bm, w + .7, .55, .7, 0, SHOP_H + .1, sg * (d / 2)); box(grp, bm, .7, .55, d + .7, sg * (w / 2), SHOP_H + .1, 0); } }   // a ring, so the shop ceiling shows inside
   // cornice + parapet
   box(grp, kind === 'brick' ? stone() : kind === 'glass' ? metal() : stone(), w + .8, .7, d + .8, 0, topH + .35, 0);
   if (kind !== 'glass') { for (const s of [-1, 1]) { box(grp, stone(), w + .2, 1.1, .3, 0, topH + 1.2, s * (d / 2 - .05)); box(grp, stone(), .3, 1.1, d + .2, s * (w / 2 - .05), topH + 1.2, 0); } }
@@ -205,7 +206,7 @@ export function building(cx, cz, w, d, h, pal, ctx) {
   const s = signTex();
   const faces = [[0, d / 2 + .16, 0, w], [0, -d / 2 - .16, Math.PI, w], [w / 2 + .16, 0, Math.PI / 2, d], [-w / 2 - .16, 0, -Math.PI / 2, d]];
   for (const [fx, fz, ry, len] of faces) {
-    const n = SHOPS.length, cell = Math.floor(r() * n);
+    const cell = shopCell;
     const sg = new THREE.PlaneGeometry(Math.min(len * .55, 9), 1.15), u0 = (cell % s.cols) / s.cols, v1 = 1 - Math.floor(cell / s.cols) / s.rows, v0 = v1 - 1 / s.rows, uvA = sg.attributes.uv;
     uvA.setXY(0, u0, v1); uvA.setXY(1, u0 + 1 / s.cols, v1); uvA.setXY(2, u0, v0); uvA.setXY(3, u0 + 1 / s.cols, v0);
     const sign = new THREE.Mesh(sg, signMat()); sign.position.set(fx + Math.sin(ry) * .12, SHOP_H - .45 + .01, fz + Math.cos(ry) * .12); sign.rotation.y = ry; grp.add(sign);
@@ -241,7 +242,7 @@ export function building(cx, cz, w, d, h, pal, ctx) {
     for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(grp, metal(), .14, 2.2, .14, tx + lx * 1.05, ry0 + 1.1, tz + lz * 1.05, 0, false);
   }
   if (kind === 'glass' && r() < .55) { const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .14, 9, 6), metal()); ant.position.set(0, ry0 + 4.5, 0); grp.add(ant); box(grp, lightMat(), .3, .3, .3, 0, ry0 + 9.1, 0, 0, false); }
-  solid(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, topH, 'bldg');
+  solid(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, topH, 'bldg').minY = SHOP_H;   // upper floors only: walk in under them
   return body;
 }
 
