@@ -67,12 +67,15 @@ export function installGangs(C) {
     for (let k = 0; k < 24; k++) { const a = rnd(0, 6.28), r = rnd(r0, r1); p = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; const q = { x: p.x, z: p.z }; city.collide(q, 0.5, 0); if (Math.hypot(q.x - p.x, q.z - p.z) < .05 && !inShop(p.x, p.z)) return p; }
     return city.randomSidewalk ? city.randomSidewalk() : p; }
   function step(m, dt, tx, tz, spd) {
+    if (inShop(m.x, m.z)) { const q = freeSpot(m.x, m.z, 5, 14); m.x = q.x; m.z = q.z; m.best = 1e9; m.stuck = 0; return; }   // never wander around inside a shop
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d < 0.6) { m.sp = 0; m.stuck = 0; return; }
     // stuck against something? sidestep around it, and after 6 s hop to a clear spot near where we're heading
     if (d < (m.best ?? 1e9) - 0.4) { m.best = d; m.stuck = 0; } else m.stuck = (m.stuck || 0) + dt;
     if (m.stuck > 6) { const q = freeSpot(tx, tz, Math.min(d * .6, 8), Math.min(d * .6, 8) + 6); m.x = q.x; m.z = q.z; m.stuck = 0; m.best = 1e9; m.side = 0; return; }
     let ux = dx / d, uz = dz / d; if (m.stuck > 1.2) { m.side = m.side || (Math.random() < .5 ? 1 : -1); const sx = -uz * m.side, sz = ux * m.side; ux = ux * .3 + sx; uz = uz * .3 + sz; const n = Math.hypot(ux, uz); ux /= n; uz /= n; if (m.stuck > 3.5 && !m.flip) { m.side = -m.side; m.flip = 1; } } else m.flip = 0;
-    const v = Math.min(spd, d / dt), p = { x: m.x + ux * v * dt, z: m.z + uz * v * dt }; city.collide(p, 0.4, 0); m.x = p.x; m.z = p.z; m.sp = v; m.yaw += wrapA(Math.atan2(ux, uz) - m.yaw) * Math.min(1, dt * 10);
+    const v = Math.min(spd, d / dt); let p = { x: m.x + ux * v * dt, z: m.z + uz * v * dt }; city.collide(p, 0.4, 0);
+    if (inShop(p.x, p.z)) { const sd = m.side || 1; p = { x: m.x - uz * sd * v * dt, z: m.z + ux * sd * v * dt }; city.collide(p, 0.4, 0); if (inShop(p.x, p.z)) p = { x: m.x, z: m.z }; m.side = sd; }   // shop doorways are not a shortcut
+    m.x = p.x; m.z = p.z; m.sp = v; m.yaw += wrapA(Math.atan2(ux, uz) - m.yaw) * Math.min(1, dt * 10);
   }
   const edge = (d, r) => freeSpot(d.x, d.z, Math.max(2, r - 3), r + 3);
 

@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=33';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=4';
-import { installGangs, RIVALS } from './gangs.js?v=10';
+import { installGangs, RIVALS } from './gangs.js?v=11';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
