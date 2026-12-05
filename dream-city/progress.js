@@ -85,5 +85,5 @@ export function installProgress({ SAVE, save, toast, paintCash, beep }) {
   let t = 0;
   function tick(dt) { t += dt; if (t > 1) { t = 0; if (SAVE.cash !== lastCash) onCash(); checkGoals(); if (D.day && D.day !== dayKey()) daily(); } }
   paintRank();
-  return { onCash, tick, daily, addXP, showPanel, get open() { return modal.classList.contains('on'); } };
+  return { credit: pay, onCash, tick, daily, addXP, showPanel, get open() { return modal.classList.contains('on'); } };
 }

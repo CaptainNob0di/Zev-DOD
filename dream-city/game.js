@@ -8,7 +8,7 @@ import { installCrime } from '../games/citykit/crimekit.js?v=30';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
 import { installGangs, RIVALS } from './gangs.js?v=9';
-import { installProgress } from './progress.js?v=1';
+import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=31';
@@ -22,6 +22,7 @@ import { building as archBuilding, archNight, archRefresh } from './architecture
 import { createBloom, createLightBudget } from './post.js?v=2';
 import { installPlaces } from './places.js?v=12';
 import { inShop } from './shops.js?v=6';
+import { createSoundscape } from './sound.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -41,6 +42,8 @@ RR.sun.shadow.radius = 2;
 const DISTRICTS = [];
 const DEALER = { x: 0, z: 0 }; const SELLERS = []; const SHOWCARS = [];
 const audio = new CityAudio();
+// fuller street soundscape + car radio (sound.js). The old hum/crowd/beep honks are retired; footsteps and waves stay.
+const SCAPE = createSoundscape(); audio.honk = (d = 20) => SCAPE.horn(d, 0);
 const engine = createEngine(audio);
 const chatter = new Chatter({
   greet: ['Welcome to Dream City!', 'Which crew you with?', 'Somebody just took Neon Square!', 'Dream Motors got a sale today.', 'Nice fit!', 'Seen any Dream Coins around?', 'Watch the traffic, it\'s wild today.', 'This city never sleeps.'],
@@ -502,6 +505,13 @@ function startTakeover() { clearCh(); const free = DISTRICTS.filter((d) => turfO
 // start taking over a district right where you stand. Owners fight back: rival crews turn hostile and call backup,
 // and the capture only moves while no enemy is inside the ring. Bigger payout for stealing turf than for empty blocks.
 let lastHere = null; const HINTED = new Set();
+/* ---------- car radio ---------- */
+if (SAVE.radio === undefined) SAVE.radio = 0;
+SCAPE.setStation(SAVE.radio);
+function nextStation() { const n = SCAPE.stations.length, i = SCAPE.station + 1 >= n ? -1 : SCAPE.station + 1; SCAPE.setStation(i); SAVE.radio = i; save(); audio.start(); const st = SCAPE.stations[i]; toast(st ? `📻 ${st.name} · ${st.tag}` : '📻 Radio off', 1600); paintRadio(true); }
+let radioSig = '';
+function paintRadio(force) { const el = $('radio'); if (!el) return; const st = SCAPE.stations[SCAPE.station], sig = (pl.car ? 1 : 0) + '|' + SCAPE.station; if (sig === radioSig && !force) return; radioSig = sig;
+  el.innerHTML = st ? `<b style="color:${st.col}">📻 ${st.name}</b><span>${st.tag}</span><i>▸</i>` : '<b>📻 RADIO OFF</b><i>▸</i>'; }
 function takeoverAt(d) {
   if (CH && CH.kind !== 'takeover') { toast('Finish your current job first'); return; }
   clearCh(); const own = TURF[d.id] && TURF[d.id].crew, rival = own && RIVALS.some((r) => r.name === own);
@@ -631,6 +641,7 @@ function onKey(c) {
     if (['Escape', 'Tab', 'KeyO'].includes(c)) phToggle(false);
     return;
   }
+  if (state === 'play' && pl.car && c === 'KeyR') { nextStation(); return; }
   if (state === 'play' && !carTransition && ck.onKey(c)) return;
   if (state === 'play' && (c === 'Tab' || c === 'KeyO')) { phToggle(); return; }
   if (state === 'play' && PH.offers[0] && c === 'KeyY') { acceptOffer(PH.offers[0]); return; }
@@ -872,7 +883,10 @@ function update(dt) {
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
-    audio.update(dt, { carDist: pl.car ? 30 : cd, carSpeed: cs, beach, people: crowd, walking: !pl.car && pl.ground && pl.sp > .1 ? Math.hypot(mvm.x, mvm.y) : 0 });
+    if (audio.ac && audio.hum) { audio.hum.gain.value = 0; audio.crowd.gain.value = 0; }
+    SCAPE.update(dt, { ctx: audio.ac, on: audio.on, x: pl.x, z: pl.z, yaw: cam.yaw, inCar: !!pl.car, indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z), night: LSKY.night, traffic: TRAFFIC, people: crowd, beach, chatty: chatter.voices });
+    paintRadio();
+    audio.update(dt, { carDist: 99, carSpeed: 0, beach, people: 0, walking: !pl.car && pl.ground && pl.sp > .1 ? Math.hypot(mvm.x, mvm.y) : 0 });
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
@@ -1271,6 +1285,7 @@ $('hMenu').onclick = () => panel('menu');
 $('mResume').onclick = () => panel(null);
 $('mStyle').onclick = () => openCreator(); $('mGarage').onclick = () => { garageView(); panel('garage'); }; $('mCrew').onclick = () => { crewView(); $('crewName').value = SAVE.crew; panel('crew'); };
 $('mCh').onclick = () => panel('challenges'); $('mHelp').onclick = () => panel('help');
+{ const r = $('radio'); const go = (e) => { e.preventDefault(); e.stopPropagation(); nextStation(); }; r.addEventListener('touchstart', go, { passive: false }); r.addEventListener('click', go); }
 $('mSound').onclick = () => { audio.start(); $('mSound').textContent = 'CITY SOUND: ' + (audio.toggle() ? 'ON' : 'OFF'); };
 $('mVoices').onclick = () => { $('mVoices').textContent = 'NPC VOICES: ' + (chatter.toggleVoices() ? 'ON' : 'OFF'); };
 $('mSound').textContent = 'CITY SOUND: ' + (audio.on ? 'ON' : 'OFF'); $('mVoices').textContent = 'NPC VOICES: ' + (chatter.voices ? 'ON' : 'OFF');
@@ -1288,5 +1303,18 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
+
+/* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
+const GIFTS = { '599925688e345be3fea81c13e6b944392b9b9ebe58ad8573eb195b67f4b846a8': 10000 };
+(async () => { try {
+  const q = new URLSearchParams(location.search), code = q.get('gift'); if (!code || !crypto.subtle) return;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)), hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  q.delete('gift'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  const amt = GIFTS[hex]; SAVE.gifts = SAVE.gifts || {};
+  if (!amt) { toast('That gift link is not valid'); return; }
+  if (SAVE.gifts[hex]) { toast('Gift already claimed on this device'); return; }
+  SAVE.gifts[hex] = Date.now(); PROG.credit(amt);   // a gift is not earnings: no goal/XP credit
+  toast(`🎁 Gift received: ${money(amt)} added to your cash`, 4000); beep(880);
+} catch (e) {} })();

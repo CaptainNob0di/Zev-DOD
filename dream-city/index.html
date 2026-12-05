@@ -46,6 +46,9 @@ body.playing.touch .tbtn{display:flex}
 #tDash{right:180px;bottom:140px;font:15px Anton,Impact;background:rgba(255,214,10,.25);border-color:rgba(255,214,10,.8)}#tDash.ready{background:rgba(255,214,10,.75);color:#120a1c}#tDash b{font:22px Anton}
 #tGas,#tBrake{display:none!important;width:80px;height:80px}
 body.playing.touch.driving #tGas,body.playing.touch.driving #tBrake{display:flex!important}
+/* car radio chip (tap to change station, R on keyboard) */
+#radio{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 46px);z-index:33;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(8,6,16,.62);backdrop-filter:blur(6px);color:#fff;font:800 12px Poppins,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid rgba(255,255,255,.18)}
+#radio span{opacity:.75;font-weight:700;font-size:10px;letter-spacing:.5px}#radio i{font-style:normal;opacity:.6}body.driving.playing #radio{display:flex}
 /* the move stick still works anywhere on the left half, it just isn't drawn */
 .ck-stick.move{opacity:0!important;visibility:hidden!important}
 body.driving #ckBar{display:none!important}body.driving #spd{bottom:max(18px,env(safe-area-inset-bottom))!important}body.touch.driving .ck-stick.aim{display:none!important}
@@ -144,7 +147,7 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 <div class="hud" id="topR"><button id="hPhone" aria-label="Phone">📱<i id="phBadge" style="display:none">1</i></button><div class="glass" id="cash">$0</div><div class="glass" id="net">CONNECTING…</div><button id="hMenu">☰ MENU</button></div>
 <div class="hud glass" id="boardW"><h4>CITY TAKEOVER</h4><div id="board"></div><div id="players">1 IN CITY</div></div>
 <div class="hud glass" id="chHud"><div id="chName"></div><div id="chLine"></div></div>
-<div class="hud" id="spd"></div><div class="hud" id="toast"></div>
+<div class="hud" id="spd"></div><div id="radio"></div><div class="hud" id="toast"></div>
 <div id="feed"></div>
 <div id="phNote"></div>
 <div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
@@ -223,6 +226,6 @@ body:not(.playing) #tView,#tView[hidden]{display:none}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=54"></script>
+<script type="module" src="game.js?v=60"></script>
 </body>
 </html>
