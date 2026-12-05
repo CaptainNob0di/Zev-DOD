@@ -81,7 +81,7 @@ export class GPS {
     if (this.t <= 0) { this.t = 0.4;
       if (this.pts.length > 1 && this.offRoute(pos) > 14 && !this.rer) { this.rer = 2; if (this.o.voice) this.say('Rerouting'); }
       const r = this.route(pos, this.dest); this.pts = r.pts; this.steps = r.steps; this.len = r.len; this.side = r.side; }
-    const d = this.dest; this.beam.visible = this.pin.visible = true; this.beam.position.set(d.x, 35, d.z); this.pin.position.set(d.x, 0.4 + Math.sin(time * 3) * 0.2, d.z); this.pin.rotation.z = time;
+    const d = this.dest, near = Math.hypot(pos.x - d.x, pos.z - d.z); this.beam.visible = near > 14; this.pin.visible = true; this.beam.material.opacity = 0.22 * Math.min(1, Math.max(0, (near - 14) / 30)); this.beam.position.set(d.x, 35, d.z);   // fade the light column as you get close: never look through it this.pin.position.set(d.x, 0.4 + Math.sin(time * 3) * 0.2, d.z); this.pin.rotation.z = time;
     // distance left along the route from where we are
     let left = 0; for (let k = 1; k < this.pts.length; k++) left += Math.hypot(this.pts[k].x - this.pts[k - 1].x, this.pts[k].z - this.pts[k - 1].z);
     const si = Math.max(0, this.steps.findIndex((s) => Math.hypot(s.x - pos.x, s.z - pos.z) > 7)), st = this.steps[si] || this.steps[this.steps.length - 1], nx = this.steps[si + 1];
@@ -101,7 +101,7 @@ export class GPS {
       else if (left < 30 && this.lastSaid !== 'arr' + d.x) { this.lastSaid = 'arr' + d.x; this.say(`Your destination is${sideTxt || ' ahead'}`); } }
     this.layChevrons(pos, time);
     // floating turn arrow over the next corner
-    if (st.turn !== 'arrive' && toStep < 170) { this.sign.visible = true; this.sign.material.map = this.arrowTex[st.turn]; this.sign.position.set(st.x, 5.5 + Math.sin(time * 2.5) * 0.3, st.z); const s = 4 + Math.min(4, toStep / 30); this.sign.scale.set(s, s, 1); } else this.sign.visible = false;
+    if (st.turn !== 'arrive' && toStep < 170 && toStep > 9) { this.sign.visible = true; this.sign.material.map = this.arrowTex[st.turn]; this.sign.position.set(st.x, 5.5 + Math.sin(time * 2.5) * 0.3, st.z); const s = 4 + Math.min(4, toStep / 30); this.sign.scale.set(s, s, 1); } else this.sign.visible = false;
     return this.info;
   }
   say(t) { try { const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; u.pitch = 1; u.volume = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }

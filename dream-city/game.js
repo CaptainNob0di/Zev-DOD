@@ -7,10 +7,10 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=33';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=4';
-import { installGangs, RIVALS } from './gangs.js?v=11';
+import { installGangs, RIVALS } from './gangs.js?v=12';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
-import { GPS, feet } from '../games/citykit/gps.js?v=4';
+import { GPS, feet } from '../games/citykit/gps.js?v=5';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=33';
 import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=33';
 
@@ -1262,6 +1262,8 @@ function navTick(dt) {
   const raid = G.alert(), court = SAVE.court ? ck.PLACES.find((p) => p.kind === 'court') : null;
   const goal = ck.custody() ? null : WP ? WP : target ? { x: target.x, z: target.z, label: CH ? CH.name : 'Target' } : ck.K.goal ? { x: ck.K.goal.x, z: ck.K.goal.z, label: 'Objective' } : raid ? raid : court ? { x: court.x, z: court.z, label: 'Court date · Courthouse' } : null;
   if (!goal) { gps.clear(); return null; }
+  // standing at a lasting goal (defending your ring, an objective): no route, no markers to look through
+  if (goal !== WP && Math.hypot(goal.x - (pl.car ? myCar.x : pl.x), goal.z - (pl.car ? myCar.z : pl.z)) < 12) { gps.clear(); return null; }
   gps.set(goal, goal.label); const sp = pl.car ? Math.abs(myCar.speed) : 5.5, nav = gps.update(dt, { x: pl.car ? myCar.x : pl.x, z: pl.car ? myCar.z : pl.z }, sp, T);
   if (goal === WP && nav && nav.dist < 10) { toast(`You have arrived · ${WP.label}`, 2000); WP = null; gps.clear(); }
   return nav;

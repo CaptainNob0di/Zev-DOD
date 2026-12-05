@@ -61,7 +61,7 @@ export function installGangs(C) {
   }
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
   function kill(m, by) { m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (by && m.team === 'raid') reward(by, 60, 'Raider down +$60'); else if (by && m.team === 'riv') reward(by, 25, 'Rival down +$25'); }
-  function remove(m) { scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }
+  function remove(m) { m.gone = true; scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }   // gone = out of the fight for good
   // a clear street spot: never inside a shop or pushed into a wall
   function freeSpot(cx, cz, r0, r1) { let p = null;
     for (let k = 0; k < 24; k++) { const a = rnd(0, 6.28), r = rnd(r0, r1); p = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; const q = { x: p.x, z: p.z }; city.collide(q, 0.5, 0); if (Math.hypot(q.x - p.x, q.z - p.z) < .05 && !inShop(p.x, p.z)) return p; }
@@ -152,7 +152,7 @@ export function installGangs(C) {
       return; }
     if (R.state === 'warn') { R.t -= dt; if (R.t <= 0) launchRaid(); return; }
     R.life += dt;
-    const defs = MEN.filter((m) => m.team === 'def' && m.d === R.d && m.down <= 0), alive = R.men.filter((m) => m.down <= 0);
+    const defs = MEN.filter((m) => m.team === 'def' && m.d === R.d && m.down <= 0), alive = R.men.filter((m) => !m.gone && m.down <= 0);   // a knocked-out raider is removed after 8 s: he must not count as alive again
     if (alive.length !== R.lastAlive) { R.lastAlive = alive.length; R.sinceDown = 0; } else R.sinceDown = (R.sinceDown || 0) + dt;
     if (alive.length === 1 && R.sinceDown > 40 && dist(alive[0], R.d) > 8) { feed(`The last ${R.rv.name} raider ran off`); alive[0].down = 1; return endRaid(false); }
     const inRing = alive.filter((m) => dist(m, R.d) < 8).length, defNear = defs.filter((m) => dist(m, R.d) < 16).length, plIn = players().filter((q) => dist(q, R.d) < 9).length;
