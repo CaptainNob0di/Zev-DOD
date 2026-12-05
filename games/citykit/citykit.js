@@ -657,7 +657,8 @@ export class Input {
     // closest target, quick tap = short burst). Radial dead zone rescaled so the stick answers as soon as you leave it.
     this.twin = true; this.fireStick = !!opts.fire; this.st = {}; this.mv = null; this.aim = null; this.fs = null; this.quick = 0; this.ftap = { t0: 0, max: 0 };
     const R = 56, FIRE_R = 46, GAP = 128;
-    const home = (side) => side === 'move' ? { x: 96, y: innerHeight - 110 } : side === 'fire' ? { x: innerWidth - 96, y: innerHeight - 110 - GAP } : { x: innerWidth - 96, y: innerHeight - 110 };
+    const LIFT = opts.lift || 0;   // games with a bottom item bar raise the right-hand sticks above it
+    const home = (side) => side === 'move' ? { x: 96, y: innerHeight - 110 } : side === 'fire' ? { x: innerWidth - 96, y: innerHeight - 110 - GAP - LIFT } : { x: innerWidth - 96, y: innerHeight - 110 - LIFT };
     this.home = home;
     const from = (t, o) => { const dx = t.clientX - o.x, dy = t.clientY - o.y, raw = Math.min(1, Math.hypot(dx, dy) / R), m = raw < 0.14 ? 0 : (raw - 0.14) / 0.86, a = Math.atan2(dy, dx); return { dx: Math.cos(a) * m, dy: Math.sin(a) * m, m }; };
     const fireZone = (x, y) => { if (!this.fireStick) return false; const f = home('fire'), a = home('aim'), df = Math.hypot(x - f.x, y - f.y); return df < FIRE_R + 26 && df < Math.hypot(x - a.x, y - a.y); };

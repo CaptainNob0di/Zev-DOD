@@ -37,7 +37,7 @@ body:not(.playing) .hud{display:none!important}
 #chHud{left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;padding:6px 16px;display:none}
 #chHud.on{display:block}
 #chName{font:18px Anton;letter-spacing:1px;color:#ffd60a}#chLine{font:700 12px Poppins}
-#spd{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font:22px Anton;letter-spacing:1px;text-shadow:0 2px 4px #000}
+#spd{left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 74px);transform:translateX(-50%);font:22px Anton;letter-spacing:1px;text-shadow:0 2px 4px #000}
 #toast{left:50%;top:24%;transform:translateX(-50%) scale(.9);font:clamp(18px,3.4vw,28px) Anton;letter-spacing:1px;color:#ffd60a;text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.6);opacity:0;transition:.2s;width:max-content;max-width:min(88vw,760px);text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%) scale(1)}
 .tbtn{position:fixed;z-index:12;width:66px;height:66px;border-radius:50%;display:none;align-items:center;justify-content:center;font:800 11px Poppins;color:#fff;background:rgba(14,10,24,.45);border:2px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
@@ -46,7 +46,9 @@ body.playing.touch .tbtn{display:flex}
 #tDash{right:180px;bottom:140px;font:15px Anton,Impact;background:rgba(255,214,10,.25);border-color:rgba(255,214,10,.8)}#tDash.ready{background:rgba(255,214,10,.75);color:#120a1c}#tDash b{font:22px Anton}
 #tGas,#tBrake{display:none!important;width:80px;height:80px}
 body.playing.touch.driving #tGas,body.playing.touch.driving #tBrake{display:flex!important}
-body.driving #tDash{display:none!important}body.touch.driving .ck-stick.aim{display:none!important}
+/* the move stick still works anywhere on the left half, it just isn't drawn */
+.ck-stick.move{opacity:0!important;visibility:hidden!important}
+body.driving #ckBar{display:none!important}body.driving #spd{bottom:max(18px,env(safe-area-inset-bottom))!important}body.touch.driving .ck-stick.aim{display:none!important}
 #tGas{right:26px;bottom:90px;background:rgba(125,255,106,.45)}#tBrake{right:120px;bottom:70px;background:rgba(226,58,90,.5)}
 .scr{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,rgba(80,30,120,.6),rgba(10,5,18,.84));padding:18px;overflow:auto}
 .scr.on{display:flex}
@@ -122,13 +124,13 @@ body:has(#chHud.on) #gpsBar{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 #gpsA{width:32px;height:32px;flex-basis:32px;font-size:24px}#gpsBar b{font-size:15px}
 #ckHud{top:calc(max(12px,env(safe-area-inset-top)) + 146px)!important;width:120px!important}
 #ckTask{left:12px!important;transform:none!important;top:calc(max(12px,env(safe-area-inset-top)) + 200px)!important;font-size:11px!important;white-space:normal!important;max-width:55vw}
-#ckBar{left:auto!important;right:8px!important;bottom:auto!important;top:40%!important;transform:translateY(-50%)!important;flex-direction:column!important;gap:4px!important;opacity:.85}
-#ckBar .slot{width:46px!important;height:40px!important}
+#ckBar .slot{width:52px!important;height:50px!important}
 #feed{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 190px);max-width:58vw}
-#tCar{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 180px);width:60px;height:60px}
+#tCar{right:168px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px);width:60px;height:60px}
+body.driving #tCar{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 180px)}
 #tGas{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px)}
 #tBrake{right:106px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px)}
-#spd{font-size:18px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 4px)}
+#spd{font-size:18px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 74px)}
 }
 
 body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z-index:50;pointer-events:none}</style>
@@ -221,6 +223,6 @@ body:not(.playing) #tView,#tView[hidden]{display:none}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=42"></script>
+<script type="module" src="game.js?v=43"></script>
 </body>
 </html>

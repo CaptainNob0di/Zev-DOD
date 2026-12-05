@@ -2,7 +2,7 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=27';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=28';
 import { GunInspect } from './gunshop.js?v=2';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
@@ -23,8 +23,9 @@ export function installCrime(ctx) {
   #ckHud .bar{height:8px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;margin:3px 0}#ckHud .bar i{display:block;height:100%}#ckHp{background:linear-gradient(90deg,#ff4d5e,#ff8a5a)}#ckSh{background:linear-gradient(90deg,#2aa8ff,#6fe0ff)}
   #ckStars{font:22px Anton,Impact,sans-serif;letter-spacing:2px;color:#ffd60a;text-shadow:0 2px 0 #000}#ckStars i{color:rgba(255,255,255,.25);font-style:normal}#ckStars.flash{animation:ckf .5s infinite}@keyframes ckf{50%{opacity:.4}}#ckStars.arrest{color:#ff3a4a}
   #ckTask{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:11;font:800 12px Poppins,sans-serif;color:#7dff6a;background:rgba(14,10,24,.55);border-radius:10px;padding:6px 12px;display:none;white-space:nowrap;pointer-events:none}#ckTask.warn{color:#ff7a5a}
-  #ckBar{position:fixed;left:50%;bottom:max(56px,calc(env(safe-area-inset-bottom) + 50px));transform:translateX(-50%);z-index:11;display:flex;gap:5px}
-  #ckBar .slot{width:52px;height:46px;border-radius:10px;background:rgba(14,10,24,.5);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 9px Poppins,sans-serif;cursor:pointer}#ckBar .slot.on{box-shadow:0 0 0 2px #ffd60a inset}#ckBar .slot b{font-size:18px;line-height:1}
+  #ckBar{position:fixed;left:50%;bottom:max(12px,calc(env(safe-area-inset-bottom) + 6px));transform:translateX(-50%);z-index:32;display:flex;gap:6px;padding:6px;border-radius:16px;background:rgba(8,6,16,.42);backdrop-filter:blur(6px);max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+  #ckBar .slot{position:relative;flex:0 0 auto}#ckBar .slot i{position:absolute;left:4px;top:2px;font:900 9px Poppins,sans-serif;font-style:normal;opacity:.65}#ckBar .slot span{font:800 8px Poppins,sans-serif;letter-spacing:.3px;margin-top:1px;max-width:52px;overflow:hidden;white-space:nowrap}#ckBar .slot em{font:700 8px Poppins,sans-serif;font-style:normal;color:#ffd60a}#ckBar .slot.off{opacity:.4}#ckBar .slot.on{background:rgba(255,214,10,.18)}
+  #ckBar .slot{width:58px;height:54px;border-radius:10px;background:rgba(14,10,24,.5);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 9px Poppins,sans-serif;cursor:pointer}#ckBar .slot.on{box-shadow:0 0 0 2px #ffd60a inset}#ckBar .slot b{font-size:18px;line-height:1}
   #ckCross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;pointer-events:none;display:none}#ckCross:before,#ckCross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#ckCross:before{left:10px;top:0;width:2px;height:22px}#ckCross:after{top:10px;left:0;height:2px;width:22px}body.armed #ckCross{display:block}#ckCross{width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 3px #000;transition:transform .08s,border-color .08s}#ckCross:before{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30}#ckCross:after{display:none}body.ads #ckCross{width:22px;height:22px;margin:-11px 0 0 -11px}#ckCross.onT{border-color:#ff3b30;box-shadow:0 0 8px #ff3b30,inset 0 0 3px #000}#ckLock{position:fixed;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:none;z-index:11;display:none}#ckLock i{position:absolute;inset:0;border:2px solid #ff3b30;border-radius:4px;transform:rotate(45deg) scale(.6);box-shadow:0 0 6px #ff3b30}#ckLock b{position:absolute;left:2px;right:2px;top:52px;height:5px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden}#ckLock u{display:block;height:100%;background:#ff3b30;width:100%}.ckPop{position:fixed;z-index:12;pointer-events:none;font:900 15px Impact,Anton,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;animation:ckPop .75s ease-out forwards}.ckPop.hd{color:#ffd60a;font-size:19px}@keyframes ckPop{to{transform:translateY(-44px);opacity:0}}body.hitm #ckCross{border-color:#ff3b30;transform:scale(1.35)}
   #ckAct{position:fixed;left:50%;bottom:max(108px,calc(env(safe-area-inset-bottom) + 102px));transform:translateX(-50%);z-index:12;font:16px Anton,Impact,sans-serif;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:3px solid #000;border-radius:12px;padding:8px 14px;display:none;white-space:nowrap;cursor:pointer;user-select:none}
   #ckBig{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:13;font:clamp(60px,14vw,120px) Anton,Impact,sans-serif;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s;pointer-events:none}#ckBig.on{opacity:1}
@@ -67,8 +68,15 @@ export function installCrime(ctx) {
   function holdGun() { const m = me(); if (m.held) { m.held.parent && m.held.parent.remove(m.held); m.held = null; } if (K.w >= 0 && mode === 'free') { const gn = makeGun(WEAPONS[K.w].id); gn.scale.setScalar(2.1); gn.rotation.x = Math.PI / 2; gn.position.set(0, -0.06, 0); m.aimArm = 0; m.arms[0].hand.add(gn); m.held = gn; } const armed = K.w >= 0 && mode === 'free'; document.body.classList.toggle('armed', armed); document.body.classList.toggle('unarmed', !armed); inp.fireStick = armed; }
   function pickWeapon(i) { if (i >= 0 && !ownedG(i)) { toast(`Buy it at ${N.arms}`); return; } K.w = i; K.reload = 0; K.spin = 0; holdGun(); buildBar(); }
   function cycle(dir) { const L = [-1, ...loadout()], k = L.indexOf(K.w); pickWeapon(L[(k + dir + L.length) % L.length]); }
-  function buildBar() { const L = loadout(); $('ckBar').innerHTML = `<div class="slot ${K.w < 0 ? 'on' : ''}" data-w="-1"><b>✋</b>FISTS</div>` + L.map((i, n) => `<div class="slot ${i === K.w ? 'on' : ''}" data-w="${i}"><b>${WEAPONS[i].icon}</b><em></em></div>`).join('');
-    $('ckBar').querySelectorAll('.slot').forEach((s) => { const f = (e) => { e.preventDefault(); e.stopPropagation(); pickWeapon(+s.dataset.w); }; s.addEventListener('touchstart', f, { passive: false }); s.addEventListener('click', f); }); }
+  /* item bar along the bottom: 1 = fists, then every gun you own (with ammo), then extras the game adds (first aid, ...) */
+  const extras = () => (ctx.barExtra ? ctx.barExtra() : []);
+  let barSig = '';
+  const sigOf = () => K.w + '|' + loadout().map((i) => i + ':' + AMMO[WEAPONS[i].id].mag + '/' + AMMO[WEAPONS[i].id].res).join(',') + '|' + extras().map((x) => x.icon + x.n + (x.off ? 0 : 1)).join(',');
+  function buildBar() { const L = loadout(), X = extras(); barSig = sigOf(); let n = 1;
+    const slot = (attr, on, icon, name, sub, off) => `<div class="slot ${on ? 'on' : ''} ${off ? 'off' : ''}" ${attr}><i>${n++ % 10}</i><b>${icon}</b><span>${name}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
+    $('ckBar').innerHTML = slot('data-w="-1"', K.w < 0, '✊', 'FISTS') + L.map((i) => { const w = WEAPONS[i], A = AMMO[w.id]; return slot(`data-w="${i}"`, i === K.w, w.icon, w.name.split(' ').pop().toUpperCase(), `${A.mag}/${A.res}`); }).join('') + X.map((x, k) => slot(`data-x="${k}"`, false, x.icon, x.name, x.n !== undefined ? '×' + x.n : '', x.off)).join('');
+    $('ckBar').querySelectorAll('.slot').forEach((s) => { const f = (e) => { e.preventDefault(); e.stopPropagation(); if (s.dataset.x !== undefined) { const x = extras()[+s.dataset.x]; if (x && !x.off) { x.use(); buildBar(); } } else pickWeapon(+s.dataset.w); }; s.addEventListener('touchstart', f, { passive: false }); s.addEventListener('click', f); }); }
+  function useSlot(n) { const L = loadout(), X = extras(); if (n === 1) return pickWeapon(-1); if (n - 2 < L.length) return pickWeapon(L[n - 2]); const x = X[n - 2 - L.length]; if (x && !x.off) { x.use(); buildBar(); } }
   const ray = new THREE.Raycaster();
   /* ---------- gunfight feel: lock-on marker, aim assist, recoil, spread bloom, headshots, damage pops ---------- */
   K.bloom = 0; K.rec = 0;
@@ -1126,7 +1134,8 @@ export function installCrime(ctx) {
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
-  function tick(dt, playing) {
+  let barT = 0;
+  function tick(dt, playing) { barT -= dt; if (barT <= 0) { barT = 0.25; if (sigOf() !== barSig) buildBar(); }
     { const night = ctx.night ? clamp(ctx.night(), 0, 1) : 0;
       if (!ck_lights.length) for (let q = 0; q < 3; q++) { const l = new THREE.PointLight('#ffe0a8', 0, 30, 1.5); scene.add(l); ck_lights.push(l); }
       const ranked = INTERIORS.map((R) => ({ R, d: Math.hypot(pl.x - R.cx, pl.z - (R.fz + R.D / 2)) })).sort((a, b) => a.d - b.d);
@@ -1178,7 +1187,7 @@ export function installCrime(ctx) {
     if (c === 'KeyE' && nearBoard()) { interact(); return true; }
     if (mode !== 'free') return ['KeyE', 'KeyF', 'Space', 'KeyG'].includes(c);   // custody: no cars, no dash
     if (c === 'KeyE' && interact()) return true;
-    if (/^Digit[0-9]$/.test(c)) { const n = +c.slice(-1); if (n === 0) pickWeapon(-1); else { const L = loadout(); if (L[n - 1] !== undefined) pickWeapon(L[n - 1]); } return true; }
+    if (/^Digit[0-9]$/.test(c)) { const n = +c.slice(-1); if (n === 0) pickWeapon(-1); else { useSlot(n); } return true; }
     if (c === 'KeyR' && K.w >= 0) { reload(); return true; }
     return false;
   }

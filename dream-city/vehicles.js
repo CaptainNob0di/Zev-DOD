@@ -1,4 +1,4 @@
-import { THREE, CAR_MODELS as BASE_MODELS, makeCar as baseCar, mergeStatic, clamp, lerp } from '../games/citykit/citykit.js?v=27';
+import { THREE, CAR_MODELS as BASE_MODELS, makeCar as baseCar, mergeStatic, clamp, lerp } from '../games/citykit/citykit.js?v=28';
 
 export const CAR_MODELS = {
   ...Object.fromEntries(Object.entries(BASE_MODELS).filter(([, model]) => !model.kind)),
