@@ -11,8 +11,8 @@ import { installGangs, RIVALS } from './gangs.js?v=10';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=32';
-import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=32';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=33';
+import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=33';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
@@ -22,7 +22,7 @@ import { building as archBuilding, archNight, archRefresh } from './architecture
 import { createBloom, createLightBudget } from './post.js?v=2';
 import { installPlaces } from './places.js?v=15';
 import { inShop } from './shops.js?v=6';
-import { createSoundscape } from './sound.js?v=6';
+import { createSoundscape } from './sound.js?v=7';
 import { installOps } from './ops.js?v=1';
 import { installNetwork } from './network.js?v=4';
 
@@ -1036,7 +1036,8 @@ function update(dt) {
   // GPS: challenge target > crime objective (court date, community service) > your own waypoint
   if (gps.dest) dots.push({ x: gps.dest.x, z: gps.dest.z, c: '#c86bff', r: 8, edge: true, ring: true, icon: '📍' });
   map.s += ((pl.car ? 0.36 - Math.min(0.12, Math.abs(myCar.speed) * 0.004) : 0.55) - map.s) * Math.min(1, dt * 2);
-  map.draw(pl.x, pl.z, cam.yaw, dots, { route: (g, s) => gps.drawRoute(g, s, Math.max(3, 9 * s)) });
+  { const P = ck.police, zone = P && P.stars > 0 && (P.unseen || 0) > 2.5 && P.lastKnown ? { x: P.lastKnown.x, z: P.lastKnown.z, r: 40 + 12 * P.stars } : null;
+    map.draw(pl.x, pl.z, cam.yaw, dots, { zone, route: (g, s) => gps.drawRoute(g, s, Math.max(3, 9 * s)) }); }
   paintNav(nav);
   const here = DISTRICTS.find((d) => pl.x > d.L.x0 - 8 && pl.x < d.L.x1 + 8 && pl.z > d.L.z0 - 8 && pl.z < d.L.z1 + 8);
   if (here && here !== lastHere && !CH && !pl.car && turfOwner(here.id) !== myCrew() && !HINTED.has(here.id) && HINTED.size < 4) { HINTED.add(here.id); toast(`${here.name}: find the flag on the corner and press USE to take it over`, 3000); } lastHere = here;

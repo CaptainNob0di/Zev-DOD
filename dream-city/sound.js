@@ -39,7 +39,7 @@ export function createSoundscape() {
     music = gain(0); musicF = filt('lowpass', 7500); const mrev = gain(.18); music.connect(musicF); musicF.connect(out); music.connect(mrev); mrev.connect(rev);
     // ---- beds ----
     const bed = (buf, type, f, q, g) => { const s = src(buf), x = filt(type, f, q), gg = gain(g); s.connect(x); x.connect(gg); gg.connect(amb); s.start(); return gg; };
-    S.rumble = bed(BR, 'lowpass', 160, .5, .5); S.hiss = bed(PK, 'highpass', 1600, .5, .035); S.wind = bed(BR, 'bandpass', 380, .4, .0);
+    S.rumble = bed(BR, 'lowpass', 110, .5, .12); S.hiss = bed(PK, 'highpass', 1600, .5, .035); S.wind = bed(BR, 'bandpass', 380, .4, .0);
     S.babble = [500, 1150, 2500].map((f) => bed(W, 'bandpass', f, 5, 0));
     S.rainBed = bed(PK, 'highpass', 850, .3, 0); S.rainLow = bed(BR, 'lowpass', 500, .4, 0);
     // ---- the 3 nearest moving cars ----
@@ -153,9 +153,10 @@ export function createSoundscape() {
       const cut = o.indoor ? 650 : o.inCar ? 1100 : 16000, lvl = o.indoor ? .35 : o.inCar ? .6 : 1;
       ambF.frequency.setTargetAtTime(cut, now, .25); amb.gain.setTargetAtTime(lvl, now, .25);
       const day = 1 - Math.min(1, o.night || 0);
-      S.rumble.gain.setTargetAtTime(.42 + .15 * day, now, .5); S.hiss.gain.setTargetAtTime(.02 + .03 * day, now, .5);
-      S.rainBed.gain.setTargetAtTime((o.rain || 0) * .16, now, .8); S.rainLow.gain.setTargetAtTime((o.rain || 0) * .12, now, .8);
-      S.gust -= dt; if (S.gust <= 0) { S.gust = rnd(3, 8); S.wind.gain.setTargetAtTime(rnd(.02, .12), now, 1.5); }
+      const busy = Math.min(1, (o.traffic || []).filter((c) => Math.hypot(c.x - o.x, c.z - o.z) < 80).length / 6);
+      S.rumble.gain.setTargetAtTime(.05 + .05 * day + .06 * busy, now, 1.2); S.hiss.gain.setTargetAtTime(.006 + .01 * day * busy, now, 1.2);
+      S.rainBed.gain.setTargetAtTime((o.rain || 0) * .1, now, .8); S.rainLow.gain.setTargetAtTime((o.rain || 0) * .04, now, .8);
+      S.gust -= dt; if (S.gust <= 0) { S.gust = rnd(6, 14); S.wind.gain.setTargetAtTime(rnd(0, .03), now, 3); }
       // crowd chatter: syllable-rate flutter in three voice bands, louder with more people
       S.babT -= dt; if (S.babT <= 0) { S.babT = rnd(.09, .2); const base = Math.min(.09, (o.people || 0) * .011) * (o.indoor ? .6 : 1); S.babble.forEach((g, i) => g.gain.setTargetAtTime(base * rnd(.2, 1) * (i === 2 ? .5 : 1), now, .04)); }
       // nearest cars: engine + tires, panned, with a little doppler

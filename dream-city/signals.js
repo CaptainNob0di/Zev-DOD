@@ -1,7 +1,7 @@
 /* Dream City traffic signals (traffic laws removed: the player is never ticketed, fined or starred for driving).
    Every inner intersection gets a 4-way signal (28 s cycle: green 10, yellow 2, all-red 2 each way). NPC traffic stops at the
    stop line on red. The player is free to drive however they like. */
-import { THREE } from '../games/citykit/citykit.js?v=32';
+import { THREE } from '../games/citykit/citykit.js?v=33';
 
 export function installSignals({ scene, city, pl, ck, toast, SAVE, paintCash, myCar }) {
   const N = city.N, RW = city.RW, PER = 28, S = [];
