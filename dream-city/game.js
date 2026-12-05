@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=32';
+import { installCrime } from '../games/citykit/crimekit.js?v=33';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
 import { installGangs, RIVALS } from './gangs.js?v=10';
@@ -20,10 +20,11 @@ import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=3';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=8';
 import { createBloom, createLightBudget } from './post.js?v=2';
-import { installPlaces } from './places.js?v=14';
+import { installPlaces } from './places.js?v=15';
 import { inShop } from './shops.js?v=6';
 import { createSoundscape } from './sound.js?v=5';
 import { installOps } from './ops.js?v=1';
+import { installNetwork } from './network.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -53,7 +54,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
@@ -371,6 +372,9 @@ const OPSYS = installOps({ scene, city, ck, SAVE, save, toast, money: (n) => mon
   nearestMine: () => DISTRICTS.filter((d) => turfOwner(d.id) === myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0],
   route: (p, name) => { setPin(p.x, p.z, name); phApp('map'); },
   startRun: (spec) => startOpRun(spec) });
+// THE NETWORK (network.js): the underground chip empire, the 5th operation
+const NET = installNetwork({ scene, city, ck, SAVE, save, toast, pl, lotAt, chatter, money: (n) => money(n), paintCash: () => paintCash(), beep: (f) => beep(f),
+  openApp: () => phApp('network'), redraw: () => phDraw(), notify: (t) => toast(t, 2800), pin: (x, z, n) => setPin(x, z, n) });
 { const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => (CH && CH.kind === 'tacoshift' && CH.started ? tacoServe() : open0()); }
 const BOUTIQUES = [], SPARKLE = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
@@ -496,6 +500,7 @@ function homeTarget() {
     } };
     if (near(home.cabinet.x, home.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') };
   }
+  { const nt = NET.target(); if (nt) return nt; }
   if (CH && CH.kind === 'tacoshift' && CH.started && CH.cust && CH.cust.state === 'wait') { const F = SPOTS.taco.stations.front; if (near(F.x, F.z + 1.5, 3.4)) return { name: 'SERVE ORDER', use: tacoServe }; }
   if (CH && CH.kind === 'tacoshift' && CH.started && !CH.cook) for (const st of ['grill', 'salsa', 'drinks']) { const S = SPOTS.taco.stations[st]; if (near(S.x, S.z, 2.2)) return { name: 'USE ' + STATION_NAME[st], use: () => tacoStation(st) }; }
   // any district flag you don't own: take it over
@@ -863,7 +868,7 @@ function update(dt) {
     return;
   }
   if (lobby.on) lobby.hide();
-  SPOTS.tick(dt); OPSYS.tick(dt);
+  SPOTS.tick(dt); OPSYS.tick(dt); NET.tick(dt);
   if (pl.car && myCar && !carTransition && OPSYS.tryChop(myCar.x, myCar.z, myCar.speed, !myCar.own)) { const car = myCar; leaveCar(true); scene.remove(car.root); for (const L of [PARKED, TRAFFIC]) { const i = L.indexOf(car); if (i >= 0) L.splice(i, 1); } spawnMyCar(true); }
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
@@ -1166,9 +1171,11 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+  } else if (PH.app === 'network') {
+    h = cur + NET.html();
   } else if (PH.app === 'ops') {
-    h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html();
+    h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html() + '<div class="pcard"><b>🕸️ The Network · Underground Chip Empire</b><small>Flip bags from the plug, cook your own at STORAGE 24, meet buyers on the street and rise from Street Runner to Dream City Overlord.</small><div class="prow"><button class="pbtn yes" data-netopen="1">OPEN THE NETWORK</button></div></div>';
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">${o.accLabel || 'ACCEPT'}</button>${o.alt ? `<button class="pbtn yes" data-alt="${o.id}">${o.alt.label}</button>` : ''}<button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -1216,7 +1223,7 @@ function phDraw() {
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
-  OPSYS.bind(el, () => phDraw());
+  OPSYS.bind(el, () => phDraw()); NET.bind(el); el.querySelectorAll('[data-netopen]').forEach((b) => (b.onclick = () => phApp('network')));
   el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.alt), true)));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
@@ -1444,7 +1451,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

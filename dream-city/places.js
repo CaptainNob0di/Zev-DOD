@@ -110,7 +110,7 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
   const body = sm('#2b3038', 0.45, 0.4), band = sm('#18a35e', 0.5, 0, '#0c5a32'), screen = sm('#6fe3ff', 0.2, 0, '#2ab8e8'), pad = sm('#c9ced6', 0.4, 0.5);
   const atmTex = textTex('ATM', 256, 96, '#18a35e', '#ffffff', '900 64px Anton, Impact, sans-serif'), atmSign = new THREE.MeshBasicMaterial({ map: atmTex });
   const ATM_SPOTS = [[1, 1, 1], [1, 4, 3], [2, 1, 2], [2, 5, 1], [3, 1, 3], [4, 1, 0], [5, 2, 2], [5, 4, 1], [4, 5, 3], [3, 5, 0], [6, 3, 2], [1, 6, 1], [5, 6, 0]];
-  const reserved = (i, j) => [[2, 2], [4, 2], [2, 4], [6, 6], [3, 4], [4, 4], [3, 3], [3, 2], [4, 3], [2, 3]].some(([a, b]) => a === i && b === j);
+  const reserved = (i, j) => [[2, 2], [4, 2], [2, 4], [6, 6], [3, 4], [4, 4], [3, 3], [3, 2], [4, 3], [2, 3], [5, 3]].some(([a, b]) => a === i && b === j);
   const ATMS = [];
   for (const [i, j, face] of ATM_SPOTS) { const L = lotAt(i, j); if (!L || reserved(i, j)) continue;
     const B = L.x1 - L.x0, off = 3.2, mid = B / 2 + 1.5;
