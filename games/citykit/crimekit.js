@@ -216,6 +216,8 @@ export function installCrime(ctx) {
   // a storefront building: solid block with a glass shop window, awning, big sign, a clerk at the counter out front
   /* ---------- walk-in buildings: every storefront is a real room (door, windows, roof that hides when you step in) ---------- */
   const INTERIORS = [];
+  const PFLOORS = [];   // walkable upper floors / stair ramps: { x0, x1, z0, z1, y } or ramps { ramp, za, zb, ya, yb }
+  function floorAt(x, z, y) { let best = -Infinity; for (const f of PFLOORS) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; const h = f.ramp ? f.ya + (f.yb - f.ya) * clamp((z - f.za) / (f.zb - f.za), 0, 1) : f.y; if (h <= y + 0.7 && h > best) best = h; } return best; }
   const MATC = new Map(); const sm = (c, r = 0.8, m = 0, e) => { const k = c + r + m + (e || ''); let x = MATC.get(k); if (!x) { x = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (e) { x.emissive = new THREE.Color(e); x.emissiveIntensity = 0.9; } MATC.set(k, x); } return x; };
   function bx(w, h, d, mat, x, y, z, solid, ry = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof mat === 'string' ? sm(mat) : mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; scene.add(m); if (solid) { const hw = Math.abs(Math.cos(ry)) * w / 2 + Math.abs(Math.sin(ry)) * d / 2, hd = Math.abs(Math.sin(ry)) * w / 2 + Math.abs(Math.cos(ry)) * d / 2; city.solid(x - hw, z - hd, x + hw, z + hd, solid === true ? h + y - h / 2 : solid, 'wall'); } return m; }
   function cyl(r, h, mat, x, y, z) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), typeof mat === 'string' ? sm(mat) : mat); m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m; }
@@ -460,23 +462,40 @@ export function installCrime(ctx) {
       // housing: POD A (men) on the left, POD B (women) on the right, a fence between them, 3 cells each
       JUSTICE.prisonCells = [...cellRow(x0 + 6, z0 + S - 9, 3, 6, 5), ...cellRow(x0 + 32, z0 + S - 9, 3, 6, 5)];
       for (const [px, col] of [[x0 + 15, '#59708f'], [x0 + 41, '#8a6a8f']]) { const f = new THREE.Mesh(new THREE.BoxGeometry(19, 0.02, 5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })); f.position.set(px, 0.36, z0 + S - 11.5); scene.add(f); }
-      /* ===== CELL HOUSE: one roofed, two-tier building over both pods. Front wall with three entrances (POD A, MAIN HALL, POD B),
-         a guard hallway down the middle with the control booth, catwalks + stairs to the upper tier, dayroom tables and TVs. ===== */
-      { const HZ = z0 + 40, BZ = z0 + S - 0.5, LX = x0 + 0.5, RX = x0 + S - 0.5, MX = (LX + RX) / 2, conc = sm('#bdb6a8', 0.92), trim = sm('#5d5f63', 0.5, 0.6), lamp = sm('#fff8e6', 0.5, 0, '#fff4d6');
-        const roofG = new THREE.Group(); scene.add(roofG);
-        { const f = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, 0.04, BZ - HZ), sm('#9a9c98', 0.45)); f.position.set(MX, 0.36, (HZ + BZ) / 2); f.receiveShadow = true; scene.add(f); }
+      /* ===== CELL HOUSE: a roofed, three-storey building over both pods. Ground floor = cells + dayroom; floors 2 and 3 are
+         walkable tiers (catwalks with railings in front of the upper cells), reached by switchback stair towers at each end.
+         The roof stays on; only the front wall's upper half fades while you're inside so the camera can see you.
+         A guard hallway runs down the middle to the glass control booth. ===== */
+      { const HZ = z0 + 40, BZ = z0 + S - 0.5, LX = x0 + 0.5, RX = x0 + S - 0.5, MX = (LX + RX) / 2, T1 = 3.6, T2 = 7.2, RH = 10.8;
+        const conc = sm('#bdb6a8', 0.92), trim = sm('#5d5f63', 0.5, 0.6), lamp = sm('#fff8e6', 0.5, 0, '#fff4d6'), floorM = sm('#9a9c98', 0.45);
+        const wallS = (ax0, az0, ax1, az1, top, minY = 0, tag = 'bldg') => { const s = city.solid(ax0, az0, ax1, az1, top, tag); if (minY > 0) s.minY = minY; return s; };
+        const flo = (fx0, fz0, fx1, fz1, y, ramp) => PFLOORS.push(Object.assign({ x0: Math.min(fx0, fx1), x1: Math.max(fx0, fx1), z0: Math.min(fz0, fz1), z1: Math.max(fz0, fz1), y }, ramp || {}));
+        const hideG = new THREE.Group(), roofG = new THREE.Group(); scene.add(hideG); scene.add(roofG);
+        { const f = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, 0.04, BZ - HZ), floorM); f.position.set(MX, 0.36, (HZ + BZ) / 2); f.receiveShadow = true; scene.add(f); }
+        // front wall: ground floor with three entrances, the upper storeys above (fade while you're inside)
         const doors = [[x0 + 13, x0 + 17, 'POD A · MEN'], [x0 + 26.9, x0 + 30.1, 'MAIN HALL'], [x0 + 40, x0 + 44, 'POD B · WOMEN']];
         let px = LX; for (const [a, b] of [...doors, [RX, RX]]) { if (a - px > 0.05) bx(a - px, 3, 0.5, conc, (px + a) / 2, 1.8, HZ, true); px = b; }
-        for (const [a, b, lab] of doors) { bx(0.25, 3, 0.7, trim, a, 1.8, HZ, false); bx(0.25, 3, 0.7, trim, b, 1.8, HZ, false); roofG.add(sign(lab, (a + b) / 2, 3.75, HZ - 0.3, Math.max(3.2, b - a + 0.6), '#2a2e36', '#ffd60a', Math.PI)); }
-        { const up = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, 3, 0.5), conc); up.position.set(MX, 4.8, HZ); up.castShadow = true; roofG.add(up);
-          for (let sx = LX + 3; sx < RX - 2; sx += 4.2) { if (doors.some(([a, b]) => sx > a - 1 && sx < b + 1)) continue; const w = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 0.06), sm('#1d2530', 0.2, 0.3)); w.position.set(sx, 4.7, HZ - 0.28); roofG.add(w); }
-          const r = new THREE.Mesh(new THREE.BoxGeometry(RX - LX + 1, 0.35, BZ - HZ + 1), sm('#55565a', 0.9)); r.position.set(MX, 6.5, (HZ + BZ) / 2); r.castShadow = true; roofG.add(r);
-          for (const [ax, az] of [[x0 + 12, HZ + 6], [x0 + 44, HZ + 10]]) { const u = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 2.2), sm('#8c9096', 0.6, 0.4)); u.position.set(ax, 7.35, az); roofG.add(u); } }
-        for (const lz of [HZ + 3.2, HZ + 8.2, HZ + 13.5]) bx(RX - LX - 3, 0.08, 0.35, lamp, MX, 6.05, lz, false);
-        // the guard hallway: walls both sides, barred sally-port gates (locked) into each pod, control booth, infirmary door at the end
-        for (const X of [x0 + 26, x0 + 31]) { bx(0.4, 6, 4.75, conc, X, 3.3, HZ + 2.62, true); bx(0.4, 6, BZ - (HZ + 7), conc, X, 3.3, (HZ + 7 + BZ) / 2, true); bx(0.4, 3, 2, conc, X, 4.8, HZ + 6, false);
+        for (const [a, b, lab] of doors) { bx(0.25, 3, 0.7, trim, a, 1.8, HZ, false); bx(0.25, 3, 0.7, trim, b, 1.8, HZ, false); hideG.add(sign(lab, (a + b) / 2, 3.75, HZ - 0.3, Math.max(3.2, b - a + 0.6), '#2a2e36', '#ffd60a', Math.PI)); }
+        const upM = new THREE.MeshStandardMaterial({ color: '#bdb6a8', roughness: 0.92, transparent: true, opacity: 1 });
+        { const up = new THREE.Mesh(new THREE.BoxGeometry(RX - LX, RH - 3.3, 0.5), upM); up.position.set(MX, 3.3 + (RH - 3.3) / 2, HZ); up.castShadow = true; up.userData.dynamic = true; scene.add(up); wallS(LX, HZ - 0.25, RX, HZ + 0.25, RH + 0.5, 3.0);
+          for (const wy of [5.4, 9.0]) for (let sx = LX + 3; sx < RX - 2; sx += 4.2) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 0.06), sm('#1d2530', 0.2, 0.3)); w.position.set(sx, wy, HZ - 0.28); hideG.add(w); }
+          for (let k = 0; k < 4; k++) { const band = new THREE.Mesh(new THREE.BoxGeometry(RX - LX + 0.1, 0.18, 0.56), trim); band.position.set(MX, [3.45, T1 + 3.3, RH][k] || RH, HZ); if (k < 3) hideG.add(band); }
+          hideG.add(sign('CELL HOUSE', MX, RH - 0.9, HZ - 0.3, 9, '#2a2e36', '#ffffff', Math.PI)); }
+        // the outer prison walls are only 6 m: carry the cell house sides and back up to the roof
+        bx(1, RH - 6.3, BZ - HZ + 0.5, conc, x0, 6.3 + (RH - 6.3) / 2, (HZ + BZ) / 2, false); wallS(x0 - 0.5, HZ, x0 + 0.5, z0 + S + 0.5, RH + 0.5, 3.0);
+        bx(1, RH - 6.3, BZ - HZ + 0.5, conc, x0 + S, 6.3 + (RH - 6.3) / 2, (HZ + BZ) / 2, false); wallS(x0 + S - 0.5, HZ, x0 + S + 0.5, z0 + S + 0.5, RH + 0.5, 3.0);
+        bx(S + 1, RH - 6.3, 1, conc, x0 + S / 2, 6.3 + (RH - 6.3) / 2, z0 + S, false); wallS(x0, z0 + S - 0.5, x0 + S, z0 + S + 0.5, RH + 0.5, 3.0);
+        // the roof: slab, parapet, rooftop units, a skylight strip — always on
+        { const r = new THREE.Mesh(new THREE.BoxGeometry(RX - LX + 1.6, 0.4, BZ - HZ + 1.6), sm('#4f5054', 0.9)); r.position.set(MX, RH + 0.2, (HZ + BZ) / 2); r.castShadow = true; r.receiveShadow = true; roofG.add(r);
+          for (const [w, d, x, z] of [[RX - LX + 1.6, 0.4, MX, HZ - 0.6], [RX - LX + 1.6, 0.4, MX, BZ + 0.6], [0.4, BZ - HZ + 1.6, LX - 0.6, (HZ + BZ) / 2], [0.4, BZ - HZ + 1.6, RX + 0.6, (HZ + BZ) / 2]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), conc); p.position.set(x, RH + 0.8, z); roofG.add(p); }
+          for (const [ax, az] of [[x0 + 12, HZ + 6], [x0 + 44, HZ + 10], [x0 + 30, HZ + 13]]) { const u = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 2.2), sm('#8c9096', 0.6, 0.4)); u.position.set(ax, RH + 1.1, az); u.castShadow = true; roofG.add(u); const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.1, 16), sm('#3a3c40', 0.5, 0.5)); fan.position.set(ax, RH + 1.85, az); roofG.add(fan); }
+          const sky = new THREE.Mesh(new THREE.BoxGeometry(RX - LX - 8, 0.1, 1.6), sm('#9fc6e0', 0.15, 0.3)); sky.position.set(MX, RH + 0.45, (HZ + BZ) / 2); roofG.add(sky); }
+        for (const lz of [HZ + 3.2, HZ + 6.5]) bx(RX - LX - 3, 0.08, 0.35, lamp, MX, RH - 0.25, lz, false);
+        // guard hallway: full-height walls, barred sally-port gates (locked) into each pod, control booth, infirmary at the end
+        for (const X of [x0 + 26, x0 + 31]) { bx(0.4, RH - 0.3, 4.75, conc, X, (RH + 0.3) / 2, HZ + 2.62, true); bx(0.4, RH - 0.3, BZ - (HZ + 7), conc, X, (RH + 0.3) / 2, (HZ + 7 + BZ) / 2, true); bx(0.4, RH - 3.3, 2, conc, X, 3.3 + (RH - 3.3) / 2, HZ + 6, false); wallS(X - 0.2, HZ + 5, X + 0.2, HZ + 7, RH, 3.0);
           for (let k = 0; k <= 6; k++) cyl(0.035, 3, barMat, X, 1.8, HZ + 5.05 + k * 0.32); city.solid(X - 0.15, HZ + 5, X + 0.15, HZ + 7, 3, 'cell'); }
         for (const sx of [x0 + 26.6, x0 + 30.4]) bx(0.12, 0.01, BZ - HZ - 1, sm('#e8c21a', 0.6), sx, 0.38, (HZ + BZ) / 2, false);
+        for (let lz = HZ + 2; lz < BZ - 1; lz += 4) bx(1.2, 0.06, 0.4, lamp, x0 + 28.5, 3.4, lz, false);
         { const cz = HZ + 13, glass = new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.28, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
           bx(4.6, 1.1, 4, trim, x0 + 28.5, 0.85, cz, false); city.solid(x0 + 26.2, cz - 2, x0 + 30.8, cz + 2, 2.8, 'wall');
           const g = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.5, 3.9), glass); g.position.set(x0 + 28.5, 2.15, cz); scene.add(g); bx(4.8, 0.15, 4.2, trim, x0 + 28.5, 2.95, cz, false);
@@ -485,21 +504,51 @@ export function installCrime(ctx) {
           const co = makePerson(GUARD_LOOK); scene.add(co.root); posePerson(co, 'sit', 0, { x: x0 + 28.5, z: cz + 0.4, yaw: Math.PI, seat: 0.82 }, 0.3); const t = tagSprite('C.O. REYES', '#3a3a30', '#ffffff', 2); t.position.y = 2.25; co.root.add(t); }
         bx(1.6, 2.5, 0.06, sm('#d7dde3', 0.5), x0 + 28.5, 1.6, BZ - 0.25, false); sign('INFIRMARY', x0 + 28.5, 3.2, BZ - 0.3, 3, '#ffffff', '#c1121f', Math.PI);
         // dayroom: steel tables with stools, a TV on each pod's hallway wall
-        for (const tx of [x0 + 9, x0 + 21, x0 + 36, x0 + 48]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); }
+        for (const tx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); }
         for (const [tx, s] of [[x0 + 25.75, -1], [x0 + 31.25, 1]]) { bx(0.08, 0.9, 1.6, sm('#0b0b10', 0.3), tx, 2.6, HZ + 2.5, false); bx(0.02, 0.78, 1.45, sm('#113', 0.3, 0, '#4fa3ff'), tx + s * 0.05, 2.6, HZ + 2.5, false); }
-        // upper tier: cells above the ground-floor cells, a catwalk with railings, stairs up from the dayroom
-        for (const [cx0, sx0] of [[x0 + 6, x0 + 2], [x0 + 32, x0 + 50.6]]) { const zf = z0 + S - 9, n = 3, w = 6;
-          bx(n * w, 2.85, 0.3, conc, cx0 + n * w / 2, 4.9, zf + 5, false);
-          for (let k = 0; k <= n; k++) bx(0.3, 2.85, 5, conc, cx0 + k * w, 4.9, zf + 2.5, false);
-          for (let k = 0; k < n; k++) { for (let b = 0; b < 18; b++) cyl(0.03, 2.7, barMat, cx0 + k * w + 0.2 + b * 0.32, 4.95, zf); bx(w, 0.08, 0.08, barMat, cx0 + k * w + w / 2, 5.0, zf, false);
-            bx(0.9, 0.15, 2, sm('#6f7a86', 0.6), cx0 + k * w + 1.2, 4.1, zf + 3.6, false); }
-          const c0 = Math.min(cx0, sx0), c1 = Math.max(cx0 + n * w, sx0 + 3.5), cl = c1 - c0, cm = (c0 + c1) / 2;
-          bx(cl, 0.15, 1.6, trim, cm, 3.52, zf - 0.8, false); bx(cl, 0.06, 0.06, barMat, cm, 4.55, zf - 1.58, false); bx(cl, 0.05, 0.05, barMat, cm, 4.05, zf - 1.58, false);
-          for (let x = c0; x <= c1 + 0.01; x += 1.5) bx(0.06, 1, 0.06, barMat, x, 4.05, zf - 1.58, false);
-          for (let k = 0; k < 12; k++) bx(3, 0.1, 0.5, trim, sx0 + 1.5, 0.3 + (k + 1) * 0.27, zf - 7.4 + k * 0.5 + 0.25, false);
-          for (const ex of [sx0, sx0 + 3]) bx(0.08, 1, 6.2, barMat, ex, 2.4, zf - 4.4, false);
-          city.solid(sx0, zf - 7.4, sx0 + 3, zf - 1.6, 3.4, 'wall'); }
-        INTERIORS.push({ cx: MX, fz: HZ, D: BZ - HZ, h: 6, w: RX - LX, roof: roofG, glassMats: [], inside: (x, z) => x > LX && x < RX && z > HZ + 0.3 && z < BZ });
+        // each pod: cells on floors 2 + 3, catwalks with railings, and a switchback stair tower against the outer wall
+        const zf = z0 + S - 9, CZ0 = zf - 1.6;   // cell fronts; catwalks run zf-1.6 .. zf
+        for (const [cx0, xo, s, c1] of [[x0 + 6, x0 + 0.6, 1, x0 + 25.8], [x0 + 32, x0 + S - 0.6, -1, x0 + 31.2]]) { const n = 3, w = 6, cA = Math.min(xo, c1), cB = Math.max(xo, c1), cm = (cA + cB) / 2, cl = cB - cA;
+          bx(n * w, RH - 3.45, 0.3, conc, cx0 + n * w / 2, 3.45 + (RH - 3.45) / 2, zf + 5, false);
+          for (const ty of [T1, T2]) {
+            if (ty === T2) bx(n * w, 0.15, 5, sm('#8a8a86', 0.8), cx0 + n * w / 2, ty - 0.075, zf + 2.5, false);
+            for (let k = 0; k <= n; k++) bx(0.3, 3.45, 5, conc, cx0 + k * w, ty + 1.72, zf + 2.5, false);
+            for (let k = 0; k < n; k++) { for (let b = 0; b < 18; b++) cyl(0.03, 3.2, barMat, cx0 + k * w + 0.2 + b * 0.32, ty + 1.6, zf); bx(w, 0.08, 0.08, barMat, cx0 + k * w + w / 2, ty + 1.75, zf, false);
+              bx(0.9, 0.15, 2, sm('#6f7a86', 0.6), cx0 + k * w + 1.2, ty + 0.5, zf + 3.6, false); bx(0.5, 0.45, 0.45, sm('#e8e8e8', 0.4), cx0 + k * w + w - 0.8, ty + 0.25, zf + 4.4, false);
+              const pl2 = sign('C-' + (ty === T1 ? 2 : 3) + (s > 0 ? 'A' : 'B') + (k + 1), cx0 + k * w + w / 2, ty + 3.05, zf - 0.05, 1.2, '#1b2a4a', '#ffffff', Math.PI); }
+            wallS(cx0, zf - 0.12, cx0 + n * w, zf + 0.12, ty + 3.4, ty - 0.3);   // locked cell fronts
+            // catwalk slab + railing (posts, mid + top rail) + a lamp strip underneath
+            bx(cl, 0.15, 1.6, trim, cm, ty - 0.075, zf - 0.8, false); flo(cA, CZ0, cB, zf, ty);
+            const r0 = s > 0 ? xo + 4.95 : c1, r1 = s > 0 ? c1 : xo - 4.95, rm = (r0 + r1) / 2, rl = r1 - r0;
+            bx(rl, 0.06, 0.06, barMat, rm, ty + 1.05, CZ0 + 0.02, false); bx(rl, 0.05, 0.05, barMat, rm, ty + 0.55, CZ0 + 0.02, false);
+            for (let x = r0; x <= r1 + 0.01; x += 1.5) bx(0.06, 1.05, 0.06, barMat, x, ty + 0.52, CZ0 + 0.02, false);
+            wallS(r0, CZ0 - 0.1, r1, CZ0 + 0.1, ty + 1.1, ty - 0.3);
+            const e0 = Math.min(xo, cx0), e1 = Math.max(xo, s > 0 ? cx0 : cx0 + n * w); wallS(s > 0 ? xo : cx0 + n * w, zf - 0.1, s > 0 ? cx0 : xo, zf + 0.1, ty + 1.2, ty - 0.3); void e0; void e1;
+            bx(cl - 1, 0.05, 0.25, lamp, cm, ty - 0.18, zf - 0.8, false);
+          }
+          // stair tower: lane A ground→2 (rises toward the cells), lane B 2→3 (rises back toward the front), floor-3 walkway over lane A + landing
+          const A0 = xo, A1 = xo + s * 2.4, B0 = xo + s * 2.5, B1 = xo + s * 4.9, Z0 = z0 + 41.6, Z1 = CZ0, steps = 14, run = (Z1 - Z0) / steps;
+          for (let k = 0; k < steps; k++) { const za = Z0 + k * run, zb = za + run;
+            const ya = 0.37 + (T1 - 0.37) * (k + 1) / steps; bx(2.4, 0.12, run + 0.02, trim, (A0 + A1) / 2, ya - 0.06, (za + zb) / 2, false);
+            const yb = T2 - (T2 - T1) * k / steps; bx(2.4, 0.12, run + 0.02, trim, (B0 + B1) / 2, yb - 0.06, (za + zb) / 2, false); }
+          for (const [ya, yb, xx] of [[0.37, T1, (A0 + A1) / 2], [T2, T1, (B0 + B1) / 2]]) { const len = Math.hypot(Z1 - Z0, yb - ya), st = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.25, len), trim); st.position.set(xx, (ya + yb) / 2 - 0.25, (Z0 + Z1) / 2); st.rotation.x = Math.atan2(yb - ya, Z1 - Z0) * -1; scene.add(st); }
+          flo(A0, Z0, A1, Z1, 0, { ramp: true, za: Z0, zb: Z1, ya: 0.37, yb: T1 });
+          flo(B0, Z0, B1, Z1, 0, { ramp: true, za: Z0, zb: Z1, ya: T2, yb: T1 });
+          bx(2.4, 0.15, Z1 - Z0, trim, (A0 + A1) / 2, T2 - 0.075, (Z0 + Z1) / 2, false); flo(A0, Z0, A1, Z1, T2);
+          bx(4.9, 0.15, 1.2, trim, (A0 + B1) / 2, T2 - 0.075, Z0 - 0.6, false); flo(A0, Z0 - 1.2, B1, Z0, T2);
+          bx(4.9, 0.15, 1.2, trim, (A0 + B1) / 2, T1 - 0.075, Z1 + 0.0, false);
+          // divider between the lanes (doubles as the floor-3 walkway rail), outer rail of lane B, block under lane B, landing rails
+          const D = xo + s * 2.45; bx(0.1, T2 + 1.1, Z1 - Z0, sm('#7d828a', 0.5, 0.4), D, (T2 + 1.1) / 2 + 0.2, (Z0 + Z1) / 2, false); wallS(D - 0.06, Z0, D + 0.06, Z1, T2 + 1.2);
+          for (let z = Z0; z <= Z1 + 0.01; z += 1.45) bx(0.06, T2 + 1.1, 0.06, barMat, B1 + s * 0.05, (T2 + 1.1) / 2 + 0.2, z, false);
+          bx(0.06, 0.06, Z1 - Z0, barMat, B1 + s * 0.05, T2 + 1.1, (Z0 + Z1) / 2, false); bx(0.06, 0.06, Z1 - Z0, barMat, B1 + s * 0.05, T1 + 1.05, (Z0 + Z1) / 2, false);
+          wallS(Math.min(B1, B1 + s * 0.1), Z0 - 1.2, Math.max(B1, B1 + s * 0.1), Z1, T2 + 1.2);
+          wallS(Math.min(B0, B1), Z0, Math.max(B0, B1), Z1, 3.0);
+          wallS(Math.min(A0, B1), Z0 - 1.3, Math.max(A0, B1), Z0 - 1.15, T2 + 1.1, T2 - 0.3); bx(4.9, 0.06, 0.06, barMat, (A0 + B1) / 2, T2 + 1.05, Z0 - 1.2, false);
+          sign('STAIRS · FLOORS 2-3', (A0 + A1) / 2, 2.9, Z0 - 0.3, 2.4, '#2a2e36', '#ffd60a', Math.PI);
+        }
+        // inside: the front wall's upper storeys turn see-through (still there, just ghosted) instead of vanishing
+        const fade = { get visible() { return hideG.visible; }, set visible(v) { hideG.visible = v; upM.opacity = v ? 1 : 0.38; upM.depthWrite = v; } };
+        INTERIORS.push({ cx: MX, fz: HZ, D: BZ - HZ, h: 6, w: RX - LX, roof: fade, glassMats: [], inside: (x, z) => x > LX && x < RX && z > HZ + 0.3 && z < BZ });
       }
       /* ===== VISITATION: a hallway in from the yard, four booths with glass partitions and handset phones. Sit down (USE) and someone comes to see you. ===== */
       { const VX0 = x0 + 44, VX1 = x0 + S - 0.5, VZ0 = z0 + 20.5, VZ1 = z0 + 29.5, VH = 4, GZ = z0 + 26.5, wv = sm('#d2cbbd', 0.9), trim = sm('#5d5f63', 0.5, 0.6), roofV = new THREE.Group(); scene.add(roofV);
@@ -508,7 +557,7 @@ export function installCrime(ctx) {
         bx(VX1 - VX0, VH, 0.4, wv, (VX0 + VX1) / 2, 0.3 + VH / 2, VZ1, true);
         bx(VX1 - VX0, 1.6, 0.4, wv, (VX0 + VX1) / 2, 1.1, VZ0, true);
         { const up = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0, VH - 1.6, 0.4), wv); up.position.set((VX0 + VX1) / 2, 1.9 + (VH - 1.6) / 2, VZ0); roofV.add(up);
-          const r = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0 + 0.8, 0.3, VZ1 - VZ0 + 0.8), sm('#55565a', 0.9)); r.position.set((VX0 + VX1) / 2, VH + 0.45, (VZ0 + VZ1) / 2); r.castShadow = true; roofV.add(r); }
+          const r = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0 + 0.8, 0.3, VZ1 - VZ0 + 0.8), sm('#55565a', 0.9)); r.position.set((VX0 + VX1) / 2, VH + 0.45, (VZ0 + VZ1) / 2); r.castShadow = true; scene.add(r); }
         sign('VISITATION', VX0 - 0.25, 3.75, VZ0 + 2.5, 3.4, '#1b3a5a', '#ffffff', -Math.PI / 2);
         bx(VX1 - VX0 - 2, 0.06, 0.3, sm('#fff8e6', 0.5, 0, '#fff4d6'), (VX0 + VX1) / 2, VH + 0.1, VZ0 + 3, false); bx(VX1 - VX0 - 2, 0.06, 0.3, sm('#fff8e6', 0.5, 0, '#fff4d6'), (VX0 + VX1) / 2, VH + 0.1, VZ1 - 1.5, false);
         // the partition: knee wall, counter ledges both sides, thick glass, wall above
@@ -1358,7 +1407,7 @@ export function installCrime(ctx) {
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   return { storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
-    indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
+    floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,

@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=34';
+import { installCrime } from '../games/citykit/crimekit.js?v=36';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=3';
 import { initLocalSky } from './localsky.js?v=5';
 import { installGangs, RIVALS } from './gangs.js?v=13';
@@ -545,7 +545,7 @@ function updateHousing(dt) {
 }
 function walkingGround() {
   const home = occupiedHome();
-  return home ? levelY(floorAt(pl)) : streetGround(pl.x, pl.z);
+  return home ? levelY(floorAt(pl)) : Math.max(streetGround(pl.x, pl.z), ck.floorAt ? ck.floorAt(pl.x, pl.z, pl.y || 0) : -Infinity);
 }
 
 /* ---------- Dream Coins ---------- */
@@ -997,6 +997,7 @@ function update(dt) {
       pl.vy -= 18 * dt;
       pl.y += pl.vy * dt;
       if (pl.y <= gnd) { pl.y = gnd; pl.vy = 0; pl.ground = true; }
+      else if (pl.ground && pl.vy <= 0 && pl.y - gnd < .45 && !jump) { pl.y = gnd; pl.vy = 0; }   // walk down stairs instead of hopping
     }
     pl.sp = Math.hypot(pl.x - oldX, pl.z - oldZ) / Math.max(.001, dt);
     if (ck.armed() || pl.sp > .25) {
