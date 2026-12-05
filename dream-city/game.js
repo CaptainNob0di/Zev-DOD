@@ -21,6 +21,11 @@ const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
 const RR = makeRenderer($('cv')), { renderer, scene, camera, follow } = RR;
+// Dream City visual pass 1: local shadow quality, without changing shared games.
+RR.sun.shadow.normalBias = 0.035;
+RR.sun.shadow.radius = 2;
+// Keep the existing adaptive quality manager in charge of shadow enablement and resolution.
+
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
 const DISTRICTS = [];
 const DEALER = { x: 0, z: 0 }; const SELLERS = []; const SHOWCARS = [];
