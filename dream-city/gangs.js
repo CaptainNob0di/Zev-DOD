@@ -223,6 +223,13 @@ export function installGangs(C) {
   /* ---------- UI helpers for the Crew app ---------- */
   const price = (k) => UPG[k].base * (U[k] + 1);
   const raidNow = () => (N.host() ? (RAID && { rv: RAID.rv.name, d: RAID.d.id, crew: RAID.crew, state: RAID.state, t: RAID.t, prog: RAID.prog }) : VIEW);
+  /* ---------- player takeovers: the owners fight back ---------- */
+  // rival crew on that turf turns hostile and calls two more guys; returns how many came
+  function provoke(d) { let n = 0; for (const m of MEN) if (m.team === 'riv' && m.d === d && !(m.down > 0)) { m.hostile = true; n++; }
+    const rv = TURF[d.id] && rivalOf(TURF[d.id].crew); if (rv) for (let k = 0; k < 2; k++) { const pp = edge(d, rnd(9, 14)), m = spawn('riv', rv.col, pp.x, pp.z, d, rv.hair, rv.skin, 60, 7, 'pistol', rv.name); m.post = { x: pp.x, z: pp.z }; m.idx = 3 + k; m.hostile = true; n++; }
+    return n; }
+  // enemies of your crew still standing near a point (hostile rivals, raiders, another crew's defenders)
+  function threats(x, z, r) { let n = 0; for (const m of MEN) { if (m.down > 0) continue; const enemy = (m.team === 'riv' && m.hostile) || m.team === 'raid' || (m.team === 'def' && m.crew !== myCrew()); if (enemy && Math.hypot(m.x - x, m.z - z) < r) n++; } return n; }
   function html() {
     const S = statsOf(myCrew()), held = DISTRICTS.filter((d) => mine(d.id)).length, R = raidNow();
     let h = `<div class="pcard" style="margin-top:8px"><b>Crew defense</b><small>${held} district${held === 1 ? '' : 's'} · ${S.n} defenders each · raids held ${SAVE.raids.won} / lost ${SAVE.raids.lost}</small>${R && R.crew === myCrew() ? `<small style="color:#ff6b5e">${R.state === 'stage' ? `⚠ ${R.rv} gathering at ${dname(R.d)} · go defend it` : R.state === 'warn' ? `⚠ ${R.rv} incoming in ${Math.ceil(R.t)}s` : `⚔ ${R.rv} at ${dname(R.d)} · ${Math.round(R.prog)}% lost`}</small>` : ''}</div><div class="plist">`;
@@ -242,5 +249,5 @@ export function installGangs(C) {
   const targets = () => (N.host() ? MEN.filter((m) => (m.team === 'raid' || m.team === 'riv') && m.down <= 0) : [...PUP.values()].filter((q) => (q.team === 'raid' || q.team === 'riv') && !(q.down > 0)));
   // where the GPS should send you when your crew is under attack
   function alert() { const R = raidNow(); if (!R || R.crew !== myCrew()) return null; const d = DISTRICTS.find((q) => q.id === R.d); return d ? { x: d.x, z: d.z, label: `Defend ${d.name} · ${R.rv}` } : null; }
-  return { tick, html, bind, dots, targets, alert, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
+  return { provoke, threats, tick, html, bind, dots, targets, alert, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
 }

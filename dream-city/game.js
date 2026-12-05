@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=30';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
-import { installGangs } from './gangs.js?v=7';
+import { installGangs, RIVALS } from './gangs.js?v=8';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
@@ -447,6 +447,8 @@ function homeTarget() {
     } };
     if (near(home.cabinet.x, home.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') };
   }
+  // any district flag you don't own: take it over
+  for (const d of DISTRICTS) if (near(d.x, d.z, 3.6) && turfOwner(d.id) !== myCrew() && !(CH && CH.kind === 'takeover' && CH.d === d)) return { name: 'TAKE OVER', use: () => takeoverAt(d) };
   return null;
 }
 
@@ -482,7 +484,7 @@ scatterCoins();
 /* ---------- challenges ---------- */
 let CH = null;   // active challenge
 const ringGeo = new THREE.TorusGeometry(4, 0.35, 8, 32);
-function clearCh() { if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
+function clearCh() { if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
 function startRace() {
   clearCh(); const pts = []; let p = { x: pl.x, z: pl.z };
   for (let k = 0; k < 8; k++) { let q, tries = 0; do { q = city.randomRoadPoint(); tries++; } while (tries < 40 && (Math.hypot(q.x - p.x, q.z - p.z) < 70 || Math.hypot(q.x - p.x, q.z - p.z) > 170)); pts.push(q); p = q; }
@@ -497,6 +499,18 @@ function startDelivery() {
 }
 function startHunt() { clearCh(); scatterCoins(30); CH = { kind: 'hunt', name: 'COIN HUNT', got: 0, need: 12, t: 0, limit: 120, objs: [], pay: 250 }; showCh(); toast('COIN HUNT: 12 Dream Coins in 2:00'); }
 function startTakeover() { clearCh(); const free = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()); const d = free.sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0] || DISTRICTS[0]; CH = { kind: 'takeover', name: 'TURF TAKEOVER', d, hold: 0, t: 0, objs: [], pay: 200 }; showCh(); toast('TAKEOVER: hold the ring in ' + d.name); }
+// start taking over a district right where you stand. Owners fight back: rival crews turn hostile and call backup,
+// and the capture only moves while no enemy is inside the ring. Bigger payout for stealing turf than for empty blocks.
+let lastHere = null; const HINTED = new Set();
+function takeoverAt(d) {
+  if (CH && CH.kind !== 'takeover') { toast('Finish your current job first'); return; }
+  clearCh(); const own = TURF[d.id] && TURF[d.id].crew, rival = own && RIVALS.some((r) => r.name === own);
+  const need = !own ? 12 : rival ? 20 : 25, pay = !own ? 250 : rival ? 500 : 650;
+  CH = { kind: 'takeover', name: 'TAKEOVER · ' + d.name.toUpperCase(), d, hold: 0, t: 0, objs: [], pay, need, own, away: 0 };
+  const came = own ? G.provoke(d) : 0; showCh(); beep(520);
+  toast(own ? `${own.replace(/^SOLO-/, '')} won't give up ${d.name}. Clear them out and hold the ring` : `Hold the ring to claim ${d.name}`, 2600);
+  if (came) chatter.say(me, 'This block is ours now!');
+}
 function showCh() { $('chHud').classList.add('on'); }
 function finishCh(ok, msg) {
   if (!CH) return;
@@ -541,9 +555,13 @@ function updateCh(dt) {
       const tip = Math.max(0, Math.round(70 - CH.t)), d = Math.hypot(CH.to.x - px, CH.to.z - pz);
       if (d < 5 && (!CH.employment || (pl.car && !myCar.open))) { r.root.position.set(CH.to.x, 0.25, CH.to.z); chatter.say(r, tip > 25 ? 'Fastest ride in Dream City!' : 'Thanks!'); CH.pay = 120 + tip; return finishCh(true, tip ? `FARE + $${tip} TIP` : 'FARE PAID'); }
       line = `DROP OFF · ${Math.round(d)}m · tip $${tip}`; } }
-  else if (CH.kind === 'takeover') { const d = CH.d; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, inside = Math.hypot(d.x - px, d.z - pz) < 3.8 && !pl.car;
-    if (inside) { CH.hold += dt; if (CH.hold >= 8) { claim(d.id, myCrew(), SAVE.crewCol, true); return finishCh(true, d.name.toUpperCase() + ' IS YOURS'); } } else CH.hold = Math.max(0, CH.hold - dt * 0.5);
-    line = inside ? `HOLDING ${d.name.toUpperCase()} ${Math.ceil(8 - CH.hold)}s` : `GO TO ${d.name.toUpperCase()} (on foot) · ${Math.round(Math.hypot(d.x - px, d.z - pz))}m`; }
+  else if (CH.kind === 'takeover') { const d = CH.d, need = CH.need || 8; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, dd = Math.hypot(d.x - px, d.z - pz), inside = dd < 3.8 && !pl.car && !ck.K.dead;
+    const foes = G.threats(d.x, d.z, 9), pct = Math.min(100, Math.round(CH.hold / need * 100)), bar = '▮'.repeat(Math.round(pct / 10)) + '▯'.repeat(10 - Math.round(pct / 10));
+    d.ring.material.color.set(inside && !foes && Math.sin(T * 8) > 0 ? SAVE.crewCol : TURF[d.id] ? TURF[d.id].col : '#ffffff');
+    if (ck.K.dead) { paintTurf(); return finishCh(false, 'TAKEOVER FAILED'); }
+    if (inside && !foes) { CH.hold += dt; CH.away = 0; if (CH.hold >= need) { claim(d.id, myCrew(), SAVE.crewCol, true); paintTurf(); return finishCh(true, d.name.toUpperCase() + ' IS YOURS'); } }
+    else if (!inside) { CH.hold = Math.max(0, CH.hold - dt * 0.5); if (CH.need && dd > 40) { CH.away += dt; if (CH.away > 6) { paintTurf(); return finishCh(false, 'YOU LEFT ' + d.name.toUpperCase()); } } }
+    line = foes ? `CONTESTED · ${foes} ${CH.own ? CH.own.replace(/^SOLO-/, '') : 'enemies'} left · ${bar} ${pct}%` : inside ? `TAKING OVER ${d.name.toUpperCase()} ${bar} ${pct}%` : `GET BACK TO THE RING · ${bar} ${pct}% · ${Math.round(dd)}m`; }
   $('chName').textContent = CH.name; $('chLine').textContent = line;
 }
 let target = null;
@@ -875,6 +893,7 @@ function update(dt) {
   map.draw(pl.x, pl.z, cam.yaw, dots, { route: (g, s) => gps.drawRoute(g, s, Math.max(3, 9 * s)) });
   paintNav(nav);
   const here = DISTRICTS.find((d) => pl.x > d.L.x0 - 8 && pl.x < d.L.x1 + 8 && pl.z > d.L.z0 - 8 && pl.z < d.L.z1 + 8);
+  if (here && here !== lastHere && !CH && !pl.car && turfOwner(here.id) !== myCrew() && !HINTED.has(here.id) && HINTED.size < 4) { HINTED.add(here.id); toast(`${here.name}: find the flag on the corner and press USE to take it over`, 3000); } lastHere = here;
   $('where').innerHTML = `<b>${gps.name(gps.snap(pl.x, pl.z))}</b><br>${here ? `${here.name}${TURF[here.id] ? ' · ' + TURF[here.id].crew.replace(/^SOLO-/, '') : ' · unclaimed'}` : 'Dream City'}`;
   }
   document.body.classList.toggle('driving', !!pl.car);
