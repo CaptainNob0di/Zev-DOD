@@ -1037,7 +1037,7 @@ export function installCrime(ctx) {
     return L.filter((t) => !(t.down > 0));
   }
   function punch() {
-    if (K.w >= 0 || ctx.inCar() || K.dead || state !== 'play' || FIGHT.cd > 0 || FIGHT.block || police.stun > 0) return;
+    if (K.w >= 0 || ctx.inCar() || ctx.aboveStreet?.() || (ctx.canFire && !ctx.canFire()) || K.dead || state !== 'play' || FIGHT.cd > 0 || FIGHT.block || police.stun > 0) return;
     FIGHT.combo = FIGHT.comboT > 0 ? (FIGHT.combo + 1) % 3 : 0; FIGHT.comboT = 0.75; FIGHT.cd = [0.26, 0.3, 0.55][FIGHT.combo]; FIGHT.punchT = FIGHT.combo === 2 ? 0.32 : 0.2; FIGHT.arm = FIGHT.combo === 1 ? 1 : 0;
     const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let best = null, bs = 1e9;
     for (const t of fightTargets()) { const dx = t.x - pl.x, dz = t.z - pl.z, d = Math.hypot(dx, dz); if (d > 2.3) continue; const facing = (dx * fx + dz * fz) / (d || 1), score = d - facing * 0.9; if ((facing > 0.25 || d < 1.4) && score < bs) { bs = score; best = t; } }
@@ -1082,7 +1082,7 @@ export function installCrime(ctx) {
     if (!(t.fight > 0)) return false;
     t.fight -= dt; t.flinch = Math.max(0, (t.flinch || 0) - dt);
     const d = Math.hypot(pl.x - t.x, pl.z - t.z);
-    if (d > 20 || ctx.inCar() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
+    if (d > 20 || ctx.inCar() || ctx.aboveStreet?.() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
     t.tx = pl.x; t.tz = pl.z;
     if (t.wind > 0) { t.wind -= dt; if (t.wind <= 0) { t.swingT = 0.25; const dd = Math.hypot(pl.x - t.x, pl.z - t.z); if (dd < 1.7) { const blk = FIGHT.block, dmg = blk ? 2 : 6 + Math.round(Math.random() * 4); hurtMe(dmg); popDmg(new THREE.Vector3(pl.x, 1.5, pl.z), dmg, false); audio.blip(blk ? 400 : 120, blk ? 300 : 60, 0.08, 'square', 0.12); if (blk) toast('Blocked!', 500); } else audio.blip(300, 200, 0.05, 'triangle', 0.04); } }
     else if (d < 1.5 && !(t.flinch > 0)) { t.atk = (t.atk ?? 0.6) - dt; if (t.atk <= 0) { t.atk = 0.9 + Math.random() * 0.7; t.wind = 0.42; t.sarm = Math.random() < 0.5 ? 0 : 1; } }
@@ -1155,7 +1155,7 @@ export function installCrime(ctx) {
       const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
       for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 3.5 && sp > 9) crime(1, 'Reckless driving', 'reck'); }
     // police
-    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car });
+    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car, aboveStreet: ctx.aboveStreet?.() });
     audio.siren(ev.siren); if (ev.dmg) hurtMe(ev.dmg); if (ev.tased) toast('TASED!', 700);
     if (ev.lost) { toast(police.stars ? 'Losing them…' : 'You lost the cops', 1400); if (!police.stars && severity() >= 2) issueWarrant('Fled from police'); }
     if (ev.busted) arrest();

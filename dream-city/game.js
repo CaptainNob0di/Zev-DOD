@@ -7,7 +7,7 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=26';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
 import { initLocalSky } from './localsky.js?v=1';
-import { installGangs } from './gangs.js?v=5';
+import { installGangs } from './gangs.js?v=6';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=1';
 import { GPS, feet } from '../games/citykit/gps.js?v=3';
@@ -75,7 +75,7 @@ function districtName(i, j) { const A = ['Bay', 'Palm', 'Neon', 'Coral', 'Sunset
 for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4; const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.3, d.z); scene.add(ring); const flag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#333' })); flag.position.set(d.x, 2.3, d.z); scene.add(flag); const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide })); cloth.position.set(d.x + 0.9, 3.7, d.z); scene.add(cloth); d.ring = ring; d.cloth = cloth; }
 
 /* ---------- player ---------- */
-const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { onKey, ignoreKey: e => e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK' }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
+const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { onKey, ignoreKey: e => PH.open && e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK' }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.55);
 let me = makePerson(SAVE.look); scene.add(me.root);
 const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + Math.random() * 30, y: 0, vy: 0, yaw: 0, ground: true, car: null };
@@ -264,7 +264,7 @@ const ck = installCrime({ scene, city, camera, cam, inp, audio, chatter, SAVE, s
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
-  spawn: () => ({ x: DEALER.x + 6, z: DEALER.z - 4 }), moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
+  spawn: () => ({ x: DEALER.x + 6, z: DEALER.z - 4 }), moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
 
 /* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
    Bought items live in SAVE.ward; what you wear is just part of SAVE.look, so other players see it too. */
@@ -507,7 +507,7 @@ function finishCh(ok, msg) {
     SAVE.cash += pay;
     SAVE.done++;
     SAVE.stats.earned += pay;
-    SAVE.stats[CH.job ? 'jobs' : 'challenges']++;
+    SAVE.stats[CH.job || CH.employment ? 'jobs' : 'challenges']++;
     save();
     toast(`${msg || CH.name + ' DONE'} +$${pay}${wages ? ' · includes $' + wages + ' wages' : ''}`, 2700);
   } else toast(msg || 'CHALLENGE FAILED', 2400);
@@ -842,7 +842,7 @@ const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null
 const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => toast(t, ms), paintCash: () => paintCash(), beep: (f) => beep(f) });
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
-const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
   clearCh(); const far = (o, m) => { let q, n = 0; do { q = city.randomSidewalk(); n++; } while (n < 60 && Math.hypot(q.x - o.x, q.z - o.z) < m); return q; };
@@ -869,7 +869,20 @@ const CONTACTS = [
 function phSay(who, text) { CALL = { who, text }; phApp('call'); }
 const nowStr = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const WX = ['☀️ 84°F · Sunny', '🌤️ 79°F · Clear', '🌅 76°F · Golden hour', '⛅ 81°F · Ocean breeze'][new Date().getDate() % 4];
-function phToggle(force) { PH.open = force ?? !PH.open; if (PH.open) { inp.fire = false; inp.btn.aim = false; inp.k.clear(); document.exitPointerLock?.(); PH.app = PH.offers.length ? 'jobs' : 'home'; } $('phone').classList.toggle('on', PH.open); phDraw(); }
+function phToggle(force) {
+  PH.open = force ?? !PH.open;
+  const phone = $('phone');
+  if (PH.open) {
+    inp.fire = false;
+    inp.btn.aim = false;
+    inp.k.clear();
+    document.exitPointerLock?.();
+    PH.app = PH.offers.length ? 'jobs' : 'home';
+  } else if (phone.contains(document.activeElement)) document.activeElement.blur();
+  phone.inert = !PH.open;
+  phone.classList.toggle('on', PH.open);
+  phDraw();
+}
 function phApp(a) { if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
 function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs'); }
 function invReady() {

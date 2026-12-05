@@ -90,13 +90,21 @@ async function cabinetTest(page) {
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.apartments['0:1'].pistol), 55);
   await page.locator('[data-inv="take:ammo-pistol"]').click();
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.apartments['0:1'].pistol), 25);
+  await page.locator('[data-zone="equipment"]').scrollIntoViewIfNeeded();
+  const source = await page.locator('[data-drag="pack:gun-pistol"]').boundingBox();
+  const target = await page.locator('[data-zone="equipment"]').boundingBox();
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await wait(page, () => DCT.ck.K.w === 0);
   await page.locator('[data-inv="drop:medkit"]').click();
   await page.locator('#phClose').click();
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.medkits), 0);
   await pressUse(page, false);
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.medkits), 2);
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.drops.length), 0);
-  console.log('PASS entry collision, elevator boarding and travel, rental gate, legacy cabinet migration, round transfers, drop and pickup');
+  console.log('PASS entry collision, elevator boarding and travel, rental gate, legacy cabinet migration, round transfers, drag to equip, drop and pickup');
 }
 
 async function employmentTest(page) {
@@ -168,6 +176,9 @@ async function drivingTest(page, touch) {
     const errors = await setup(desktop, 'Desktop QA');
     await begin(desktop);
     await drivingTest(desktop, false);
+    // Keep the real render for driving. Skip GPU submission for the DOM and physics assertions
+    // below so software WebGL does not stretch the entire release suite.
+    await desktop.evaluate(() => { DCT.renderer.render = () => {}; });
     await cabinetTest(desktop);
     await employmentTest(desktop);
     assert.deepEqual(errors, []);

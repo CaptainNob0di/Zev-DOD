@@ -166,7 +166,10 @@ export function makeCity(scene, opts = {}) {
   const roadSurface = opts.roadSurface ? opts.roadSurface() : { map: asphalt(), roughness: .95 };
   const g = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + 400, SIZE + 400), new THREE.MeshStandardMaterial(roadSurface));
   city.roadMaterial = g.material;
-  if (roadSurface.bumpMap) roadSurface.bumpMap.repeat.set((SIZE + 400) / 8, (SIZE + 400) / 8);
+  if (roadSurface.bumpMap) {
+    roadSurface.bumpMap.repeat.set((SIZE + 400) / 8, (SIZE + 400) / 8);
+    g.userData.dynamic = true; // Retain matching color/bump UVs and the live weather material.
+  }
   g.material.map.repeat.set((SIZE + 400) / 8, (SIZE + 400) / 8); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; city.group.add(g);
   // lane markings
   const lineMat = new THREE.MeshBasicMaterial({ color: '#f2d45a' }), whiteMat = new THREE.MeshBasicMaterial({ color: '#eeeeee' });
@@ -906,7 +909,7 @@ export class Police {
     // officers on foot
     for (const o of this.officers) {
       if (o.down > 0) { o.down -= dt; if (o.down <= 0) { if (o.extra) { this.scene.remove(o.p.root); o.gone = true; } else { o.p.root.rotation.x = 0; } } continue; }
-      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && d < 55 && !C.blocked(o.x, o.z, player.x, player.z);
+      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && !player.aboveStreet && d < 55 && !C.blocked(o.x, o.z, player.x, player.z);
       if (sees) { seen = true; near = Math.min(near, d); }
       let tx, tz, sp;
       if (W > 0 && d < 80) { tx = player.x; tz = player.z; sp = 5.2; }
@@ -920,7 +923,7 @@ export class Police {
       else if (W >= 1 && W < 3 && sees && d < 14 && d > 2 && o.cd <= 0 && !player.inCar) { o.cd = 2.2 + Math.random(); const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx, 0, dz).normalize().multiplyScalar(30); const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffe23a' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1 }); }
     }
     this.officers = this.officers.filter((o) => !o.gone);
-    for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
+    for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (!player.aboveStreet && Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
     // patrol cars: wander between road points; chase when wanted
     for (const c of this.cars) {
       const target = W > 0 && (Math.hypot(player.x - c.x, player.z - c.z) < 140 || c.extra) ? player : c.wp; c.chasing = target === player;
@@ -930,12 +933,12 @@ export class Police {
       c.stuck = (c.stuck || 0) + (Math.abs(c.speed) < 1 && gas > 0.3 ? dt : -dt); c.stuck = Math.max(0, c.stuck);
       if (c.stuck > 1.5) { c.rev = 1.2; c.stuck = 0; } if (c.rev > 0) { c.rev -= dt; driveCar(c, { gas: 0, brake: 1, steer: -Math.sign(err) }, dt, C); }
       else driveCar(c, { gas: c.chasing ? gas : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);
-      if (c.chasing) { const sees = !C.blocked(c.x, c.z, player.x, player.z); if (sees && d < 70) { seen = true; near = Math.min(near, d); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
+      if (c.chasing) { const sees = !player.aboveStreet && !C.blocked(c.x, c.z, player.x, player.z); if (sees && d < 70) { seen = true; near = Math.min(near, d); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
       if (player.inCar && player.car && d < 3.6) { const a = Math.atan2(player.car.x - c.x, player.car.z - c.z); player.car.x += Math.sin(a) * (3.6 - d) * 0.5; player.car.z += Math.cos(a) * (3.6 - d) * 0.5; player.car.speed *= 0.85; }
     }
     // arrest: an officer next to you on foot, or a cop car boxing in your stopped car
     if (W > 0) {
-      const foot = !player.inCar && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
+      const foot = !player.inCar && !player.aboveStreet && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
       const boxed = player.inCar && Math.abs(player.car.speed) < 2 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
       this.arrestT = foot || boxed ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 2);
       if (this.arrestT > (foot ? 1.2 : 2.2)) { this.arrestT = 0; ev.busted = true; }

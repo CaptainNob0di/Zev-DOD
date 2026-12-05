@@ -35,7 +35,7 @@ export function installGangs(C) {
   const isRivalCrew = (c) => !!rivalOf(c);
   const owner = (id) => TURF[id] && !isRivalCrew(TURF[id].crew) ? TURF[id].crew : null;
   const mine = (id) => owner(id) === myCrew();
-  const players = () => [{ id: N.id, x: pl.x, z: pl.z, car: !!pl.car, me: true }, ...N.peers()];
+  const players = () => [{ id: N.id, x: pl.x, z: pl.z, y: pl.y, car: !!pl.car, me: true }, ...N.peers()];
   const upOf = (crew) => { if (crew === myCrew()) return U; const p = N.peers().find((q) => q.crew === crew && q.up); return Object.assign({ rec: 0, armor: 0, wpn: 0, watch: 0, bank: 0 }, p ? p.up : {}); };
   const statsOf = (crew) => { const u = upOf(crew); return { n: 2 + u.rec, hp: 70 + u.armor * 25, dmg: 7 + u.wpn * 3, gun: GUNS[u.wpn], warn: 8 + u.watch * 4, armor: u.armor, wpn: u.wpn }; };
   const nearPl = (o, r) => players().some((q) => dist(q, o) < r);
@@ -157,7 +157,7 @@ export function installGangs(C) {
     if (m.flinch > 0) { m.flinch -= dt; m.sp = 0; return; }
     let tgt = null, td = 99;
     for (const q of MEN) { if (q.down > 0 || !foe(m, q)) continue; const d = dist(q, m); if (d < 34 && d < td) { td = d; tgt = q; } }
-    if (m.team === 'raid' || (m.team === 'riv' && m.hostile)) for (const q of players()) { if (q.car) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
+    if (m.team === 'raid' || (m.team === 'riv' && m.hostile)) for (const q of players()) { if (q.car || q.y > 2.8) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
     m.aim = !!tgt;
     if (tgt) {
       m.yaw += wrapA(Math.atan2(tgt.x - m.x, tgt.z - m.z) - m.yaw) * Math.min(1, dt * 12);
@@ -211,7 +211,7 @@ export function installGangs(C) {
   function onMsg(m) {
     if (m.t === 'gsnap') { if (!N.host()) onSnap(m); }
     else if (m.t === 'ghit') { if (N.host()) { const q = MEN.find((x) => x.id === m.id && (x.team === 'raid' || x.team === 'riv')); if (q) q.gangHit(Math.min(40, +m.dmg || 0), m.from); } }
-    else if (m.t === 'gev') { if (m.ev === 'hurt') { if (m.to === N.id) ck.hurtMe(m.dmg); } else if (m.ev === 'war') { /* turf msg already carries the change */ } else if (!N.host()) handle(m); else if (m.ev === 'pay') handle(m); }
+    else if (m.t === 'gev') { if (m.ev === 'hurt') { if (m.to === N.id && pl.y <= 2.8) ck.hurtMe(m.dmg); } else if (m.ev === 'war') { /* turf msg already carries the change */ } else if (!N.host()) handle(m); else if (m.ev === 'pay') handle(m); }
   }
   function tick(dt) {
     const h = N.host(); if (h !== wasHost) { clearAll(); wasHost = h; nextRaid = rnd(40, 60); }
