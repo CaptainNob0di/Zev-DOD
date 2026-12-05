@@ -1,4 +1,4 @@
-import { THREE, clamp, mergeStatic, textTex } from '../games/citykit/citykit.js?v=23';
+import { THREE, clamp, mergeStatic, rng, textTex } from '../games/citykit/citykit.js?v=23';
 
 export const FLOOR_COUNT = 3;
 export const FLOOR_HEIGHT = 3.3;
@@ -8,10 +8,45 @@ export const rentRate = (home, floor) => (home ? 300 : 150) + floor * (home ? 75
 
 const boxGeometry = new THREE.BoxGeometry();
 const materials = new Map();
+const floorMaps = new Map();
+function floorMap(type) {
+  if (floorMaps.has(type)) return floorMaps.get(type);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d'), rand = rng(454);
+  const tile = type === 'tile';
+  const rowHeight = tile ? 64 : 32;
+  ctx.fillStyle = tile ? '#535458' : '#514034';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += rowHeight) {
+    const width = tile ? 64 : 128;
+    for (let x = tile || y % 64 === 0 ? 0 : -64; x < 256; x += width) {
+      const shade = Math.floor(174 + rand() * 48);
+      ctx.fillStyle = tile ? `rgb(${shade},${shade},${shade})`
+        : `rgb(${shade},${shade - 13},${shade - 23})`;
+      ctx.fillRect(x + 1, y + 1, width - 2, rowHeight - 2);
+      for (let j = 0; j < 16; j++) {
+        ctx.fillStyle = rand() > .5 ? 'rgba(27,22,18,.11)' : 'rgba(255,255,255,.12)';
+        const start = x + 3 + rand() * (width - 6);
+        const grain = tile ? 2 : Math.min(x + width - start - 1, 8 + rand() * 47);
+        ctx.fillRect(start, y + 2 + rand() * (rowHeight - 4), grain, 1);
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(tile ? 10 : 8, tile ? 4 : 7);
+  map.anisotropy = 4;
+  floorMaps.set(type, map);
+  return map;
+}
+
 const material = (color, type = '') => {
   const key = color + type;
   if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({
     color, roughness: type === 'metal' ? .27 : .78, metalness: type === 'metal' ? .73 : 0,
+    ...(['wood', 'tile'].includes(type) ? { map: floorMap(type) } : {}),
     ...(type === 'glass' ? { transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false, metalness: .45, roughness: .17 } : {}),
     ...(type === 'light' ? { emissive: color, emissiveIntensity: .75 } : {}),
   }));
@@ -65,7 +100,7 @@ export function buildResidence(scene, city, lot, index) {
     const f = (color, w, height, d, dx, cy, dz, collision = false, type) =>
       block(furniture, color, w, height, d, dx, y + cy, dz, collision ? minY : undefined, type);
 
-    s(oak, 23.95, .14, 17.9, 0, -.072, 0);
+    s(oak, 23.95, .14, 17.9, 0, -.072, 0, false, 'wood');
     s('#373c42', 24.36, .20, 18.36, 0, 3.17, 0);
     s(wall, .29, h, 18, -12, h / 2, 0, true);
     s(wall, .29, h, 18, 12, h / 2, 0, true);
@@ -91,7 +126,7 @@ export function buildResidence(scene, city, lot, index) {
     }
 
     // Public corridor and lift enclosure, then a separate apartment.
-    s('#4a5056', 23.5, .03, 6.7, 0, .019, 5.55);
+    s('#717881', 23.5, .03, 6.7, 0, .019, 5.55, false, 'tile');
     s(drywall, 10.8, h, .22, -6.6, h / 2, 2.2, true);
     s(drywall, 10.8, h, .22, 6.6, h / 2, 2.2, true);
     s(drywall, 2.4, .90, .22, 0, 2.85, 2.2, true);

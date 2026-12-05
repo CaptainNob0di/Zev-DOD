@@ -6,7 +6,7 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=26';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
-import { initLocalSky } from './localsky.js?v=1';
+import { initLocalSky } from './localsky.js?v=2';
 import { installGangs } from './gangs.js?v=6';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=1';
@@ -15,9 +15,9 @@ import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=23';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=23';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=1';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=1';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=2';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=1';
+import { roadSurface, streetDetails } from './streets.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
