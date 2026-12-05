@@ -104,7 +104,7 @@ export class Quality {
     if (!(rawDt > 0) || rawDt > 0.5) return; this.acc += rawDt; this.n++; if (this.acc < 1.5) return;
     const fps = this.n / this.acc; this.fps = fps; this.acc = 0; this.n = 0; if (this.mode !== 'auto' && fps > 30) return;
     const R = this.R.renderer;
-    if (fps < 45) { this.slow++; this.fast = 0;
+    if (fps < 52) { this.slow++; this.fast = 0;
       if (this.dpr > 0.62) { this.dpr = Math.max(0.6, this.dpr - 0.15); R.setPixelRatio(this.dpr); }
       else if (this.slow >= 2 && this.level > 0 && this.mode === 'auto') { this.slow = 0; this.apply(this.level - 1); } }
     else if (fps > 57) { this.fast++; this.slow = 0; if (this.fast >= 3 && this.dpr < this.maxDpr) { this.fast = 0; this.dpr = Math.min(this.maxDpr, this.dpr + 0.1); R.setPixelRatio(this.dpr); } }

@@ -1,4 +1,4 @@
-import { THREE, clamp, mergeStatic, rng, textTex } from '../games/citykit/citykit.js?v=25';
+import { THREE, clamp, mergeStatic, rng, textTex } from '../games/citykit/citykit.js?v=26';
 
 export const FLOOR_COUNT = 3;
 export const FLOOR_HEIGHT = 3.3;

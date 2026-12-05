@@ -11,15 +11,15 @@ import { installGangs } from './gangs.js?v=7';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=2';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=25';
-import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=25';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=26';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=26';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=3';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=1';
-import { createBloom } from './post.js?v=1';
+import { createBloom, createLightBudget } from './post.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -1207,8 +1207,16 @@ $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 
 
 /* ---------- boot ---------- */
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (state === 'play') Q.tick(raw); try { update(dt); if (POST && POST.enabled && Q.level >= 2) { try { POST.render(scene, camera, Math.min(1, LSKY.night)); } catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); } } else renderer.render(scene, camera); } catch (e) { console.error(e); } }
+// smooth frame loop: light budget before each render, eased frame time, bloom only while there is headroom
+let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, warmed = false;
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'play') Q.tick(raw);
+  dtS += (Math.min(0.05, Math.max(0, raw)) - dtS) * 0.35; const dt = Math.abs(raw - dtS) > 0.03 ? Math.min(0.05, raw) : dtS;
+  try { update(dt); LIGHTS.update();
+    if (!warmed) { warmed = true; try { renderer.compile(scene, camera); } catch (e) {} }
+    if (Q.fps < 50 && bloomOn && Q.level < 3) { bloomOn = false; bloomRetry = now + 20000; } else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
+    if (POST && POST.enabled && Q.level >= 2 && bloomOn) { try { POST.render(scene, camera, Math.min(1, LSKY.night)); } catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); } } else renderer.render(scene, camera); } catch (e) { console.error(e); } }
 // bloom on MEDIUM/HIGH graphics (phones start on LOW and keep the plain renderer unless they can handle more)
+const LIGHTS = createLightBudget(scene, camera, { points: 2, spots: 1 }); window.__LB = LIGHTS;
 const POST = (() => { try { return renderer.capabilities.isWebGL2 ? createBloom(renderer) : null; } catch (e) { return null; } })();
 function begin() {
   audio.start();

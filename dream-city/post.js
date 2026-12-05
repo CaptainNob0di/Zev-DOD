@@ -1,7 +1,7 @@
 /* Dream City post-processing: bloom so neon signs, lit windows, headlights and street lamps glow.
    The scene renders into an HDR target, the bright parts are blurred at quarter resolution, then everything is
    composited with the renderer's own tone mapping + colour space. Only runs on MEDIUM/HIGH graphics. */
-import { THREE } from '../games/citykit/citykit.js?v=25';
+import { THREE } from '../games/citykit/citykit.js?v=26';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 export function createBloom(renderer) {
@@ -49,6 +49,36 @@ export function createBloom(renderer) {
       }
       comp.uniforms.tScene.value = rtScene.texture; comp.uniforms.tBloom.value = rtA.texture; comp.uniforms.strength.value = .35 + night * .55;
       pass(comp, null);
+    },
+  };
+}
+
+/* Light budget: every lit pixel pays for every light in the scene, even lights switched off in interiors far away.
+   All point/spot lights in the main scene become "virtual" (hidden); a fixed pool of real lights (2 point, 1 spot)
+   copies the nearest active ones each frame. The light count never changes, so shaders never recompile mid-game. */
+export function createLightBudget(scene, camera, { points = 2, spots = 1 } = {}) {
+  const pool = { point: [], spot: [] }, virt = new Set(), wp = new THREE.Vector3(), wt = new THREE.Vector3();
+  for (let i = 0; i < points; i++) { const l = new THREE.PointLight('#ffffff', 0, 10, 2); l.userData.pool = true; scene.add(l); pool.point.push(l); }
+  for (let i = 0; i < spots; i++) { const l = new THREE.SpotLight('#ffffff', 0, 10, 0.6, 0.4, 2); l.userData.pool = true; scene.add(l); scene.add(l.target); pool.spot.push(l); }
+  let dirty = true;
+  const add0 = THREE.Object3D.prototype.add;
+  THREE.Object3D.prototype.add = function (...objs) { for (const o of objs) if (o && (o.isPointLight || o.isSpotLight || (o.children && o.children.length))) dirty = true; return add0.apply(this, objs); };
+  function scan() { dirty = false; scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && !o.userData.pool) { virt.add(o); o.visible = false; } }); }
+  function rootOf(o) { while (o.parent) o = o.parent; return o; }
+  const cand = [];
+  return {
+    get count() { return virt.size; },
+    update() {
+      if (dirty) scan();
+      const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z; cand.length = 0;
+      for (const l of virt) { if (rootOf(l) !== scene) { virt.delete(l); l.visible = true; continue; } l.visible = false; if (!(l.intensity > 0)) continue;
+        l.getWorldPosition(wp); const d = Math.hypot(wp.x - cx, wp.y - cy, wp.z - cz), range = l.distance || 60; if (d > range + 45) continue; cand.push({ l, s: d - range * 0.5, x: wp.x, y: wp.y, z: wp.z }); }
+      cand.sort((a, b) => a.s - b.s);
+      for (const kind of ['point', 'spot']) { const P = pool[kind]; let k = 0;
+        for (const c of cand) { if (k >= P.length) break; const l = c.l; if (kind === 'point' ? !l.isPointLight : !l.isSpotLight) continue; const p = P[k++];
+          p.position.set(c.x, c.y, c.z); p.color.copy(l.color); p.intensity = l.intensity; p.distance = l.distance; p.decay = l.decay;
+          if (kind === 'spot') { p.angle = l.angle; p.penumbra = l.penumbra; l.target.getWorldPosition(wt); p.target.position.copy(wt); p.target.updateMatrixWorld(); } }
+        for (; k < P.length; k++) P[k].intensity = 0; }
     },
   };
 }
