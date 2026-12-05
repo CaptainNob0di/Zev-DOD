@@ -196,7 +196,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 <div id="feed"></div>
 <div id="phNote"></div>
 <div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
-<button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
+<div id="fpDot" aria-hidden="true"></div><button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
 <div class="lb on" id="title" style="--a:#ffd60a;--a2:#ff4fd8;--a3:#ff8a1a;--glow:rgba(255,214,10,.45)">
  <div class="lb-l">
@@ -317,6 +317,8 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 #tView{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px);z-index:12;min-height:40px;padding:0 12px;border:1px solid #b3dae7;border-radius:10px;background:#192a3b;color:#fff;font:700 12px system-ui;cursor:pointer}
 body.touch #tView{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 248px)}
 body:not(.playing) #tView,#tView[hidden]{display:none}
+#fpDot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.55);z-index:6;pointer-events:none;display:none}
+body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 #phScr{touch-action:pan-y;overscroll-behavior:contain}
 .dcInvGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;border-radius:10px;min-height:36px}
 .dcInvItem{min-width:0;margin:0;overflow-wrap:anywhere}
@@ -332,6 +334,6 @@ body:not(.playing) #tView,#tView[hidden]{display:none}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=94"></script>
+<script type="module" src="game.js?v=95"></script>
 </body>
 </html>

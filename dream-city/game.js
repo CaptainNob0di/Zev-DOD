@@ -138,8 +138,30 @@ function setCockpit(value) {
   camera.near = cockpit ? .025 : .1;
   camera.updateProjectionMatrix();
   cam.init = false;
-  $('tView').setAttribute('aria-pressed', String(cockpit));
-  $('tView').textContent = cockpit ? 'CHASE' : 'COCKPIT';
+  viewBtn();
+}
+/* ---------- first-person view on foot (V / the view button); the same setting puts you in the cockpit when you drive ---------- */
+let fp = !!SAVE.fp;
+const fpEye = new THREE.Vector3(), fpAt = new THREE.Vector3();
+function setFP(v) {
+  fp = !!v; SAVE.fp = fp; save(); cam.init = false;
+  if (!fp) { me.head.visible = true; camera.near = .1; camera.updateProjectionMatrix(); }
+  document.body.classList.toggle('fp', fp && !pl.car); viewBtn(); toast(fp ? 'First person' : 'Third person', 900);
+}
+function viewBtn() {
+  const b = $('tView'); if (!b) return;
+  if (pl.car) { b.setAttribute('aria-pressed', String(cockpit)); b.textContent = cockpit ? 'CHASE' : 'COCKPIT'; }
+  else { b.setAttribute('aria-pressed', String(fp)); b.textContent = fp ? '3RD PERSON' : '1ST PERSON'; }
+}
+document.body.classList.toggle('fp', fp);
+function toggleView() { if (pl.car) setCockpit(!cockpit); else setFP(!fp); }
+function fpCam(dt, look) {
+  cam.yaw -= look.dx * .0032; cam.pitch = clamp(cam.pitch + look.dy * .0032, -1.05, 1.25);
+  me.root.updateMatrixWorld(true); me.head.getWorldPosition(fpEye);
+  const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), a = cam.pitch - .13;
+  fpEye.x += fx * .14; fpEye.z += fz * .14; fpEye.y += .06;   // just in front of the eyes, so you never see inside your own head
+  camera.position.copy(fpEye);
+  camera.lookAt(fpAt.set(fpEye.x + fx * Math.cos(a) * 10, fpEye.y - Math.sin(a) * 10, fpEye.z + fz * Math.cos(a) * 10));
 }
 
 function spawnMyCar(near = true) {
@@ -230,8 +252,10 @@ function animateBoarding(dt) {
   if (entering) {
     pl.car = car;
     cam.yaw = car.yaw;
+    if (fp && car.cabin) setCockpit(true); else viewBtn();
+    me.head.visible = true; document.body.classList.remove('fp');
     toast(car.own ? car.M.name : (car.cop ? 'Patrol car' : car.M.name));
-  } else toast('On foot');
+  } else { toast('On foot'); viewBtn(); document.body.classList.toggle('fp', fp); }
 }
 
 // dirt bikes + ATVs: the rider stays visible, sitting on the seat and leaning with the ride
@@ -1109,7 +1133,7 @@ function onKey(c) {
   if (state === 'play' && PH.offers[0] && c === 'KeyN') { declineOffer(PH.offers[0]); return; }
   if (c === 'Escape' || c === 'KeyM') { if (state === 'play') { panel('menu'); } else panel(null); return; }
   if (state !== 'play' || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return;
-  if (c === 'KeyV' && pl.car) { setCockpit(!cockpit); return; }
+  if (c === 'KeyV') { toggleView(); return; }
   if ((c === 'KeyE' || c === 'KeyF') && nearZev()) { zevPanel(); return; }
   if (c === 'KeyN') { nitro(); return; }
   if (c === 'KeyE' || c === 'KeyF') {
@@ -1286,7 +1310,8 @@ function update(dt) {
       else if (pl.ground && pl.vy <= 0 && pl.y - gnd < .45 && !jump) { pl.y = gnd; pl.vy = 0; }   // walk down stairs instead of hopping
     }
     pl.sp = Math.hypot(pl.x - oldX, pl.z - oldZ) / Math.max(.001, dt);
-    if (ck.armed() || pl.sp > .25) {
+    if (fp && !FIT.active) pl.yaw = cam.yaw;   // first person: the body always faces where you look
+    else if (ck.armed() || pl.sp > .25) {
       const facing = ck.armed() ? cam.yaw : Math.atan2(pl.vx, pl.vz);
       pl.yaw += wrapA(facing - pl.yaw) * (1 - Math.exp(-dt * 14));
     }
@@ -1303,7 +1328,13 @@ function update(dt) {
       camera.updateProjectionMatrix();
     }
     const indoor = ck.indoors() || homeInside() || inShop(pl.x, pl.z);
-    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, {
+    const fpNow = fp && !FIT.active && ck.state !== 'inspect' && !ck.K.dead;
+    const ov = ck.camOverride(dt), fpCamOn = fpNow && !ov;
+    me.head.visible = !fpCamOn;
+    if (fpCamOn && camera.near !== .05) { camera.near = .05; camera.updateProjectionMatrix(); } else if (!fpCamOn && camera.near === .05) { camera.near = .1; camera.updateProjectionMatrix(); }
+    if (ov) { /* scripted camera */ }
+    else if (fpCamOn) fpCam(dt, look);
+    else cam.update(pl.x, pl.y, pl.z, dt, look, {
       dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * (homeInside() ? .52 : indoor ? .72 : 1),
       side: ads ? .7 : armed ? .95 : .4,
       h: ads ? 1.55 : 1.6,
@@ -1317,7 +1348,7 @@ function update(dt) {
   if (pl.car) $('tCar').textContent = nearZev() ? 'ZEV SPORTS' : 'EXIT';
   if (pl.car && nearZev() && !$('zevShop').classList.contains('on')) $('spd').textContent = 'E · ZEV SPORTS UPGRADES';
   $('nosBtn').hidden = !(pl.car && myCar && myCar.tuned && myCar.tuned.nitro); $('nosBtn').classList.toggle('cd', NOS.cd > 0);
-  $('tView').hidden = !pl.car?.cabin;
+  $('tView').hidden = pl.car ? !pl.car.cabin : !!carTransition;
   engine(pl.car, throttle, cockpit);
   // coins
   for (let i = COINS.length - 1; i >= 0; i--) { const c = COINS[i]; c.m.rotation.z += dt * 3; if (Math.hypot(c.x - pl.x, c.z - pl.z) < (pl.car ? 2.6 : 1.4)) { scene.remove(c.m); COINS.splice(i, 1); SAVE.cash += 10; SAVE.coins++; paintCash(); beep(1200); if (CH && CH.kind === 'hunt') { CH.got++; if (CH.got >= CH.need) finishCh(true, 'ALL COINS'); } } }
@@ -1697,7 +1728,7 @@ const ACTIONS = [
   ['KeyW', 'Move forward / gas'], ['KeyS', 'Move back / brake'], ['KeyA', 'Move left / steer left'], ['KeyD', 'Move right / steer right'],
   ['ArrowLeft', 'Look left'], ['ArrowRight', 'Look right'], ['Space', 'Handbrake'], ['KeyC', 'Jump'],
   ['KeyE', 'Use: car in/out, talk, shop, LOOK at guns'], ['KeyR', 'Reload'], ['Tab', 'Phone'], ['KeyM', 'Menu'],
-  ['KeyV', 'Toggle cockpit camera'], ['ShiftLeft', 'Sprint'],
+  ['KeyV', 'First person / cockpit camera'], ['ShiftLeft', 'Sprint'],
   ['KeyY', 'Accept job'], ['KeyN', 'Decline job'], ['KeyT', 'Chat'],
 ];
 const keyName = (c) => !c ? '—' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.startsWith('Numpad') ? 'NUM ' + c.slice(6) : ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'CAPS' }[c] || c.toUpperCase());
@@ -1791,7 +1822,7 @@ document.querySelectorAll('.back2').forEach((b) => (b.onclick = () => { const to
 $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCase().slice(0, 18); save(); netLook(); crewView(); toast(SAVE.crew ? 'Crew: ' + SAVE.crew : 'Riding solo'); };
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
 $('tCar').onclick = () => onKey('KeyE');
-$('tView').onclick = () => { if (!PH.open && state === 'play') setCockpit(!cockpit); };
+$('tView').onclick = () => { if (!PH.open && state === 'play') toggleView(); };
 inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
