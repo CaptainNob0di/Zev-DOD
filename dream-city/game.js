@@ -79,7 +79,43 @@ function buildDealer(x0, z0, B, c) { const c0 = c;
 for (const L of city.lots) { if (L.i === 0 || RESERVED.has(L.i + ',' + L.j)) continue; DISTRICTS.push({ id: `${L.i}-${L.j}`, x: (L.x0 + L.x1) / 2, z: (L.z0 + L.z1) / 2, L, name: districtName(L.i, L.j) }); }
 function districtName(i, j) { const A = ['Bay', 'Palm', 'Neon', 'Coral', 'Sunset', 'Harbor', 'Ocean'], B = ['Row', 'Heights', 'Park', 'Square', 'Flats', 'Point', 'Yard']; return A[(i * 3 + j) % 7] + ' ' + B[(i + j * 5) % 7]; }
 // the capture spot: a plaza-like ring at a street corner of the block (always reachable on foot or by car)
-for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4; const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.3, d.z); scene.add(ring); const flag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4, 0.12), new THREE.MeshStandardMaterial({ color: '#333' })); flag.position.set(d.x, 2.3, d.z); scene.add(flag); const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: '#888', side: THREE.DoubleSide })); cloth.position.set(d.x + 0.9, 3.7, d.z); scene.add(cloth); d.ring = ring; d.cloth = cloth; }
+/* ---------- turf markers: painted curbs around the whole block, a spray-painted crew tag at the corner and a glowing crew
+   totem with the crew's emblem (snake, crown, owl, or your crew's initials). Unclaimed blocks show a faded FREE stencil. ---------- */
+const CREW_ICON = (crew) => !crew ? '' : /VIPER/.test(crew) ? '🐍' : /KING/.test(crew) ? '👑' : /OWL/.test(crew) ? '🦉' : '★';
+const crewInitials = (crew) => (crew || '').replace(/^SOLO-/, '').split(/[\s_-]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || '?';
+const TAGS = new Map();
+function tagTex(crew, col) {
+  const key = (crew || 'free') + col; if (TAGS.has(key)) return TAGS.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  if (!crew) { g.globalAlpha = .6; g.strokeStyle = '#5c5c62'; g.lineWidth = 8; g.setLineDash([18, 10]); g.strokeRect(28, 70, 200, 116); g.setLineDash([]); g.fillStyle = '#5c5c62'; g.font = '900 78px Impact, Anton, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FREE', 128, 130); }
+  else {
+    let seed = [...key].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0; const r = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let k = 0; k < 900; k++) { const a = r() * Math.PI * 2, rr = Math.sqrt(r()) * 104; g.fillStyle = col; g.globalAlpha = .08 + r() * .12; g.beginPath(); g.arc(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr, 2 + r() * 7, 0, 7); g.fill(); }   // spray splatter
+    g.globalAlpha = .92; g.fillStyle = col; g.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 2, rr = 86 + Math.sin(k * 2.7) * 6 + r() * 5; g.lineTo(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr); } g.fill();
+    for (let k = 0; k < 7; k++) { const x = 70 + r() * 116, len = 20 + r() * 40; g.fillRect(x, 190, 5, len); g.beginPath(); g.arc(x + 2.5, 190 + len, 4, 0, 7); g.fill(); }   // drips
+    g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '64px serif'; g.fillText(CREW_ICON(crew), 128, 92);
+    g.font = 'italic 900 66px Impact, Anton, sans-serif'; g.lineWidth = 9; g.strokeStyle = '#111'; g.strokeText(crewInitials(crew), 128, 160); g.fillStyle = '#fff'; g.fillText(crewInitials(crew), 128, 160);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TAGS.set(key, t); return t;
+}
+const EMBLEMS = new Map();
+function emblemTex(crew, col) { const key = (crew || '') + col; if (EMBLEMS.has(key)) return EMBLEMS.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = col; g.globalAlpha = .9; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '62px serif'; g.fillText(CREW_ICON(crew) || '?', 64, 60);
+  if (CREW_ICON(crew) === '★') { g.font = '900 30px Impact, sans-serif'; g.fillStyle = '#111'; g.fillText(crewInitials(crew), 64, 66); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; EMBLEMS.set(key, t); return t; }
+for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(d.x, 0.3, d.z); scene.add(ring);
+  // totem: dark hex post, glowing crew band, floating emblem
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.32, .42, 3.2, 6), new THREE.MeshStandardMaterial({ color: '#1c1c22', roughness: .5, metalness: .4 })); post.position.set(d.x - 2.2, 1.85, d.z - 2.2); scene.add(post);
+  const bandM = new THREE.MeshStandardMaterial({ color: '#888', emissive: '#888', emissiveIntensity: .8 }); for (const y of [1.2, 2.4]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .22, 6), bandM); band.position.set(d.x - 2.2, y, d.z - 2.2); scene.add(band); }
+  const emb = new THREE.Sprite(new THREE.SpriteMaterial({ map: emblemTex('', '#888') })); emb.scale.set(1.3, 1.3, 1); emb.position.set(d.x - 2.2, 4.1, d.z - 2.2); scene.add(emb);
+  // spray-painted tag on the ground at the corner
+  const tagM = new THREE.MeshBasicMaterial({ map: tagTex(null, '#888'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); const tag = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), tagM); tag.rotation.x = -Math.PI / 2; tag.rotation.z = .2; tag.position.set(d.L.x0 + 11.5, 0.3, d.L.z0 + 3.1); scene.add(tag);
+  // painted curb around the whole block
+  const curbM = new THREE.MeshStandardMaterial({ color: '#777', emissive: '#777', emissiveIntensity: .0, roughness: .6 }); const L = d.L, w = L.x1 - L.x0, dd = L.z1 - L.z0;
+  for (const [sx, sz, px, pz] of [[w, .32, (L.x0 + L.x1) / 2, L.z0 + .16], [w, .32, (L.x0 + L.x1) / 2, L.z1 - .16], [.32, dd, L.x0 + .16, (L.z0 + L.z1) / 2], [.32, dd, L.x1 - .16, (L.z0 + L.z1) / 2]]) { const cb = new THREE.Mesh(new THREE.BoxGeometry(sx, .06, sz), curbM); cb.position.set(px, .29, pz); scene.add(cb); }
+  d.ring = ring; d.band = bandM; d.emb = emb; d.tag = tagM; d.curb = curbM; }
 
 /* ---------- player ---------- */
 const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { lift: 62, onKey, ignoreKey: e => PH.open && e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK' }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
@@ -645,7 +681,11 @@ const TURF = Object.assign({}, SAVE.turf);   // id -> {crew,col,t}
 function myCrew() { return SAVE.crew || 'SOLO-' + (SAVE.name || 'RIDER'); }
 function turfOwner(id) { return TURF[id] && TURF[id].crew; }
 function claim(id, crew, col, mine) { TURF[id] = { crew, col, t: Date.now() }; if (mine) { SAVE.turf = TURF; save(); netSend({ t: 'turf', id, crew, col }); feed(`${SAVE.name || 'You'} took ${DISTRICTS.find((d) => d.id === id).name}`); } paintTurf(); }
-function paintTurf() { for (const d of DISTRICTS) { const o = TURF[d.id]; d.cloth.material.color.set(o ? o.col : '#888888'); d.ring.material.color.set(o ? o.col : '#ffffff'); } boardView(); }
+function paintTurf() { for (const d of DISTRICTS) { const o = TURF[d.id], col = o ? o.col : '#8a8a8a';
+  d.ring.material.color.set(o ? o.col : '#ffffff'); d.band.color.set(col); d.band.emissive.set(col); d.band.emissiveIntensity = o ? .9 : .2;
+  d.emb.material.map = emblemTex(o ? o.crew : '', col); d.emb.material.needsUpdate = true; d.emb.visible = !!o;
+  d.tag.map = tagTex(o ? o.crew : null, col); d.tag.needsUpdate = true;
+  d.curb.color.set(o ? col : '#9a9a9a'); d.curb.emissive.set(col); d.curb.emissiveIntensity = o ? .45 : 0; } boardView(); }
 function boardView() { const n = {}; for (const id in TURF) { const c = TURF[id].crew; n[c] = n[c] || { n: 0, col: TURF[id].col }; n[c].n++; } const rows = Object.entries(n).sort((a, b) => b[1].n - a[1].n).slice(0, 5); $('board').innerHTML = rows.length ? rows.map(([c, v]) => `<div><i style="background:${v.col}"></i>${c.replace(/^SOLO-/, '')}<b>${v.n}</b></div>`).join('') : '<div>No turf taken yet</div>'; }
 
 /* ---------- multiplayer lobby (Supabase Realtime) ---------- */
@@ -938,7 +978,7 @@ function update(dt) {
     if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z; curb(q);
     const far = !nearby(q.x, q.z); q.p.root.visible = !far; if (far) continue;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); if (q.fight > 0 || q.flinch > 0) { q.flinch = Math.max(0, (q.flinch || 0) - (q.fight > 0 ? 0 : dt)); ck.foePose(q); } }
-  for (const d of DISTRICTS) d.cloth.rotation.y = Math.sin(T * 2 + d.x) * 0.3;
+  for (const d of DISTRICTS) if (d.emb.visible) { d.emb.position.y = 4.1 + Math.sin(T * 1.8 + d.x) * .18; d.emb.material.rotation = Math.sin(T * .9 + d.z) * .25; }
   for (const sc of SHOWCARS) { sc.car.root.rotation.y += dt * 0.35; sc.t.rotation.y += dt * 0.35; }
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
