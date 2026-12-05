@@ -74,9 +74,31 @@ let me = makePerson(SAVE.look); scene.add(me.root);
 const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + Math.random() * 30, y: 0, vy: 0, yaw: 0, ground: true, car: null };
 let myCar = null, state = 'title', T = 0;
 function rebuildMe() { scene.remove(me.root); me = makePerson(SAVE.look); scene.add(me.root); netLook(); if (typeof ck !== 'undefined') ck.holdGun(); }
+
+/* Local vehicle appearance pass: preserve original model IDs and physics. */
+function modernizeCar(c){
+ if(!c||!c.body||!c.paint||c.M.kind==='bike'||c.M.kind==='atv'||c.modern)return c;
+ c.modern=true;
+ const bounds=new THREE.Box3().setFromObject(c.body), w=bounds.max.x-bounds.min.x, front=bounds.max.z, rear=bounds.min.z;
+ const trim=new THREE.MeshStandardMaterial({color:'#151a20',roughness:.38,metalness:.5});
+ const led=new THREE.MeshStandardMaterial({color:'#e5f6ff',emissive:'#c8e8ff',emissiveIntensity:1.5});
+ const brake=new THREE.MeshStandardMaterial({color:'#b91a25',emissive:'#ff182c',emissiveIntensity:.65});
+ function part(a,b,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(a,b,d),m);o.position.set(x,y,z);c.body.add(o);return o;}
+ const y=bounds.min.y+.22;
+ for(const side of [-1,1]){
+  part(w*.27,.035,.045,side*w*.29,y+.20,front+.015,led);
+  part(w*.27,.035,.045,side*w*.29,y+.20,rear-.015,brake);
+  part(w*.17,.10,.06,side*w*.34,y-.02,front+.02,trim);
+ }
+ part(w*.78,.075,.12,0,y-.08,front,trim);
+ part(w*.72,.10,.12,0,y-.08,rear,trim);
+ c.paint.clearcoat=1;c.paint.clearcoatRoughness=.045;c.paint.roughness=.23;
+ c.modernBrake=brake;return c;
+}
+
 function spawnMyCar(near = true) {
   if (myCar) { if (myCar.own) scene.remove(myCar.root); else if (!PARKED.includes(myCar)) PARKED.push(myCar); } for (const c of PARKED.filter((c) => c.own)) { scene.remove(c.root); PARKED.splice(PARKED.indexOf(c), 1); }
-  myCar = makeCar(SAVE.car, SAVE.carCol[SAVE.car]); myCar.own = true; scene.add(myCar.root);
+  myCar = modernizeCar(makeCar(SAVE.car, SAVE.carCol[SAVE.car])); myCar.own = true; scene.add(myCar.root);
   const p = near ? nearestRoad(pl.x, pl.z) : { x: pl.x, z: pl.z }; myCar.x = p.x; myCar.z = p.z; myCar.yaw = p.yaw || 0; driveCar(myCar, { gas: 0, brake: 0, steer: 0 }, 0.001, city);
 }
 // dirt bikes + ATVs: the rider stays visible, sitting on the seat and leaning with the ride
@@ -437,6 +459,7 @@ function update(dt) {
   if (pl.car) {
     const gas = frozen ? 0 : Math.max(0, -mv.y) + (inp.btn.gas ? 1 : 0), brake = Math.max(0, mv.y) + (inp.btn.brake ? 1 : 0);
     driveCar(myCar, { gas: Math.min(1, gas), brake: Math.min(1, brake), steer: -mv.x, hand: inp.k.has('Space') }, dt, city);
+    if(myCar.modernBrake)myCar.modernBrake.emissiveIntensity=brake>0.1?3:.65;
     if (myCar.bump > 8) toast('BONK', 600);
     pl.x = myCar.x; pl.z = myCar.z;
     if (myCar.open) seatRider(me, myCar, dt);
