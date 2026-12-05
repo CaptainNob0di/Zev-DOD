@@ -69,6 +69,7 @@
     const w = await rpc('zev_wallet');
     if (!w || w.error) return false;
     coins = w.coins | 0;
+    opt.onWallet?.(w);
     for (const o of w.owned || []) if (item(o.item) && item(o.item).once) state.owned[o.item] = true;
     const mine = (w.pending || []).filter((p) => p.game === opt.game && item(p.item) && !state.seen.includes(p.id));
     for (const p of mine) { grant(p.item); state.seen.push(p.id); }
@@ -205,6 +206,7 @@
       busy = false;
       if (!r || r.error) { pmsg(r && r.error ? r.error : 'Store error'); b.disabled = false; return; }
       coins = r.coins; grant(what.id); save(); pmsg('Paid with Zev Coins. Enjoy!');
+      if (opt.onWallet) sync();
       setTimeout(shop, 900); return;
     }
     if (!STRIPE || !ELEMENTS) return;

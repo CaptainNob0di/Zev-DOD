@@ -18,6 +18,7 @@ import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar,
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=3';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=2';
+import { applyOwnedPacks, storeItems } from './upgrade-packs.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -992,6 +993,55 @@ function nearbyDrop() {
   return inventory.data().drops.find(d => Math.abs(pl.y - d.y) < 1.1 && Math.hypot(pl.x - d.x, pl.z - d.z) < 2.05);
 }
 
+let packStoreRequest;
+function preparePackStore() {
+  if (packStoreRequest) return packStoreRequest;
+  packStoreRequest = (async () => {
+    const query = new URLSearchParams({
+      game: 'eq.dream-city',
+      select: 'id,game,coins,usd_cents,once,consumable',
+    });
+    const response = await fetch(SB_URL + '/rest/v1/zev_items?' + query, { headers: { apikey: SB_KEY } });
+    if (!response.ok) throw new Error('Upgrade catalog unavailable');
+    const items = storeItems(await response.json());
+    if (!items.length) throw new Error('Upgrade packages unavailable');
+    if (!window.ZevStore) await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '../zev-store/zev-store.js?v=2';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+    window.ZevStore.init({
+      game: 'dream-city',
+      title: 'DREAM CITY UPGRADES',
+      items,
+      onClose: () => { if (state === 'menu') panel(null); },
+      onWallet(wallet) {
+        const granted = applyOwnedPacks(SAVE, wallet.owned || []);
+        if (!granted.length) return;
+        save();
+        paintCash();
+        toast(granted.map(pack => pack.name).join(' + ') + ' delivered', 3200);
+      },
+    });
+    return window.ZevStore;
+  })().catch(() => {
+    packStoreRequest = null;
+    return null;
+  });
+  return packStoreRequest;
+}
+
+async function openPackStore() {
+  toast('Opening Dream City Upgrades');
+  const store = await preparePackStore();
+  if (!store) { toast('Upgrade store unavailable'); return; }
+  if (state !== 'play' || !PH.open || PH.app !== 'packs') return;
+  panel('menu');
+  store.open();
+}
+
 function phDraw() {
   $('phClock').textContent = nowStr(); const badge = PH.offers.length; $('phBadge').style.display = badge ? 'block' : 'none'; $('phBadge').textContent = badge; $('hPhone').classList.toggle('buzz', !!badge && !PH.open);
   if (!PH.open) return; const el = $('phScr'); let h = ''; const W = ck.police.stars;
@@ -999,7 +1049,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('packs', '🏁', 'Upgrade Packs')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">ACCEPT</button><button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -1029,6 +1079,8 @@ function phDraw() {
     h = '<h4>' + liftHome.name + ' · ELEVATOR</h4>' +
       Array.from({ length: FLOOR_COUNT }, (_, floor) => '<button class="pbtn wide" data-lift="' + floor +
         '">FLOOR ' + (floor + 1) + (floor === floorAt(pl) ? ' · OPEN DOORS' : '') + '</button>').join('');
+  } else if (PH.app === 'packs') {
+    h = '<h4>UPGRADE PACKS</h4><div class="pcard"><small>Get Dream Cash, vehicles and prepaid apartment access. Each pack can be purchased once per Zev account.</small><button class="pbtn wide" id="openPacks">OPEN ZEV STORE</button></div>';
   } else if (PH.app === 'inventory') {
     h = inventory.html();
   } else if (PH.app === 'bank') {
@@ -1042,6 +1094,7 @@ function phDraw() {
     h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
+  if (PH.app === 'packs') $('openPacks').onclick = openPackStore;
   el.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>{lifeAction(b.dataset.life);phDraw();});
   if (PH.app === 'inventory') inventory.bind(el, phDraw);
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
@@ -1220,6 +1273,7 @@ function enterCity() {
   panel(null);
   spawnMyCar(true);
   syncDrops();
+  if (localStorage.getItem('ps_auth')) preparePackStore();
   const equipped = ck.WEAPONS.findIndex(w => w.id === inventory.data().equipped && SAVE.guns2[w.id]);
   if (equipped >= 0) ck.pickWeapon(equipped);
   paintCash(); paintTurf(); netJoin(); toast(`Welcome to Dream City, ${SAVE.name}`); cam.init = false; ck.start(); PH.offerT = 8; setTimeout(() => PROG.daily(), 1400);
