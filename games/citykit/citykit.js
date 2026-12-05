@@ -8,6 +8,59 @@ export const lerp = (a, b, k) => a + (b - a) * k;
 export const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+/* ---------------- reflections: what car paint, glass and chrome mirror ----------------
+   Every device gets a city-shaped environment (sky, sun, a ring of buildings with lit windows at night, street, lamps).
+   On High/Ultra, a live probe re-captures the real surroundings around the camera every couple of seconds.
+   Materials registered with REFL.add get that map explicitly, so they can reflect harder than the rest of the world. */
+export const REFL = { mats: new Set(), tex: null, level: 1, add(m, k = 1) { if (!m || !m.isMeshStandardMaterial) return m; m.userData.reflK = k; this.mats.add(m); if (this.tex) { const was = m.envMap; m.envMap = this.tex; if (!was) m.needsUpdate = true; } m.envMapIntensity = k * this.level; return m; },
+  _set(tex) { this.tex = tex; for (const m of this.mats) { const was = m.envMap; m.envMap = tex; if (!was) m.needsUpdate = true; } },
+  setLevel(l) { this.level = l; for (const m of this.mats) m.envMapIntensity = (m.userData.reflK || 1) * l; } };
+function windowTex(night) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = night ? '#0d1016' : '#8e9aa6'; g.fillRect(0, 0, 64, 128);
+  for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10) { const lit = Math.random(); g.fillStyle = night ? (lit < .45 ? '#ffd88a' : lit < .55 ? '#9fd4ff' : '#161a22') : (lit < .5 ? '#cfe3f2' : '#5b6b7a'); g.fillRect(x, y, 6, 7); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function cityEnvScene(night) {
+  const es = new THREE.Scene(), n = Math.max(0, Math.min(1, night));
+  const skyTop = new THREE.Color('#2f6fc4').lerp(new THREE.Color('#05070d'), n), skyHor = new THREE.Color('#dbeef8').lerp(new THREE.Color('#1a2233'), n);
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    uniforms: { top: { value: skyTop }, hor: { value: skyHor }, sun: { value: new THREE.Vector3(.5, .75, .25).normalize() }, sk: { value: (1 - n) * 3.5 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top, hor, sun; uniform float sk; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, top, pow(h,0.5)); c += vec3(1.0,0.92,0.78)*pow(max(dot(vP,sun),0.0),400.0)*sk*6.0 + vec3(1.0,0.9,0.7)*pow(max(dot(vP,sun),0.0),12.0)*sk*0.15; gl_FragColor = vec4(c,1.0); }' })));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#3a3c40').lerp(new THREE.Color('#0b0c0f'), n) })); ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; es.add(ground);
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(.4, 160), new THREE.MeshBasicMaterial({ color: new THREE.Color('#e8c21a').multiplyScalar(1 - n * .6) })); lane.rotation.x = -Math.PI / 2; lane.position.y = -1.15; es.add(lane);
+  const wt = windowTex(n > .5), bm = new THREE.MeshBasicMaterial({ map: wt, color: new THREE.Color(1, 1, 1).multiplyScalar(n > .5 ? 1.6 : 1) });
+  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2 + (k % 3) * .05, r = 26 + (k % 4) * 6, h = 10 + ((k * 37) % 30), w = 8 + (k % 3) * 3;
+    const geo = new THREE.BoxGeometry(w, h, w); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 8, uv.getY(i) * h / 12);
+    const b = new THREE.Mesh(geo, bm); b.position.set(Math.cos(a) * r, h / 2 - 1.2, Math.sin(a) * r); b.rotation.y = -a; es.add(b); }
+  if (n > .2) { const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd27a').multiplyScalar(6 * n) }); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, s2 = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), lm); s2.position.set(Math.cos(a) * 12, 5, Math.sin(a) * 12); es.add(s2); } }
+  // big soft "studio" panels: the long highlights you see sliding over a glossy car
+  const pm2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(n > .5 ? .6 : 2.2), side: THREE.DoubleSide });
+  for (const [x, y, z, w, h] of [[0, 30, 0, 40, 8], [-35, 14, 10, 4, 20], [30, 10, -25, 18, 3]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pm2); p.position.set(x, y, z); p.lookAt(0, 0, 0); es.add(p); }
+  return es;
+}
+export function makeReflections(renderer, scene) {
+  const pm = new THREE.PMREMGenerator(renderer); let rt = null, bucket = -1, liveT = 0, lastPos = new THREE.Vector3(1e9, 0, 0);
+  const use = (target) => { const old = rt; rt = target; scene.environment = target.texture; REFL._set(target.texture); if (old) old.dispose(); };
+  const R = {
+    live: false,
+    city(night) { const b = Math.round(Math.max(0, Math.min(1, night)) * 4); if (b === bucket && !R.live) return; bucket = b; const es = cityEnvScene(b / 4); use(pm.fromScene(es, .02, .1, 200, { size: 256 })); es.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); },
+    // live probe: capture the actual surroundings (hide things that would block the probe, like your own car)
+    tick(dt, pos, night, hide = []) {
+      if (!R.live || R.slow > 3) { R.city(night); return; }
+      liveT -= dt; if (liveT > 0 && pos.distanceTo(lastPos) < 18) return; liveT = 2.2; lastPos.copy(pos);
+      const vis = hide.map((o) => o && o.visible); hide.forEach((o) => { if (o) o.visible = false; });
+      // cheap capture: no shadow-map re-renders, no fog, only what's within ~110 m
+      const au = renderer.shadowMap.autoUpdate, fog = scene.fog; renderer.shadowMap.autoUpdate = false; scene.fog = null; const t0 = performance.now();
+      try { use(pm.fromScene(scene, 0, .5, 110, { size: 128, position: pos })); } catch (e) { R.live = false; }
+      renderer.shadowMap.autoUpdate = au; scene.fog = fog; R.ms = performance.now() - t0; if (R.ms > 45) R.slow = (R.slow || 0) + 1; if (R.slow > 3) R.live = false;   // too slow on this device: fall back to the city map
+      hide.forEach((o, i) => { if (o) o.visible = vis[i]; }); bucket = -1;
+    },
+  };
+  return R;
+}
+
 /* ---------------- renderer / scene ---------------- */
 export function makeRenderer(canvas) {
   const lowEnd = /iPhone|Android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 500;
@@ -32,7 +85,7 @@ export function makeRenderer(canvas) {
     const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: 'varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(vec3(0.82,0.9,0.95), vec3(0.28,0.5,0.85), pow(vP.y,0.5)) : mix(vec3(0.5,0.47,0.42), vec3(0.18,0.17,0.16), clamp(-vP.y*2.0,0.0,1.0)); c += vec3(2.2,1.9,1.4) * pow(max(dot(vP, normalize(vec3(0.5,0.75,0.25))),0.0), 60.0); gl_FragColor = vec4(c,1.0); }' })));
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.03).texture; scene.environmentIntensity = 0.4; pm.dispose();
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.03).texture; REFL._set(scene.environment); scene.environmentIntensity = 0.4; pm.dispose();
   } catch (e) { }
   function follow(x, z) { sun.position.set(x + 120, 180, z + 60); sun.target.position.set(x, 0, z); sky.position.set(x, 0, z); }
   function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 74 : 62; camera.updateProjectionMatrix(); }
@@ -515,7 +568,7 @@ function knobTire(R, w) { const g = new THREE.Group(), tm = cmat('knob', () => n
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, w * 0.9, 10), rm); hub.rotation.z = Math.PI / 2; g.add(hub); return g; }
 function makeBike(model, M, col) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.3, metalness: 0.3, clearcoat: 1 }), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 })), white = cmat('bikeWhite', () => new THREE.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.4 }));
+  const paint = REFL.add(new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.3, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }), 1.2), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 })), white = cmat('bikeWhite', () => new THREE.MeshStandardMaterial({ color: '#f2f2f2', roughness: 0.4 }));
   const add = (geo, mat, x, y, z, rx = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; parent.add(m); return m; };
   const R = 0.36, fz = 0.74, rz = -0.72;
   // frame, engine, swingarm
@@ -544,7 +597,7 @@ function makeBike(model, M, col) {
 }
 function makeATV(model, M, col) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.32, metalness: 0.3, clearcoat: 1 }), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 }));
+  const paint = REFL.add(new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.32, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }), 1.2), blk = cmat('bikeBlk', () => new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.6 })), metal = cmat('bikeMetal', () => new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.9, roughness: 0.3 }));
   const add = (geo, mat, x, y, z, rx = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; parent.add(m); return m; };
   const R = 0.32, W = M.wid, fz = 0.68, rz = -0.62;
   add(new THREE.BoxGeometry(0.5, 0.3, 1.5), blk, 0, 0.5, 0);                        // chassis + engine
@@ -594,8 +647,8 @@ export function makeCar(model = 'hatch', col) {
   const M = CAR_MODELS[model] || CAR_MODELS.hatch; model = CAR_MODELS[model] ? model : 'hatch';
   if (M.kind === 'bike') return makeBike(model, M, col); if (M.kind === 'atv') return makeATV(model, M, col);
   const G = carGeos(model), P = G.P, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const paint = new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const glass = cmat('glass', () => new THREE.MeshPhysicalMaterial({ color: '#0c141c', roughness: 0.04, metalness: 0.6, clearcoat: 1, transparent: true, opacity: 0.9 }));
+  const paint = REFL.add(new THREE.MeshPhysicalMaterial({ color: col || M.col, roughness: 0.32, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.04 }), 1.25);
+  const glass = cmat('glass', () => REFL.add(new THREE.MeshPhysicalMaterial({ color: '#0c141c', roughness: 0.04, metalness: 0.6, clearcoat: 1, transparent: true, opacity: 0.9 }), 1.4));
   const trim = cmat('trim', () => new THREE.MeshStandardMaterial({ color: '#16171b', roughness: 0.6 })), chrome = cmat('chrome', () => new THREE.MeshStandardMaterial({ color: '#d8dce2', metalness: 1, roughness: 0.18 }));
   const head = cmat('head', () => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d6', emissiveIntensity: 0.9, roughness: 0.1 })), tail = cmat('tail', () => new THREE.MeshStandardMaterial({ color: '#b0101c', emissive: '#ff1030', emissiveIntensity: 0.7, roughness: 0.2 }));
   const plate = cmat('plate', () => new THREE.MeshStandardMaterial({ color: '#f4f4ee', roughness: 0.5 }));

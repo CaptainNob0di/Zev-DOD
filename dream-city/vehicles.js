@@ -1,4 +1,4 @@
-import { THREE, CAR_MODELS as BASE_MODELS, makeCar as baseCar, mergeStatic, clamp, lerp } from '../games/citykit/citykit.js?v=35';
+import { THREE, REFL, CAR_MODELS as BASE_MODELS, makeCar as baseCar, mergeStatic, clamp, lerp } from '../games/citykit/citykit.js?v=36';
 
 export const CAR_MODELS = {
   ...Object.fromEntries(Object.entries(BASE_MODELS).filter(([, model]) => !model.kind)),
@@ -20,9 +20,9 @@ const SHAPES = {
 const box = new THREE.BoxGeometry();
 const material = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: .65, ...opts });
 const trim = material('#151820');
-const alloy = material('#bfc6d0', { metalness: .85, roughness: .25 });
-const glass = material('#829db5', { metalness: .43, roughness: .12, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-const lamps = material('#ebf9ff', { emissive: '#bedfff', emissiveIntensity: 1.3 });
+const alloy = REFL.add(material('#d4d9e0', { metalness: 1, roughness: .14 }), 1.6);
+const glass = REFL.add(new THREE.MeshPhysicalMaterial({ color: '#6f8aa3', metalness: .2, roughness: .03, clearcoat: 1, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 1.8);
+const lamps = REFL.add(new THREE.MeshPhysicalMaterial({ color: '#ebf9ff', emissive: '#bedfff', emissiveIntensity: 1.3, roughness: .05, clearcoat: 1 }), 1.2);
 const display = material('#254c69', { emissive: '#52b9ff', emissiveIntensity: .65 });
 const leather = material('#1e2831');
 const tanLeather = material('#96704d');
@@ -142,8 +142,9 @@ export function fitCabin(c) {
   const dashZ = roofF + (model === 'sport' ? .53 : .42), doorEnd = rearGlass + .08;
   const cabinLeather = ['luxury', 'pickup'].includes(model) ? tanLeather : leather;
   paint.side = THREE.DoubleSide;
-  paint.roughness = .23;
-  paint.clearcoatRoughness = .045;
+  paint.roughness = .3;
+  paint.clearcoatRoughness = .035;
+  REFL.add(paint, 1.3);
   const frontAxle = front - .82, rearAxle = rear + .82;
   const CB = curvedBody(model, M, SHAPES[model]);
   { const m = new THREE.Mesh(CB.body, paint); m.castShadow = true; m.receiveShadow = true; shell.add(m); }

@@ -5,7 +5,7 @@
    SMUGGLING     run crates in from out of town, sell them on hot delivery runs
    Production and sales raise HEAT; at 100 the police shake the spot down and take part of the stock (lay low to cool it).
    Lose the district and the operation shuts until you take it back. Production continues up to 2 h while you're away. */
-import { THREE } from '../games/citykit/citykit.js?v=35';
+import { THREE } from '../games/citykit/citykit.js?v=36';
 
 export const OPS = {
   chop: { name: 'Chop Shop', icon: '🔧', cost: 2500, slot: 12, col: '#ff8a3d', blurb: 'Steal a car and stop it at your garage. It gets stripped for cash.' },
