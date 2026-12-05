@@ -343,7 +343,7 @@ function fabricTex(kind) { if (FAB[kind]) return FAB[kind]; const S = 128, mk = 
   const map = wrap(cm); map.colorSpace = THREE.SRGBColorSpace; return (FAB[kind] = { map, bump: wrap(cb) }); }
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
 // painted face (eyes with a glint, brows, small mouth) on a patch of the head sphere
-const FACE_GEO = new THREE.SphereGeometry(0.1622, 24, 16, Math.PI / 2 - 0.7, 1.4, 0.9, 1.3);
+const FACE_GEO = new THREE.SphereGeometry(0.1622, 24, 16, Math.PI / 2 - 0.7, 1.4, 0.9, 1.3); FACE_GEO.userData.shared = true;
 const FACES = new Map();
 function faceMat(eye = '#3a2010', fem = false, skinHex = '#5a3620') { const k = eye + fem + skinHex; if (FACES.has(k)) return FACES.get(k);
   const W = 256, H = 192, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.lineCap = 'round';
@@ -367,7 +367,7 @@ function badgeTex() { if (BADGE) return BADGE; const c = document.createElement(
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 13 : 29; g.lineTo(32 + Math.cos(a) * r, 34 + Math.sin(a) * r); } g.closePath(); g.fill();
   BADGE = new THREE.CanvasTexture(c); BADGE.colorSpace = THREE.SRGBColorSpace; return BADGE; }
 // sculpted torso silhouette (radius, height) — waist, chest and shoulders instead of a plain capsule
-const TORSO_GEO = (() => { const pts = [[0, -0.38], [0.17, -0.37], [0.2, -0.3], [0.19, -0.2], [0.178, -0.1], [0.195, 0.02], [0.222, 0.14], [0.228, 0.22], [0.208, 0.3], [0.15, 0.355], [0.08, 0.38], [0, 0.385]].map(([r, y]) => new THREE.Vector2(r, y)); const g = new THREE.LatheGeometry(pts, 20); g.computeVertexNormals(); return g; })();
+const TORSO_GEO = (() => { const pts = [[0, -0.38], [0.17, -0.37], [0.2, -0.3], [0.19, -0.2], [0.178, -0.1], [0.195, 0.02], [0.222, 0.14], [0.228, 0.22], [0.208, 0.3], [0.15, 0.355], [0.08, 0.38], [0, 0.385]].map(([r, y]) => new THREE.Vector2(r, y)); const g = new THREE.LatheGeometry(pts, 20); g.computeVertexNormals(); g.userData.shared = true; return g; })();
 // merge each body part's same-material pieces into one mesh: a detailed person costs ~20 draw calls, not ~90
 function bakeParts(root, keep) {
   const nodes = []; root.traverse((o) => { if (o.children.length) nodes.push(o); });

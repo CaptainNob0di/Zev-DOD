@@ -3,8 +3,8 @@
    - ATMs on sidewalks all over the city: deposit and withdraw
    - MAYBE CASTLE (original burger joint from the cartoon series): buy food to heal
    Money in the bank is safe: hospital bills only ever come out of the cash in your pocket. */
-import { THREE, mergeStatic } from '../games/citykit/citykit.js?v=28';
-import { SHOP_SPOTS } from './shops.js?v=3';
+import { THREE, mergeStatic, makePerson, animPerson } from '../games/citykit/citykit.js?v=29';
+import { SHOP_SPOTS, ACCENT } from './shops.js?v=5';
 
 const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,4,14,.55);backdrop-filter:blur(3px)}
 #ctrUI.on{display:flex}#ctrUI .card{width:min(360px,92vw);border-radius:20px;padding:16px;color:#fff;font:600 13px Poppins,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)}
@@ -18,7 +18,7 @@ const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:c
 #ctrUI .item i{font-size:24px;font-style:normal}#ctrUI .item span{flex:1}#ctrUI .item em{font-style:normal;font:400 18px Anton,Impact,sans-serif;color:#ffd23f}#ctrUI .item:disabled{opacity:.4}
 #ctrUI .close{width:100%;margin-top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px;font:800 12px Poppins,sans-serif;cursor:pointer}`;
 
-export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle }) {
+export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle, pl, chatter }) {
   SAVE.bank = SAVE.bank || 0; const pre = new Set(scene.children);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'ctrUI'; ui.innerHTML = '<div class="card"></div>'; document.body.appendChild(ui);
@@ -51,7 +51,7 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
     hardware: [AR('🦺', 'Body Armor Vest', '+60 armor', 150, 60), AR('🧤', 'Work Gloves', '+15 armor', 20, 15)],
   };
   let menuShop = null;
-  function shopMenu(S) { menuShop = S; show('shop'); }
+  function shopMenu(S) { menuShop = S; show('shop'); const st = STAFF.get(S); if (st && chatter) chatter.say(st.clerk, HELLO[Math.floor(Math.random() * HELLO.length)]); }
   function close() { ui.classList.remove('on'); open = null; resume(); }
   function show(kind) { open = kind; ui.classList.add('on'); pause(); draw(); }
   function move(dir) {   // dir +1 deposit, -1 withdraw
@@ -141,9 +141,70 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
   { const g = new THREE.Group(); for (const o of [...scene.children]) if (!pre.has(o) && o.isMesh && !o.children.length && !o.userData.dynamic && o !== atmGroup) g.add(o); scene.add(g); g.updateMatrixWorld(true); mergeStatic(g, 5000); }
   // counters in every walk-in city shop (no minimap pins: there are too many)
   for (const S of SHOP_SPOTS) ck.PLACES.push({ id: 'shop' + ck.PLACES.length, name: S.name, kind: 'shop', x: S.x, z: S.z, noDot: true, label: S.name, onOpen: () => (S.kind === 'money' ? show('atm') : shopMenu(S)) });
+  /* ---- employees + customers: the shops nearest you are staffed and busy; the crew follows you around town ---- */
+  const HELLO = ['Welcome in!', 'What can I get you?', 'Hey! Take a look around.', 'Next customer!', 'How can I help?'];
+  const SKINS = [0, 1, 2, 3, 4, 5], rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const CUST = [
+    { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#22e6ff', top: 'hoodie', topCol: '#3a3f4a', topCol2: '#eef2f8', pants: '#c9ccd2', shoes: '#f4f4f4', cap: false, chain: false },
+    { body: 'female', skin: 4, hair: 'ponytail', hairCol: '#5a3218', top: 'tee', topCol: '#ff78c8', topCol2: '#fff', pants: '#2b3445', shoes: '#fff', cap: false, chain: false },
+    { skin: 0, hair: 'fade', hairCol: '#111', top: 'jacket', topCol: '#2a6fd6', pants: '#111', shoes: '#111', cap: true, capCol: '#111', chain: true },
+    { body: 'female', skin: 2, hair: 'long', hairCol: '#111', top: 'puffer', topCol: '#f2c230', topCol2: '#111', pants: '#111', shoes: '#eee', cap: false, chain: false },
+    { skin: 3, hair: 'locs', hairCol: '#2a1a10', hl: '#2a1a10', top: 'tee', topCol: '#2a9d8f', topCol2: '#fff', pants: '#3a2a20', shoes: '#eee', cap: true, capStyle: 'beanie', capCol: '#2a9d8f', chain: false, bag: true },
+    { body: 'female', skin: 5, hair: 'bun', hairCol: '#b0302a', top: 'hoodie', topCol: '#9b59ff', topCol2: '#fff', pants: '#c9ccd2', shoes: '#f4f4f4', cap: false, chain: 'silver' },
+    { skin: 2, hair: 'twists', hairCol: '#111', hl: '#ffd60a', top: 'tank', topCol: '#111', topCol2: '#ffd60a', pants: '#2b3445', shoes: '#d22b3a', cap: true, capCol: '#d22b3a', chain: true },
+    { body: 'female', skin: 1, hair: 'locs', hairCol: '#111', hl: '#ff78c8', top: 'jacket', topCol: '#111', pants: '#7a7a80', shoes: '#fff', cap: false, chain: 'gold' },
+    { skin: 4, hair: 'fade', hairCol: '#5a3218', top: 'hoodie', topCol: '#d22b3a', topCol2: '#111', pants: '#25304a', shoes: '#111', cap: true, capStyle: 'beanie', capCol: '#111', chain: false },
+    { body: 'female', skin: 0, hair: 'ponytail', hairCol: '#111', top: 'tee', topCol: '#ffffff', topCol2: '#2a6fd6', pants: '#2a5a3a', shoes: '#eee', cap: false, chain: false },
+  ];
+  // every store has its own clerk and regulars (same people every visit, seeded by the store); they never leave it.
+  // only the stores near you are in the scene; far ones are put away (and freed if many have been visited)
+  const STAFF = new Map(), CREW = new Map(), MAXSHOPS = 3, NEAR = 45, KEEP = 14;
+  const indoorsOnly = (p) => { p.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); return p; };   // under a roof: no sun shadow needed
+  const seeded = (k) => { let t = (k * 2654435761) >>> 0; return () => { t = (t * 1664525 + 1013904223) >>> 0; return t / 4294967296; }; };
+  const pick = (a, r) => a[Math.floor(r() * a.length)];
+  function dispose(p) { p.root.traverse((o) => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
+  const place = (p, x, z, yaw, y = 0.31) => { p.root.position.set(x, y, z); p.root.rotation.y = yaw; p.root.visible = true; };
+  function staffShop(S) {
+    const kept = CREW.get(S); if (kept) { CREW.delete(S); scene.add(kept.clerk.root); for (const c of kept.custs) scene.add(c.p.root); STAFF.set(S, kept); return; }
+    const r = seeded(SHOP_SPOTS.indexOf(S) + 7), A = ACCENT[S.kind] || '#444';
+    const clerk = makePerson({ body: r() < .5 ? 'female' : 'male', skin: pick(SKINS, r), hair: pick(['fade', 'bun', 'twists', 'ponytail', 'locs'], r), hairCol: '#1d1410', hl: '#1d1410', top: 'tee', topCol: A, topCol2: '#ffffff', pants: '#1c1c22', shoes: '#f4f4f4', cap: true, capCol: A, chain: false });
+    indoorsOnly(clerk); scene.add(clerk.root); place(clerk, S.cx, S.cz + 1.05, Math.PI);
+    const arms = [[0, 1], [1, 0], [-1, 0], [0, -1]], custs = [];
+    // customer 1 waits at the counter, then wanders the front aisle; customer 2 sits (food places) or browses another aisle
+    for (let k = 0; k < 2; k++) { const L = Object.assign({}, pick(CUST, r), { skin: pick(SKINS, r) }), p = indoorsOnly(makePerson(L)); scene.add(p.root);
+      const c = { p, x: 0, z: 0, wait: 1 + Math.random() * 4, sit: null, pts: [] };
+      if (k === 1 && S.seats.length) { const st = pick(S.seats, r); c.sit = st; place(p, st.x, st.z, st.yaw, st.h - 0.85); }
+      else { const [ax, az] = k === 0 ? [0, -1] : pick(arms.slice(0, 3), r), lat = (r() < .5 ? -1 : 1) * .65;
+        const pt = (dist, face) => ({ x: S.cx + ax * dist + az * lat, z: S.cz + az * dist + ax * lat, yaw: face });
+        const side = Math.atan2(az * lat > 0 || ax * lat > 0 ? 1 : -1, 0);
+        c.pts = k === 0 ? [{ x: S.cx, z: S.cz - 1.55, yaw: 0 }, pt(4.2, Math.atan2(az * Math.sign(lat), ax * Math.sign(lat)))] : [pt(3.4, Math.atan2(az * Math.sign(lat), ax * Math.sign(lat))), pt(5.6, Math.atan2(az * Math.sign(lat), ax * Math.sign(lat)))];
+        void side; c.i = 0; c.x = c.pts[0].x; c.z = c.pts[0].z; place(p, c.x, c.z, c.pts[0].yaw); }
+      custs.push(c); }
+    STAFF.set(S, { clerk, custs });
+  }
+  function unstaff(S) { const st = STAFF.get(S); scene.remove(st.clerk.root); for (const c of st.custs) scene.remove(c.p.root); STAFF.delete(S); CREW.set(S, st);
+    while (CREW.size > KEEP) { const [old, o] = CREW.entries().next().value; CREW.delete(old); dispose(o.clerk); o.custs.forEach((c) => dispose(c.p)); } }
+  let scanT = 0;
+  function people(dt) {
+    scanT -= dt;
+    if (scanT <= 0 && pl) { scanT = 0.8;
+      const want = SHOP_SPOTS.map((S) => [S, Math.hypot(S.cx - pl.x, S.cz - pl.z)]).filter(([, dd]) => dd < NEAR).sort((a, b) => a[1] - b[1]).slice(0, MAXSHOPS).map(([S]) => S);
+      for (const S of [...STAFF.keys()]) if (!want.includes(S)) unstaff(S);
+      for (const S of want) if (!STAFF.has(S)) staffShop(S); }
+    for (const [S, st] of STAFF) {
+      animPerson(st.clerk, 0, dt);
+      for (const c of st.custs) {
+        if (c.sit) { animPerson(c.p, 0, dt, false, false, true); continue; }
+        const tgt = c.pts[c.i], dx = tgt.x - c.x, dz = tgt.z - c.z, d = Math.hypot(dx, dz);
+        if (d > 0.08) { const sp = 1.15; c.x += (dx / d) * Math.min(d, sp * dt); c.z += (dz / d) * Math.min(d, sp * dt); c.p.root.position.set(c.x, 0.31, c.z); c.p.root.rotation.y = Math.atan2(dx, dz); animPerson(c.p, sp, dt); }
+        else { c.p.root.rotation.y += Math.atan2(Math.sin(tgt.yaw - c.p.root.rotation.y), Math.cos(tgt.yaw - c.p.root.rotation.y)) * Math.min(1, dt * 4); animPerson(c.p, 0, dt); c.wait -= dt; if (c.wait <= 0) { c.i = (c.i + 1) % c.pts.length; c.wait = 3 + Math.random() * 6; } }
+      }
+    }
+  }
   let T = 0;
   return {
     get open() { return !!open; }, ATMS, bank, maybe,
-    tick(dt) { T += dt; if (maybe.flags) maybe.flags.forEach((f, k) => (f.rotation.y = Math.sin(T * 2.2 + k) * 0.35)); },
+    get staffed() { return STAFF.size; }, get crewDebug() { return [...STAFF].map(([S, st]) => ({ shop: S.name, sx: S.cx, sz: S.cz, clerk: st.clerk.root.position.toArray().map((v) => +v.toFixed(1)), vis: st.clerk.root.visible, inScene: !!st.clerk.root.parent, kids: st.clerk.root.children.length })); },
+    tick(dt) { T += dt; people(dt); if (maybe.flags) maybe.flags.forEach((f, k) => (f.rotation.y = Math.sin(T * 2.2 + k) * 0.35)); },
   };
 }

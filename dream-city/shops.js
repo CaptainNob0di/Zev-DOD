@@ -3,7 +3,7 @@
    side, a lit ceiling, corner columns, and an interior styled for the shop on the sign. A counter in the middle is
    where you buy things (handled by places.js through SHOP_SPOTS). Materials are shared, so the static merger still
    folds everything into a few draw calls per city cell. */
-import { THREE } from '../games/citykit/citykit.js?v=28';
+import { THREE } from '../games/citykit/citykit.js?v=29';
 
 export const SHOP_H = 4.4, DOOR = 2.6;
 export const SHOP_SPOTS = [];      // { x, z, name, kind } counter positions, read by places.js
@@ -27,7 +27,7 @@ const GLASS = () => MC.glass || (MC.glass = new THREE.MeshStandardMaterial({ col
 const FRAME = () => mat('frame', { color: '#2b2f36', roughness: .45, metalness: .6 });
 const PROD = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#ffd60a', '#9b5de5'];
 const FLOORS = { diner: '#c9b79c', noodle: '#3a2a22', cafe: '#d8c3a5', pizza: '#a8442c', mart: '#e9e6df', pharmacy: '#f2f4f6', laundry: '#cfd8dc', salon: '#1f1f24', retail: '#bfb6a8', books: '#6b4a2e', money: '#d9d4c7', arcade: '#16121f', gym: '#2b2b2e', hardware: '#9e9a92' };
-const ACCENT = { diner: '#d62828', noodle: '#c1121f', cafe: '#2a9d8f', pizza: '#2b7a3d', mart: '#1d4ed8', pharmacy: '#16a34a', laundry: '#0ea5e9', salon: '#a21caf', retail: '#f97316', books: '#7c3aed', money: '#15803d', arcade: '#22e6ff', gym: '#ef4444', hardware: '#ea580c' };
+export const ACCENT = { diner: '#d62828', noodle: '#c1121f', cafe: '#2a9d8f', pizza: '#2b7a3d', mart: '#1d4ed8', pharmacy: '#16a34a', laundry: '#0ea5e9', salon: '#a21caf', retail: '#f97316', books: '#7c3aed', money: '#15803d', arcade: '#22e6ff', gym: '#ef4444', hardware: '#ea580c' };
 const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(.5, .5, 1, 14), SPH = new THREE.SphereGeometry(.5, 12, 8);
 
 export function buildShop(grp, w, d, cx, cz, name, r, solid) {
@@ -59,7 +59,8 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
   bx(lit('counter' + kind, A, .5), 3.4, 1.05, 1.2, 0, .82, 0, 0, 1.2); bx(lit('ctop' + kind, top, .35), 3.6, .07, 1.35, 0, 1.38, 0);
   bx(mat('reg', { color: '#1d1f24', metalness: .4, roughness: .4 }), .5, .32, .4, .9, 1.58, .1); bx(glow('regscr', '#7dff6a', .6, 1), .42, .22, .02, .9, 1.62, -.1);
   bx(glow('menu' + kind, A, .55, 1.3), 3, .9, .08, 0, H - .9, .1);   // lit menu board hanging over the counter
-  SHOP_SPOTS.push({ x: cx, z: cz - 1.75, name, kind });
+  const seats = [];   // world-space seats (x, z, facing yaw, seat height) for seated customers
+  SHOP_SPOTS.push({ x: cx, z: cz - 1.75, cx, cz, w, d, name, kind, seats });
 
   /* ---- each quadrant (outside the door aisles) gets furniture for this kind of shop ---- */
   const qw = w / 2 - DOOR / 2 - 1.1, qd = d / 2 - DOOR / 2 - 1.1;
@@ -69,7 +70,7 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
   const shelf = (x, z, len, ry, h = 1.8, m = metal, items = true) => { bx(m, len, h, .6, x, .3 + h / 2, z, ry, h); if (items) for (let lv = 0; lv < 3; lv++) for (let s2 = -1; s2 <= 1; s2 += 2) { const ox = Math.sin(ry) * s2 * .33, oz = Math.cos(ry) * s2 * .33; bx(prod(lv * 2 + (s2 > 0 ? 1 : 0) + Math.floor(x + z)), len * .9, .26, .12, x + ox, .62 + lv * (h - .3) / 3, z + oz, ry); } };
   const table = (x, z, round, m = wood) => { if (round) { add(CYL, m, 1, .06, 1, x, 1.05, z); add(CYL, black, .1, .75, .1, x, .66, z); } else { bx(m, 1.3, .07, .9, x, 1.05, z); bx(black, .12, .75, .12, x, .66, z); } };
   const stool = (x, z, m = accent) => { add(CYL, m, .45, .1, .45, x, .95, z); add(CYL, metal, .07, .6, .07, x, .6, z); };
-  const chair = (x, z, ry, m = accent) => { bx(m, .5, .08, .5, x, .78, z, ry); bx(m, .5, .55, .07, x - Math.sin(ry) * .22, 1.05, z - Math.cos(ry) * .22, ry); };
+  const chair = (x, z, ry, m = accent) => { seats.push({ x: cx + x, z: cz + z, yaw: ry, h: .82 }); bx(m, .5, .08, .5, x, .78, z, ry); bx(m, .5, .55, .07, x - Math.sin(ry) * .22, 1.05, z - Math.cos(ry) * .22, ry); };
   for (const q of Q) {
     const long = q.w >= q.d, L = Math.max(q.w, q.d) - .6, S = Math.min(q.w, q.d), ry = long ? 0 : Math.PI / 2;
     const along = (t) => long ? [q.x + t, q.z] : [q.x, q.z + t], across = (t) => long ? [q.x, q.z + t] : [q.x + t, q.z];
@@ -77,10 +78,10 @@ export function buildShop(grp, w, d, cx, cz, name, r, solid) {
       case 'diner': case 'pizza': {
         if (kind === 'pizza' && q.k === 0) { add(SPH, lit('brick', '#9c4a2c', .9), 2.6, 2.2, 2.6, q.x, 1.1, q.z); bx(glow('oven', '#ff7a1a', .9, 1.6), .9, .5, .1, q.x, .95, q.z - 1.25); bx(lit('brick', '#9c4a2c', .9), .6, 1.8, .6, q.x, 3.2, q.z); solid(cx + q.x - 1.3, cz + q.z - 1.3, cx + q.x + 1.3, cz + q.z + 1.3, 2, 'prop'); break; }
         for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2.4) { const [x, z] = along(t); bx(kind === 'pizza' ? lit('check', '#e8e2d0', .7) : wood, long ? 1 : 1.4, .07, long ? 1.4 : 1, x, 1.05, z); bx(black, .12, .75, .12, x, .66, z);
-          for (const s2 of [-1, 1]) { const ox = long ? s2 * .9 : 0, oz = long ? 0 : s2 * .9; bx(accent, long ? .5 : 1.5, .5, long ? 1.5 : .5, x + ox, .55, z + oz); bx(accent, long ? .15 : 1.5, .7, long ? 1.5 : .15, x + ox * 1.35, 1.0, z + oz * 1.35); }
+          for (const s2 of [-1, 1]) { const ox = long ? s2 * .9 : 0, oz = long ? 0 : s2 * .9; seats.push({ x: cx + x + ox * .95, z: cz + z + oz * .95, yaw: Math.atan2(-ox, -oz), h: .8 }); bx(accent, long ? .5 : 1.5, .5, long ? 1.5 : .5, x + ox, .55, z + oz); bx(accent, long ? .15 : 1.5, .7, long ? 1.5 : .15, x + ox * 1.35, 1.0, z + oz * 1.35); }
           solid(cx + x - 1.1, cz + z - 1.1, cx + x + 1.1, cz + z + 1.1, 1.2, 'prop'); }
         break; }
-      case 'noodle': for (let t = -L / 2 + .9; t <= L / 2 - .9; t += 1.9) { const [x, z] = along(t); bx(dark, 1.1, .07, 1.1, x, .85, z); bx(black, .12, .55, .12, x, .55, z); for (const s2 of [-1, 1]) { const [ax, az] = long ? [x, z + s2 * .85] : [x + s2 * .85, z]; add(CYL, accent, .4, .06, .4, ax, .62, az); } add(SPH, glow('lantern', '#ff3b30', .7, 1.6), .55, .7, .55, x, H - 1.1, z); add(CYL, black, .02, .7, .02, x, H - .5, z); solid(cx + x - .6, cz + z - .6, cx + x + .6, cz + z + .6, 1, 'prop'); } break;
+      case 'noodle': for (let t = -L / 2 + .9; t <= L / 2 - .9; t += 1.9) { const [x, z] = along(t); bx(dark, 1.1, .07, 1.1, x, .85, z); bx(black, .12, .55, .12, x, .55, z); for (const s2 of [-1, 1]) { const [ax, az] = long ? [x, z + s2 * .85] : [x + s2 * .85, z]; add(CYL, accent, .4, .06, .4, ax, .62, az); seats.push({ x: cx + ax, z: cz + az, yaw: Math.atan2(x - ax, z - az), h: .66 }); } add(SPH, glow('lantern', '#ff3b30', .7, 1.6), .55, .7, .55, x, H - 1.1, z); add(CYL, black, .02, .7, .02, x, H - .5, z); solid(cx + x - .6, cz + z - .6, cx + x + .6, cz + z + .6, 1, 'prop'); } break;
       case 'cafe': for (let t = -L / 2 + 1; t <= L / 2 - 1; t += 2.2) { const [x, z] = along(t); table(x, z, true, white); chair(x + (long ? 0 : .8), z + (long ? .8 : 0), long ? Math.PI : -Math.PI / 2); chair(x - (long ? 0 : .8), z - (long ? .8 : 0), long ? 0 : Math.PI / 2); solid(cx + x - .6, cz + z - .6, cx + x + .6, cz + z + .6, 1.1, 'prop'); }
         if (q.k === 0) { const [x, z] = across(0); bx(GLASS(), long ? L * .5 : 1, 1, long ? 1 : L * .5, x, 1.3, z); bx(glow('case', '#ffe3c2', .5, 1.2), long ? L * .5 : 1, .8, long ? 1 : L * .5, x, .4, z, 0, 1.3); }
         break;
