@@ -7,21 +7,21 @@
 import { installCrime } from '../games/citykit/crimekit.js?v=30';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
-import { installGangs, RIVALS } from './gangs.js?v=8';
+import { installGangs, RIVALS } from './gangs.js?v=9';
 import { installProgress } from './progress.js?v=1';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=29';
-import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=29';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=31';
+import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=31';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=3';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=7';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=8';
 import { createBloom, createLightBudget } from './post.js?v=2';
-import { installPlaces } from './places.js?v=11';
-import { inShop } from './shops.js?v=5';
+import { installPlaces } from './places.js?v=12';
+import { inShop } from './shops.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -229,7 +229,7 @@ function jack(c, cop) { tidyParked();
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 streetDetails(city);
-const MERGED = mergeStatic(city.group, 150); archRefresh();
+const MERGED = mergeStatic(city.group, 150); archRefresh(); city.refreshLamps();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
 const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
 const TRAFFIC = [], PEDS = [];
@@ -663,7 +663,7 @@ function updatePresentationLighting(dt) {
   const night = Math.min(1, LSKY.night);
   scene.environmentIntensity = .10 + .32 * (1 - night);
   city.lampBulb.emissiveIntensity = .3 + 2.6 * night;
-  city.lampPool.opacity = Math.min(1, night * 1.3);
+  city.setLampLevel(Math.min(.8, night * 1.1));
   archNight(scene, night);
 }
 function openCreator(then) {
@@ -876,7 +876,7 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.lampPool.opacity = Math.min(1, LSKY.night * 1.3); archNight(scene, Math.min(1, LSKY.night));
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); archNight(scene, Math.min(1, LSKY.night));
   city.roadMaterial.roughness = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(LSKY.weather.code) ? .45 : .95;
   const nav = navTick(dt);
   hudTimer -= dt;

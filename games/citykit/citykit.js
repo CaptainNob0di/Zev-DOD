@@ -153,9 +153,16 @@ export function makeCity(scene, opts = {}) {
   const city = { N, B, RW, SIZE, solids: [], spots: [], lots: [], roadsX: [], roadsZ: [], props: [], group: new THREE.Group(), named: [] };
   const MW = !!opts.midwest;
   const lampBulb = new THREE.MeshStandardMaterial({ color: '#fff7df', emissive: '#ffe7a8', emissiveIntensity: 0.4 });
-  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,140,.9)'); gr.addColorStop(0.5, 'rgba(255,200,120,.35)'); gr.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-  const lampPool = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const poolGeo = new THREE.PlaneGeometry(16, 16); poolGeo.rotateX(-Math.PI / 2);
+  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,204,128,1)'); gr.addColorStop(0.3, 'rgba(255,184,100,.6)'); gr.addColorStop(0.65, 'rgba(240,160,80,.22)'); gr.addColorStop(1, 'rgba(230,150,70,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const lampPool = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }); lampPool.userData.lampPool = true;
+  // each lamp's pool of light follows the ground: flat on the road, up the curb and across the sidewalk
+  const POOL = 18, PSEG = 18;
+  function poolGeoAt(x, z) { const g = new THREE.PlaneGeometry(POOL, POOL, PSEG, PSEG); g.rotateX(-Math.PI / 2); const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const wx = x + P.getX(i), wz = z + P.getZ(i); let road = false; for (let k = 0; k <= N; k++) { const c = H0 + k * (B + RW) + RW / 2; if (Math.abs(wx - c) < RW / 2 || Math.abs(wz - c) < RW / 2) { road = true; break; } } P.setY(i, (road ? 0.035 : 0.285) - 0.32); }
+    return g; }
+  // night level for every pool, including the copies the static merger makes
+  let poolMats = null; city.setLampLevel = (k) => { if (!poolMats) { poolMats = []; scene.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.userData && m.userData.lampPool && !poolMats.includes(m)) poolMats.push(m); }); } for (const m of poolMats) m.opacity = k; lampPool.opacity = k; };
+  city.refreshLamps = () => { poolMats = null; };
   city.lampBulb = lampBulb; city.lampPool = lampPool;
   scene.add(city.group);
   const roadC = (i) => H0 + i * (B + RW) + RW / 2;           // centre line of road i (0..N)
@@ -289,7 +296,7 @@ export function makeCity(scene, opts = {}) {
     const m = new THREE.MeshStandardMaterial({ color: '#2b2f36', metalness: 0.6, roughness: 0.4 });
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6, 8), m); p.position.set(x, 3.2, z); p.castShadow = true; city.group.add(p);
     for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), lampBulb); b.position.set(x + s * 0.6, 6.1, z); city.group.add(b); }
-    const pool = new THREE.Mesh(poolGeo, lampPool); pool.position.set(x, 0.32, z); pool.renderOrder = 2; city.group.add(pool);
+    const pool = new THREE.Mesh(poolGeoAt(x, z), lampPool); pool.position.set(x, 0.32, z); pool.renderOrder = 2; city.group.add(pool);
     const arm = new THREE.Mesh(boxGeo, m); arm.scale.set(1.4, 0.08, 0.08); arm.position.set(x, 6.0, z); city.group.add(arm);
     solid(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 6, 'pole');
   }
