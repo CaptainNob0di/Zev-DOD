@@ -67,6 +67,58 @@ function deck(group, paint, a, b) {
   surface(group, paint, to);
 }
 
+/* ---- curved bodywork: smooth profiles (Catmull-Rom through key points) lofted with rounded superellipse cross sections ---- */
+function spline(keys) {
+  return (z) => {
+    if (z <= keys[0][0]) return keys[0][1]; const n = keys.length - 1; if (z >= keys[n][0]) return keys[n][1];
+    let i = 0; while (i < n - 1 && z > keys[i + 1][0]) i++;
+    const p0 = keys[Math.max(0, i - 1)][1], p1 = keys[i][1], p2 = keys[i + 1][1], p3 = keys[Math.min(n, i + 2)][1], t = (z - keys[i][0]) / (keys[i + 1][0] - keys[i][0] || 1), t2 = t * t, t3 = t2 * t;
+    return .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+  };
+}
+// ring(z) -> array of [x, y]; builds one closed, capped, smooth-shaded surface
+function loft(zs, ring, caps = true) {
+  const rings = zs.map((z) => ring(z)), P = rings[0].length, pos = [], idx = [];
+  zs.forEach((z, k) => rings[k].forEach(([x, y]) => pos.push(x, y, z)));
+  for (let k = 0; k < zs.length - 1; k++) for (let j = 0; j < P; j++) { const a = k * P + j, b = k * P + (j + 1) % P, c = (k + 1) * P + (j + 1) % P, d = (k + 1) * P + j; idx.push(a, d, b, b, d, c); }
+  if (caps) for (const [k, flip] of [[0, true], [zs.length - 1, false]]) { const c0 = pos.length / 3; let cx = 0, cy = 0; rings[k].forEach(([x, y]) => { cx += x / P; cy += y / P; }); pos.push(cx, cy, zs[k]); for (let j = 0; j < P; j++) { const a = k * P + j, b = k * P + (j + 1) % P; flip ? idx.push(c0, b, a) : idx.push(c0, a, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// rounded cross section: superellipse, narrower at the top (tumblehome)
+function section(w, b, t, { nx = 4.2, ny = 2.8, taper = .1, P = 28 } = {}) {
+  const out = [];
+  for (let j = 0; j < P; j++) { const a = -Math.PI / 2 + j / P * Math.PI * 2, c = Math.cos(a), s2 = Math.sin(a), yn = .5 + .5 * Math.sign(s2) * Math.pow(Math.abs(s2), 2 / ny);
+    out.push([w * Math.sign(c) * Math.pow(Math.abs(c), 2 / nx) * (1 - taper * Math.max(0, yn - .45) * 1.8), b + (t - b) * yn]); }
+  return out;
+}
+const range = (a, b, n, extra = []) => { const r = []; for (let k = 0; k <= n; k++) r.push(a + (b - a) * k / n); return [...new Set([...r, ...extra.filter((z) => z > a && z < b)])].sort((x, y) => x - y); };
+const BODY_CACHE = new Map();
+function curvedBody(model, M, S) {
+  const key = model + M.len + M.wid + M.hgt; if (BODY_CACHE.has(key)) return BODY_CACHE.get(key);
+  const [belt, roofF, roofR, rearGlass, nose, tail, radius] = S, half = M.wid / 2, front = M.len / 2, rear = -front, roof = M.hgt, sill = radius * .83;
+  const dashZ = roofF + (model === 'sport' ? .53 : .42), frontAxle = front - .82, rearAxle = rear + .82, pickup = model === 'pickup';
+  const z0 = pickup ? rearGlass + .02 : rear + .02, z1 = front - .02;
+  // side profile: top edge (bumper → trunk → belt → hood → nose) and the width plan, both smooth
+  const top = spline([[rear, tail - .22], [rear + .12, tail - .03], [rear + .35, tail], [rearGlass, belt + .01], [dashZ, belt + .01], [frontAxle, nose + .06], [front - .3, nose + .01], [front - .1, nose - .08], [front, nose - .26]]);
+  const width = spline([[rear, half * .8], [rear + .25, half * .95], [rearAxle, half], [0, half * .985], [frontAxle, half], [front - .25, half * .93], [front, half * .78]]);
+  const archR = radius + .07, arch = (z) => { let y = sill; for (const a of [frontAxle, rearAxle]) { const d = Math.abs(z - a); if (d < archR) y = Math.max(y, radius + Math.sqrt(archR * archR - d * d) * .92); } return y; };
+  const bottom = (z) => { const endLift = Math.max(0, Math.abs(z) - (front - .35)) * .5; return Math.min(top(z) - .12, Math.max(arch(z), sill + endLift)); };
+  const extra = []; for (const a of [frontAxle, rearAxle]) for (let k = -6; k <= 6; k++) extra.push(a + k * archR / 6.2);
+  const zs = range(z0, z1, 34, extra);
+  const body = loft(zs, (z) => section(width(z), bottom(z), top(z), { nx: 4.6, ny: model === 'sport' ? 2.4 : 2.9, taper: .08 }));
+  // greenhouse: glass that leans in toward the roof, curved windshield + back light
+  const roofW = half * (model === 'suv' ? .86 : .76);
+  const gTop = spline([[rearGlass, belt + .02], [roofR - .06, roof - .05], [roofR + .15, roof], [roofF - .15, roof], [roofF + .06, roof - .05], [dashZ, belt + .02]]);
+  const gz = range(rearGlass + .01, dashZ - .01, 26);
+  const glassG = loft(gz, (z) => { const t = gTop(z), b = belt - .02, yr = (t - b) / Math.max(.01, roof - b), wb = width(z) * .93, wt = lerp(wb, roofW, clamp(yr, 0, 1));
+    return section(1, 0, 1, { nx: 5, ny: 3.2, taper: 0, P: 24 }).map(([x, y]) => [x * lerp(wb, wt, y), b + (t - b) * y]); });
+  // painted roof skin over the top of the glass
+  const rz = range(roofR - .04, roofF + .04, 12);
+  const roofG = loft(rz, (z) => { const t = gTop(z) + .012; return section(roofW * 1.03, t - .06, t, { nx: 5, ny: 2.2, taper: 0, P: 24 }); });
+  const out = { body, glassG, roofG, dashZ, frontAxle, rearAxle, roofW, width, top };
+  BODY_CACHE.set(key, out); return out;
+}
+
 export function makeCar(id, color) {
   const M = Object.hasOwn(CAR_MODELS, id) ? CAR_MODELS[id] : CAR_MODELS.hatch;
   if (!Object.hasOwn(CAR_MODELS, id)) id = 'hatch';
@@ -93,12 +145,11 @@ export function fitCabin(c) {
   paint.roughness = .23;
   paint.clearcoatRoughness = .045;
   const frontAxle = front - .82, rearAxle = rear + .82;
-  deck(shell, paint, [dashZ, half * .94, sill, belt], [frontAxle, half, radius + .13, nose + .09]);
-  deck(shell, paint, [frontAxle, half, radius + .13, nose + .09], [front - .08, half * .88, sill + .04, nose]);
-  if (model !== 'pickup') {
-    deck(shell, paint, [rear + .08, half * .89, sill + .04, tail], [rearAxle, half, radius + .13, tail + .085]);
-    deck(shell, paint, [rearAxle, half, radius + .13, tail + .085], [doorEnd, half * .95, sill, belt]);
-  } else {
+  const CB = curvedBody(model, M, SHAPES[model]);
+  { const m = new THREE.Mesh(CB.body, paint); m.castShadow = true; m.receiveShadow = true; shell.add(m); }
+  { const m = new THREE.Mesh(CB.roofG, paint); m.castShadow = true; shell.add(m); }
+  { const m = new THREE.Mesh(CB.glassG, glass); shell.add(m); }
+  if (model === 'pickup') {
     part(shell, tread, half * 1.72, .08, doorEnd - rear, 0, .67, (rear + doorEnd) / 2);
     for (const side of [-1, 1]) {
       part(shell, paint, .19, .34, doorEnd - rear, side * (half - .09), .88, (rear + doorEnd) / 2);
@@ -108,41 +159,34 @@ export function fitCabin(c) {
     for (let i = -4; i <= 4; i++) part(shell, trim, .025, .025, 1.82, i * .17, .72, -1.62);
   }
   part(shell, trim, half * 1.85, .12, dashZ - doorEnd, 0, sill + .02, (dashZ + doorEnd) / 2);
-  const roofW = half * (model === 'suv' ? .85 : .75);
-  deck(shell, paint, [roofR, roofW * .98, roof - .073, roof], [roofF, roofW, roof - .073, roof]);
-  surface(shell, glass, [[-roofW, roof - .06, roofF], [roofW, roof - .06, roofF],
-    [half * .87, belt + .04, dashZ], [-half * .87, belt + .04, dashZ]]);
-  surface(shell, glass, [[-roofW, roof - .06, roofR], [roofW, roof - .06, roofR],
-    [half * .86, belt + .04, rearGlass], [-half * .86, belt + .04, rearGlass]]);
+  const roofW = CB.roofW;
+  // side mirrors
+  for (const side of [-1, 1]) { const mir = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 8), paint); mir.scale.set(.8, .75, 1.3); mir.position.set(side * (half * .93 + .1), belt + .07, dashZ - .12); shell.add(mir); const arm = part(shell, trim, .1, .03, .05, side * (half * .93 + .03), belt + .05, dashZ - .1); arm.castShadow = false; }
   for (const side of [-1, 1]) {
     for (const [topZ, bottomZ] of [[roofF, dashZ], [roofR, rearGlass]]) {
       const delta = new THREE.Vector3(side * (half * .88 - roofW), belt - roof + .09, bottomZ - topZ);
-      const pillar = part(shell, paint, .082, delta.length(), .085,
+      const pillar = part(shell, model === 'sport' ? trim : paint, .06, delta.length(), .07,
         side * (half * .88 + roofW) / 2, (belt + roof) / 2, (bottomZ + topZ) / 2);
       pillar.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), delta.normalize());
     }
     part(shell, trim, .09, .1, dashZ - doorEnd, side * (half - .06), sill, (dashZ + doorEnd) / 2);
     for (const [z, y] of [[frontAxle, nose], [rearAxle, tail]]) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(radius + .045, .028, 5, 18, Math.PI), model === 'suv' || model === 'pickup' ? trim : paint);
-      arch.rotation.y = Math.PI / 2;
-      arch.position.set(side * (half * .95), radius, z);
-      shell.add(arch);
-      part(shell, trim, .08, .06, .21, side * half * .77, y - .08, z);
+      if (model === 'suv' || model === 'pickup') { const arch = new THREE.Mesh(new THREE.TorusGeometry(radius + .08, .045, 6, 20, Math.PI), trim); arch.rotation.y = Math.PI / 2; arch.position.set(side * (half * .99), radius, z); shell.add(arch); }
     }
   }
 
   const brake = material('#a82330', { emissive: '#ff243a', emissiveIntensity: .65 });
   const runningWidth = model === 'luxury' ? .28 : .47;
-  part(shell, trim, half * (model === 'sport' ? 1.5 : 1.05), .19, .05, 0, nose - .18, front - .048);
-  for (let i = -5; i <= 5; i++) part(shell, model === 'luxury' ? alloy : vinyl, .015, .14, .025, i * half * .085, nose - .18, front - .017);
+  { const gr = new THREE.Mesh(new THREE.CapsuleGeometry(.07, half * (model === 'sport' ? 1.05 : .7), 6, 12), trim); gr.rotation.z = Math.PI / 2; gr.scale.set(1, 1, .5); gr.position.set(0, nose - .24, front - .1); shell.add(gr);
+    for (let i = -4; i <= 4; i++) part(shell, model === 'luxury' ? alloy : vinyl, .012, .1, .02, i * half * .09, nose - .24, front - .06); }
   for (const side of [-1, 1]) {
-    part(shell, lamps, half * runningWidth, .035, .04, side * half * .64, nose - .055, front - .045, false);
-    part(shell, vinyl, half * .29, .105, .068, side * half * .65, nose - .17, front - .06);
-    part(shell, brake, half * .48, model === 'pickup' ? .19 : .045, .045, side * half * .63, tail - .085, rear + .035, false);
+    { const hl = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), lamps); hl.scale.set(half * (model === 'sport' ? .2 : .17), model === 'sport' ? .045 : .07, .09); hl.position.set(side * half * .62, nose - .1, front - .17); hl.rotation.y = side * .25; shell.add(hl);
+      const hs = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), vinyl); hs.scale.set(half * .22, model === 'sport' ? .06 : .09, .07); hs.position.set(side * half * .62, nose - .1, front - .19); hs.rotation.y = side * .25; shell.add(hs);
+      const tl = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), brake); tl.scale.set(half * .26, model === 'pickup' ? .12 : .055, .06); tl.position.set(side * half * .6, tail - .1, rear + (model === 'pickup' ? .04 : .12)); tl.rotation.y = -side * .2; shell.add(tl); }
     part(shell, alloy, .115, .06, .14, side * half * .62, sill + .08, rear + .03);
   }
   const bumper = new THREE.Group();
-  part(bumper, trim, half * 1.76, .13, .15, 0, sill + .12, front - .05);
+  { const bb = new THREE.Mesh(new THREE.CapsuleGeometry(.08, half * 1.55, 6, 12), trim); bb.rotation.z = Math.PI / 2; bb.position.set(0, sill + .1, front - .1); bb.castShadow = true; bumper.add(bb); }
   part(bumper, alloy, .22, .073, .02, 0, sill + .22, front + .031, false);
   const damage = new THREE.Group();
   for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
@@ -185,16 +229,16 @@ export function fitCabin(c) {
   for (const side of [-1, 1]) {
     const hinge = dashZ - .04, length = hinge - doorEnd;
     const door = new THREE.Group();
-    const panel = part(door, paint, .095, belt - sill - .025, length - .025, 0, (belt + sill) / 2, -length / 2);
-    panel.castShadow = true;
+    // the outer skin is the curved body; the door panel sits just inside it and only shows when the door swings open
+    const panel = part(door, paint, .04, belt - sill - .025, length - .025, -side * .035, (belt + sill) / 2, -length / 2);
+    panel.castShadow = true; const skin = CB.width((hinge + doorEnd) / 2) - half * .947;
     part(door, cabinLeather, .085, (belt - sill) * .48, length * .9, -side * .063, belt - .13, -length * .51);
-    part(door, alloy, .037, .035, .15, side * .065, belt - .07, -length * .75, false);
-    part(door, trim, .08, .087, .21, side * .09, belt + .08, -.18);
-    part(door, alloy, .13, .063, .017, side * .105, belt + .08, -.29, false);
-    surface(door, glass, [[0, belt, -.02], [-side * (half * .90 - roofW), roof - .073, roofF - hinge],
-      [-side * (half * .90 - roofW), roof - .073, roofR - hinge], [0, belt, -length + .025]]);
+    part(door, alloy, .03, .035, .15, side * (skin + .012), belt - .1, -length * .75, false);
     mergeStatic(door, Infinity);
     door.position.set(side * half * .947, 0, hinge);
+    // panel seams drawn on the body so you can still see where the doors are
+    for (const z of [hinge - .01, doorEnd + .01]) part(shell, trim, .012, belt - sill - .06, .014, side * (CB.width(z) * .985 + .004), (belt + sill) / 2 + .01, z, false);
+    part(shell, trim, .012, .014, length - .03, side * (CB.width((hinge + doorEnd) / 2) * .985 + .004), sill + .05, (hinge + doorEnd) / 2, false);
     doors.push(door);
   }
   mergeStatic(shell, Infinity);
