@@ -91,7 +91,9 @@ async function cabinetTest(page) {
   await page.locator('[data-inv="take:ammo-pistol"]').click();
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.apartments['0:1'].pistol), 25);
   await page.locator('[data-zone="equipment"]').scrollIntoViewIfNeeded();
-  const source = await page.locator('[data-drag="pack:gun-pistol"]').boundingBox();
+  const grip = page.locator('[data-drag="pack:gun-pistol"]');
+  await grip.scrollIntoViewIfNeeded();
+  const source = await grip.boundingBox();
   const target = await page.locator('[data-zone="equipment"]').boundingBox();
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
   await page.mouse.down();

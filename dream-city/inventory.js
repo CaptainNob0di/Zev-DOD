@@ -194,8 +194,9 @@ export function createInventory(ctx) {
     const contents = store ? items.filter(item => stored(store.box, item)).map(item => card(item, stored(store.box, item), 'stash')).join('') : '';
     return '<h4>INVENTORY</h4><div class="pcard" data-zone="equipment"><small>Equipment</small><b>' + equip + '</b><small>' +
       Math.ceil(ck.K.hp) + ' health · ' + Math.ceil(ck.K.sh) + ' armor</small><div class="prow">' + button('unequip', 'FISTS') +
-      button('heal', 'USE FIRST AID', !inv.medkits || ck.K.hp >= 100) + '</div><div class="dcSlots">' + equipment +
-      '</div></div><h4>BACKPACK</h4>' + grid('pack', pack) +
+      button('heal', 'USE FIRST AID', !inv.medkits || ck.K.hp >= 100) + '</div>' +
+      (equipment ? '<details class="dcWard"><summary>Worn items</summary><div class="dcSlots">' + equipment + '</div></details>' : '') +
+      '</div><h4>BACKPACK</h4>' + grid('pack', pack) +
       '<div class="pcard dcDrop" data-zone="ground"><small>Drag here to drop a stack</small></div>' +
       '<h4>' + (store?.name || 'STORAGE') + '</h4>' +
       (store ? '<small>' + storeAmmo(store.box) + '/240 reserve rounds stored</small>' + grid('stash', contents) :
@@ -210,37 +211,53 @@ export function createInventory(ctx) {
       render();
     });
     for (const grip of screen.querySelectorAll('[data-drag]')) {
-      let drag;
+      let drag, frame;
+      const highlight = () => {
+        if (!drag?.active) return;
+        const bounds = screen.getBoundingClientRect();
+        if (drag.y < bounds.top + 30) screen.scrollTop -= 7;
+        if (drag.y > bounds.bottom - 30) screen.scrollTop += 7;
+        const zone = document.elementFromPoint(drag.x, drag.y)?.closest('[data-zone]');
+        if (zone !== drag.zone) {
+          drag.zone?.classList.remove('dcOver');
+          zone?.classList.add('dcOver');
+          drag.zone = zone;
+        }
+        frame = requestAnimationFrame(highlight);
+      };
+      const cancel = () => {
+        cancelAnimationFrame(frame);
+        drag?.zone?.classList.remove('dcOver');
+        drag = null;
+      };
       grip.onpointerdown = event => {
         if (event.button !== 0) return;
         grip.setPointerCapture(event.pointerId);
         drag = { x: event.clientX, y: event.clientY };
       };
       grip.onpointermove = event => {
-        if (!drag || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
-        drag.active = true;
-        screen.querySelector('.dcOver')?.classList.remove('dcOver');
-        document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-zone]')?.classList.add('dcOver');
-        const bounds = screen.getBoundingClientRect();
-        if (event.clientY < bounds.top + 32) screen.scrollTop -= 14;
-        if (event.clientY > bounds.bottom - 32) screen.scrollTop += 14;
+        if (!drag) return;
+        if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 7) return;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        if (!drag.active) {
+          drag.active = true;
+          highlight();
+        }
       };
-      grip.onpointercancel = () => {
-        screen.querySelector('.dcOver')?.classList.remove('dcOver');
-        drag = null;
-      };
+      grip.onpointercancel = cancel;
+      grip.onlostpointercapture = cancel;
       grip.onpointerup = event => {
         const zone = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-zone]')?.dataset.zone;
-        screen.querySelector('.dcOver')?.classList.remove('dcOver');
-        if (drag?.active) {
-          const [origin, id] = grip.dataset.drag.split(':');
-          const op = origin === 'pack' ? { stash: 'store', equipment: 'equip', ground: 'drop' }[zone] : zone === 'pack' ? 'take' : '';
-          if (op) {
-            action(op + ':' + id);
-            render();
-          }
+        const active = drag?.active;
+        cancel();
+        if (!active) return;
+        const [origin, id] = grip.dataset.drag.split(':');
+        const op = origin === 'pack' ? { stash: 'store', equipment: 'equip', ground: 'drop' }[zone] : zone === 'pack' ? 'take' : '';
+        if (op) {
+          action(op + ':' + id);
+          render();
         }
-        drag = null;
       };
     }
   }
