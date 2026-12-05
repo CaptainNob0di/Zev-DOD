@@ -41,6 +41,7 @@ export function createSoundscape() {
     const bed = (buf, type, f, q, g) => { const s = src(buf), x = filt(type, f, q), gg = gain(g); s.connect(x); x.connect(gg); gg.connect(amb); s.start(); return gg; };
     S.rumble = bed(BR, 'lowpass', 160, .5, .5); S.hiss = bed(PK, 'highpass', 1600, .5, .035); S.wind = bed(BR, 'bandpass', 380, .4, .0);
     S.babble = [500, 1150, 2500].map((f) => bed(W, 'bandpass', f, 5, 0));
+    S.rainBed = bed(PK, 'highpass', 850, .3, 0); S.rainLow = bed(BR, 'lowpass', 500, .4, 0);
     // ---- the 3 nearest moving cars ----
     S.cars = [0, 1, 2].map(() => { const tn = src(PK), tf = filt('bandpass', 700, .8), tg = gain(0), en = ac.createOscillator(), ef = filt('lowpass', 320, 1), eg = gain(0), p = pan(0);
       en.type = 'sawtooth'; en.frequency.value = 50; tn.connect(tf); tf.connect(tg); tg.connect(p); en.connect(ef); ef.connect(eg); eg.connect(p); p.connect(amb); tn.start(); en.start();
@@ -63,6 +64,12 @@ export function createSoundscape() {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022, t + 2); g.gain.setValueAtTime(.022, t + len - 2.5); g.gain.linearRampToValueAtTime(0, t + len);
     if (pp.pan) pp.pan.linearRampToValueAtTime(rnd(-.8, .8), t + len); o.start(t); o.stop(t + len + .1);
   }
+  // thunder: a crack for close strikes, then a long rolling rumble
+  function thunder(close = .5) { if (!S.ok) return; const t = ac.currentTime;
+    if (close > .7) { const c = src(W, false), hp = filt('highpass', 1200), g = gain(0); c.connect(hp); hp.connect(g); g.connect(amb); g.gain.setValueAtTime(.35 * close, t); g.gain.exponentialRampToValueAtTime(.001, t + .5); c.start(t); c.stop(t + .6); }
+    const r = src(BR, false), lp = filt('lowpass', 160 + close * 260, .6), g = gain(0), len = 3.5 + Math.random() * 2.5; r.connect(lp); lp.connect(g); g.connect(amb); g.connect(revIn);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55 * close + .15, t + .25); for (let k = 1; k < 5; k++) g.gain.linearRampToValueAtTime((.55 * close + .15) * (1 - k / 5) * rnd(.6, 1.2), t + k * len / 5); g.gain.linearRampToValueAtTime(0, t + len);
+    lp.frequency.setTargetAtTime(110, t + .4, len / 3); r.start(t, Math.random()); r.stop(t + len + .1); }
   function bird() { const t = ac.currentTime, pp = pan(rnd(-.9, .9)), g = gain(0); g.connect(pp); pp.connect(amb); pp.connect(revIn); const o = ac.createOscillator(); o.type = 'sine'; o.connect(g);
     const n = 2 + Math.floor(Math.random() * 4), base = rnd(2600, 4200); for (let k = 0; k < n; k++) { const a = t + k * rnd(.09, .16); o.frequency.setValueAtTime(base * rnd(.8, 1), a); o.frequency.exponentialRampToValueAtTime(base * rnd(1.2, 1.6), a + .05); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.012, a + .01); g.gain.linearRampToValueAtTime(0, a + .07); }
     o.start(t); o.stop(t + n * .17 + .1); }
@@ -133,7 +140,7 @@ export function createSoundscape() {
     stations: STATIONS,
     get station() { return S.station; },
     setStation(i) { S.station = i; R.song = null; if (S.ok && i >= 0) jingle(ac.currentTime + .05); },
-    horn: (d, p, l) => horn(d, p, l),
+    horn: (d, p, l) => horn(d, p, l), thunder: (c) => thunder(c),
     tap(dest) { if (out) out.connect(dest); },   // lets a recorder listen in (used by tests/previews)
     // render a station into an OfflineAudioContext (for previews): music only, no street
     preview(ctx, st, secs) { init(ctx); amb.gain.value = 0; out.gain.value = .9; music.gain.value = .55; musicF.frequency.value = 7500; S.station = st; R.song = newSong(STATIONS[st].style); R.step = 0; R.bar = 0; R.nextT = .05;
@@ -147,6 +154,7 @@ export function createSoundscape() {
       ambF.frequency.setTargetAtTime(cut, now, .25); amb.gain.setTargetAtTime(lvl, now, .25);
       const day = 1 - Math.min(1, o.night || 0);
       S.rumble.gain.setTargetAtTime(.42 + .15 * day, now, .5); S.hiss.gain.setTargetAtTime(.02 + .03 * day, now, .5);
+      S.rainBed.gain.setTargetAtTime((o.rain || 0) * .16, now, .8); S.rainLow.gain.setTargetAtTime((o.rain || 0) * .12, now, .8);
       S.gust -= dt; if (S.gust <= 0) { S.gust = rnd(3, 8); S.wind.gain.setTargetAtTime(rnd(.02, .12), now, 1.5); }
       // crowd chatter: syllable-rate flutter in three voice bands, louder with more people
       S.babT -= dt; if (S.babT <= 0) { S.babT = rnd(.09, .2); const base = Math.min(.09, (o.people || 0) * .011) * (o.indoor ? .6 : 1); S.babble.forEach((g, i) => g.gain.setTargetAtTime(base * rnd(.2, 1) * (i === 2 ? .5 : 1), now, .04)); }

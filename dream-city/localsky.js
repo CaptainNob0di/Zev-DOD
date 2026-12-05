@@ -2,7 +2,7 @@
    Time of day comes from the device clock (sunrise/sunset from the weather service when we have them).
    Weather comes from Open-Meteo (free, no key) for the player's rough location (IP-based city level, no prompt).
    Falls back to clock-only + clear skies if anything is blocked. Nothing is stored or sent anywhere except that lookup. */
-import { THREE } from '../games/citykit/citykit.js?v=31';
+import { THREE } from '../games/citykit/citykit.js?v=32';
 const C = (h) => new THREE.Color(h);
 const DAY = { top: C('#4f9ee0'), hor: C('#dff0f8'), fog: C('#cfe6f2') }, DUSK = { top: C('#5a5aa8'), hor: C('#ffb27a'), fog: C('#e7b79a') }, NIGHT = { top: C('#04061a'), hor: C('#151a3d'), fog: C('#0b1030') };
 const OVER = { top: C('#8b97a3'), hor: C('#c4ccd2'), fog: C('#b9c1c7') }, STORM = { top: C('#4a5260'), hor: C('#7b838d'), fog: C('#6d757f') };
@@ -33,13 +33,17 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     } catch (e) { }
   }
   fetchWeather(); setInterval(fetchWeather, 15 * 60 * 1000);
+  /* weather mode: 'live' (your real weather), 'dynamic' (the city cycles clear/cloudy/rain/storm/fog), or fixed */
+  let MODE = 'live', dyn = { code: 0, t: 0 }, wetK = 0, flash = 0, nextBolt = 8, onThunder = null;
+  const FIXED = { clear: 0, cloudy: 3, rain: 63, storm: 95, fog: 45 };
+  function dynamicCode(dt) { dyn.t -= dt; if (dyn.t <= 0) { const r = Math.random(); dyn.code = r < .38 ? 0 : r < .62 ? 3 : r < .82 ? 63 : r < .94 ? 95 : 45; dyn.t = 180 + Math.random() * 240; } return dyn.code; }
   function apply(dt, cx, cz) {
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600, dayLen = Math.max(6, W.set - W.rise);
     const ph = (h - W.rise) / dayLen; // 0 sunrise .. 1 sunset
     const el = ph >= 0 && ph <= 1 ? Math.sin(ph * Math.PI) : -Math.min(1, ((ph < 0 ? -ph : ph - 1) * dayLen) / 2.5) * 0.35;   // sun height -.35..1
     const dayK = (nightK = 1 - THREE.MathUtils.smoothstep(el, -0.08, 0.35), 1 - nightK), duskK = 1 - Math.min(1, Math.abs(el - 0.02) / 0.22);
     let col = mix3(NIGHT, DAY, dayK); if (duskK > 0) col = mix3(col, DUSK, duskK * 0.9);
-    const code = W.code, cloudy = Math.min(1, W.cloud / 100), wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95, snowy = (code >= 71 && code <= 77) || code === 85 || code === 86, fogy = code === 45 || code === 48, storm = code >= 95;
+    const code = MODE === 'live' ? W.code : MODE === 'dynamic' ? dynamicCode(dt) : FIXED[MODE], cloudy = MODE === 'live' ? Math.min(1, W.cloud / 100) : code === 0 ? .1 : code === 3 ? .85 : 1, wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95, snowy = (code >= 71 && code <= 77) || code === 85 || code === 86, fogy = code === 45 || code === 48, storm = code >= 95;
     const grey = Math.max(cloudy * 0.8, wet ? 0.9 : 0, snowy ? 0.85 : 0, fogy ? 0.9 : 0);
     col = mix3(col, mix3(OVER, STORM, storm ? 1 : wet ? 0.35 : 0), grey * (0.35 + 0.65 * dayK)); if (grey > 0) { const dim = 1 - 0.55 * (1 - dayK); col.top.multiplyScalar(dim); col.hor.multiplyScalar(dim); col.fog.multiplyScalar(dim); }
     if (sky) { sky.material.uniforms.top.value.copy(col.top); sky.material.uniforms.hor.value.copy(col.hor); sky.material.uniforms.sunDir.value.copy(sd).normalize(); sky.visible = true; }
@@ -48,6 +52,11 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     const sunI = 2.4 * dayK * (1 - 0.65 * grey), moon = (1 - dayK) * 0.5;
     if (sun) { sun.intensity = Math.max(sunI, moon); sun.color.set(dayK > 0.3 ? (duskK > 0.3 ? '#ffb27a' : '#fff2dc') : '#9db4ff'); }
     if (hemi) { hemi.intensity = 0.62 + 0.65 * dayK * (1 - 0.2 * grey); hemi.color.copy(col.hor).lerp(new THREE.Color('#ffffff'), 0.3); }
+    // thunderstorms: lightning lights up the whole city, thunder follows a moment later
+    if (storm) { nextBolt -= dt; if (nextBolt <= 0) { nextBolt = 6 + Math.random() * 10; flash = 1; const far = Math.random(); if (onThunder) onThunder(0.6 + far * 2.6, 1 - far * .6); } }
+    if (flash > 0) { const f = flash > .7 || (flash > .35 && flash < .5) ? 1 : 0; if (hemi) hemi.intensity += 3.2 * f; if (sky) { sky.material.uniforms.top.value.lerp(new THREE.Color('#dfe6ff'), .7 * f); sky.material.uniforms.hor.value.lerp(new THREE.Color('#c9d3ff'), .6 * f); } flash -= dt * 2.4; }
+    // streets get wet in rain and dry off slowly after
+    wetK += ((wet ? 1 : 0) - wetK) * Math.min(1, dt * (wet ? 0.06 : 0.015));
     const az = ph * Math.PI, sy = Math.max(0.18, el), moonDir = el < 0.0;
     sd.set(Math.cos(az) * 0.8 * (moonDir ? -1 : 1), sy, 0.35).normalize();
     if (sun) { sun.position.copy(sun.target.position).addScaledVector(sd, 200); }
@@ -58,5 +67,5 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     if (k.snow) { const a = sg.attributes.position.array, t = performance.now() / 1000; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= 2.2 * dt; a[i * 3] += Math.sin(t + i) * 0.4 * dt; if (a[i * 3 + 1] < 0) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = 20 + Math.random() * 4; a[i * 3 + 2] = (Math.random() - 0.5) * 50; } } sg.attributes.position.needsUpdate = true; }
     if (!announced && W.got && toast) { announced = true; toast(`Dream City matches your sky: ${Math.round(W.temp)}°F, ${DESC(W.code)}${W.place ? ' in ' + W.place : ''}`, 3800); }
   }
-  return { update(dt, cx, cz) { try { apply(Math.min(dt, 0.1), cx, cz); } catch (e) { } }, weather: W, get night() { return nightK; } };
+  return { setMode(m) { MODE = m; dyn.t = 0; nextBolt = 3; }, get mode() { return MODE; }, set onThunder(f) { onThunder = f; }, get wet() { return wetK; }, get raining() { return !!k.rain; }, get storm() { return (MODE === 'live' ? W.code : MODE === 'dynamic' ? dyn.code : FIXED[MODE]) >= 95; }, update(dt, cx, cz) { try { apply(Math.min(dt, 0.1), cx, cz); } catch (e) { } }, weather: W, get night() { return nightK; } };
 }

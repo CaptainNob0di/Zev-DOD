@@ -6,13 +6,13 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=33';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
-import { initLocalSky } from './localsky.js?v=3';
+import { initLocalSky } from './localsky.js?v=4';
 import { installGangs, RIVALS } from './gangs.js?v=10';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=31';
-import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=31';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=32';
+import { STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=32';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
@@ -22,7 +22,7 @@ import { building as archBuilding, archNight, archRefresh } from './architecture
 import { createBloom, createLightBudget } from './post.js?v=2';
 import { installPlaces } from './places.js?v=15';
 import { inShop } from './shops.js?v=6';
-import { createSoundscape } from './sound.js?v=5';
+import { createSoundscape } from './sound.js?v=6';
 import { installOps } from './ops.js?v=1';
 import { installNetwork } from './network.js?v=4';
 
@@ -273,6 +273,10 @@ streetDetails(city);
 const MERGED = mergeStatic(city.group, 150); archRefresh(); city.refreshLamps();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
 const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
+Q.farMul = SAVE.viewMul || 1; Q.apply(Q.level);
+// weather: live / dynamic / fixed; thunder follows lightning
+LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
+const WEATHERS = ['live', 'dynamic', 'clear', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
 const TRAFFIC = [], PEDS = [];
 const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
 for (let i = 0; i < 16; i++) { const m = STREET_MODELS[i % STREET_MODELS.length], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? 1 : -1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
@@ -991,7 +995,7 @@ function update(dt) {
       myCar.speed *= -0.3; const a = Math.atan2(myCar.x - c.x, myCar.z - c.z); myCar.x += Math.sin(a) * 0.6; myCar.z += Math.cos(a) * 0.6; }
   }
   // pedestrians wander sidewalks and hop out of the way of cars
-  const viewLimit = [32, 53, 91, 140][Q.level];
+  const viewLimit = [32, 53, 91, 140, 180][Q.level] * Math.min(1.4, SAVE.viewMul || 1);
   const nearby = (x, z, range = viewLimit) => Math.abs(x - camera.position.x) < range && Math.abs(z - camera.position.z) < range;
   for (const c of TRAFFIC) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
   for (const c of ck.police.cars) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
@@ -1012,14 +1016,14 @@ function update(dt) {
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
     if (audio.ac && audio.hum) { audio.hum.gain.value = 0; audio.crowd.gain.value = 0; }
-    SCAPE.update(dt, { ctx: audio.ac, on: audio.on, x: pl.x, z: pl.z, yaw: cam.yaw, inCar: !!pl.car, indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z), night: LSKY.night, traffic: TRAFFIC, people: crowd, beach, chatty: chatter.voices });
+    SCAPE.update(dt, { rain: LSKY.raining ? 1 : 0, ctx: audio.ac, on: audio.on, x: pl.x, z: pl.z, yaw: cam.yaw, inCar: !!pl.car, indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z), night: LSKY.night, traffic: TRAFFIC, people: crowd, beach, chatty: chatter.voices });
     paintRadio();
     audio.update(dt, { carDist: 99, carSpeed: 0, beach, people: 0, walking: !pl.car && pl.ground && pl.sp > .1 ? Math.hypot(mvm.x, mvm.y) : 0 });
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); archNight(scene, Math.min(1, LSKY.night));
-  city.roadMaterial.roughness = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(LSKY.weather.code) ? .45 : .95;
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); { const w = LSKY.wet, rm = city.roadMaterial; rm.roughness = .95 - .64 * w; rm.metalness = .2 * w; rm.color.setScalar(1 - .3 * w); rm.envMapIntensity = 1 + 1.2 * w; } archNight(scene, Math.min(1, LSKY.night));
+  // (road wetness is driven by LSKY.wet above: it soaks in during rain and dries slowly after)
   const nav = navTick(dt);
   hudTimer -= dt;
   if (hudTimer <= 0) {
@@ -1215,7 +1219,7 @@ function phDraw() {
       + `<div class="pcard"><small>Warrant</small><b style="color:${SAVE.warrant ? '#ff6b6b' : '#7cff6b'}">${SAVE.warrant ? 'ACTIVE · ' + SAVE.warrant.why : 'None'}</b>${SAVE.court ? `<small>Court date in ${Math.max(0, Math.ceil((SAVE.court.due - Date.now()) / 1000))} s. Go to the courthouse.</small>` : ''}</div>`
       + `<div class="pcard"><small>Pending charges</small>${(SAVE.pending || []).length ? (SAVE.pending || []).map((c) => `<b>${c.why || c}</b>`).join('') : '<b>None</b>'}<small>Priors: ${SAVE.priors || 0}</small></div><div class="pfoot">Call Attorney Lee to recall a warrant, or Sgt. Reyes to pay a 1-2 star fine.</div>`;
   } else if (PH.app === 'settings') {
-    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
+    h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="weather">WEATHER: ${(SAVE.weather || 'live').toUpperCase()}</button><button class="pbtn wide" data-set="view">VIEW DISTANCE: ${(VIEWS.find((v) => v[0] === (SAVE.viewMul || 1)) || VIEWS[1])[1]}</button><button class="pbtn wide" data-set="fps">FPS LIMIT: ${SAVE.fpsCap ? SAVE.fpsCap : 'OFF'}</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
   el.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>{lifeAction(b.dataset.life);phDraw();});
@@ -1230,7 +1234,7 @@ function phDraw() {
   G.bind(el, phDraw); el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
-  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
+  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
   el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
   el.querySelectorAll('[data-gps]').forEach((b) => (b.onclick = () => { const v = b.dataset.gps; if (v === 'clear') { WP = null; gps.clear(); } else { const d = DESTS()[+v]; setPin(d.x, d.z, d.name); } phDraw(); }));
   if (PH.app === 'map') { drawBigMap(); mapInput(); }
@@ -1371,7 +1375,7 @@ function keysView(waiting) {
       SAVE.keys[def] = code; for (const k of Object.keys(SAVE.keys)) if (SAVE.keys[k] === k) delete SAVE.keys[k]; save(); applyKeys(); keysView(); }; }));
 }
 function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
-$('mGfx').onclick = () => { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
+$('mGfx').onclick = () => { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
 setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
 $('lbKeys').onclick = () => { BACK = 'title'; keysView(); panel('keys'); };
@@ -1388,7 +1392,8 @@ $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 
 let last = performance.now();
 // smooth frame loop: light budget before each render, eased frame time, bloom only while there is headroom
 let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, warmed = false;
-function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'play') Q.tick(raw);
+let lastDraw = 0;
+function frame(now) { requestAnimationFrame(frame); if (SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return; lastDraw = now; const raw = (now - last) / 1000; last = now; if (state === 'play') Q.tick(raw);
   dtS += (Math.min(0.05, Math.max(0, raw)) - dtS) * 0.35; const dt = Math.abs(raw - dtS) > 0.03 ? Math.min(0.05, raw) : dtS;
   try { update(dt); LIGHTS.update();
     if (!warmed) { warmed = true; try { renderer.compile(scene, camera); } catch (e) {} }
@@ -1451,7 +1456,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

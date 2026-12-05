@@ -90,15 +90,15 @@ export class Quality {
   // levels: 3 high, 2 medium, 1 low, 0 potato
   constructor(R, opts = {}) { this.R = R; this.mode = opts.mode || 'auto'; this.level = 2; this.dpr = 1; this.acc = 0; this.n = 0; this.slow = 0; this.fast = 0; this.onChange = opts.onChange; this.fps = 60; this.apply(this.mode === 'auto' ? (opts.start ?? 2) : { high: 3, medium: 2, low: 1, potato: 0 }[this.mode]); }
   apply(level) {
-    this.level = Math.max(0, Math.min(3, level)); const { renderer, scene, camera, sun } = this.R, L = this.level;
-    this.maxDpr = [0.6, 0.85, 1, Math.min(devicePixelRatio, 2)][L]; this.dpr = Math.min(this.maxDpr, Math.max(this.dpr, L >= 2 ? 1 : 0.6)); renderer.setPixelRatio(this.dpr);
+    this.level = Math.max(0, Math.min(4, level)); const { renderer, scene, camera, sun } = this.R, L = this.level;
+    this.maxDpr = [0.6, 0.85, 1, Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio, 3)][L]; this.dpr = Math.min(this.maxDpr, Math.max(this.dpr, L >= 2 ? 1 : 0.6)); renderer.setPixelRatio(this.dpr);
     const sh = L >= 2; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
-    renderer.shadowMap.type = L >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; const ms = L >= 3 ? 2048 : 1024; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    const far = [220, 300, 420, 560][L]; scene.fog.near = far * 0.35; scene.fog.far = far; camera.far = far + 40; camera.updateProjectionMatrix();
-    this.viewDist = [70, 95, 130, 170][L]; if (this.onChange) this.onChange(this);
+    renderer.shadowMap.type = L >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; const ms = L >= 4 ? 4096 : L >= 3 ? 2048 : 1024; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    const far = [220, 300, 420, 560, 720][L] * (this.farMul || 1); scene.fog.near = far * 0.35; scene.fog.far = far; camera.far = far + 40; camera.updateProjectionMatrix();
+    this.viewDist = [70, 95, 130, 170, 220][L] * Math.min(1.4, this.farMul || 1); if (this.onChange) this.onChange(this);
   }
-  set(mode) { this.mode = mode; this.slow = this.fast = 0; if (mode !== 'auto') this.apply({ high: 3, medium: 2, low: 1, potato: 0 }[mode]); }
-  get label() { return this.mode === 'auto' ? `AUTO (${['POTATO', 'LOW', 'MEDIUM', 'HIGH'][this.level]})` : this.mode.toUpperCase(); }
+  set(mode) { this.mode = mode; this.slow = this.fast = 0; if (mode !== 'auto') this.apply({ ultra: 4, high: 3, medium: 2, low: 1, potato: 0 }[mode]); }
+  get label() { return this.mode === 'auto' ? `AUTO (${['POTATO', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA'][this.level]})` : this.mode.toUpperCase(); }
   // call every frame with the real frame time (seconds, unclamped)
   tick(rawDt) {
     if (!(rawDt > 0) || rawDt > 0.5) return; this.acc += rawDt; this.n++; if (this.acc < 1.5) return;

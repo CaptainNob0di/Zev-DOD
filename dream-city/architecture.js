@@ -5,7 +5,7 @@
    wall lights, plus a cornice and rooftop clutter (AC units, vents, access hut). Windows light up at night from an
    emissive map, so the skyline glows after dark. Textures are shared and UVs are baked per building, so the static
    merger can still collapse the city into a handful of draw calls. */
-import { THREE, rng } from '../games/citykit/citykit.js?v=31';
+import { THREE, rng } from '../games/citykit/citykit.js?v=32';
 import { buildShop } from './shops.js?v=6';
 
 const BAYW = 12.8, BAYH = 13.6;          // one facade texture tile = 4 window bays x 4 floors

@@ -3,7 +3,7 @@
    - ATMs on sidewalks all over the city: deposit and withdraw
    - MAYBE CASTLE (original burger joint from the cartoon series): buy food to heal
    Money in the bank is safe: hospital bills only ever come out of the cash in your pocket. */
-import { THREE, mergeStatic, makePerson, animPerson } from '../games/citykit/citykit.js?v=31';
+import { THREE, mergeStatic, makePerson, animPerson } from '../games/citykit/citykit.js?v=32';
 import { SHOP_SPOTS, ACCENT } from './shops.js?v=6';
 
 const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(6,4,14,.55);backdrop-filter:blur(3px)}
