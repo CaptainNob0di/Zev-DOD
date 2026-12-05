@@ -359,7 +359,7 @@ export function installCrime(ctx) {
   const lotAt = () => null;
   const severity = () => Math.min(15, SAVE.pending.reduce((a, c) => a + c.stars, 0));
   const myPod = () => (SAVE.look && SAVE.look.body === 'female' ? 'f' : 'm'), myPCell = () => JUSTICE.prisonCells[myPod() === 'f' ? 3 : 0], myJCell = () => JUSTICE.jailCells[myPod() === 'f' ? 3 : 0], myGate = () => JUSTICE.base.gates[myPod()];
-  const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false, fit: [], visitCd: 0 };
+  const JUSTICE = { lawyer: false, cells: {}, prison: null, guardsJ: [], guardsP: [], inmates: [], digT: 0, pickT: 0, phase: 'yard', phaseT: 40, outside: 0, laundry: null, fast: false, fit: [], visitCd: 0, wipeTables: [], wet: [] };
   const JUMPSUIT = { top: 'tank', topCol: '#ff7a1a', topCol2: '#ffffff', pants: '#ff7a1a', shoes: '#f4f4f4', cap: false, chain: false };
   const GUARD_LOOK = { skin: 2, hair: 'fade', top: 'jacket', topCol: '#6a6a5a', pants: '#3a3a30', shoes: '#111', cap: true, capCol: '#3a3a30', chain: false };
   
@@ -504,7 +504,7 @@ export function installCrime(ctx) {
           const co = makePerson(GUARD_LOOK); scene.add(co.root); posePerson(co, 'sit', 0, { x: x0 + 28.5, z: cz + 0.4, yaw: Math.PI, seat: 0.82 }, 0.3); const t = tagSprite('C.O. REYES', '#3a3a30', '#ffffff', 2); t.position.y = 2.25; co.root.add(t); }
         bx(1.6, 2.5, 0.06, sm('#d7dde3', 0.5), x0 + 28.5, 1.6, BZ - 0.25, false); sign('INFIRMARY', x0 + 28.5, 3.2, BZ - 0.3, 3, '#ffffff', '#c1121f', Math.PI);
         // dayroom: steel tables with stools, a TV on each pod's hallway wall
-        for (const tx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); }
+        for (const tx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); JUSTICE.wipeTables.push({ x: tx, z: HZ + 4, top: 1.085, round: 0.4 }); }
         for (const [tx, s] of [[x0 + 25.75, -1], [x0 + 31.25, 1]]) { bx(0.08, 0.9, 1.6, sm('#0b0b10', 0.3), tx, 2.6, HZ + 2.5, false); bx(0.02, 0.78, 1.45, sm('#113', 0.3, 0, '#4fa3ff'), tx + s * 0.05, 2.6, HZ + 2.5, false); }
         // each pod: cells on floors 2 + 3, catwalks with railings, and a switchback stair tower against the outer wall
         const zf = z0 + S - 9, CZ0 = zf - 1.6;   // cell fronts; catwalks run zf-1.6 .. zf
@@ -645,7 +645,7 @@ export function installCrime(ctx) {
       { const win = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); win.position.set(x0 + 8, 1.9, z0 + 14.05); scene.add(win); const sill = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.8), barMat); sill.position.set(x0 + 8, 1.3, z0 + 14.4); scene.add(sill); }
       JUSTICE.kitchenWin = { x: x0 + 8, z: z0 + 15.4 };
       JUSTICE.messTables = [];
-      for (let k = 0; k < 3; k++) { const tx = x0 + 18 + k * 8, tz = z0 + 38; const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), barMat); top.position.set(tx, 1.05, tz); scene.add(top); for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.1, 0.45), barMat); b.position.set(tx, 0.62, tz + sz * 1.2); scene.add(b); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), barMat); leg.position.set(tx, 0.65, tz); scene.add(leg); JUSTICE.messTables.push({ x: tx, z: tz - 1.9 }); }
+      for (let k = 0; k < 3; k++) { const tx = x0 + 18 + k * 8, tz = z0 + 38; const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), barMat); top.position.set(tx, 1.05, tz); scene.add(top); for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.1, 0.45), barMat); b.position.set(tx, 0.62, tz + sz * 1.2); scene.add(b); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), barMat); leg.position.set(tx, 0.65, tz); scene.add(leg); JUSTICE.messTables.push({ x: tx, z: tz - 1.9 }); JUSTICE.wipeTables.push({ x: tx, z: tz, top: 1.115, long: 2.0, deep: 0.5 }); }
       sign('MESS HALL', x0 + 26, 2.6, z0 + 35.4, 5, '#3a3a30', '#ffffff', Math.PI);
       hut(x0 + 51, z0 + 34, 8, 8, '#a8a294', 'WORKSHOP', -1);
       { const press = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#3a5a7a', metalness: 0.5, roughness: 0.5 })); press.position.set(x0 + 45.6, 1.1, z0 + 34); scene.add(press); const pl2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.45), new THREE.MeshStandardMaterial({ color: '#f2d45a' })); pl2.position.set(x0 + 45.6, 1.95, z0 + 34); scene.add(pl2); }
@@ -791,19 +791,23 @@ export function installCrime(ctx) {
     kitchen: { icon: '🍲', name: 'Kitchen duty', desc: 'Grab trays at the kitchen window and serve the mess tables.', need: 6, cut: 18, kind: 'carry', from: () => JUSTICE.kitchenWin, to: (j) => JUSTICE.messTables[j.n % JUSTICE.messTables.length], col: '#c0c4cc', verb: 'tray' },
     plates: { icon: '🔧', name: 'License plates', desc: 'Stamp plates in the workshop. Hold at the press.', need: 6, cut: 24, kind: 'hold', at: () => JUSTICE.press, hold: 3.5, verb: 'plate', act: 'STAMP PLATE' },
     yard: { icon: '🗑️', name: 'Yard cleanup', desc: 'Pick up trash all over the yard.', need: 8, cut: 12, kind: 'pick', verb: 'trash' },
-    mop: { icon: '🧽', name: 'Mop the cell block', desc: 'Mop the spills in front of the cells in your pod. Hold on each one.', need: 5, cut: 16, kind: 'spots', hold: 2.2, verb: 'spill', act: 'MOP' },
+    mop: { icon: '🪣', name: 'Mop the cell block', desc: 'Grab a mop and clean the spills in front of the cells in your pod. Hold on each one.', need: 5, cut: 16, kind: 'spots', hold: 2.6, verb: 'spill', act: 'MOP', tool: 'mop' },
+    tables: { icon: '🧽', name: 'Wipe the tables', desc: 'Scrub the grime off the mess hall and dayroom tables with a sponge. Hold on each one.', need: 6, cut: 14, kind: 'spots', hold: 2.8, verb: 'table', act: 'SCRUB', tool: 'sponge', surf: 'table' },
   };
   const nearBoard = () => mode === 'prison' && JUSTICE.board && Math.hypot(pl.x - JUSTICE.board.x, pl.z - JUSTICE.board.z) < 2.6;
   function jobMark() { if (!JUSTICE.mark) { JUSTICE.mark = placeRing(0, 0, '#7dff6a'); JUSTICE.mark.visible = false; } return JUSTICE.mark; }
   function jobItems(j) {
     const P = JUSTICE.prison, D = PJOBS[j.id], out = [];
     if (D.kind === 'pick') for (let k = 0; k < D.need; k++) { const x = P.x0 + 6 + Math.random() * 38, z = P.z0 + 20 + Math.random() * 24, m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: ['#1a1a1a', '#e8e2d0', '#a8323a'][k % 3], roughness: 0.7 })); m.scale.y = 0.7; m.position.set(x, 0.5, z); scene.add(m); out.push({ m, x, z }); }
+    if (D.kind === 'spots' && D.surf === 'table') { const L = JUSTICE.wipeTables.slice().sort(() => Math.random() - 0.5).slice(0, D.need);
+      for (const tb of L) { const a = Math.random() * Math.PI * 2, x = tb.round ? tb.x + Math.sin(a) * tb.round : tb.x + (Math.random() - 0.5) * tb.long * 1.4, z = tb.round ? tb.z + Math.cos(a) * tb.round : tb.z + (Math.random() < 0.5 ? -1 : 1) * tb.deep * 0.6;
+        const m = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), new THREE.MeshStandardMaterial({ color: '#5a4a2e', transparent: true, opacity: 0.85, roughness: 0.6, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, tb.top + 0.006, z); scene.add(m); out.push({ m, x, z, top: tb.top, tb }); } return out; }
     if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + (myPod() === 'f' ? 33 : 7) + k * 3.6 + Math.random() * 1.2, z = P.z0 + P.S - 12.5 + Math.random() * 2, m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshStandardMaterial({ color: '#6a5a2a', transparent: true, opacity: 0.75, roughness: 0.1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.37, z); scene.add(m); out.push({ m, x, z }); }
     return out;
   }
   function carryProp(on, col) { const p = me(); if (JUSTICE.prop) { p.root.remove(JUSTICE.prop); JUSTICE.prop = null; } if (on) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: col })); m.position.set(0, 1.15, 0.42); p.root.add(m); JUSTICE.prop = m; } }
   function startJob(id) { stopJob(); const j = { id, n: 0, carrying: false, holdT: 0 }; j.items = jobItems(j); JUSTICE.job = j; const D = PJOBS[id]; toast(`${D.icon} ${D.name}: ${D.need} ${D.verb}s · -${fmtT(D.cut)} each`, 2600); }
-  function stopJob() { const j = JUSTICE.job; if (j) for (const it of j.items || []) if (!it.got) scene.remove(it.m); JUSTICE.job = null; carryProp(false); K.goal = null; if (JUSTICE.mark) JUSTICE.mark.visible = false; }
+  function stopJob() { const j = JUSTICE.job; if (j) for (const it of j.items || []) if (!it.got) scene.remove(it.m); JUSTICE.job = null; toolProps(null); carryProp(false); K.goal = null; if (JUSTICE.mark) JUSTICE.mark.visible = false; }
   function workDone(sec) { const C = SAVE.custody; if (!C) return; C.left = Math.max(1, C.left - sec); C.cut = (C.cut || 0) + sec; audio.blip(880, 1320, 0.12, 'triangle', 0.08); }
   function jobUnit() {
     const j = JUSTICE.job, D = PJOBS[j.id]; j.n++; workDone(D.cut); toast(`${D.icon} ${D.name} ${j.n}/${D.need} · -${fmtT(D.cut)}`, 1300);
@@ -818,6 +822,7 @@ export function installCrime(ctx) {
     else if (D.kind === 'hold') goal = D.at();
     else if (D.kind === 'spots') { let bd = 1e9; for (const it of j.items) { if (it.got) continue; const d = Math.hypot(it.x - pl.x, it.z - pl.z); if (d < bd) { bd = d; goal = it; } } }
     if (!JUSTICE.job) return;
+    if (D.surf === 'table' && goal) { mk.visible = true; mk.position.set(goal.x, (goal.top || 0.36) + 0.01, goal.z); mk.scale.setScalar(0.3 + Math.sin(T * 5) * 0.04); K.goal = { x: goal.x, z: goal.z }; return; }
     K.goal = goal ? { x: goal.x, z: goal.z } : null;
     if (goal) { mk.visible = true; mk.position.set(goal.x, 0.36, goal.z); mk.scale.setScalar(1 + Math.sin(T * 5) * 0.12); } else mk.visible = false;
   }
@@ -825,8 +830,65 @@ export function installCrime(ctx) {
   function jobHold(dt) {
     const j = JUSTICE.job; if (!j) return false; const D = PJOBS[j.id];
     if (D.kind === 'hold') { const a = D.at(); if (Math.hypot(a.x - pl.x, a.z - pl.z) > 2.2) return false; j.holdT += dt; if (Math.random() < dt * 6) audio.blip(240, 200, 0.04, 'square', 0.04); if (j.holdT >= D.hold) { j.holdT = 0; jobUnit(); } return true; }
-    if (D.kind === 'spots') { const it = j.items.find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8); if (!it) return false; j.holdT += dt; it.m.material.opacity = 0.75 * (1 - j.holdT / D.hold); if (j.holdT >= D.hold) { j.holdT = 0; it.got = true; scene.remove(it.m); jobUnit(); } return true; }
+    if (D.kind === 'spots') { const it = j.items.find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8); if (!it) return false; j.holdT += dt; j.workT = T; j.workIt = it; it.m.material.opacity = (it.top ? 0.85 : 0.75) * (1 - j.holdT / D.hold); if (j.holdT >= D.hold) { j.holdT = 0; it.got = true; scene.remove(it.m); wetMark(it); jobUnit(); } return true; }
     return false;
+  }
+  /* ---- cleaning, for real: a mop that sweeps the floor, a sponge scrubbing circles on the table. Arms reach for the tool (simple IK). ---- */
+  const TV1 = new THREE.Vector3(), TV2 = new THREE.Vector3(), TV3 = new THREE.Vector3(), TQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+  const TOOLS = {};
+  function toolProps(kind) {
+    if (!TOOLS.mop) { const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#c8a26a', roughness: 0.7 }), strand = new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 1 });
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 8), wood); h.geometry.translate(0, 0.5, 0); g.add(h); g.userData.handle = h;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.1), new THREE.MeshStandardMaterial({ color: '#2a6ad8', roughness: 0.5 })); cap.position.y = 0.06; g.add(cap);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.2, 5), strand); st.position.set(Math.cos(a) * 0.09, 0.0, Math.sin(a) * 0.06); st.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); g.add(st); }
+      const bucket = new THREE.Group(); { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.36, 14), new THREE.MeshStandardMaterial({ color: '#f2c21a', roughness: 0.5 })); b.position.y = 0.18; bucket.add(b); const w = new THREE.Mesh(new THREE.CircleGeometry(0.21, 14), new THREE.MeshStandardMaterial({ color: '#7fa8b8', roughness: 0.1, metalness: 0.2 })); w.rotation.x = -Math.PI / 2; w.position.y = 0.33; bucket.add(w); const wh = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 10), new THREE.MeshStandardMaterial({ color: '#222' })); wh.position.set(0.18, 0.04, 0.1); wh.rotation.y = Math.PI / 2; bucket.add(wh); }
+      const sp = new THREE.Group(); { const y = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.09), new THREE.MeshStandardMaterial({ color: '#ffd84a', roughness: 0.95 })); sp.add(y); const gr = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.09), new THREE.MeshStandardMaterial({ color: '#2f8a3a', roughness: 1 })); gr.position.y = -0.033; sp.add(gr); }
+      const suds = []; for (let k = 0; k < 8; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, transparent: true, opacity: 0.85 })); b.visible = false; suds.push(b); }
+      for (const o of [g, bucket, sp, ...suds]) { o.visible = false; o.traverse((m) => { m.userData.dynamic = true; }); scene.add(o); }
+      Object.assign(TOOLS, { mop: g, bucket, sponge: sp, suds, sudI: 0 }); }
+    TOOLS.mop.visible = kind === 'mop'; TOOLS.bucket.visible = kind === 'mop'; TOOLS.sponge.visible = kind === 'sponge'; if (!kind) for (const b of TOOLS.suds) b.visible = false;
+  }
+  function aimArm(p, k, target, bend = 0.15) {
+    const a = p.arms[k]; a.up.rotation.set(0, 0, 0); a.fore.rotation.set(0, 0, 0); p.root.updateMatrixWorld(true);
+    a.up.getWorldPosition(TV1); const v = TV2.copy(target).sub(TV1); a.up.parent.getWorldQuaternion(TQ); v.applyQuaternion(TQ.invert()); const len = v.length() || 1;
+    a.up.rotation.z = Math.asin(clamp(v.x / len, -1, 1)); a.up.rotation.x = -Math.atan2(v.z, -v.y) + bend * 0.5; a.fore.rotation.x = -bend;
+  }
+  const handPos = (p, k, out) => { p.root.updateMatrixWorld(true); return p.arms[k].hand.getWorldPosition(out); };
+  function placeHandle(g, from, to, len) { const d = TV3.copy(to).sub(from), L = d.length() || 1; g.position.copy(from); g.quaternion.setFromUnitVectors(UPV, d.multiplyScalar(1 / L)); g.userData.handle.scale.y = len; }
+  function wetMark(it) {
+    if (it.top) { for (let k = 0; k < 3; k++) puff(it.x, it.top, it.z); return; }
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), new THREE.MeshStandardMaterial({ color: '#cfe6ee', transparent: true, opacity: 0.4, roughness: 0.02, metalness: 0.3, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(it.x, 0.385, it.z); m.userData.dynamic = true; scene.add(m); JUSTICE.wet.push({ m, t: 5 });
+    const s = sign('WET FLOOR', 0, 0, 0, 0.6, '#ffd60a', '#111', 0); s.position.set(it.x + 0.9, 0.75, it.z - 0.6); s.rotation.y = Math.PI; s.userData.dynamic = true; JUSTICE.wet.push({ m: s, t: 5 });
+  }
+  function puff(x, y, z) { const b = TOOLS.suds[TOOLS.sudI++ % TOOLS.suds.length]; b.visible = true; b.position.set(x + (Math.random() - 0.5) * 0.22, y + 0.03, z + (Math.random() - 0.5) * 0.22); b.scale.setScalar(0.6 + Math.random() * 0.8); b.userData.life = 1.2; b.material.opacity = 0.85; }
+  function jobAnim(dt) {
+    for (let i = JUSTICE.wet.length - 1; i >= 0; i--) { const w = JUSTICE.wet[i]; w.t -= dt; if (w.m.material) w.m.material.opacity = Math.min(w.m.material.opacity, Math.max(0, w.t / 5) * (w.m.geometry.type === 'CircleGeometry' ? 0.4 : 1)); if (w.t <= 0) { scene.remove(w.m); JUSTICE.wet.splice(i, 1); } }
+    if (TOOLS.suds) for (const b of TOOLS.suds) if (b.visible) { b.userData.life -= dt; b.position.y += dt * 0.05; b.material.opacity = Math.max(0, b.userData.life / 1.2) * 0.85; if (b.userData.life <= 0) b.visible = false; }
+    const j = JUSTICE.job, D = j && PJOBS[j.id]; if (!D || !D.tool || mode !== 'prison') { if (TOOLS.mop && (TOOLS.mop.visible || TOOLS.sponge.visible)) toolProps(null); return; }
+    toolProps(D.tool); const p = me(), working = j.workIt && !j.workIt.got && T - (j.workT || -9) < 0.2, t = T, gy = pl.y || 0.35;
+    if (D.tool === 'mop') {
+      if (working) { const it = j.workIt, yaw = Math.atan2(it.x - pl.x, it.z - pl.z), fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx; pl.yaw = yaw; p.root.rotation.y = yaw;
+        const sw = Math.sin(t * 5.2), fw = Math.cos(t * 2.6) * 0.18, reach = Math.min(1.05, Math.max(0.75, Math.hypot(it.x - pl.x, it.z - pl.z)));
+        const head = new THREE.Vector3(pl.x + fx * (reach + fw) + rx * sw * 0.55, gy + 0.11, pl.z + fz * (reach + fw) + rz * sw * 0.55);
+        const chest = new THREE.Vector3(pl.x + fx * 0.25 + rx * sw * 0.08, gy + 1.2, pl.z + fz * 0.25 + rz * sw * 0.08), dir = chest.clone().sub(head).normalize();
+        aimArm(p, 0, head.clone().addScaledVector(dir, 0.95), 0.35); aimArm(p, 1, head.clone().addScaledVector(dir, 1.3), 0.5);
+        p.hips.rotation.y = sw * 0.18; p.legs[0].thigh.rotation.x = -0.18; p.legs[1].thigh.rotation.x = 0.22; p.legs[1].shin.rotation.x = 0.25;
+        placeHandle(TOOLS.mop, head, head.clone().addScaledVector(dir, 1), 1.5); TOOLS.mop.rotateY(sw * 0.4);
+        if (Math.random() < dt * 5) puff(head.x, gy + 0.02, head.z); if (Math.random() < dt * 3) audio.blip(520 + Math.random() * 200, 380, 0.05, 'sawtooth', 0.012);
+        TOOLS.bucket.position.set(pl.x - rx * 0.9 - fx * 0.2, gy, pl.z - rz * 0.9 - fz * 0.2);
+      } else { const h = handPos(p, 0, new THREE.Vector3()), yaw = pl.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), foot = new THREE.Vector3(h.x + fx * 0.25, gy + 0.11, h.z + fz * 0.25);
+        placeHandle(TOOLS.mop, foot, h.clone().add(new THREE.Vector3(0, 0.25, 0)), 1.5);
+        TOOLS.bucket.position.set(h.x - fx * 0.1 + Math.cos(yaw) * 0.25, gy, h.z - fz * 0.1 - Math.sin(yaw) * 0.25); }
+    } else {
+      if (working) { const it = j.workIt, ph = t * 6.5, r = 0.17, S = new THREE.Vector3(it.x + Math.cos(ph) * r, it.top + 0.035, it.z + Math.sin(ph) * r);
+        // step up to the table edge, face the grime, scrub circles; the other hand braces on the table
+        const away = Math.atan2(pl.x - it.x, pl.z - it.z), stand = it.tb.round ? 0.95 : 0.9; pl.x = it.x + Math.sin(away) * stand; pl.z = it.z + Math.cos(away) * stand;
+        const yaw = away + Math.PI; pl.yaw = yaw; p.root.rotation.y = yaw; p.root.position.set(pl.x, gy, pl.z);
+        aimArm(p, 0, S.clone().add(new THREE.Vector3(0, 0.05, 0)), 0.1); const bx2 = it.x + Math.cos(yaw) * 0.35 - Math.sin(yaw) * 0.1, bz2 = it.z - Math.sin(yaw) * 0.35 - Math.cos(yaw) * 0.1; aimArm(p, 1, new THREE.Vector3(bx2, it.top + 0.05, bz2), 0.2);
+        handPos(p, 0, TV3); TOOLS.sponge.position.set(TV3.x, it.top + 0.035, TV3.z); TOOLS.sponge.rotation.set(0, yaw + ph * 0.15, 0);
+        if (Math.random() < dt * 7) puff(TV3.x, it.top, TV3.z); if (Math.random() < dt * 4) audio.blip(900 + Math.random() * 300, 700, 0.04, 'sawtooth', 0.01);
+      } else { handPos(p, 0, TV3); TOOLS.sponge.position.copy(TV3); TOOLS.sponge.rotation.set(0, pl.yaw, 0); }
+    }
   }
   function jobLabel() { const j = JUSTICE.job; if (!j) return ''; const D = PJOBS[j.id];
     if (D.kind === 'hold' && Math.hypot(D.at().x - pl.x, D.at().z - pl.z) < 2.2) return `HOLD: ${D.act} ${Math.round(j.holdT / D.hold * 100)}%`;
@@ -1341,7 +1403,7 @@ export function installCrime(ctx) {
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
   let barT = 0;
-  function tick(dt, playing) { barT -= dt; if (barT <= 0) { barT = 0.25; if (sigOf() !== barSig) buildBar(); }
+  function tick(dt, playing) { try { jobAnim(dt); } catch (e) { console.warn('jobAnim', e); } barT -= dt; if (barT <= 0) { barT = 0.25; if (sigOf() !== barSig) buildBar(); }
     { const night = ctx.night ? clamp(ctx.night(), 0, 1) : 0;
       if (!ck_lights.length) for (let q = 0; q < 3; q++) { const l = new THREE.PointLight('#ffe0a8', 0, 30, 1.5); scene.add(l); ck_lights.push(l); }
       const ranked = INTERIORS.map((R) => ({ R, d: Math.hypot(pl.x - R.cx, pl.z - (R.fz + R.D / 2)) })).sort((a, b) => a.d - b.d);
@@ -1412,5 +1474,5 @@ export function installCrime(ctx) {
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
 }
