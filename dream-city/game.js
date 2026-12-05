@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=39';
+import { installCrime } from '../games/citykit/crimekit.js?v=40';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=4';
 import { initLocalSky } from './localsky.js?v=6';
 import { installGangs, RIVALS } from './gangs.js?v=14';
@@ -806,18 +806,18 @@ function tacoMess() {
   const R = SPOTS.taco.room, tables = R.tables || [], table = tables.length && Math.random() < .55; CH.mess = CH.mess || [];
   let it;
   if (table) { const tb = tables[Math.floor(Math.random() * tables.length)], a = Math.random() * Math.PI * 2, x = tb.x + Math.sin(a) * .2, z = tb.z + Math.cos(a) * .2;
-    const m = new THREE.Mesh(new THREE.CircleGeometry(.3, 18), new THREE.MeshStandardMaterial({ color: '#7a4a1e', transparent: true, opacity: .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, tb.top + .006, z); scene.add(m);
+    const m = ck.messDecal('grime', .7); m.position.set(x, tb.top + .008, z); scene.add(m);
     it = { kind: 'table', m, x, z, top: tb.top, tb: { round: tb.round, stand: 1.0 }, t: 0 }; }
-  else { const x = R.cx + (Math.random() - .5) * 8, z = R.fz + 2.5 + Math.random() * Math.max(2, (R.bz - R.fz) - 7);
-    const m = new THREE.Mesh(new THREE.CircleGeometry(.75, 18), new THREE.MeshStandardMaterial({ color: '#c96a1e', transparent: true, opacity: .8, roughness: .1, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, .315, z); scene.add(m);
-    it = { kind: 'floor', m, x, z, t: 0 }; }
+  else { let x, z; for (let k = 0; k < 30; k++) { x = R.cx + (Math.random() - .5) * 9; z = R.fz + 2 + Math.random() * Math.max(2, (R.bz - R.fz) - 5); const q = city.collide({ x, z }, 1.3, .3); if (!q.hit && R.inside(x, z)) break; }   // open floor, not under the counter
+    const m = ck.messDecal('spill', 1.8); m.position.set(x, .32, z); scene.add(m);
+    it = { kind: 'floor', m, x, z, y: .32, t: 0 }; }
   CH.mess.push(it); CH.objs.push(it.m); toast(it.kind === 'table' ? '🧽 A guest left a messy table — wipe it down' : '🪣 Somebody spilled horchata — grab the mop', 2400);
 }
 function startClean(it) { if (!CH || CH.cleaning) return; CH.cleaning = { it, t: 0, need: it.kind === 'table' ? 2.8 : 2.6 }; ck.K.clean = { tool: it.kind === 'table' ? 'sponge' : 'mop', workIt: it, working: true }; }
 function cleanTick(dt) {
   if (!CH || !CH.mess) return;
   for (const it of CH.mess) if (!it.got) { it.t += dt; if (it.t > 60 && !(CH.cleaning && CH.cleaning.it === it)) { it.got = true; scene.remove(it.m); CH.earned = Math.max(0, CH.earned - 10); toast('A guest complained about the mess · -$10'); } }
-  const C = CH.cleaning; if (!C) return; C.t += dt; const it = C.it, k = C.t / C.need; it.m.material.opacity = (it.kind === 'table' ? .85 : .8) * (1 - k);
+  const C = CH.cleaning; if (!C) return; C.t += dt; const it = C.it, k = C.t / C.need; it.m.material.opacity = 1 - k;
   if (k >= 1) { it.got = true; scene.remove(it.m); ck.wetMark(it); CH.earned += 15; beep(990); toast(it.kind === 'table' ? '✨ Table clean · +$15' : '✨ Floor mopped · +$15'); CH.cleaning = null; ck.K.clean = null; CH.mess = CH.mess.filter((q) => !q.got); }
 }
 function tacoServe() {

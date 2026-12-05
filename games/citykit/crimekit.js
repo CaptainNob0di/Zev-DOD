@@ -802,8 +802,8 @@ export function installCrime(ctx) {
     if (D.kind === 'pick') for (let k = 0; k < D.need; k++) { const x = P.x0 + 6 + Math.random() * 38, z = P.z0 + 20 + Math.random() * 24, m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: ['#1a1a1a', '#e8e2d0', '#a8323a'][k % 3], roughness: 0.7 })); m.scale.y = 0.7; m.position.set(x, 0.5, z); scene.add(m); out.push({ m, x, z }); }
     if (D.kind === 'spots' && D.surf === 'table') { const L = JUSTICE.wipeTables.slice().sort(() => Math.random() - 0.5).slice(0, D.need);
       for (const tb of L) { const a = Math.random() * Math.PI * 2, x = tb.round ? tb.x + Math.sin(a) * tb.round : tb.x + (Math.random() - 0.5) * tb.long * 1.4, z = tb.round ? tb.z + Math.cos(a) * tb.round : tb.z + (Math.random() < 0.5 ? -1 : 1) * tb.deep * 0.6;
-        const m = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), new THREE.MeshStandardMaterial({ color: '#5a4a2e', transparent: true, opacity: 0.85, roughness: 0.6, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, tb.top + 0.006, z); scene.add(m); out.push({ m, x, z, top: tb.top, tb }); } return out; }
-    if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + (myPod() === 'f' ? 33 : 7) + k * 3.6 + Math.random() * 1.2, z = P.z0 + P.S - 12.5 + Math.random() * 2, m = new THREE.Mesh(new THREE.CircleGeometry(1, 18), new THREE.MeshStandardMaterial({ color: '#6a5a2a', transparent: true, opacity: 0.75, roughness: 0.1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.37, z); scene.add(m); out.push({ m, x, z }); }
+        const m = messDecal('grime', 0.75); m.position.set(x, tb.top + 0.008, z); scene.add(m); out.push({ m, x, z, top: tb.top, tb }); } return out; }
+    if (D.kind === 'spots') for (let k = 0; k < D.need; k++) { const x = P.x0 + (myPod() === 'f' ? 33 : 7) + k * 3.6 + Math.random() * 1.2, z = P.z0 + P.S - 12.5 + Math.random() * 2, m = messDecal('spill', 2.2); m.position.set(x, 0.395, z); scene.add(m); out.push({ m, x, z }); }
     return out;
   }
   function carryProp(on, col) { const p = me(); if (JUSTICE.prop) { p.root.remove(JUSTICE.prop); JUSTICE.prop = null; } if (on) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: col })); m.position.set(0, 1.15, 0.42); p.root.add(m); JUSTICE.prop = m; } }
@@ -825,18 +825,31 @@ export function installCrime(ctx) {
     if (!JUSTICE.job) return;
     if (D.surf === 'table' && goal) { mk.visible = true; mk.position.set(goal.x, (goal.top || 0.36) + 0.01, goal.z); mk.scale.setScalar(0.3 + Math.sin(T * 5) * 0.04); K.goal = { x: goal.x, z: goal.z }; return; }
     K.goal = goal ? { x: goal.x, z: goal.z } : null;
-    if (goal) { mk.visible = true; mk.position.set(goal.x, 0.36, goal.z); mk.scale.setScalar(1 + Math.sin(T * 5) * 0.12); } else mk.visible = false;
+    if (goal) { mk.visible = true; mk.position.set(goal.x, (pl.y || 0.35) + 0.04, goal.z); mk.scale.setScalar(1 + Math.sin(T * 5) * 0.12); } else mk.visible = false;
   }
   // the hold-E part of plates / mopping; returns true if it used the hold
   function jobHold(dt) {
     const j = JUSTICE.job; if (!j) return false; const D = PJOBS[j.id];
     if (D.kind === 'hold') { const a = D.at(); if (Math.hypot(a.x - pl.x, a.z - pl.z) > 2.2) return false; j.holdT += dt; if (Math.random() < dt * 6) audio.blip(240, 200, 0.04, 'square', 0.04); if (j.holdT >= D.hold) { j.holdT = 0; jobUnit(); } return true; }
-    if (D.kind === 'spots') { const it = j.items.find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8); if (!it) return false; j.holdT += dt; j.workT = T; j.workIt = it; it.m.material.opacity = (it.top ? 0.85 : 0.75) * (1 - j.holdT / D.hold); if (j.holdT >= D.hold) { j.holdT = 0; it.got = true; scene.remove(it.m); wetMark(it); jobUnit(); } return true; }
+    if (D.kind === 'spots') { const it = j.items.find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < 1.8); if (!it) return false; j.holdT += dt; j.workT = T; j.workIt = it; it.m.material.opacity = 1 - j.holdT / D.hold; if (j.holdT >= D.hold) { j.holdT = 0; it.got = true; scene.remove(it.m); wetMark(it); jobUnit(); } return true; }
     return false;
   }
   /* ---- cleaning, for real: a mop that sweeps the floor, a sponge scrubbing circles on the table. Arms reach for the tool (simple IK). ---- */
   const TV1 = new THREE.Vector3(), TV2 = new THREE.Vector3(), TV3 = new THREE.Vector3(), TQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
   const TOOLS = {};
+  // messes you can actually see: an irregular puddle with splashes (floor) or smeared grime with crumbs (tables)
+  const MESS_TEX = {};
+  function messTex(kind) {
+    if (MESS_TEX[kind]) return MESS_TEX[kind]; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), R = (a, b) => a + Math.random() * (b - a);
+    if (kind === 'spill') { g.fillStyle = 'rgba(150,96,24,.92)'; g.beginPath(); for (let k = 0; k <= 22; k++) { const a = k / 22 * Math.PI * 2, r = R(70, 112); g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.fill();
+      for (let k = 0; k < 14; k++) { g.beginPath(); const a = R(0, 6.3), r = R(100, 124); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, R(4, 11), 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,240,200,.45)'; g.beginPath(); g.ellipse(100, 98, 34, 14, -.5, 0, 7); g.fill(); }
+    else { for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(${R(60, 95) | 0},${R(40, 60) | 0},${R(20, 30) | 0},${R(.5, .8)})`; g.beginPath(); g.ellipse(128 + R(-50, 50), 128 + R(-50, 50), R(22, 55), R(12, 30), R(0, 3), 0, 7); g.fill(); }
+      for (let k = 0; k < 40; k++) { g.fillStyle = Math.random() < .5 ? '#d9a94e' : '#7a4a1e'; g.fillRect(128 + R(-90, 90), 128 + R(-90, 90), R(3, 7), R(3, 7)); }
+      g.fillStyle = 'rgba(200,30,20,.75)'; g.beginPath(); g.arc(128 + R(-40, 40), 128 + R(-40, 40), R(10, 18), 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (MESS_TEX[kind] = t);
+  }
+  function messDecal(kind, size) { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: messTex(kind), transparent: true, opacity: 1, roughness: kind === 'spill' ? 0.05 : 0.8, metalness: kind === 'spill' ? 0.2 : 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28; m.renderOrder = 2; m.userData.dynamic = true; return m; }
   function toolProps(kind) {
     if (!TOOLS.mop) { const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: '#c8a26a', roughness: 0.7 }), strand = new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 1 });
       const h = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 8), wood); h.geometry.translate(0, 0.5, 0); g.add(h); g.userData.handle = h;
@@ -858,7 +871,7 @@ export function installCrime(ctx) {
   function placeHandle(g, from, to, len) { const d = TV3.copy(to).sub(from), L = d.length() || 1; g.position.copy(from); g.quaternion.setFromUnitVectors(UPV, d.multiplyScalar(1 / L)); g.userData.handle.scale.y = len; }
   function wetMark(it) {
     if (it.top) { for (let k = 0; k < 3; k++) puff(it.x, it.top, it.z); return; }
-    const m = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), new THREE.MeshStandardMaterial({ color: '#cfe6ee', transparent: true, opacity: 0.4, roughness: 0.02, metalness: 0.3, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(it.x, 0.385, it.z); m.userData.dynamic = true; scene.add(m); JUSTICE.wet.push({ m, t: 5 });
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), new THREE.MeshStandardMaterial({ color: '#cfe6ee', transparent: true, opacity: 0.4, roughness: 0.02, metalness: 0.3, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(it.x, (it.y || 0.395) + 0.004, it.z); m.userData.dynamic = true; scene.add(m); JUSTICE.wet.push({ m, t: 5 });
     const s = sign('WET FLOOR', 0, 0, 0, 0.6, '#ffd60a', '#111', 0); s.position.set(it.x + 0.9, 0.75, it.z - 0.6); s.rotation.y = Math.PI; s.userData.dynamic = true; JUSTICE.wet.push({ m: s, t: 5 });
   }
   function puff(x, y, z) { const b = TOOLS.suds[TOOLS.sudI++ % TOOLS.suds.length]; b.visible = true; b.position.set(x + (Math.random() - 0.5) * 0.22, y + 0.03, z + (Math.random() - 0.5) * 0.22); b.scale.setScalar(0.6 + Math.random() * 0.8); b.userData.life = 1.2; b.material.opacity = 0.85; }
@@ -1477,5 +1490,5 @@ export function installCrime(ctx) {
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', wetMark: (it) => { toolProps(K.clean && K.clean.tool); wetMark(it); }, startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', messDecal, wetMark: (it) => { toolProps(K.clean && K.clean.tool); wetMark(it); }, startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
 }
