@@ -99,12 +99,24 @@ export function makeRenderer(canvas) {
    gets ~100 draw calls instead of ~2,500. Per-face texture repeats are baked into the UVs so the facades can share one
    texture. Anything with userData.dynamic, instanced meshes, sprites and shader materials are left alone. */
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
+// plain coloured materials get their colour baked into the vertices, so every colour of the same surface type shares ONE draw call
+const hasEm = (m) => m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0;
+const bakeable = (m) => !m.map && !m.vertexColors && !m.transparent && !m.envMap && !m.isMeshPhysicalMaterial && !m.userData.noBake && m.color && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial);
+let BAKE = false;
+// per-vertex emissive colour (the stock materials only have one emissive colour per material)
+function vertexEmissive(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 emis; varying vec3 vEmis;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmis = emis;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEmis;').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vEmis;');
+  };
+  mat.customProgramCacheKey = () => 'vemis';
+}
 function matKey(m) {
-  const t = m.map; return [m.type, m.color && m.color.getHexString(), m.roughness, m.metalness, m.emissive && m.emissive.getHexString(), m.emissiveIntensity, m.transparent, m.opacity, m.side, m.depthWrite, m.alphaTest, m.vertexColors, m.flatShading, m.fog,
+  const t = m.map, bk = BAKE && bakeable(m); return [m.type, bk ? 'baked' : m.color && m.color.getHexString(), m.roughness, m.metalness, bk ? (hasEm(m) ? 'em' + (m.userData.archNight !== undefined ? 'n' + m.userData.archNight + ':' + (m.userData.archDay || 0) : m.emissiveIntensity) : '-') : (m.emissive && m.emissive.getHexString()), bk ? '-' : m.emissiveIntensity, m.transparent, m.opacity, m.side, m.depthWrite, m.alphaTest, m.vertexColors, m.flatShading, m.fog,
     t ? t.source.uuid + ':' + t.wrapS + ':' + t.wrapT : '-'].join('|');
 }
-export function mergeStatic(root, cell = 90) {
-  root.updateMatrixWorld(true);
+export function mergeStatic(root, cell = 90, opts = {}) {
+  root.updateMatrixWorld(true); BAKE = !!opts.bake;
   const buckets = new Map(), done = [];
   const visible = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   root.traverse((o) => {
@@ -115,23 +127,27 @@ export function mergeStatic(root, cell = 90) {
     const groups = Array.isArray(o.material) && geo.groups.length ? geo.groups : [{ start: 0, count: geo.index ? geo.index.count : pos.count, materialIndex: 0 }];
     o.getWorldPosition(_v); const ck = Math.floor(_v.x / cell) + ',' + Math.floor(_v.z / cell);
     for (const gr of groups) { const m = mats[gr.materialIndex] || mats[0]; const key = ck + '#' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '#' + matKey(m);
-      let b = buckets.get(key); if (!b) buckets.set(key, (b = { m, items: [], cast: o.castShadow, recv: o.receiveShadow, n: 0 })); b.items.push({ o, gr }); b.n += gr.count; }
+      let b = buckets.get(key); if (!b) buckets.set(key, (b = { m, items: [], cast: o.castShadow, recv: o.receiveShadow, n: 0, bake: BAKE && bakeable(m), em: BAKE && bakeable(m) && hasEm(m) })); b.items.push({ o, gr, c: m.color, e: m.emissive }); b.n += gr.count; }
     done.push(o);
   });
   const out = new THREE.Group(); out.name = 'merged-static';
   for (const b of buckets.values()) {
-    const P = new Float32Array(b.n * 3), N = new Float32Array(b.n * 3), U = new Float32Array(b.n * 2); let k = 0;
+    const P = new Float32Array(b.n * 3), N = new Float32Array(b.n * 3), U = new Float32Array(b.n * 2), C = b.bake ? new Float32Array(b.n * 3) : null, E = b.em ? new Float32Array(b.n * 3) : null; let k = 0;
     const map = b.m.map; 
-    for (const { o, gr } of b.items) {
+    for (const { o, gr, c, e } of b.items) {
       const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index, mw = o.matrixWorld; _nm.getNormalMatrix(mw);
       const mm = Array.isArray(o.material) ? o.material[gr.materialIndex] : o.material, t = mm.map, rx = t ? t.repeat.x : 1, ry = t ? t.repeat.y : 1, ox = t ? t.offset.x : 0, oy = t ? t.offset.y : 0;
       for (let i = gr.start; i < gr.start + gr.count; i++) { const vi = idx ? idx.getX(i) : i;
         _v.fromBufferAttribute(pos, vi).applyMatrix4(mw); P[k * 3] = _v.x; P[k * 3 + 1] = _v.y; P[k * 3 + 2] = _v.z;
         _n.fromBufferAttribute(nor, vi).applyMatrix3(_nm).normalize(); N[k * 3] = _n.x; N[k * 3 + 1] = _n.y; N[k * 3 + 2] = _n.z;
-        if (uv) { U[k * 2] = uv.getX(vi) * rx + ox; U[k * 2 + 1] = uv.getY(vi) * ry + oy; } k++; }
+        if (uv) { U[k * 2] = uv.getX(vi) * rx + ox; U[k * 2 + 1] = uv.getY(vi) * ry + oy; }
+        if (C) { C[k * 3] = c.r; C[k * 3 + 1] = c.g; C[k * 3 + 2] = c.b; } if (E) { E[k * 3] = e.r; E[k * 3 + 1] = e.g; E[k * 3 + 2] = e.b; } k++; }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.computeBoundingSphere();
-    let mat = b.m; if (map) { mat = b.m.clone(); const t = map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.needsUpdate = true; mat.map = t; }
+    if (C) geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    if (E) geo.setAttribute('emis', new THREE.BufferAttribute(E, 3));
+    let mat = b.m; if (C) { mat = b.m.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true; if (E) { mat.emissive.setRGB(1, 1, 1); vertexEmissive(mat); } }
+    else if (map) { mat = b.m.clone(); const t = map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.needsUpdate = true; mat.map = t; }
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; out.add(mesh);
   }
   for (const o of done) o.parent && o.parent.remove(o);
@@ -147,6 +163,7 @@ export class Quality {
     this.maxDpr = [0.6, 0.85, 1, Math.min(devicePixelRatio, 2), Math.min(devicePixelRatio, 3)][L]; this.dpr = Math.min(this.maxDpr, Math.max(this.dpr, L >= 2 ? 1 : 0.6)); renderer.setPixelRatio(this.dpr);
     const sh = L >= 2; if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
     renderer.shadowMap.type = L >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; const ms = L >= 4 ? 4096 : L >= 3 ? 2048 : 1024; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    { const sc = sun.shadow.camera, ext = [40, 45, 55, 72, 90][L]; if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); } }   // tighter shadow box = fewer shadow draws + sharper shadows
     const far = [220, 300, 420, 560, 720][L] * (this.farMul || 1); scene.fog.near = far * 0.35; scene.fog.far = far; camera.far = far + 40; camera.updateProjectionMatrix();
     this.viewDist = [70, 95, 130, 170, 220][L] * Math.min(1.4, this.farMul || 1); if (this.onChange) this.onChange(this);
   }
@@ -216,7 +233,7 @@ export function makeCity(scene, opts = {}) {
   // night level for every pool, including the copies the static merger makes
   let poolMats = null; city.setLampLevel = (k) => { if (!poolMats) { poolMats = []; scene.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.userData && m.userData.lampPool && !poolMats.includes(m)) poolMats.push(m); }); } for (const m of poolMats) m.opacity = k; lampPool.opacity = k; };
   city.refreshLamps = () => { poolMats = null; };
-  city.lampBulb = lampBulb; city.lampPool = lampPool;
+  lampBulb.userData.noBake = true; city.lampBulb = lampBulb; city.lampPool = lampPool;
   scene.add(city.group);
   const roadC = (i) => H0 + i * (B + RW) + RW / 2;           // centre line of road i (0..N)
   const blockLo = (i) => H0 + RW + i * (B + RW);
@@ -474,6 +491,7 @@ function headDeform(g, R) {   // narrower jaw + chin, fuller back of the skull, 
 const HEAD_GEO = headDeform(new THREE.SphereGeometry(0.16, 28, 20), 0.16);
 const FACE_GEO2 = headDeform(new THREE.SphereGeometry(0.1622, 24, 16, Math.PI / 2 - 0.7, 1.4, 0.9, 1.3), 0.1622);
 const NOSE_GEO = (() => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(0.022, 0.03, 0.022); g.translate(0, -0.005, 0); g.userData.shared = true; return g; })();
+export const PEOPLE = new Set();   // every character root, so the game can cull far-away people cheaply
 export function makePerson(look = LOOK0, opts = {}) {
   const L = Object.assign({}, LOOK0, look); const root = new THREE.Group(); const fem = L.body === 'female'; const skinHex = SKIN[L.skin] || L.skin, skin = smat(skinHex, 0.55, 0, 'skin');
   const limb = (r, len, mat) => { const g = new THREE.CapsuleGeometry(r, len, 4, 10); g.translate(0, -len / 2 - r * 0.4, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; };
@@ -556,6 +574,7 @@ export function makePerson(look = LOOK0, opts = {}) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; root.add(shadow);
   root.traverse((o) => { if (!o.isMesh || o === shadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.085; });
   bakeParts(root, new Set([torso, face, shadow, ...arms.map((x) => x.hand)]));
+  PEOPLE.add(root);
   return { root, hips, legs, arms, head, torso, face, phase: Math.random() * 6, look: L };
 }
 export function holdItem(p, mesh) { p.arms[1].hand.add(mesh); p.held = mesh; }
@@ -724,9 +743,12 @@ export function driveCar(c, inp, dt, city) {
   c.steer = lerp(c.steer, inp.steer, 1 - Math.exp(-dt * 8));
   const turn = c.steer * clamp(Math.abs(c.speed) / 6, 0, 1) * (1.9 - clamp(Math.abs(c.speed) / M.speed, 0, 1) * 0.9) * Math.sign(c.speed || 1) * (M.turn || 1);
   c.yaw += turn * dt * (inp.hand ? 1.6 : 1);
-  const p = { x: c.x + Math.sin(c.yaw) * c.speed * dt, z: c.z + Math.cos(c.yaw) * c.speed * dt };
+  if (inp.assist && Math.abs(inp.steer) < 0.05 && Math.abs(c.speed) > 6) { const q = Math.round(c.yaw / (Math.PI / 2)) * (Math.PI / 2), e = wrapA(q - c.yaw); if (Math.abs(e) < 0.22) c.yaw += e * Math.min(1, dt * 2.2); }
+  const p = { x: c.x + Math.sin(c.yaw) * c.speed * dt, z: c.z + Math.cos(c.yaw) * c.speed * dt }, want = Math.abs(c.speed * dt);
   city.collide(p, Math.max(M.wid, 1.8) * 0.6, 0);
-  if (p.hit && p.hit.tag !== 'tree') { const lost = Math.abs(c.speed); c.speed *= -0.25; c.bump = lost; } else c.bump = 0;
+  if (p.hit && p.hit.tag !== 'tree') { const got = Math.hypot(p.x - c.x, p.z - c.z), lost = Math.abs(c.speed);
+    if (want > 0.001 && got > want * 0.45) { c.speed *= 0.93; c.bump = 0; }   // scraping along a wall: slide, don't stop dead
+    else { c.speed *= -0.25; c.bump = lost; } } else c.bump = 0;
   c.x = p.x; c.z = p.z; c.spin += c.speed * dt / 0.38;
   c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.yaw; c.body.rotation.z = -c.steer * clamp(c.speed / M.speed, -1, 1) * (M.lean || 0.06); c.body.rotation.x = -fwd * (M.kind === 'bike' ? 0.05 : 0.02);
   c.wheels.forEach((w, k) => { w.children[0].rotation.x = c.spin; if (k < 2) w.rotation.y = c.steer * 0.45; });

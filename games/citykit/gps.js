@@ -2,7 +2,7 @@
    painted on the street (chevrons for the next stretch), a light beam at the destination, and helpers to draw
    the route on the minimap and the phone map. Optional voice ("Turn right in 300 feet").
    Used by Dream City Takeover. */
-import { THREE } from './citykit.js?v=37';
+import { THREE } from './citykit.js?v=38';
 
 const AVES = ['Ocean Dr', 'Palm Ave', 'Coral Ave', 'Sunset Blvd', 'Neon Ave', 'Harbor Ave', 'Bayview Ave', 'Dream Pkwy', 'Skyline Ave', 'Vista Ave'];
 const STS = ['Marina St', 'Mango St', 'Vine St', 'Main St', 'Lotus St', 'Pearl St', 'Bay St', 'Gulf St', 'Shell St', 'Reef St'];
@@ -76,7 +76,7 @@ export class GPS {
   update(dt, pos, speed = 0, time = 0) {
     if (!this.dest) return null; this.t -= dt; this.rer = Math.max(0, (this.rer || 0) - dt);
     // which way we are heading (so the route doesn't tell you to pull a U-turn every time you pass a corner)
-    if (this.lp) { const mx = pos.x - this.lp.x, mz = pos.z - this.lp.z; if (Math.hypot(mx, mz) > 0.4) { this.hd = speed > 2.5 ? (Math.abs(mx) > Math.abs(mz) ? (mx > 0 ? 0 : 1) : (mz > 0 ? 2 : 3)) : -1; this.lp = { x: pos.x, z: pos.z }; } } else { this.lp = { x: pos.x, z: pos.z }; this.hd = -1; }
+    if (this.lp) { const mx = pos.x - this.lp.x, mz = pos.z - this.lp.z; if (Math.hypot(mx, mz) > 0.4) { const ml = Math.hypot(mx, mz); this.hv = { x: mx / ml, z: mz / ml }; this.hd = speed > 2.5 ? (Math.abs(mx) > Math.abs(mz) ? (mx > 0 ? 0 : 1) : (mz > 0 ? 2 : 3)) : -1; this.lp = { x: pos.x, z: pos.z }; } } else { this.lp = { x: pos.x, z: pos.z }; this.hd = -1; }
     if (speed < 1) this.hd = -1;
     if (this.t <= 0) { this.t = 0.4;
       if (this.pts.length > 1 && this.offRoute(pos) > 14 && !this.rer) { this.rer = 2; if (this.o.voice) this.say('Rerouting'); }
@@ -94,10 +94,15 @@ export class GPS {
     const sp = Math.max(speed, 4), eta = left / (speed > 6 ? sp : 5.5);
     this.info = { arrow: this.rer ? '⟳' : arrow, text, sub: st.turn === 'arrive' ? (d.label || 'Destination') + sideTxt : `onto ${st.street}`, dist: left, eta, street: this.name(here), near: toStep, turn: st.turn, then, reroute: !!this.rer };
     // voice: a heads-up a block out, then "turn now" at the corner, then the arrival side
-    if (this.o.voice && 'speechSynthesis' in window && !this.rer) { const key = st.turn + st.x + st.z;
-      if (st.turn !== 'arrive') {
-        if (toStep > 55 && toStep < 140 && this.lastSaid !== 'far' + key && this.lastSaid !== key) { this.lastSaid = 'far' + key; this.say(`In ${feet(toStep).replace('ft', 'feet').replace('mi', 'miles')}, turn ${st.turn} onto ${st.street}`); }
-        else if (toStep <= 45 && this.lastSaid !== key) { this.lastSaid = key; this.say(`Turn ${st.turn}${nx && nx.turn !== 'arrive' && Math.hypot(nx.x - st.x, nx.z - st.z) < 90 ? `, then ${nx.turn}` : ''}`); } }
+    // what the turn really is from where the car is pointing (the route's own corner maths can be thrown off by lane offsets and snapping)
+    const realTurn = () => { const P = this.pts; let k = P.findIndex((q) => q.x === st.x && q.z === st.z); if (k < 0 || k >= P.length - 1 || !this.hv || speed < 2) return st.turn; const ox = P[k + 1].x - P[k].x, oz = P[k + 1].z - P[k].z, ol = Math.hypot(ox, oz) || 1, hx = this.hv.x, hz = this.hv.z;
+      const dot = (hx * ox + hz * oz) / ol, cr = (ox * hz - oz * hx) / ol; if (dot > 0.82) return 'straight'; if (dot < -0.7) return 'uturn'; return cr > 0 ? 'left' : 'right'; };
+    const stepKey = st.turn + st.x + st.z; this.stable = this.lastStep === stepKey ? (this.stable || 0) + dt : 0; this.lastStep = stepKey;
+    if (this.o.voice && 'speechSynthesis' in window && !this.rer && this.stable > 0.8) { const key = st.turn + st.x + st.z;
+      if (st.turn !== 'arrive') { const rt = realTurn(); if (rt === 'straight') { /* already lined up with the next road: nothing to say */ } else {
+        const word = rt === 'uturn' ? 'make a U-turn' : `turn ${rt}`;
+        if (toStep > 55 && toStep < 140 && this.lastSaid !== 'far' + key && this.lastSaid !== key) { this.lastSaid = 'far' + key; this.say(`In ${feet(toStep).replace('ft', 'feet').replace('mi', 'miles')}, ${word} onto ${st.street}`); }
+        else if (toStep <= 40 && toStep > 6 && this.lastSaid !== key) { this.lastSaid = key; this.say(word.charAt(0).toUpperCase() + word.slice(1) + (nx && nx.turn !== 'arrive' && Math.hypot(nx.x - st.x, nx.z - st.z) < 90 ? `, then ${nx.turn}` : '')); } } }
       else if (left < 30 && this.lastSaid !== 'arr' + d.x) { this.lastSaid = 'arr' + d.x; this.say(`Your destination is${sideTxt || ' ahead'}`); } }
     this.layChevrons(pos, time);
     // floating turn arrow over the next corner

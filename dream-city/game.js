@@ -4,28 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=44';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=6';
-import { initLocalSky } from './localsky.js?v=8';
-import { installGangs, RIVALS } from './gangs.js?v=17';
+import { installCrime } from '../games/citykit/crimekit.js?v=45';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=7';
+import { initLocalSky } from './localsky.js?v=9';
+import { installGangs, RIVALS } from './gangs.js?v=18';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=7';
-import { GPS, feet } from '../games/citykit/gps.js?v=9';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=37';
-import { REFL, makeReflections, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=37';
+import { installSignals } from './signals.js?v=8';
+import { GPS, feet } from '../games/citykit/gps.js?v=10';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=38';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=38';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=8';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=8';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=9';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=9';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=7';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=13';
-import { createBloom, createLightBudget } from './post.js?v=6';
-import { installPlaces } from './places.js?v=20';
-import { inShop, SHOP_SPOTS } from './shops.js?v=12';
-import { installFitness } from '../games/citykit/fitness.js?v=4';
+import { roadSurface, streetDetails } from './streets.js?v=8';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=14';
+import { createBloom, createLightBudget } from './post.js?v=7';
+import { installPlaces } from './places.js?v=21';
+import { inShop, SHOP_SPOTS } from './shops.js?v=13';
+import { installFitness } from '../games/citykit/fitness.js?v=5';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=5';
-import { installNetwork } from './network.js?v=8';
+import { installOps } from './ops.js?v=6';
+import { installNetwork } from './network.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -272,7 +272,7 @@ function jack(c, cop) { tidyParked();
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 streetDetails(city);
-const MERGED = mergeStatic(city.group, 150); archRefresh(); city.refreshLamps();
+const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
 const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
 Q.farMul = SAVE.viewMul || 1; Q.apply(Q.level);
@@ -753,6 +753,18 @@ function zevPanel() {
 }
 const nearZev = () => ZEV && !(CH && CH.kind === 'race') && pl.car && myCar && Math.hypot(myCar.x - ZEV.x, myCar.z - ZEV.z) < 4.5 && Math.abs(myCar.speed) < 2;
 buildZevSports();
+/* ---------- performance: people are ~20 draw calls each, so far-away ones stop rendering (and stop casting shadows sooner) ---------- */
+let cullT = 0;
+function cullPeople(dt) {
+  cullT -= dt; if (cullT > 0) return; cullT = .2;
+  const cp = camera.position, far = [26, 34, 46, 60, 75][Q.level] || 46, shad = [0, 12, 18, 24, 30][Q.level] || 18;
+  for (const r of PEOPLE) {
+    if (!r.parent) { PEOPLE.delete(r); continue; }
+    const e = r.matrixWorld.elements, d = Math.hypot(e[12] - cp.x, e[14] - cp.z), want = r === me.root || d < shad ? 2 : d < far ? 1 : 0;
+    if (r.userData.lod === want) continue; r.userData.lod = want;
+    r.traverse((o) => { if (!o.isMesh && !o.isSprite) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.layers.set(want ? 0 : 1); if (o.isMesh) o.castShadow = want === 2 && o.userData.cs; });
+  }
+}
 /* ---------- HIGH TIDE effects: mellow haze, slow health regen (gummies kick in late), vape steadies your aim ---------- */
 const HIGH = { t: 0, kind: '', delay: 0 };
 function getHigh(secs, kind) { HIGH.t = Math.max(HIGH.t, secs); HIGH.kind = kind; HIGH.delay = kind === 'gummies' ? 12 : 0; }
@@ -1215,7 +1227,10 @@ function update(dt) {
     const gas = frozen || raceHold ? 0 : clamp(Math.max(0, -mv.y) + Number(!!inp.btn.gas), 0, 1);
     const brake = frozen ? 0 : clamp(Math.max(0, mv.y) + Number(!!inp.btn.brake), 0, 1);
     throttle = gas;
-    driveCar(myCar, { gas, brake, steer: frozen ? 0 : -mv.x, hand: !frozen && inp.k.has('Space') }, dt, city);
+    // steering feel: finer control near the centre of the stick, a touch less lock at top speed, eased in on keys
+    { const raw = frozen ? 0 : -mv.x, shaped = Math.sign(raw) * Math.pow(Math.abs(raw), inp.touch ? 1.6 : 1), hi = clamp(Math.abs(myCar.speed) / (myCar.M.speed || 30), 0, 1), want = shaped * (1 - .3 * hi);
+      myCar.steerIn = (myCar.steerIn || 0) + (want - (myCar.steerIn || 0)) * Math.min(1, dt * (Math.abs(want) > Math.abs(myCar.steerIn || 0) ? 6 : 10)); }
+    driveCar(myCar, { gas, brake, steer: myCar.steerIn, hand: !frozen && inp.k.has('Space'), assist: true }, dt, city);
     updateCarRide(myCar, city, dt, gas, brake);
     if (myCar.bump >= 5) saveCarWear(myCar);
     if (myCar.bump > 8) {
@@ -1338,7 +1353,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1786,7 +1801,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
