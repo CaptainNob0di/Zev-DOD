@@ -4,20 +4,22 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=26';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js';
-import { initLocalSky } from './localsky.js?v=2';
-import { installGangs } from './gangs.js?v=6';
+import { installCrime } from '../games/citykit/crimekit.js?v=27';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
+import { initLocalSky } from './localsky.js?v=3';
+import { installGangs } from './gangs.js?v=7';
 import { installProgress } from './progress.js?v=1';
-import { installSignals } from './signals.js?v=1';
-import { GPS, feet } from '../games/citykit/gps.js?v=3';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=23';
-import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=23';
+import { installSignals } from './signals.js?v=2';
+import { GPS, feet } from '../games/citykit/gps.js?v=4';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=25';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=25';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=1';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=3';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=2';
+import { roadSurface, streetDetails } from './streets.js?v=3';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=1';
+import { createBloom } from './post.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -46,7 +48,7 @@ const chatter = new Chatter({
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
 const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
-const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, special: (i, j, x0, z0, B, c) => {
+const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
 } });
@@ -225,7 +227,7 @@ function jack(c, cop) { tidyParked();
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 streetDetails(city);
-const MERGED = mergeStatic(city.group, 115);
+const MERGED = mergeStatic(city.group, 115); archRefresh();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
 const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
 const TRAFFIC = [], PEDS = [];
@@ -616,7 +618,6 @@ function onKey(c) {
     if (target) { target.use(); return; }
   }
   if (c === 'KeyE' || c === 'KeyF') { if (!pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5)) { chatter.say(SELLERS.find((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5).p, "Let's find you a ride!"); garageView(); panel('garage'); } else if (!pl.car && chatter.nearest(PEDS, pl, 2.6) && !(myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5)) { const q = chatter.nearest(PEDS, pl, 2.6); chatter.say(q.p, chatter.pick('talk')); q.tx = q.x; q.tz = q.z; } else enterExit(); }
-  if (c === 'Space' && !pl.car) dash();
   if (c === 'KeyT') { const t = prompt('Say something to the city:'); if (t) { const msg = t.slice(0, 80); netSend({ t: 'chat', name: SAVE.name || 'Rider', text: msg }); feed(`${SAVE.name || 'You'}: ${msg}`); } }
 }
 
@@ -634,6 +635,7 @@ function updatePresentationLighting(dt) {
   scene.environmentIntensity = .10 + .32 * (1 - night);
   city.lampBulb.emissiveIntensity = .3 + 2.6 * night;
   city.lampPool.opacity = Math.min(1, night * 1.3);
+  archNight(scene, night);
 }
 function openCreator(then) {
   afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); $('title').classList.remove('on'); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
@@ -707,9 +709,6 @@ function update(dt) {
   look.dx += turn * dt / .0032;
   look.dy += st.pitch * dt / .0032;
   pl.dcd = Math.max(0, (pl.dcd || 0) - dt);
-  const dashText = pl.dcd > 0 ? String(Math.ceil(pl.dcd)) : 'DASH';
-  if ($('tDash').textContent !== dashText) $('tDash').textContent = dashText;
-  $('tDash').classList.toggle('ready', !pl.dcd);
   updateHousing(dt);
   throttle = 0;
   if (carTransition) {
@@ -847,7 +846,7 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.lampPool.opacity = Math.min(1, LSKY.night * 1.3);
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.lampPool.opacity = Math.min(1, LSKY.night * 1.3); archNight(scene, Math.min(1, LSKY.night));
   city.roadMaterial.roughness = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(LSKY.weather.code) ? .45 : .95;
   const nav = navTick(dt);
   hudTimer -= dt;
@@ -1168,7 +1167,7 @@ let BACK = 'menu';
 /* ---------- KEYS: every computer key can be remapped (MENU → KEYS, or KEYS in the lobby). Saved per device. ---------- */
 const ACTIONS = [
   ['KeyW', 'Move forward / gas'], ['KeyS', 'Move back / brake'], ['KeyA', 'Move left / steer left'], ['KeyD', 'Move right / steer right'],
-  ['ArrowLeft', 'Look left'], ['ArrowRight', 'Look right'], ['Space', 'Dash (on foot) / handbrake'], ['KeyC', 'Jump'],
+  ['ArrowLeft', 'Look left'], ['ArrowRight', 'Look right'], ['Space', 'Handbrake'], ['KeyC', 'Jump'],
   ['KeyE', 'Use: car in/out, talk, shop, LOOK at guns'], ['KeyR', 'Reload'], ['Tab', 'Phone'], ['KeyM', 'Menu'],
   ['KeyV', 'Toggle cockpit camera'], ['ShiftLeft', 'Sprint'],
   ['KeyY', 'Accept job'], ['KeyN', 'Decline job'], ['KeyT', 'Chat'],
@@ -1192,7 +1191,7 @@ function keysView(waiting) {
       const other = ACTIONS.find(([d]) => d !== def && boundKey(d) === code); if (other) { SAVE.keys[other[0]] = boundKey(def); toast(`${keyName(code)} was on "${other[1]}" — swapped`, 1800); }
       SAVE.keys[def] = code; for (const k of Object.keys(SAVE.keys)) if (SAVE.keys[k] === k) delete SAVE.keys[k]; save(); applyKeys(); keysView(); }; }));
 }
-function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('Space'))} dash · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
+function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
 $('mGfx').onclick = () => { const L = ['auto', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
 setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
@@ -1208,7 +1207,9 @@ $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 
 
 /* ---------- boot ---------- */
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (state === 'play') Q.tick(raw); try { update(dt); renderer.render(scene, camera); } catch (e) { console.error(e); } }
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (state === 'play') Q.tick(raw); try { update(dt); if (POST && POST.enabled && Q.level >= 2) { try { POST.render(scene, camera, Math.min(1, LSKY.night)); } catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); } } else renderer.render(scene, camera); } catch (e) { console.error(e); } }
+// bloom on MEDIUM/HIGH graphics (phones start on LOW and keep the plain renderer unless they can handle more)
+const POST = (() => { try { return renderer.capabilities.isWebGL2 ? createBloom(renderer) : null; } catch (e) { return null; } })();
 function begin() {
   audio.start();
   const n = $('inName').value.trim().slice(0, 16), c = $('inCrew').value.trim().toUpperCase().slice(0, 18);
@@ -1239,7 +1240,7 @@ $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCa
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
 $('tCar').onclick = () => onKey('KeyE');
 $('tView').onclick = () => { if (!PH.open && state === 'play') setCockpit(!cockpit); };
-inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake'); inp.tap($('tDash'), () => { if (state === 'play' && !pl.car) dash(); });
+inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }

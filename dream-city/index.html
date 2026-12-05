@@ -146,7 +146,7 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 <div id="feed"></div>
 <div id="phNote"></div>
 <div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
-<button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tDash">DASH</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
+<button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
 <div class="lb on" id="title" style="--a:#ffd60a;--a2:#ff4fd8;--a3:#ff8a1a;--glow:rgba(255,214,10,.45)">
  <div class="lb-l">
@@ -194,7 +194,7 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 <div class="scr" id="keys"><div class="box"><h2>KEYS</h2><p class="sub">Tap a key, then press the new one. Taking a key that is already used swaps the two. Esc cancels.</p><div id="keyRows"></div><button class="btn dim" id="kReset">RESET TO DEFAULTS</button><button class="btn" id="kDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h2>HOW TO PLAY</h2><div class="help">
  <b>Same controls as Laser Tag.</b> <b>Your keys:</b> <span id="helpKeys"></span> (change them in MENU → KEYS).<br><b>Computer (defaults):</b> WASD move or drive · drag the mouse or ← → to look · <b>Space DASH</b> on foot (handbrake in a car) · C jump · E get in / out of your car (far away? E calls it over) · M or Esc menu · Tab / O phone · T talk to the city · <b>Mouse / FIRE stick shoots</b> · 1-9 pick a gun (0 = fists) · R reload.<br>
- <b>Phone:</b> twin sticks. Left stick MOVE (and steer). Right stick LOOK turns your view. DASH blinks you forward. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
+ <b>Phone:</b> twin sticks. Left stick MOVE (and steer). Right stick LOOK turns your view. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
  <b>Take over the city:</b> each block is a district with a flag. Start TURF TAKEOVER, stand in the ring on foot for 8 seconds and the district turns your crew color for everyone online.<br>
  <b>Phone:</b> tap 📱 (or Tab). Jobs buzz in (Y accept, N decline), start challenges, call Big Mike for your car, Big Dee for ammo, Rosa for tacos, Attorney Lee for a warrant, map, garage, bank and your police record.<br>
  <b>Fists:</b> pick ✋ and PUNCH (left click), hold BLOCK (Q). Quick 3-hit combos end in a knockout hook. Some people fight back, and inmates pick fights.<br>
@@ -221,6 +221,6 @@ body:not(.playing) #tView,#tView[hidden]{display:none}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=38"></script>
+<script type="module" src="game.js?v=40"></script>
 </body>
 </html>
