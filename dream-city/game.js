@@ -15,7 +15,7 @@ import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=23';
 import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=23';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=1';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=2';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=3';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=2';
 
@@ -622,10 +622,24 @@ function onKey(c) {
 
 /* character creator: live 3D preview + every style option */
 const stage = new PreviewStage(scene, camera); let afterCreate = null;
+function showCharacterPreview() {
+  const home = HOMES[1];
+  stage.show(SAVE.look, {}, { x: home.x - 2.2, z: home.z - 3.8 });
+  stage.g.position.y = .27;
+}
+function updatePresentationLighting(dt) {
+  follow(camera.position.x, camera.position.z);
+  LSKY.update(dt, camera.position.x, camera.position.z);
+  const night = Math.min(1, LSKY.night);
+  scene.environmentIntensity = .10 + .32 * (1 - night);
+  city.lampBulb.emissiveIntensity = .3 + 2.6 * night;
+  city.lampPool.opacity = Math.min(1, night * 1.3);
+}
 function openCreator(then) {
   afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); $('title').classList.remove('on'); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
   $('crTitle').textContent = then ? 'CREATE YOUR CHARACTER' : 'STYLE'; $('crDone').textContent = then ? 'ENTER THE CITY' : 'SAVE';
-  styleEditor($('crRows'), SAVE.look, () => { save(); stage.show(SAVE.look); }); stage.show(SAVE.look, {}, { x: pl.x, z: pl.z });
+  styleEditor($('crRows'), SAVE.look, () => { save(); showCharacterPreview(); });
+  showCharacterPreview();
 }
 $('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
 /* garage / dealer */
@@ -664,8 +678,21 @@ function saveCarWear(car) {
 let hudTimer = 0;
 function update(dt) {
   T += dt;
-  if (state === 'create') { stage.update(dt); return; }
-  if (state !== 'play') { engine(null, 0, false); if (state === 'title' || (state === 'menu' && lobby.on)) { lobby.show(); lobby.update(dt); follow(lobby.g.position.x - 60, lobby.g.position.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.lampPool.opacity = Math.min(1, LSKY.night * 1.3); } return; }
+  if (state === 'create') {
+    lobby.hide();
+    stage.update(dt);
+    updatePresentationLighting(dt);
+    return;
+  }
+  if (state !== 'play') {
+    engine(null, 0, false);
+    if (state === 'title' || (state === 'menu' && lobby.on)) {
+      lobby.show();
+      lobby.update(dt);
+      updatePresentationLighting(dt);
+    }
+    return;
+  }
   if (lobby.on) lobby.hide();
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
@@ -1108,7 +1135,7 @@ $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phTogg
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
 
 /* ---------- MAIN MENU LOBBY: rooftop stage over the east side of the city, your character + crew + your car ---------- */
-const lobby = new MenuLobby(scene, camera, { at: { x: city.SIZE / 2 + 22, z: 10 }, y: 17, yaw: Math.PI / 2, title: 'DREAM CITY', kicker: 'TAKEOVER', accent: '#ffd60a', accent2: '#ff4fd8' });
+const lobby = new MenuLobby(scene, camera, { at: { x: HOMES[1].x, z: HOMES[1].z + 29 }, y: .27, yaw: 0, title: 'DREAM CITY', kicker: 'TAKEOVER', accent: '#ffd60a', accent2: '#ff4fd8' });
 function lobbyCast() {
   const cc = SAVE.crewCol, mate = (k) => Object.assign({}, PED_LOOKS[k % PED_LOOKS.length], { top: 'jacket', topCol: cc, topCol2: '#111111', cap: true, capCol: cc });
   const g = ck.WEAPONS.find((w) => SAVE.guns2 && SAVE.guns2[w.id]);

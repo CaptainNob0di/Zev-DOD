@@ -100,7 +100,7 @@ export function buildResidence(scene, city, lot, index) {
     const f = (color, w, height, d, dx, cy, dz, collision = false, type) =>
       block(furniture, color, w, height, d, dx, y + cy, dz, collision ? minY : undefined, type);
 
-    s(oak, 23.95, .14, 17.9, 0, -.072, 0, false, 'wood');
+    s(oak, 23.95, .14, 17.9, 0, -.050, 0, false, 'wood');
     s('#373c42', 24.36, .20, 18.36, 0, 3.17, 0);
     s(wall, .29, h, 18, -12, h / 2, 0, true);
     s(wall, .29, h, 18, 12, h / 2, 0, true);
@@ -190,6 +190,20 @@ export function buildResidence(scene, city, lot, index) {
   for (const side of [-1, 1]) {
     block(structure, '#42484a', 2.55, .36, 1.44, side * 4.4, .42, 10.4, .22);
     for (let i = -1; i <= 1; i++) block(structure, '#4b6738', .56, .73 + Math.abs(i) * .12, .72, side * 4.4 + i * .67, .86, 10.4);
+  }
+  // Side gardens leave the full central approach and sidewalk clear.
+  for (const side of [-1, 1]) {
+    const dx = side * 8.15;
+    block(structure, '#4f5039', 6.4, .09, 2.25, dx, .28, 10.62);
+    block(structure, '#7d685c', 6.4, .31, .26, dx, .42, 11.74);
+    for (let i = 0; i < 12; i++) {
+      block(structure, '#313a3f', .052, .61, .052, dx + (i - 5.5) * .54, .87, 11.74, undefined, 'metal');
+    }
+    block(structure, '#313a3f', 6.45, .055, .07, dx, 1.17, 11.74, undefined, 'metal');
+    for (const end of [-1, 1]) {
+      block(structure, wall, .34, .94, .40, dx + end * 3.18, .74, 11.74, .25);
+      block(structure, '#746c63', .43, .10, .48, dx + end * 3.18, 1.23, 11.74);
+    }
   }
   scene.add(structure, furniture);
   mergeStatic(structure);

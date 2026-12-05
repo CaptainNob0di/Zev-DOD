@@ -41,6 +41,21 @@ async function begin(page) {
   await page.evaluate(() => document.activeElement.blur());
 }
 
+async function presentationTest(page) {
+  await wait(page, () => DCT.camera.position.z > DCT.HOMES[1].z + 25);
+  await page.locator('#lbStyle').click();
+  await wait(page, () => document.querySelector('#creator').classList.contains('on') &&
+    Math.abs(DCT.camera.position.x - DCT.HOMES[1].x) < 3 && DCT.camera.position.z < DCT.HOMES[1].z);
+  const camera = await page.evaluate(() => DCT.camera.position.toArray());
+  await page.getByRole('button', { name: 'Hair fade', exact: true }).click();
+  await wait(page, () => DCT.SAVE.look.hair === 'fade');
+  assert.deepEqual(await page.evaluate(() => DCT.camera.position.toArray()), camera);
+  await page.locator('#crDone').click();
+  await wait(page, () => document.querySelector('#title').classList.contains('on') &&
+    DCT.camera.position.z > DCT.HOMES[1].z + 25);
+  console.log('PASS reference stages in menu and character creator, including style redraw');
+}
+
 async function cabinetTest(page) {
   const placed = await page.evaluate(() => {
     const home = DCT.HOMES[0];
@@ -176,6 +191,7 @@ async function drivingTest(page, touch) {
   try {
     const desktop = await browser.newPage({ viewport: { width: 850, height: 580 } });
     const errors = await setup(desktop, 'Desktop QA');
+    await presentationTest(desktop);
     await begin(desktop);
     await drivingTest(desktop, false);
     // Keep the real render for driving. Skip GPU submission for the DOM and physics assertions
