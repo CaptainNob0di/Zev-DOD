@@ -256,6 +256,13 @@ export function installCrime(ctx) {
   function bench(x, z, ry, len = 3) { bx(len, 0.12, 0.6, '#6a4424', x, 0.75, z, false, ry); bx(len, 0.7, 0.1, '#6a4424', x - Math.sin(ry) * 0.3, 1.1, z - Math.cos(ry) * 0.3, false, ry); for (const s of [-1, 1]) bx(0.1, 0.45, 0.5, '#2a2a2a', x + Math.cos(ry) * s * (len / 2 - 0.2), 0.5, z - Math.sin(ry) * s * (len / 2 - 0.2), false, ry); city.solid(x - (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z - (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, x + (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z + (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, 1.2, 'wall'); }
   function plant(x, z) { cyl(0.35, 0.6, '#c8b090', x, 0.6, z); const l = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), sm('#3a7a3a', 0.9)); l.position.set(x, 1.4, z); l.scale.y = 1.3; scene.add(l); city.solid(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 1, 'wall'); }
   const FURNISH = {
+    taco(R) { const { cx, fz, bz, x0, x1 } = R, H = R.h || 7;
+      const COLS = ['#ff4f6d', '#ffb02e', '#2ec4b6', '#7b5cff', '#ff7a3d', '#3ddc84'];
+      for (let row = 0; row < 3; row++) { const z = fz + 3 + row * 4.2; for (let x = x0 + 1; x < x1 - 1; x += 1.1) { const flag = new THREE.Mesh(new THREE.PlaneGeometry(.8, .7), new THREE.MeshStandardMaterial({ color: COLS[(Math.round(x) + row) % COLS.length], side: THREE.DoubleSide, emissive: COLS[(Math.round(x) + row) % COLS.length], emissiveIntensity: .65 })); flag.position.set(x, H - 1.3 - Math.sin((x - x0) / (x1 - x0) * Math.PI) * .45, z); flag.rotation.y = .1; scene.add(flag); } }   // papel picado
+      for (const [px, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3.2, fz + 7.4]) { bx(1.1, .07, 1.1, '#2a7f62', px, 1.2, z, false); bx(.12, 1.1, .12, '#222', px, .65, z, false); for (const dz of [-.8, .8]) bx(.45, .08, .45, '#f2c230', px, .95, z + dz, false); city.solid(px - .6, z - 1.2, px + .6, z + 1.2, 1.3, 'prop'); }
+      bx(5, 1, 1, '#e8552b', cx, .8, bz - 1.4, 1.2); for (let k = 0; k < 6; k++) bx(.55, .14, .45, ['#c0392b', '#27ae60', '#f39c12', '#ecf0f1', '#8e44ad', '#d35400'][k], cx - 2 + k * .8, 1.37, bz - 1.4, false);   // salsa bar
+      plane(6.4, 1.8, posterTex([["SUNSET TACO'S", '900 46px Anton, Impact, sans-serif', 58], ['TACOS $9 · BURRITO $12', '700 22px Poppins, sans-serif', 105], ['NACHOS $8 · HORCHATA $4', '700 22px Poppins, sans-serif', 140]], '#3a1250', '#ffd23f'), cx, 4.4, bz - .3, Math.PI);
+      for (const px of [x0 + .9, x1 - .9]) { bx(.7, .5, .7, '#b5651d', px, .5, bz - .9, false); bx(.35, 1.4, .35, '#2f8f4e', px, 1.45, bz - .9, false); bx(.5, .25, .25, '#2f8f4e', px + .3, 1.6, bz - .9, false); } },
     food(R) { const { cx, fz, bz, x0, x1 } = R;
       for (const [bxp, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3, fz + 7]) {   // booths: table between two benches
         bx(1.4, 0.08, 1.1, '#f2c230', bxp, 1.0, z, false); bx(0.16, 0.95, 0.16, '#333', bxp, 0.5, z, false);
@@ -327,14 +334,14 @@ export function installCrime(ctx) {
   };
   const GLINT = [], COURTFOLK = {};
   function storefront(cx, z0, w, d, h, col, name, signCol, clerkLook, clerkName, kind, id) {
-    const style = { pd: ['#e4e8ee', 'tile'], court: ['#efe6d8', 'marble'], jewelry: ['#f4f0ea', 'marble'], clothes: ['#f6f2ee', 'wood'], bank: ['#efe9dc', 'marble'], food: ['#f3ead8', 'tile'] }[id === 'pd' ? 'pd' : id === 'bank' ? 'bank' : id === 'food' ? 'food' : id === 'court' ? 'court' : /jewel/.test(id) ? 'jewelry' : /thread|cloth/.test(id) ? 'clothes' : 'pd'];
+    const style = { pd: ['#e4e8ee', 'tile'], court: ['#efe6d8', 'marble'], jewelry: ['#f4f0ea', 'marble'], clothes: ['#f6f2ee', 'wood'], bank: ['#efe9dc', 'marble'], food: ['#f3ead8', 'tile'], taco: ['#f5dcc0', 'tile'] }[id === 'pd' ? 'pd' : id === 'bank' ? 'bank' : id === 'food' ? 'food' : id === 'taco' ? 'taco' : id === 'court' ? 'court' : /jewel/.test(id) ? 'jewelry' : /thread|cloth/.test(id) ? 'clothes' : 'pd'];
     const R = walkIn(cx, z0, w, d, h, col, style[0], style[1]);
     sign(name, cx, Math.min(h - 1.6, 7.4), R.fz - 0.3, Math.min(w - 4, 20), signCol, '#ffffff', Math.PI);
     const aw = bx(5.2, 0.22, 2, signCol, cx, 3.95, R.fz - 1.1, false); aw.rotation.x = -0.15;
     // the counter / desk inside, clerk behind it, the action ring in front
-    const kindF = style === undefined ? 'pd' : id === 'bank' ? 'bank' : id === 'food' ? 'food' : id === 'court' ? 'court' : /jewel/.test(id) ? 'jewelry' : /thread|cloth/.test(id) ? 'clothes' : 'pd';
+    const kindF = style === undefined ? 'pd' : id === 'bank' ? 'bank' : id === 'food' ? 'food' : id === 'taco' ? 'taco' : id === 'court' ? 'court' : /jewel/.test(id) ? 'jewelry' : /thread|cloth/.test(id) ? 'clothes' : 'pd';
     let cz = R.fz + R.D * 0.55, P;
-    if (kindF !== 'court') { bx(7, 1.1, 1.1, kindF === 'pd' ? '#2a3a5a' : kindF === 'bank' ? '#4a2f1e' : kindF === 'food' ? '#5b2a86' : '#1e1a20', cx, 0.85, cz, 1.4); bx(7.3, 0.08, 1.3, kindF === 'pd' ? '#d8dde6' : '#e8e2d6', cx, 1.44, cz, false); bx(0.6, 0.4, 0.5, '#111', cx + 2.4, 1.68, cz, false); bx(0.5, 0.3, 0.04, sm('#7dff6a', 0.5, 0, '#7dff6a'), cx + 2.4, 1.85, cz - 0.27, false); }
+    if (kindF !== 'court') { bx(7, 1.1, 1.1, kindF === 'pd' ? '#2a3a5a' : kindF === 'bank' ? '#4a2f1e' : kindF === 'food' ? '#5b2a86' : kindF === 'taco' ? '#e8552b' : '#1e1a20', cx, 0.85, cz, 1.4); bx(7.3, 0.08, 1.3, kindF === 'pd' ? '#d8dde6' : '#e8e2d6', cx, 1.44, cz, false); bx(0.6, 0.4, 0.5, '#111', cx + 2.4, 1.68, cz, false); bx(0.5, 0.3, 0.04, sm('#7dff6a', 0.5, 0, '#7dff6a'), cx + 2.4, 1.85, cz - 0.27, false); }
     else cz = R.bz - 4.4;
     FURNISH[kindF](R);
     const c = staff(clerkLook, cx, kindF === 'court' ? R.bz - 2.9 : cz + 1.2, Math.PI, clerkName); if (kindF === 'court') { c.sit = true; c.p.root.position.y = 1.75 - 0.85; const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.56, 1.3, 14), sm('#08080a', 0.95)); rb.position.set(0, 0.95, 0.02); c.p.root.add(rb); c.p.root.children.forEach((o) => { if (o.sprite || o.isSprite) o.position.y = 2.7; }); }

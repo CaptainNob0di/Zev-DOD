@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=30';
+import { installCrime } from '../games/citykit/crimekit.js?v=32';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2';
 import { initLocalSky } from './localsky.js?v=3';
 import { installGangs, RIVALS } from './gangs.js?v=9';
@@ -20,7 +20,7 @@ import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=3';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=8';
 import { createBloom, createLightBudget } from './post.js?v=2';
-import { installPlaces } from './places.js?v=12';
+import { installPlaces } from './places.js?v=14';
 import { inShop } from './shops.js?v=6';
 import { createSoundscape } from './sound.js?v=5';
 
@@ -52,7 +52,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
@@ -328,6 +328,7 @@ const SPOTS = installPlaces({ scene, city, ck, SAVE, save, toast, lotAt, textTex
   medkit: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return false; } if ((inv.medkits || 0) >= 5) return false; inv.medkits = (inv.medkits || 0) + 1; return true; },
   restyle: (k) => { const O = STYLE_OPTS[k] || []; if (!O.length) return 'Done'; const cur = SAVE.look[k], nx = O[(O.indexOf(cur) + 1 + Math.floor(Math.random() * (O.length - 1))) % O.length]; SAVE.look[k] = nx; if (k === 'capCol') SAVE.look.cap = true; rebuildMe(); return k === 'hair' ? 'New hairstyle: ' + nx : 'Looking fresh'; }, paintCash: () => paintCash(), money: (n) => money(n), hp: () => ck.K.hp,
   pause: () => { state = 'counter'; document.exitPointerLock?.(); document.body.classList.remove('playing'); }, resume: () => { state = 'play'; document.body.classList.add('playing'); } });
+{ const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => (CH && CH.kind === 'tacoshift' && CH.started ? tacoServe() : open0()); }
 const BOUTIQUES = [], SPARKLE = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
     Object.assign(P, { icon, color, label: short.toUpperCase(), onOpen: () => openBoutique(B) }); const B = { P, name, short, icon, hello, hi, thanks, items, colors, clerk: P.clerk, L }; BOUTIQUES.push(B); return B; };
@@ -386,8 +387,9 @@ function lifeHTML() {
       ' shift wage plus job pay. Advance every three shifts.</small>' : '') +
     '<div class="prow"><button class="pbtn" data-life="hire:taxi" ' + (CH || d.job === 'taxi' ? 'disabled' : '') +
     '>DREAM RIDE</button><button class="pbtn" data-life="hire:delivery" ' + (CH || d.job === 'delivery' ? 'disabled' : '') +
-    '>SUNSET TACOS</button></div><div class="prow"><button class="pbtn" data-life="shift" ' + (CH || !employer ? 'disabled' : '') +
-    '>START SHIFT</button><button class="pbtn" data-life="quit" ' + (CH || !employer ? 'disabled' : '') + '>RESIGN</button></div></div>';
+    '>SUNSET TACOS</button></div><div class="prow">' + (d.job === 'delivery'
+      ? '<button class="pbtn" data-life="shift" ' + (CH ? 'disabled' : '') + '>🛵 DELIVERY RUN</button><button class="pbtn" data-life="shift:store" ' + (CH ? 'disabled' : '') + '>🌮 WORK IN RESTAURANT</button></div><div class="prow">'
+      : '<button class="pbtn" data-life="shift" ' + (CH || !employer ? 'disabled' : '') + '>START SHIFT</button>') + '<button class="pbtn" data-life="quit" ' + (CH || !employer ? 'disabled' : '') + '>RESIGN</button></div></div>';
 }
 
 function lifeAction(code) {
@@ -418,7 +420,8 @@ function lifeAction(code) {
   } else if (!CH && op === 'shift' && Object.hasOwn(EMPLOYERS, d.job)) {
     phToggle(false);
     if (d.job === 'taxi') startTaxi();
-    else startDelivery();
+    else if (id === 'store') startTacoShift();
+    else startDelivery(true);
     if (CH) CH.employment = d.job;
   }
 }
@@ -450,6 +453,8 @@ function homeTarget() {
     } };
     if (near(home.cabinet.x, home.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') };
   }
+  if (CH && CH.kind === 'tacoshift' && CH.started && CH.cust && CH.cust.state === 'wait') { const F = SPOTS.taco.stations.front; if (near(F.x, F.z + 1.5, 3.4)) return { name: 'SERVE ORDER', use: tacoServe }; }
+  if (CH && CH.kind === 'tacoshift' && CH.started && !CH.cook) for (const st of ['grill', 'salsa', 'drinks']) { const S = SPOTS.taco.stations[st]; if (near(S.x, S.z, 2.2)) return { name: 'USE ' + STATION_NAME[st], use: () => tacoStation(st) }; }
   // any district flag you don't own: take it over
   for (const d of DISTRICTS) if (near(d.x, d.z, 3.6) && turfOwner(d.id) !== myCrew() && !(CH && CH.kind === 'takeover' && CH.d === d)) return { name: 'TAKE OVER', use: () => takeoverAt(d) };
   return null;
@@ -494,17 +499,55 @@ function startRace() {
   const objs = pts.map((q, k) => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: k === pts.length - 1 ? '#7dff6a' : '#ffd60a' })); m.position.set(q.x, 4, q.z); m.visible = k === 0; scene.add(m); return m; });
   CH = { kind: 'race', name: 'STREET RACE', pts, i: 0, t: 0, objs, pay: 400 }; showCh(); toast('STREET RACE: hit 8 checkpoints!'); if (!pl.car) enterExit();
 }
-function startDelivery() {
-  clearCh(); const from = city.randomSidewalk(), to = (() => { let q; do q = city.randomSidewalk(); while (Math.hypot(q.x - from.x, q.z - from.z) < 180); return q; })();
+function startDelivery(fromTacos) {
+  clearCh(); const TS = SPOTS.taco && SPOTS.taco.stations, from = fromTacos && TS ? { x: TS.door.x, z: TS.door.z - 2 } : city.randomSidewalk(), to = (() => { let q; do q = city.randomSidewalk(); while (Math.hypot(q.x - from.x, q.z - from.z) < 180); return q; })();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), new THREE.MeshStandardMaterial({ color: '#c8935a' })); box.position.set(from.x, 0.6, from.z); scene.add(box);
   const goal = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.2, 24), new THREE.MeshBasicMaterial({ color: '#22e6ff', transparent: true, opacity: 0.6 })); goal.position.set(to.x, 0.35, to.z); goal.visible = false; scene.add(goal);
-  CH = { kind: 'delivery', name: 'DELIVERY RUSH', from, to, have: false, t: 0, limit: 75, objs: [box, goal], box, goal, pay: 300 }; showCh(); toast('DELIVERY RUSH: grab the box, beat the clock');
+  CH = { kind: 'delivery', name: fromTacos ? "SUNSET TACO'S DELIVERY" : 'DELIVERY RUSH', from, to, have: false, t: 0, limit: fromTacos ? 95 : 75, objs: [box, goal], box, goal, pay: 300 }; showCh(); toast(fromTacos ? "Pick up the order at Sunset Taco's, then deliver it before it gets cold" : 'DELIVERY RUSH: grab the box, beat the clock');
 }
 function startHunt() { clearCh(); scatterCoins(30); CH = { kind: 'hunt', name: 'COIN HUNT', got: 0, need: 12, t: 0, limit: 120, objs: [], pay: 250 }; showCh(); toast('COIN HUNT: 12 Dream Coins in 2:00'); }
 function startTakeover() { clearCh(); const free = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()); const d = free.sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0] || DISTRICTS[0]; CH = { kind: 'takeover', name: 'TURF TAKEOVER', d, hold: 0, t: 0, objs: [], pay: 200 }; showCh(); toast('TAKEOVER: hold the ring in ' + d.name); }
 // start taking over a district right where you stand. Owners fight back: rival crews turn hostile and call backup,
 // and the capture only moves while no enemy is inside the ring. Bigger payout for stealing turf than for empty blocks.
 let lastHere = null; const HINTED = new Set();
+/* ---------- Sunset Taco's restaurant shift: customers order, you cook at the stations, serve at the counter ---------- */
+const TACO_ITEMS = { tacos: { ic: '🌮', name: 'TACOS', at: 'grill', t: 1.6 }, burrito: { ic: '🌯', name: 'BURRITO', at: 'grill', t: 2.2 }, nachos: { ic: '🧀', name: 'NACHOS', at: 'salsa', t: 1.4 }, horchata: { ic: '🥛', name: 'HORCHATA', at: 'drinks', t: 1.0 } };
+const STATION_NAME = { grill: 'GRILL', salsa: 'SALSA BAR', drinks: 'DRINK MACHINE' };
+const TACO_GUESTS = [
+  { skin: 2, hair: 'fade', hairCol: '#111', top: 'hoodie', topCol: '#3a6fd6', topCol2: '#fff', pants: '#222', shoes: '#fff', cap: true, capCol: '#111', chain: false },
+  { body: 'female', skin: 4, hair: 'bun', hairCol: '#3a2214', top: 'tee', topCol: '#2ec4b6', topCol2: '#fff', pants: '#1c1c22', shoes: '#eee', cap: false, chain: 'gold' },
+  { skin: 0, hair: 'twists', hairCol: '#111', hl: '#ffd60a', top: 'jacket', topCol: '#d22b3a', pants: '#2b3445', shoes: '#111', cap: false, chain: true },
+  { body: 'female', skin: 1, hair: 'ponytail', hairCol: '#111', top: 'puffer', topCol: '#9b59ff', topCol2: '#111', pants: '#c9ccd2', shoes: '#fff', cap: false, chain: false },
+  { skin: 5, hair: 'locs', hairCol: '#2a1a10', hl: '#2a1a10', top: 'tee', topCol: '#ffb02e', topCol2: '#111', pants: '#3a2a20', shoes: '#eee', cap: true, capStyle: 'beanie', capCol: '#2a6f4e', chain: false },
+];
+function startTacoShift() {
+  if (!SPOTS.taco || !SPOTS.taco.stations) return;
+  clearCh(); CH = { kind: 'tacoshift', name: "SUNSET TACO'S SHIFT", started: false, t: 0, done: 0, need: 5, missed: 0, order: null, carry: [], cook: null, cust: null, earned: 0, objs: [], pay: 0 };
+  showCh(); toast("Head to Sunset Taco's. Your shift starts when you walk in", 2600);
+}
+function tacoOrder() {
+  const keys = Object.keys(TACO_ITEMS), n = 1 + Math.floor(Math.random() * Math.min(3, 1 + CH.done / 2)), items = [];
+  for (let k = 0; k < n; k++) items.push(keys[Math.floor(Math.random() * keys.length)]);
+  const S = SPOTS.taco.stations, p = makePerson(TACO_GUESTS[Math.floor(Math.random() * TACO_GUESTS.length)]); p.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  p.root.position.set(S.door.x, .31, S.door.z); scene.add(p.root); CH.objs.push(p.root);
+  CH.cust = { p, x: S.door.x, z: S.door.z, state: 'in' }; CH.order = { items, t: 0, limit: 30 + items.length * 12 };
+}
+const orderSay = (o) => 'Can I get ' + o.items.map((it) => TACO_ITEMS[it].name.toLowerCase()).join(', ') + '?';
+function tacoStation(st) {
+  const o = CH.order; if (!o) { toast('No order yet. Wait for a customer'); return; }
+  if (CH.carry.length >= 4) { toast('Hands full. Serve the order first'); return; }
+  const have = CH.carry.slice(), todo = o.items.filter((it) => { const i = have.indexOf(it); if (i >= 0) { have.splice(i, 1); return false; } return true; });
+  const item = todo.find((it) => TACO_ITEMS[it].at === st); if (!item) { toast(`The order doesn't need anything from the ${STATION_NAME[st].toLowerCase()}`); return; }
+  const S = SPOTS.taco.stations[st]; CH.cook = { item, t: 0, x: S.x, z: S.z }; beep(520);
+}
+function tacoServe() {
+  const o = CH.order, c = CH.cust; if (!o || !c || c.state !== 'wait') { toast('No customer at the counter yet'); return; }
+  const have = CH.carry.slice(), miss = o.items.filter((it) => { const i = have.indexOf(it); if (i >= 0) { have.splice(i, 1); return false; } return true; });
+  if (miss.length) { toast('Still need: ' + miss.map((it) => TACO_ITEMS[it].ic + ' ' + TACO_ITEMS[it].name).join(', ')); return; }
+  CH.carry = have; const tip = Math.max(0, Math.round(25 * (1 - o.t / o.limit))), got = 40 + tip; CH.earned += got; CH.done++; beep(880);
+  chatter.say(c.p, tip > 15 ? 'That was fast! Gracias!' : 'Thanks!'); toast(`Order served · +$${got}${tip ? ' (tip $' + tip + ')' : ''}`); c.state = 'out'; CH.order = null;
+  if (CH.done >= CH.need) { CH.pay = CH.earned; finishCh(true, 'SHIFT COMPLETE'); }
+}
 /* ---------- car radio ---------- */
 if (SAVE.radio === undefined) SAVE.radio = 0;
 SCAPE.setStation(SAVE.radio);
@@ -565,6 +608,27 @@ function updateCh(dt) {
       const tip = Math.max(0, Math.round(70 - CH.t)), d = Math.hypot(CH.to.x - px, CH.to.z - pz);
       if (d < 5 && (!CH.employment || (pl.car && !myCar.open))) { r.root.position.set(CH.to.x, 0.25, CH.to.z); chatter.say(r, tip > 25 ? 'Fastest ride in Dream City!' : 'Thanks!'); CH.pay = 120 + tip; return finishCh(true, tip ? `FARE + $${tip} TIP` : 'FARE PAID'); }
       line = `DROP OFF · ${Math.round(d)}m · tip $${tip}`; } }
+  else if (CH.kind === 'tacoshift') { const P = SPOTS.taco, S = P.stations, inside = P.room.inside(pl.x, pl.z);
+    if (!CH.started) { target = S.door; line = `GO TO SUNSET TACO'S · ${Math.round(Math.hypot(S.door.x - pl.x, S.door.z - pl.z))}m`; if (inside) { CH.started = true; toast('Shift started! Make each order at the grill, salsa bar or drink machine, then serve it at the counter', 3600); tacoOrder(); } }
+    else {
+      const c = CH.cust;
+      if (c) { const tgt = c.state === 'in' ? S.front : c.state === 'out' ? S.door : null;
+        if (tgt) { const dx = tgt.x - c.x, dz = tgt.z - c.z, d = Math.hypot(dx, dz);
+          if (d > .15) { c.x += dx / d * Math.min(d, 1.3 * dt); c.z += dz / d * Math.min(d, 1.3 * dt); c.p.root.position.set(c.x, .31, c.z); c.p.root.rotation.y = Math.atan2(dx, dz); animPerson(c.p, 1.3, dt); }
+          else if (c.state === 'in') { c.state = 'wait'; c.p.root.rotation.y = 0; chatter.say(c.p, orderSay(CH.order)); }
+          else { scene.remove(c.p.root); CH.cust = null; CH.nextT = 2.5; } }
+        else animPerson(c.p, 0, dt); }
+      if (!CH.cust && CH.nextT !== undefined) { CH.nextT -= dt; if (CH.nextT <= 0) { CH.nextT = undefined; tacoOrder(); } }
+      const o = CH.order;
+      if (o && c && c.state === 'wait') { o.t += dt; if (o.t > o.limit) { CH.missed++; chatter.say(c.p, "Forget it, I'm out."); c.state = 'out'; CH.order = null; CH.carry = []; toast(`Order missed (${CH.missed}/2)`); if (CH.missed >= 2) return finishCh(false, 'TOO MANY ORDERS MISSED'); } }
+      if (CH.cook) { CH.cook.t += dt; const it = TACO_ITEMS[CH.cook.item];
+        if (Math.hypot(pl.x - CH.cook.x, pl.z - CH.cook.z) > 2.6) { CH.cook = null; toast('Stay at the station until it is ready'); }
+        else if (CH.cook.t >= it.t) { CH.carry.push(CH.cook.item); beep(760); toast(it.ic + ' ' + it.name + ' ready'); CH.cook = null; } }
+      const have = CH.carry.slice(), todo = o ? o.items.filter((it) => { const i = have.indexOf(it); if (i >= 0) { have.splice(i, 1); return false; } return true; }) : [];
+      target = o && c && c.state === 'wait' ? (todo.length ? S[TACO_ITEMS[todo[0]].at] : S.front) : null;
+      const cooking = CH.cook ? ` · ${TACO_ITEMS[CH.cook.item].ic} ${'▮'.repeat(Math.round(CH.cook.t / TACO_ITEMS[CH.cook.item].t * 5))}${'▯'.repeat(5 - Math.round(CH.cook.t / TACO_ITEMS[CH.cook.item].t * 5))}` : '';
+      line = o && c && c.state === 'wait' ? `ORDER ${CH.done + 1}/${CH.need}: ${o.items.map((it) => TACO_ITEMS[it].ic).join(' ')} · ${todo.length ? 'make ' + todo.map((it) => TACO_ITEMS[it].name).join(', ') : 'SERVE AT THE COUNTER'} · ${Math.ceil(o.limit - o.t)}s${cooking}` : `ORDER ${CH.done + 1}/${CH.need} · next customer coming in · $${CH.earned} so far`;
+    } }
   else if (CH.kind === 'takeover') { const d = CH.d, need = CH.need || 8; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, dd = Math.hypot(d.x - px, d.z - pz), inside = dd < 3.8 && !pl.car && !ck.K.dead;
     const foes = G.threats(d.x, d.z, 9), pct = Math.min(100, Math.round(CH.hold / need * 100)), bar = '▮'.repeat(Math.round(pct / 10)) + '▯'.repeat(10 - Math.round(pct / 10));
     d.ring.material.color.set(inside && !foes && Math.sin(T * 8) > 0 ? SAVE.crewCol : TURF[d.id] ? TURF[d.id].col : '#ffffff');
@@ -928,12 +992,12 @@ function startTaxi() {
 }
 const GIGS = [
   { kind: 'taxi', title: 'Dream Ride · pickup', desc: 'Drive a rider across the city. Faster = bigger tip.', pay: '$120+', go: startTaxi },
-  { kind: 'delivery', title: 'Delivery Rush · Sunset Tacos', desc: 'Grab the box, beat the clock.', pay: '$300+', go: startDelivery },
+  { kind: 'delivery', title: "Sunset Taco's · Deliver or work the counter", desc: 'Drive orders across town, or take a shift in the restaurant.', pay: '$200-$400', go: () => startDelivery(true), alt: { label: '🌮 RESTAURANT', go: () => startTacoShift() }, accLabel: '🛵 DELIVER' },
   { kind: 'race', title: 'Street race invite', desc: '8 checkpoints across the city.', pay: '$400', go: startRace },
   { kind: 'hunt', title: 'Coin Hunt', desc: '12 Dream Coins in 2:00.', pay: '$250', go: startHunt },
   { kind: 'takeover', title: 'Turf call', desc: 'A district is open. Hold its ring 8 s.', pay: '$350', go: startTakeover },
 ];
-function acceptOffer(o) { if (!o) return; if (CH) { toast('Finish what you are doing first'); return; } if (ck.custody()) return; PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phToggle(false); o.go(); }
+function acceptOffer(o, alt) { if (!o) return; if (CH) { toast('Finish what you are doing first'); return; } if (ck.custody()) return; PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phToggle(false); (alt && o.alt ? o.alt.go : o.go)(); }
 function declineOffer(o) { PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phDraw(); }
 const CONTACTS = [
   { id: 'mike', name: 'Big Mike · Dream Motors', av: 'M', col: '#ffd60a', line: "Your ride's pulling up now.", act: () => { spawnMyCar(true); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); } },
@@ -1046,7 +1110,7 @@ function phDraw() {
       <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
-    for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">ACCEPT</button><button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
+    for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">${o.accLabel || 'ACCEPT'}</button>${o.alt ? `<button class="pbtn yes" data-alt="${o.id}">${o.alt.label}</button>` : ''}<button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
     if (!PH.offers.length && !CH) h += '<div class="pcard"><small>No offers right now. New gigs buzz in every minute or so, or start one yourself in CHALLENGES.</small></div>';
     h += `<div class="pfoot">Jobs done: ${SAVE.stats.jobs}</div>`;
   } else if (PH.app === 'challenges') {
@@ -1091,6 +1155,7 @@ function phDraw() {
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
+  el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.alt), true)));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
   G.bind(el, phDraw); el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
@@ -1303,7 +1368,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

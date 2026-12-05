@@ -78,6 +78,11 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
       card.style.background = 'linear-gradient(160deg,#20243a,#0d0f1c)';
       card.innerHTML = `<h3>${S.name}</h3><div class="sub">Health ${Math.ceil(hp())}/100 · Armor ${Math.ceil(ck.K.sh || 0)} · Cash ${M(SAVE.cash)}</div><div class="menu">${items.map((it, k) => `<button class="item" data-s="${k}" ${SAVE.cash < it.p || !it.ok() ? 'disabled' : ''}><i>${it.ic}</i><span><b>${it.n}</b><br><small>${!it.ok() && it.why ? it.why : it.d}</small></span><em>$${it.p}</em></button>`).join('')}</div><button class="close">CLOSE</button>`;
       card.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { const it = items[+b.dataset.s]; if (SAVE.cash < it.p || !it.ok()) return; SAVE.cash -= it.p; const msg = it.go(); save(); paintCash(); toast(`${it.n} · ${msg}`, 2200); draw(); }));
+    } else if (open === 'taco') {
+      card.style.background = 'linear-gradient(165deg,#ff7a3d 0%,#d9376e 45%,#3a1250 100%)';
+      const H = hp(), MENU = [['🌮', 'Street Tacos (3)', 'Carne asada, onion, cilantro, lime.', 9, 35], ['🌯', 'Sunset Burrito', 'Rice, beans, cheese, your pick of meat.', 12, 50], ['🧀', 'Loaded Nachos', 'Queso, jalapeños, pico.', 8, 30], ['🫓', 'Quesadilla', 'Melty and golden.', 7, 25], ['🥛', 'Horchata', 'Cold, sweet, cinnamon.', 4, 10], ['📦', 'Taco Box (12)', 'Feeds the whole crew. Full health.', 30, 100]];
+      card.innerHTML = `<h3>🌅 SUNSET TACO'S</h3><div class="sub">Health ${Math.ceil(H)}/100 · Cash ${M(SAVE.cash)}</div><div class="menu">${MENU.map(([ic, n, d, p, h], k) => `<button class="item" data-k="${k}" ${SAVE.cash < p || H >= 100 ? 'disabled' : ''}><i>${ic}</i><span><b>${n}</b><br><small>${d} +${h} health</small></span><em>$${p}</em></button>`).join('')}</div>${H >= 100 ? '<div class="sub">You\'re full. Come back hungry.</div>' : ''}<button class="close">CLOSE</button>`;
+      card.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { const [, n, , p, h] = MENU[+b.dataset.k]; if (SAVE.cash < p || hp() >= 100) return; SAVE.cash -= p; ck.K.hp = Math.min(100, ck.K.hp + h); save(); paintCash(); toast(`${n} · +${h} health`); draw(); }));
     } else if (open === 'maybe') {
       card.style.background = 'linear-gradient(160deg,#4a1d7a,#22093d)';
       const H = hp();
@@ -105,7 +110,7 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
   const body = sm('#2b3038', 0.45, 0.4), band = sm('#18a35e', 0.5, 0, '#0c5a32'), screen = sm('#6fe3ff', 0.2, 0, '#2ab8e8'), pad = sm('#c9ced6', 0.4, 0.5);
   const atmTex = textTex('ATM', 256, 96, '#18a35e', '#ffffff', '900 64px Anton, Impact, sans-serif'), atmSign = new THREE.MeshBasicMaterial({ map: atmTex });
   const ATM_SPOTS = [[1, 1, 1], [1, 4, 3], [2, 1, 2], [2, 5, 1], [3, 1, 3], [4, 1, 0], [5, 2, 2], [5, 4, 1], [4, 5, 3], [3, 5, 0], [6, 3, 2], [1, 6, 1], [5, 6, 0]];
-  const reserved = (i, j) => [[2, 2], [4, 2], [2, 4], [6, 6], [3, 4], [4, 4], [3, 3], [3, 2], [4, 3]].some(([a, b]) => a === i && b === j);
+  const reserved = (i, j) => [[2, 2], [4, 2], [2, 4], [6, 6], [3, 4], [4, 4], [3, 3], [3, 2], [4, 3], [2, 3]].some(([a, b]) => a === i && b === j);
   const ATMS = [];
   for (const [i, j, face] of ATM_SPOTS) { const L = lotAt(i, j); if (!L || reserved(i, j)) continue;
     const B = L.x1 - L.x0, off = 3.2, mid = B / 2 + 1.5;
@@ -136,6 +141,37 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
       city.solid(R.cx + sx * (W / 2 + 0.6) - 2.1, R.fz - 1.1, R.cx + sx * (W / 2 + 0.6) + 2.1, R.fz + 3.1, H + 4, 'prop'); }
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), new THREE.MeshBasicMaterial({ map: textTex('MAYBE CASTLE', 512, 64, '#5b1e93', '#ffd23f', '900 46px Anton, Impact, sans-serif') })); tag.position.set(R.cx, H + 2.1, R.fz - 0.25); tag.rotation.y = Math.PI; scene.add(tag);
     for (let k = 0; k < 3; k++) city.palm(ML.x0 + 12 + k * 18, ML.z0 + 46); }
+
+  /* ---- SUNSET TACO'S (block 2,3): sunset-striped front, a big sun on the roof, string lights, a little patio ---- */
+  const TL = lotAt(2, 3);
+  const taco = ck.storefront(TL.x0 + 31, TL.z0 + 4, 26, 20, 7, '#ff8a3d', "SUNSET TACO'S", '#ffd23f', { body: 'female', skin: 2, hair: 'ponytail', hairCol: '#1d1410', top: 'tee', topCol: '#d9376e', topCol2: '#ffd23f', pants: '#1c1c22', shoes: '#f4f4f4', cap: true, capCol: '#ff8a3d', chain: false }, 'Cashier Rosa', 'food', 'taco');
+  Object.assign(taco, { icon: '🌮', color: '#ff8a3d', label: "SUNSET TACO'S", onOpen: () => show('taco') });
+  const tacoCrew = [];
+  { const R = taco.room, W = 26, H = 7;
+    [['#ffb02e', 1.0], ['#ff7a3d', 2.2], ['#e8436b', 3.4]].forEach(([c, y]) => { for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(5.6, .5, .12), sm(c, .6, 0, c)); st.material.emissiveIntensity = .15; st.position.set(R.cx + sx * (W / 2 - 3.2), y, R.fz - .12); scene.add(st); } });   // sunset stripes beside the doors
+    const sunM = sm('#ffcf3d', .5, 0, '#ffb000'); sunM.emissiveIntensity = .6;
+    sunM.side = THREE.DoubleSide; const sun = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32, 0, Math.PI), sunM); sun.position.set(R.cx, H + .1, R.fz + 1.2); scene.add(sun);   // half sun rising over the roof
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (k + .5) / 9, ray = new THREE.Mesh(new THREE.BoxGeometry(.32, 1.6, .25), sunM); ray.position.set(R.cx + Math.cos(a) * 4.3, H + .1 + Math.sin(a) * 4.3, R.fz + 1.2); ray.rotation.z = a - Math.PI / 2; scene.add(ray); }
+    const bulbM = sm('#fff1c2', .4, 0, '#ffd27a'); bulbM.emissiveIntensity = .9; bulbM.userData.archNight = 1.6; bulbM.userData.archDay = .5;
+    for (let k = 0; k <= 22; k++) { const t = k / 22, b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), bulbM); b.position.set(R.cx - W / 2 + 1 + t * (W - 2), H - .9 - Math.sin(t * Math.PI * 3) * .25 - .2, R.fz - .9); scene.add(b); }   // string lights
+    for (const px of [R.cx + W / 2 + 3, R.cx + W / 2 + 6.5]) {   // patio: table + umbrella beside the restaurant
+      const tb = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .08, 16), sm('#f4efe4')); tb.position.set(px, 1.05, R.fz + 3); scene.add(tb);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.6, 6), sm('#333')); pole.position.set(px, 1.55, R.fz + 3); scene.add(pole);
+      const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, .7, 10), sm(px % 2 > 1 ? '#e8436b' : '#ffb02e', .7)); um.position.set(px, 2.9, R.fz + 3); scene.add(um);
+      city.solid(px - .7, R.fz + 2.3, px + .7, R.fz + 3.7, 1.2, 'prop'); }
+    // kitchen stations for restaurant shifts: grill (left) and drink machine (right) by the salsa bar
+    const grill = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 1), sm('#3a3a40', .5, .5)); grill.position.set(R.cx - 5, .8, R.bz - 1.3); scene.add(grill);
+    const hot = new THREE.Mesh(new THREE.BoxGeometry(2, .04, .8), sm('#ff6a1a', .4, 0, '#ff4a00')); hot.material.emissiveIntensity = .9; hot.position.set(R.cx - 5, 1.32, R.bz - 1.3); scene.add(hot);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(2.4, .5, 1.1), sm('#9aa3ad', .3, .8)); hood.position.set(R.cx - 5, 3.2, R.bz - 1.3); scene.add(hood);
+    const drink = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.9, .8), sm('#d9d9de', .4, .4)); drink.position.set(R.cx + 5, 1.25, R.bz - 1.3); scene.add(drink);
+    const dpanel = new THREE.Mesh(new THREE.BoxGeometry(1.3, .6, .02), sm('#ff8a3d', .4, 0, '#ff8a3d')); dpanel.material.emissiveIntensity = .7; dpanel.position.set(R.cx + 5, 1.75, R.bz - 1.71); scene.add(dpanel);
+    city.solid(R.cx - 6.1, R.bz - 1.8, R.cx - 3.9, R.bz - .8, 1.3, 'prop'); city.solid(R.cx + 4.2, R.bz - 1.7, R.cx + 5.8, R.bz - .9, 2, 'prop');
+    taco.stations = { grill: { x: R.cx - 5, z: R.bz - 2.4 }, salsa: { x: R.cx, z: R.bz - 2.5 }, drinks: { x: R.cx + 5, z: R.bz - 2.4 }, door: { x: R.cx, z: R.fz - 1.5 }, front: { x: taco.x, z: taco.z } };
+    // two regulars: one waiting at the counter, one eating at a table
+    const L1 = { skin: 3, hair: 'fade', hairCol: '#111', top: 'hoodie', topCol: '#2ec4b6', topCol2: '#fff', pants: '#2b3445', shoes: '#fff', cap: true, capCol: '#111', chain: false };
+    const L2 = { body: 'female', skin: 1, hair: 'long', hairCol: '#3a2214', top: 'tee', topCol: '#ffb02e', topCol2: '#fff', pants: '#1c1c22', shoes: '#eee', cap: false, chain: 'gold' };
+    const c1 = makePerson(L1), c2 = makePerson(L2); c1.root.position.set(R.cx + .9, .31, taco.z - .3); c1.root.rotation.y = 0; c2.root.position.set(R.x0 + 2.2, .95 - .85 + .31, R.fz + 3.2 - .8); c2.root.rotation.y = 0;
+    for (const c of [c1, c2]) { c.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); scene.add(c.root); } tacoCrew.push({ p: c1, sit: false }, { p: c2, sit: true }); }
 
   // fold the new buildings' static pieces into a few merged meshes (keeps draw calls low)
   { const g = new THREE.Group(); for (const o of [...scene.children]) if (!pre.has(o) && o.isMesh && !o.children.length && !o.userData.dynamic && o !== atmGroup) g.add(o); scene.add(g); g.updateMatrixWorld(true); mergeStatic(g, 5000); }
@@ -203,8 +239,8 @@ export function installPlaces({ scene, city, ck, SAVE, save, toast, paintCash, m
   }
   let T = 0;
   return {
-    get open() { return !!open; }, ATMS, bank, maybe,
+    get open() { return !!open; }, ATMS, bank, maybe, taco,
     get staffed() { return STAFF.size; }, get crewDebug() { return [...STAFF].map(([S, st]) => ({ shop: S.name, sx: S.cx, sz: S.cz, clerk: st.clerk.root.position.toArray().map((v) => +v.toFixed(1)), vis: st.clerk.root.visible, inScene: !!st.clerk.root.parent, kids: st.clerk.root.children.length })); },
-    tick(dt) { T += dt; people(dt); if (maybe.flags) maybe.flags.forEach((f, k) => (f.rotation.y = Math.sin(T * 2.2 + k) * 0.35)); },
+    tick(dt) { T += dt; people(dt); for (const c of tacoCrew) animPerson(c.p, 0, dt, false, false, c.sit); if (maybe.flags) maybe.flags.forEach((f, k) => (f.rotation.y = Math.sin(T * 2.2 + k) * 0.35)); },
   };
 }
