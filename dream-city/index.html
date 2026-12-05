@@ -145,8 +145,8 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 <div class="hud" id="spd"></div><div class="hud" id="toast"></div>
 <div id="feed"></div>
 <div id="phNote"></div>
-<div id="phone" aria-label="Phone"><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
-<div class="tbtn" id="tCar">CAR</div><div class="tbtn" id="tDash">DASH</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
+<div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
+<button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tDash">DASH</div><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
 <div class="lb on" id="title" style="--a:#ffd60a;--a2:#ff4fd8;--a3:#ff8a1a;--glow:rgba(255,214,10,.45)">
  <div class="lb-l">
@@ -202,6 +202,25 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
-<script type="module" src="game.js?v=32"></script>
+<style>
+#tView{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px);z-index:12;min-height:40px;padding:0 12px;border:1px solid #b3dae7;border-radius:10px;background:#192a3b;color:#fff;font:700 12px system-ui;cursor:pointer}
+body.touch #tView{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 248px)}
+body:not(.playing) #tView,#tView[hidden]{display:none}
+#phScr{touch-action:pan-y;overscroll-behavior:contain}
+.dcInvGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;border-radius:10px;min-height:36px}
+.dcInvItem{min-width:0;margin:0;overflow-wrap:anywhere}
+.dcInvItem .prow,.dcSlots{display:flex;flex-wrap:wrap;gap:4px}
+.dcGrip{touch-action:none;display:grid;grid-template-columns:22px 1fr;gap:4px;align-items:center;width:100%;min-height:44px;padding:4px;text-align:left;color:#fff;background:transparent;border:0;cursor:grab;font:inherit}
+.dcGrip span{font-size:19px;color:#87e2f6}.dcGrip b{font-size:12px}.dcGrip small{grid-column:2}
+.dcInvItem .pbtn{min-width:0;padding:8px 5px;font-size:11px}
+.dcDrop{margin:9px 0;border:1px dashed #a4b5ca;text-align:center}
+.dcOver{outline:2px solid #87e2f6;outline-offset:-2px}
+.dcWard summary{padding:5px 0;font-size:12px;cursor:pointer}
+.dcSlots>div{background:#1f2940;padding:5px 7px;border-radius:6px;margin-top:6px}
+.dcLease{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #ffffff28}
+#phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
+#phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
+</style>
+<script type="module" src="game.js?v=37"></script>
 </body>
 </html>

@@ -116,14 +116,28 @@ export class Quality {
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
 export function textTex(text, w, h, bg, fg, font) { return canvasTex(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.font = font || `900 ${h * 0.62}px Impact, Anton, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); }); }
 const TEX = {};
-function facadeTex(wall, glass, frame) {
-  const k = wall + glass; if (TEX[k]) return TEX[k];
+function facadeTex(wall, glass, frame, detailed = false) {
+  const k = wall + glass + detailed; if (TEX[k]) return TEX[k];
   return (TEX[k] = canvasTex(256, 256, (g) => {
     g.fillStyle = wall; g.fillRect(0, 0, 256, 256);
+    if (detailed) {
+      g.fillStyle = 'rgba(31,26,23,.23)';
+      for (let y = 0; y < 256; y += 8) {
+        g.fillRect(0, y, 256, 1);
+        for (let x = (y % 16 ? 8 : 0); x < 256; x += 16) g.fillRect(x, y, 1, 8);
+      }
+    }
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
       const gx = 14 + x * 62, gy = 16 + y * 62; g.fillStyle = frame; g.fillRect(gx - 3, gy - 3, 46, 40);
       const gr = g.createLinearGradient(gx, gy, gx + 40, gy + 34); gr.addColorStop(0, glass); gr.addColorStop(0.55, '#e9f6ff'); gr.addColorStop(1, glass); g.fillStyle = gr; g.fillRect(gx, gy, 40, 34);
       g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(gx, gy + 17, 40, 2);
+      if (detailed) {
+        g.fillStyle = '#444e52';
+        g.fillRect(gx + 19, gy, 2, 34);
+        g.fillRect(gx - 4, gy + 34, 48, 4);
+        g.fillStyle = 'rgba(34,45,54,.28)';
+        if ((x * 3 + y) % 4 === 2) for (let i = 2; i < 30; i += 4) g.fillRect(gx, gy + i, 40, 2);
+      }
     }
   }));
 }
@@ -149,7 +163,13 @@ export function makeCity(scene, opts = {}) {
   for (let i = 0; i <= N; i++) { city.roadsX.push(roadC(i)); city.roadsZ.push(roadC(i)); }
   city.roadC = roadC; city.blockLo = blockLo;
   // ground: asphalt everywhere, sidewalks raised per block
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + 400, SIZE + 400), new THREE.MeshStandardMaterial({ map: asphalt(), roughness: 0.95 }));
+  const roadSurface = opts.roadSurface ? opts.roadSurface() : { map: asphalt(), roughness: .95 };
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + 400, SIZE + 400), new THREE.MeshStandardMaterial(roadSurface));
+  city.roadMaterial = g.material;
+  if (roadSurface.bumpMap) {
+    roadSurface.bumpMap.repeat.set((SIZE + 400) / 8, (SIZE + 400) / 8);
+    g.userData.dynamic = true; // Retain matching color/bump UVs and the live weather material.
+  }
   g.material.map.repeat.set((SIZE + 400) / 8, (SIZE + 400) / 8); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; city.group.add(g);
   // lane markings
   const lineMat = new THREE.MeshBasicMaterial({ color: '#f2d45a' }), whiteMat = new THREE.MeshBasicMaterial({ color: '#eeeeee' });
@@ -165,7 +185,7 @@ export function makeCity(scene, opts = {}) {
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   function solid(x0, z0, x1, z1, h, tag) { const s = { x0, z0, x1, z1, h, tag }; city.solids.push(s); return s; }
   function building(cx, cz, w, d, h, pal) {
-    const [wall, glass, frame] = pal; const t = facadeTex(wall, glass, frame);
+    const [wall, glass, frame] = pal; const t = facadeTex(wall, glass, frame, opts.detailedFacades);
     const mk = (rx, ry) => { const tt = t.clone(); tt.needsUpdate = true; tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(rx, ry); return new THREE.MeshStandardMaterial({ map: tt, roughness: 0.55, metalness: 0.05 }); };
     const top = new THREE.MeshStandardMaterial({ color: '#d8d2c8', roughness: 0.9 });
     const mats = [mk(d / 12, h / 12), mk(d / 12, h / 12), top, top, mk(w / 12, h / 12), mk(w / 12, h / 12)];
@@ -277,7 +297,8 @@ export function makeCity(scene, opts = {}) {
   // collision: push a circle (x,z,r) out of solids taller than footY+0.6
   city.collide = (p, r, footY = 0) => {
     for (const s of city.solids) {
-      if (s.h <= footY + 0.6) continue;
+      if (s.disabled || s.h <= footY + 0.6 || (s.minY !== undefined && s.minY > footY + 1.68) ||
+          p.x + r <= s.x0 || p.x - r >= s.x1 || p.z + r <= s.z0 || p.z - r >= s.z1) continue;
       const nx = clamp(p.x, s.x0, s.x1), nz = clamp(p.z, s.z0, s.z1), dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
       if (d2 < r * r) {
         if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; }
@@ -290,7 +311,9 @@ export function makeCity(scene, opts = {}) {
   city.groundAt = (x, z) => { for (const s of city.solids) if (s.tag === 'wall' && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1) return s.h; const inRoad = city.roadsX.some((c) => Math.abs(x - c) < RW / 2) || city.roadsZ.some((c) => Math.abs(z - c) < RW / 2); return inRoad ? 0 : 0.25; };
   // line of sight test for blasters (2D segment vs buildings)
   city.blocked = (ax, az, bx, bz, y = 1.4) => {
-    for (const s of city.solids) { if (s.h < y || s.tag === 'edge' || s.tag === 'sea') continue; let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
+    const minX = Math.min(ax, bx), maxX = Math.max(ax, bx), minZ = Math.min(az, bz), maxZ = Math.max(az, bz);
+    for (const s of city.solids) { if (s.x0 > maxX || s.x1 < minX || s.z0 > maxZ || s.z1 < minZ ||
+      s.disabled || s.h < y || (s.minY !== undefined && s.minY > y) || s.tag === 'edge' || s.tag === 'sea') continue; let t0 = 0, t1 = 1; const dx = bx - ax, dz = bz - az;
       for (const [p, dd, lo, hi] of [[ax, dx, s.x0, s.x1], [az, dz, s.z0, s.z1]]) { if (Math.abs(dd) < 1e-9) { if (p < lo || p > hi) { t0 = 2; break; } } else { let a = (lo - p) / dd, b = (hi - p) / dd; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) break; } }
       if (t0 <= t1 && t0 <= 1) return true; }
     return false;
@@ -386,10 +409,11 @@ export function makeBlaster(col = '#22e6ff', big = false) {
 // pose: speed (m/s), aim (bool), air (bool), dt
 export function animPerson(p, speed, dt, aim = false, air = false, sit = false, aimPitch = 0) {
   const run = clamp(speed / 6, 0, 1.4); p.phase += dt * (3 + speed * 1.6);
-  const sw = Math.sin(p.phase) * (0.25 + run * 0.55), lift = Math.max(0, -Math.cos(p.phase));
+  const stride = clamp(speed / 1.8, 0, 1);
+  const sw = Math.sin(p.phase) * (.25 + run * .55) * stride;
   if (sit) { p.legs.forEach((l) => { l.thigh.rotation.x = -1.4; l.shin.rotation.x = 1.4; }); p.arms.forEach((a) => { a.up.rotation.x = -0.9; a.fore.rotation.x = -0.4; }); p.hips.position.y = 0.95; return; }
   p.legs[0].thigh.rotation.x = air ? -0.6 : sw; p.legs[1].thigh.rotation.x = air ? 0.3 : -sw;
-  p.legs[0].shin.rotation.x = air ? 0.9 : Math.max(0, Math.sin(p.phase + 1.2)) * (0.3 + run * 0.9); p.legs[1].shin.rotation.x = air ? 0.5 : Math.max(0, Math.sin(p.phase + 1.2 + Math.PI)) * (0.3 + run * 0.9);
+  p.legs[0].shin.rotation.x = air ? 0.9 : Math.max(0, Math.sin(p.phase + 1.2)) * (.3 + run * .9) * stride; p.legs[1].shin.rotation.x = air ? 0.5 : Math.max(0, Math.sin(p.phase + 1.2 + Math.PI)) * (.3 + run * .9) * stride;
   p.arms[0].up.rotation.x = -sw * 0.8; p.arms[0].fore.rotation.x = -0.3 - run * 0.5;
   if (aim) { const ap = clamp(aimPitch, -0.7, 0.7), A = p.aimArm ?? 1, S = A === 1 ? 1 : -1, ga = p.arms[A], sa = p.arms[1 - A]; ga.up.rotation.x = -1.45 + ap; ga.up.rotation.z = 0.12 * S; ga.fore.rotation.x = -0.1; sa.up.rotation.x = -1.3 + ap; sa.up.rotation.z = -0.55 * S; sa.fore.rotation.x = -0.5; p.hips.rotation.y = -0.18 * S; p.legs[0].thigh.rotation.x *= 0.6; p.legs[1].thigh.rotation.x *= 0.6; }
   else { p.arms[1].up.rotation.x = sw * 0.8; p.arms[1].up.rotation.z = 0; p.arms[1].fore.rotation.x = -0.3 - run * 0.5; p.arms[0].up.rotation.z = 0; }
@@ -555,7 +579,7 @@ export class Input {
     this.k = new Set(); this.mx = 0; this.my = 0; this.look = { dx: 0, dy: 0 }; this.fire = false; this.touch = matchMedia('(pointer:coarse)').matches; this.btn = {};
     // this.map (optional) turns a pressed key into the default key of the action it is bound to ('' = unbound). this.capture grabs the next key (for rebinding).
     this.map = null; this.capture = null; const tr = (code) => (this.map && code in this.map ? this.map[code] : code);
-    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; } const c = tr(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) || c !== e.code) e.preventDefault(); if (!c) return; this.k.add(c); if (opts.onKey) opts.onKey(c); });
+    addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || opts.ignoreKey?.(e)) return; if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; } const c = tr(e.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) || c !== e.code) e.preventDefault(); if (!c) return; this.k.add(c); if (opts.onKey) opts.onKey(c); });
     addEventListener('keyup', (e) => { const c = tr(e.code); if (c) this.k.delete(c); });
     addEventListener('blur', () => this.k.clear());
     // mouse look: pointer lock on click (desktop)
@@ -885,7 +909,7 @@ export class Police {
     // officers on foot
     for (const o of this.officers) {
       if (o.down > 0) { o.down -= dt; if (o.down <= 0) { if (o.extra) { this.scene.remove(o.p.root); o.gone = true; } else { o.p.root.rotation.x = 0; } } continue; }
-      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && d < 55 && !C.blocked(o.x, o.z, player.x, player.z);
+      const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && !player.aboveStreet && d < 55 && !C.blocked(o.x, o.z, player.x, player.z);
       if (sees) { seen = true; near = Math.min(near, d); }
       let tx, tz, sp;
       if (W > 0 && d < 80) { tx = player.x; tz = player.z; sp = 5.2; }
@@ -899,7 +923,7 @@ export class Police {
       else if (W >= 1 && W < 3 && sees && d < 14 && d > 2 && o.cd <= 0 && !player.inCar) { o.cd = 2.2 + Math.random(); const from = new THREE.Vector3(o.x, 1.3, o.z), v = new THREE.Vector3(dx, 0, dz).normalize().multiplyScalar(30); const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffe23a' })); m.position.copy(from); this.scene.add(m); this.taser.push({ m, v, t: 1 }); }
     }
     this.officers = this.officers.filter((o) => !o.gone);
-    for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
+    for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (!player.aboveStreet && Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
     // patrol cars: wander between road points; chase when wanted
     for (const c of this.cars) {
       const target = W > 0 && (Math.hypot(player.x - c.x, player.z - c.z) < 140 || c.extra) ? player : c.wp; c.chasing = target === player;
@@ -909,12 +933,12 @@ export class Police {
       c.stuck = (c.stuck || 0) + (Math.abs(c.speed) < 1 && gas > 0.3 ? dt : -dt); c.stuck = Math.max(0, c.stuck);
       if (c.stuck > 1.5) { c.rev = 1.2; c.stuck = 0; } if (c.rev > 0) { c.rev -= dt; driveCar(c, { gas: 0, brake: 1, steer: -Math.sign(err) }, dt, C); }
       else driveCar(c, { gas: c.chasing ? gas : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);
-      if (c.chasing) { const sees = !C.blocked(c.x, c.z, player.x, player.z); if (sees && d < 70) { seen = true; near = Math.min(near, d); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
+      if (c.chasing) { const sees = !player.aboveStreet && !C.blocked(c.x, c.z, player.x, player.z); if (sees && d < 70) { seen = true; near = Math.min(near, d); } ev.siren = Math.max(ev.siren, 1 - Math.min(1, d / 90)); }
       if (player.inCar && player.car && d < 3.6) { const a = Math.atan2(player.car.x - c.x, player.car.z - c.z); player.car.x += Math.sin(a) * (3.6 - d) * 0.5; player.car.z += Math.cos(a) * (3.6 - d) * 0.5; player.car.speed *= 0.85; }
     }
     // arrest: an officer next to you on foot, or a cop car boxing in your stopped car
     if (W > 0) {
-      const foot = !player.inCar && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
+      const foot = !player.inCar && !player.aboveStreet && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
       const boxed = player.inCar && Math.abs(player.car.speed) < 2 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
       this.arrestT = foot || boxed ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 2);
       if (this.arrestT > (foot ? 1.2 : 2.2)) { this.arrestT = 0; ev.busted = true; }

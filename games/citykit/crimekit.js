@@ -2,7 +2,7 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=22';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=23';
 import { GunInspect } from './gunshop.js';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
@@ -1037,7 +1037,7 @@ export function installCrime(ctx) {
     return L.filter((t) => !(t.down > 0));
   }
   function punch() {
-    if (K.w >= 0 || ctx.inCar() || K.dead || state !== 'play' || FIGHT.cd > 0 || FIGHT.block || police.stun > 0) return;
+    if (K.w >= 0 || ctx.inCar() || ctx.aboveStreet?.() || (ctx.canFire && !ctx.canFire()) || K.dead || state !== 'play' || FIGHT.cd > 0 || FIGHT.block || police.stun > 0) return;
     FIGHT.combo = FIGHT.comboT > 0 ? (FIGHT.combo + 1) % 3 : 0; FIGHT.comboT = 0.75; FIGHT.cd = [0.26, 0.3, 0.55][FIGHT.combo]; FIGHT.punchT = FIGHT.combo === 2 ? 0.32 : 0.2; FIGHT.arm = FIGHT.combo === 1 ? 1 : 0;
     const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let best = null, bs = 1e9;
     for (const t of fightTargets()) { const dx = t.x - pl.x, dz = t.z - pl.z, d = Math.hypot(dx, dz); if (d > 2.3) continue; const facing = (dx * fx + dz * fz) / (d || 1), score = d - facing * 0.9; if ((facing > 0.25 || d < 1.4) && score < bs) { bs = score; best = t; } }
@@ -1082,7 +1082,7 @@ export function installCrime(ctx) {
     if (!(t.fight > 0)) return false;
     t.fight -= dt; t.flinch = Math.max(0, (t.flinch || 0) - dt);
     const d = Math.hypot(pl.x - t.x, pl.z - t.z);
-    if (d > 20 || ctx.inCar() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
+    if (d > 20 || ctx.inCar() || ctx.aboveStreet?.() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
     t.tx = pl.x; t.tz = pl.z;
     if (t.wind > 0) { t.wind -= dt; if (t.wind <= 0) { t.swingT = 0.25; const dd = Math.hypot(pl.x - t.x, pl.z - t.z); if (dd < 1.7) { const blk = FIGHT.block, dmg = blk ? 2 : 6 + Math.round(Math.random() * 4); hurtMe(dmg); popDmg(new THREE.Vector3(pl.x, 1.5, pl.z), dmg, false); audio.blip(blk ? 400 : 120, blk ? 300 : 60, 0.08, 'square', 0.12); if (blk) toast('Blocked!', 500); } else audio.blip(300, 200, 0.05, 'triangle', 0.04); } }
     else if (d < 1.5 && !(t.flinch > 0)) { t.atk = (t.atk ?? 0.6) - dt; if (t.atk <= 0) { t.atk = 0.9 + Math.random() * 0.7; t.wind = 0.42; t.sarm = Math.random() < 0.5 ? 0 : 1; } }
@@ -1138,7 +1138,7 @@ export function installCrime(ctx) {
     const inCar = ctx.inCar(), car = ctx.car();
     // firing (mouse / FIRE stick / tap), reload, minigun spin
     K.cd -= dt; if (K.w >= 0) { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0) { K.reload -= dt; if (K.reload <= 0) { const n = Math.min(w.mag - A.mag, A.res); A.mag += n; A.res -= n; } }
-      const firing = !inCar && (inp.fire || !!inp.fs || inp.quick > 0); inp.quick = Math.max(0, inp.quick - dt); K.spin = clamp(K.spin + (w.spin && firing ? dt * 1.4 : -dt * 2), 0, 1); if (firing) { fire(); if (!w.auto && !inp.touch) inp.fire = false; } }
+      const firing = !inCar && (!ctx.canFire || ctx.canFire()) && (inp.fire || !!inp.fs || inp.quick > 0); inp.quick = Math.max(0, inp.quick - dt); K.spin = clamp(K.spin + (w.spin && firing ? dt * 1.4 : -dt * 2), 0, 1); if (firing) { fire(); if (!w.auto && !inp.touch) inp.fire = false; } }
     gunFeel(dt, K.w >= 0 && mode === 'free' && !inCar);
     fightTick(dt);
     tickProj(dt);
@@ -1155,7 +1155,7 @@ export function installCrime(ctx) {
       const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
       for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 3.5 && sp > 9) crime(1, 'Reckless driving', 'reck'); }
     // police
-    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car });
+    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car, aboveStreet: ctx.aboveStreet?.() });
     audio.siren(ev.siren); if (ev.dmg) hurtMe(ev.dmg); if (ev.tased) toast('TASED!', 700);
     if (ev.lost) { toast(police.stars ? 'Losing them…' : 'You lost the cops', 1400); if (!police.stars && severity() >= 2) issueWarrant('Fled from police'); }
     if (ev.busted) arrest();
@@ -1182,7 +1182,7 @@ export function installCrime(ctx) {
     if (c === 'KeyR' && K.w >= 0) { reload(); return true; }
     return false;
   }
-  addEventListener('wheel', (e) => { if (state === 'play' && mode === 'free' && ctx.playing && ctx.playing()) cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+  addEventListener('wheel', (e) => { if (state === 'play' && mode === 'free' && ctx.playing?.() && (!ctx.canFire || ctx.canFire())) cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   function dots() { const d = PLACES.filter((P) => P.kind !== 'booking').map((P) => P.icon ? { x: P.x, z: P.z, c: P.color || '#ffffff', r: 7, icon: P.icon, name: P.name } : ({ x: P.x, z: P.z, c: P.kind === 'arms' ? '#b5121b' : P.kind === 'pd' ? '#2a6aff' : '#d8c090', r: 7, icon: P.kind === 'arms' ? '🔫' : P.kind === 'pd' ? '🚓' : '⚖️', name: P.kind === 'arms' ? N.arms : P.kind === 'pd' ? N.pd : N.court })); d.push({ x: JUSTICE.prison.gx, z: JUSTICE.prison.z0 + 20, c: '#ff7a1a', r: 7, icon: '⛓️', name: N.prison }); if (police.stars) { for (const c of police.cars) d.push({ x: c.x, z: c.z, c: Math.sin(T * 12) > 0 ? '#ff2a3a' : '#2a6aff', r: 4 }); for (const o of police.officers) d.push({ x: o.x, z: o.z, c: '#2a6aff', r: 3 }); } if (K.goal) d.push({ x: K.goal.x, z: K.goal.z, c: '#7dff6a', r: 6 }); if (K.service) for (const b of K.service.bits) if (!b.got) d.push({ x: b.x, z: b.z, c: '#7dff6a', r: 4 }); return d; }
   /* ---------- build + resume ---------- */
   { const pre = new Set(scene.children); buildStores(); buildJustice();
