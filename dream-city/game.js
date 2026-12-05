@@ -208,6 +208,71 @@ const BOUTIQUES = [], SPARKLE = [];
     ck.sign('HOODIES · PUFFERS · HATS', X, 5.4, Z + 3.65, 12, '#ffffff', '#ff4fd8', Math.PI); }
 }
 
+
+/* Original Zev DOD ground-floor residences. Existing reserved retail lots retain
+   their shops and district IDs; residences occupy their unused rear courtyards. */
+const HOMES = [];
+function buildHome(L, luxury) {
+  const x=L.x0+31,z=L.z0+45,W=24,D=18,H=3.4, group=new THREE.Group();
+  const mats=new Map(), geo=new THREE.BoxGeometry(1,1,1);
+  function box(w,h,d,dx,y,dz,col,solid=false) {
+    if(!mats.has(col))mats.set(col,new THREE.MeshStandardMaterial({color:col,roughness:.82}));
+    const m=new THREE.Mesh(geo,mats.get(col));m.scale.set(w,h,d);m.position.set(x+dx,y,z+dz);m.castShadow=m.receiveShadow=true;group.add(m);
+    if(solid)city.solid(x+dx-w/2,z+dz-d/2,x+dx+w/2,z+dz+d/2,y+h/2,'bldg');
+    return m;
+  }
+  const wall=luxury?'#d4c9b7':'#a28a78',floor=luxury?'#a77e55':'#806f5d';
+  box(W,.08,D,0,.29,0,floor);
+  box(W,.22,D,0,H+.35,0,'#55565a');
+  box(W,H,.3,0,H/2+.25,-9,wall,true);
+  for(const side of [-1,1]){
+    box(.3,H,D,side*12,H/2+.25,0,wall,true);
+    box(10.5,H,.3,side*6.75,H/2+.25,9,wall,true);
+    box(5,.95,.08,side*6,1.85,9.18,'#526d7b');
+    box(5.2,.12,.22,side*6,2.4,9.22,'#282d33');
+  }
+  box(3,.95,.3,0,3.18,9,wall,true);
+  // Separate bedroom and bathroom, with open passages into the main living area.
+  for(const side of [-1,1]){
+    box(6,H,.22,side*9,H/2+.25,-1,wall,true);
+    box(.22,H,8,side*6,H/2+.25,-5,wall,true);
+    box(1.8,H,.22,side*3.1,H/2+.25,-1,wall,true);
+  }
+  // Bedroom: bed, headboard, pillows, wardrobe.
+  box(3.2,.55,4,-9,.55,-5.8,'#4c413a',true);
+  box(3.1,.25,3.8,-9,.95,-5.8,'#ded9d0');
+  box(3.2,.95,.2,-9,1.1,-7.8,'#5b4639');
+  for(const a of [-.8,.8])box(1.1,.18,.75,-9+a,1.16,-7,'#f3eee4');
+  box(1.2,2.3,2,-10.8,1.4,-2.6,'#675442',true);
+  // Bathroom: vanity, shower, toilet.
+  box(2,.9,.7,9,.7,-8,'#ece9df',true);
+  box(.8,.15,.5,9,1.23,-8,'#ffffff');
+  box(1.8,.15,1.8,10,.35,-5.5,'#ddd9d0');
+  box(.08,2,1.8,10.9,1.35,-5.5,'#8aa4ae');
+  box(.7,.5,.85,7.5,.5,-7,'#eeeeea',true);
+  // Kitchen, living area and storage cabinet.
+  for(let k=0;k<4;k++){box(1.5,.9,.8,-2.25+k*1.5,.7,-8.2,'#60564c',true);box(1.5,.12,.9,-2.25+k*1.5,1.2,-8.2,'#d5d2c9');}
+  box(1.1,2.1,1.1,4.5,1.3,-7.9,'#b9c0c4',true);
+  box(4,.55,1.6,-8,.55,4,luxury?'#3e5260':'#686e61',true);
+  box(4,.8,.35,-8,1.15,4.65,'#46505a');
+  box(2.6,.45,1.25,-8,.52,1.6,'#735a43',true);
+  box(3,.65,.7,-8,.58,-.35,'#383330',true);
+  box(2.6,1.45,.12,-8,1.65,-.25,'#171d26');
+  box(3,.9,1.1,9,.7,4,'#425565',true);
+  for(let k=0;k<3;k++)box(.8,.45,.04,8+k,.8,4.58,'#8e9ba4');
+  const light=new THREE.PointLight('#fff0d5',13,15,2);light.position.set(x,2.9,z+3);group.add(light);
+  scene.add(group);mergeStatic(group);
+  ck.sign(luxury?'DREAM LOFTS':'DREAM RESIDENCE',x,3.4,z+9.24,10,'#222a35','#ffffff',0);
+  HOMES.push({x,z,entryZ:z+11,storageX:x+9,storageZ:z+2.7,name:luxury?'Dream Lofts':'Dream Residence'});
+}
+buildHome(lotAt(...SHOP_BLOCKS.clothes),false);
+buildHome(lotAt(...SHOP_BLOCKS.jewelry),true);
+function homeInside(){return HOMES.some(h=>Math.abs(pl.x-h.x)<11.7&&Math.abs(pl.z-h.z)<8.7);}
+function homeStorage(){
+  if(!invReady()||!HOMES.some(h=>Math.hypot(pl.x-h.storageX,pl.z-h.storageZ)<2.8))return null;
+  const d=inventoryData();return d.home||(d.home={});
+}
+
 /* ---------- Dream Coins ---------- */
 const COINS = []; const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20), coinMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', metalness: 0.9, roughness: 0.25, emissive: '#7a5a00', emissiveIntensity: 0.4 });
 function scatterCoins(n = 40) { COINS.forEach((c) => scene.remove(c.m)); COINS.length = 0; for (let i = 0; i < n; i++) { const p = i % 3 ? city.randomSidewalk() : city.randomRoadPoint(); const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.x = Math.PI / 2; m.position.set(p.x, 1.1, p.z); scene.add(m); COINS.push({ m, x: p.x, z: p.z }); } }
@@ -373,7 +438,7 @@ function update(dt) {
     me.root.position.set(pl.x, pl.y, pl.z); me.root.rotation.y = pl.yaw; const armed = ck.armed() && ck.state === 'play', ads = armed && (inp.btn.aim || (inp.fs && inp.fs.m > 0.05)), zm = armed && ck.WEAPONS[ck.K.w].zoom;
     animPerson(me, pl.sp, dt, armed, !pl.ground, false, cam.pitch - 0.13);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? 0.4 : 0.76) : 1); camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
-    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * (ck.indoors() ? 0.72 : 1), side: ads ? 0.7 : armed ? 0.95 : 0.4, h: ads ? 1.55 : 1.6 });
+    if (!ck.camOverride(dt)) cam.update(pl.x, pl.y, pl.z, dt, look, { dist: (ads ? (zm ? 1.8 : 2.6) : armed ? 3.8 : 4.6) * ((ck.indoors() || homeInside()) ? 0.72 : 1), side: ads ? 0.7 : armed ? 0.95 : 0.4, h: ads ? 1.55 : 1.6 });
     document.body.classList.toggle('ads', !!ads);
     $('spd').textContent = myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'PRESS E / CAR TO DRIVE' : '';
   }
@@ -485,21 +550,21 @@ function invTrunk() {
 function invStoreCount(trunk) { return ck.WEAPONS.reduce((sum,w)=>sum+Math.max(0,Math.floor(Number(trunk[w.id])||0)),0); }
 function invNearArms() { const p = ck.PLACES.find(p=>p.kind==='arms'); return invReady() && p && Math.hypot(pl.x-p.x,pl.z-p.z)<5; }
 function invHTML() {
-  const d=inventoryData(), trunk=invTrunk(), ready=invReady(), guns=ck.WEAPONS.map((w,i)=>({w,i})).filter(({w})=>SAVE.guns2[w.id]);
+  const d=inventoryData(), home=homeStorage(), trunk=home||invTrunk(), ready=invReady(), guns=ck.WEAPONS.map((w,i)=>({w,i})).filter(({w})=>SAVE.guns2[w.id]);
   const disabled = v=>v?'':'disabled';
   let html='<h4>INVENTORY / LOADOUT</h4><div class="pcard"><small>Equipment slot</small><b>'+ (ck.WEAPONS[ck.K.w]?.name || 'Unarmed')+'</b><small>Health '+Math.ceil(ck.K.hp)+'/100 · Armor '+Math.ceil(ck.K.sh)+'/100</small><button class="pbtn wide" data-inv="unequip" '+disabled(ready)+'>UNEQUIP / FISTS</button></div>';
   html+='<div class="pcard"><b>Backpack · medical supplies</b><small>First aid kit: restores up to 35 health. Capacity: '+d.medkits+'/5</small><div class="prow"><button class="pbtn yes" data-inv="heal" '+disabled(ready&&d.medkits>0&&ck.K.hp<100)+'>USE</button><button class="pbtn" data-inv="buy" '+disabled(invNearArms()&&d.medkits<5&&SAVE.cash>=30)+'>BUY $30</button></div><small>Purchase at the Dream Arms counter.</small></div>';
-  html+='<div class="pcard"><b>Vehicle trunk</b><small>'+ (trunk?'Connected · '+invStoreCount(trunk)+'/240 reserve rounds':'Stand beside your own parked car to access storage.')+'</small></div>';
+  html+='<div class="pcard"><b>'+(home?'Apartment cabinet':'Vehicle trunk')+'</b><small>'+ (trunk?'Connected · '+invStoreCount(trunk)+'/240 reserve rounds':'Stand beside your parked car or the blue cabinet inside Dream Residence or Dream Lofts.')+'</small></div>';
   html+='<div class="dcInvGrid">';
   for(const {w,i} of guns) {
     const a=ck.AMMO[w.id], count=trunk?Math.max(0,Math.floor(Number(trunk[w.id])||0)):0;
     html+='<section class="pcard dcInvItem"><b>'+w.icon+' '+w.name+'</b><small>'+w.desc+'</small><small>Loaded '+a.mag+'/'+w.mag+' · Reserve '+a.res+'</small><button class="pbtn wide" data-inv="equip:'+i+'" '+disabled(ready&&ck.K.w!==i)+'>'+ (ck.K.w===i?'EQUIPPED':'EQUIP')+'</button>';
-    if(trunk) html+='<small>In trunk: '+count+'</small><div class="prow"><button class="pbtn" data-inv="store:'+i+'" '+disabled(a.res>0&&invStoreCount(trunk)<240)+'>STORE</button><button class="pbtn" data-inv="take:'+i+'" '+disabled(count>0&&a.res<w.reserve)+'>TAKE</button></div>';
+    if(trunk) html+='<small>In storage: '+count+'</small><div class="prow"><button class="pbtn" data-inv="store:'+i+'" '+disabled(a.res>0&&invStoreCount(trunk)<240)+'>STORE</button><button class="pbtn" data-inv="take:'+i+'" '+disabled(count>0&&a.res<w.reserve)+'>TAKE</button></div>';
     html+='</section>';
   }
   html+='</div>';
   if(!guns.length) html+='<div class="pcard"><small>No purchased weapons. Existing equipment from Dream Arms appears here.</small></div>';
-  return html+'<div class="pcard"><b>Current mission</b><small>'+(CH?CH.name:'No active challenge')+'</small></div><div class="pfoot">Trunk transfers up to 30 reserve rounds. Storage is saved per owned car model on this device.</div>';
+  return html+'<div class="pcard"><b>Current mission</b><small>'+(CH?CH.name:'No active challenge')+'</small></div><div class="pfoot">Transfers up to 30 reserve rounds. Apartment cabinet is shared between your two residences; storage is saved locally.</div>';
 }
 function invAction(action) {
   if(!invReady()) { toast('Inventory actions unavailable right now'); return; }
@@ -517,7 +582,7 @@ function invAction(action) {
   if(!Number.isInteger(i)||!w||!SAVE.guns2[w.id])return;
   if(op==='equip'){ck.pickWeapon(i);return;}
   if(op!=='store'&&op!=='take')return;
-  const trunk=invTrunk(),a=ck.AMMO[w.id];if(!trunk||!a||ck.K.reload>0)return;
+  const trunk=homeStorage()||invTrunk(),a=ck.AMMO[w.id];if(!trunk||!a||ck.K.reload>0)return;
   const v=inventoryMove(a.res,Math.max(0,Math.floor(Number(trunk[w.id])||0)),invStoreCount(trunk),w.reserve,op==='take');
   if(!v.qty)return;
   a.res=v.ammo;trunk[w.id]=v.stored;SAVE.ammo2=ck.AMMO;save();toast(v.qty+' reserve rounds '+(op==='take'?'retrieved':'stored'));
@@ -588,6 +653,7 @@ function DESTS() {
   const P = (k) => ck.PLACES.find((p) => p.kind === k), L = [];
   if (gps.dest && !WP) L.push({ icon: '🎯', name: 'Objective', x: gps.dest.x, z: gps.dest.z });
   for (const B of BOUTIQUES) L.push({ icon: B.icon, name: B.short, x: B.P.x, z: B.P.z });
+  for(const h of HOMES)L.push({icon:'🏠',name:h.name,x:h.x,z:h.entryZ});
   L.push({ icon: '🚗', name: 'Dream Motors', x: DEALER.x, z: DEALER.z }, { icon: '🔫', name: 'Dream Arms', x: P('arms').x, z: P('arms').z }, { icon: '🚓', name: 'Dream City PD', x: P('pd').x, z: P('pd').z }, { icon: '⚖️', name: 'Courthouse', x: P('court').x, z: P('court').z });
   if (myCar && !pl.car) L.push({ icon: '🚘', name: 'Your car', x: myCar.x, z: myCar.z, car: true });
   const open = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; if (open) L.push({ icon: '🏴', name: 'Nearest turf', x: open.x, z: open.z });
