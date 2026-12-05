@@ -268,8 +268,25 @@ function buildHome(L, luxury) {
 buildHome(lotAt(...SHOP_BLOCKS.clothes),false);
 buildHome(lotAt(...SHOP_BLOCKS.jewelry),true);
 function homeInside(){return HOMES.some(h=>Math.abs(pl.x-h.x)<11.7&&Math.abs(pl.z-h.z)<8.7);}
+const RENT_DAY=86400000;
+const RENT_RATES=[150,300];
+function lifeData(){const d=SAVE.lifeV1||(SAVE.lifeV1={});d.leases=d.leases||{};return d;}
+function leaseActive(i){return Number(lifeData().leases[i]||0)>Date.now();}
+function lifeHTML(){
+ const d=lifeData();
+ return '<h4>HOUSING & EMPLOYMENT</h4>'+HOMES.map((h,i)=>'<div class="pcard"><b>'+h.name+'</b><small>$'+RENT_RATES[i]+' / 24 hours · '+(leaseActive(i)?'Active until '+new Date(d.leases[i]).toLocaleString():'Rent due')+'</small><button class="pbtn wide" data-life="rent:'+i+'">'+(leaseActive(i)?'RENEW':'RENT')+'</button></div>').join('')+
+ '<div class="pcard"><b>Employment</b><small>Employer: '+(d.job==='taxi'?'Dream Ride':d.job==='delivery'?'Sunset Tacos':'Unemployed')+' · Completed shifts: '+(d.shifts||0)+'</small><div class="prow"><button class="pbtn" data-life="hire:taxi">TAXI</button><button class="pbtn" data-life="hire:delivery">DELIVERY</button></div><button class="pbtn wide" data-life="shift">START SHIFT</button><button class="pbtn wide" data-life="quit">RESIGN</button><small>Earn $50 additional wages for each successful matching job.</small></div>';
+}
+function lifeAction(a){
+ if(state!=='play'||ck.custody()||ck.K.dead)return;
+ const d=lifeData();
+ if(a.startsWith('rent:')){const i=Number(a.slice(5));if(!Number.isInteger(i)||!RENT_RATES[i]||SAVE.cash<RENT_RATES[i]){toast('Not enough Dream Cash');return;}SAVE.cash-=RENT_RATES[i];d.leases[i]=Math.max(Date.now(),Number(d.leases[i])||0)+RENT_DAY;save();paintCash();toast('Rent paid');}
+ else if(a==='hire:taxi'||a==='hire:delivery'){if(CH)return;d.job=a.slice(5);save();toast('Employment confirmed');}
+ else if(a==='quit'){if(CH)return;delete d.job;save();}
+ else if(a==='shift'){if(CH||!['taxi','delivery'].includes(d.job))return;phToggle(false);if(d.job==='taxi')startTaxi();else startDelivery();if(CH)CH.employment=d.job;}
+}
 function homeStorage(){
-  if(!invReady()||!HOMES.some(h=>Math.hypot(pl.x-h.storageX,pl.z-h.storageZ)<2.8))return null;
+  if(!invReady()||!HOMES.some((h,i)=>leaseActive(i)&&Math.hypot(pl.x-h.storageX,pl.z-h.storageZ)<2.8))return null;
   const d=inventoryData();return d.home||(d.home={});
 }
 
@@ -297,7 +314,7 @@ function startDelivery() {
 function startHunt() { clearCh(); scatterCoins(30); CH = { kind: 'hunt', name: 'COIN HUNT', got: 0, need: 12, t: 0, limit: 120, objs: [], pay: 250 }; showCh(); toast('COIN HUNT: 12 Dream Coins in 2:00'); }
 function startTakeover() { clearCh(); const free = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()); const d = free.sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0] || DISTRICTS[0]; CH = { kind: 'takeover', name: 'TURF TAKEOVER', d, hold: 0, t: 0, objs: [], pay: 200 }; showCh(); toast('TAKEOVER: hold the ring in ' + d.name); }
 function showCh() { $('chHud').classList.add('on'); }
-function finishCh(ok, msg) { const pay = ok ? CH.pay : 0; if (CH.rider) { const r = CH.rider; r.root.visible = true; setTimeout(() => scene.remove(r.root), 4000); CH.rider = null; } if (ok) { SAVE.cash += pay; SAVE.done++; SAVE.stats.earned += pay; SAVE.stats[CH.job ? 'jobs' : 'challenges']++; save(); } toast(ok ? `${msg || CH.name + ' DONE'} +$${pay}` : msg || 'CHALLENGE FAILED', 2400); clearCh(); paintCash(); }
+function finishCh(ok, msg) { const pay = ok ? CH.pay : 0; if (CH.rider) { const r = CH.rider; r.root.visible = true; setTimeout(() => scene.remove(r.root), 4000); CH.rider = null; } if (ok) { const d=lifeData(); if(CH.employment && CH.employment===d.job){SAVE.cash+=50;SAVE.stats.earned+=50;d.shifts=(d.shifts||0)+1;toast('Shift wages +$50');} SAVE.cash += pay; SAVE.done++; SAVE.stats.earned += pay; SAVE.stats[CH.job ? 'jobs' : 'challenges']++; save(); } toast(ok ? `${msg || CH.name + ' DONE'} +$${pay}` : msg || 'CHALLENGE FAILED', 2400); clearCh(); paintCash(); }
 function updateCh(dt) {
   if (!CH) return; CH.t += dt; let line = '';
   if (CH.kind === 'race') { const q = CH.pts[CH.i]; target = q; CH.objs[CH.i].rotation.y += dt; const d = Math.hypot(q.x - (pl.car ? myCar.x : pl.x), q.z - (pl.car ? myCar.z : pl.z)); if (d < 6) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i >= CH.pts.length) { const t = CH.t; const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = 400 + Math.max(0, Math.round((120 - t) * 5)); finishCh(true, `RACE ${t.toFixed(1)}s`); return; } CH.objs[CH.i].visible = true; } line = `CHECKPOINT ${CH.i + 1}/8 · ${CH.t.toFixed(1)}s · ${Math.round(d)}m`; target = q; }
@@ -595,7 +612,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">ACCEPT</button><button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -619,6 +636,8 @@ function phDraw() {
       + '<div class="pdest">' + DESTS().map((d, k) => `<button class="pbtn" data-gps="${k}">${d.icon} ${d.name}</button>`).join('') + '</div>';
   } else if (PH.app === 'garage') {
     h = '<h4>GARAGE</h4>' + SAVE.cars.map((k) => `<div class="pfr"><div><b>${CAR_MODELS[k].name}</b><small>${SAVE.car === k ? 'Current ride' : ''}</small></div><button class="pbtn yes" data-car="${k}">CALL IT</button></div>`).join('') + '<div class="pfoot">Buy more at Dream Motors.</div>';
+  } else if (PH.app === 'life') {
+    h=lifeHTML();
   } else if (PH.app === 'inventory') {
     h = invHTML();
   } else if (PH.app === 'bank') {
@@ -632,6 +651,7 @@ function phDraw() {
     h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
+  el.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>{lifeAction(b.dataset.life);phDraw();});
   el.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>{invAction(b.dataset.inv);phDraw();});
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
@@ -722,7 +742,7 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { drawBigMap(); if (PH.drawT <= 0) { PH.drawT = 0.5; paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && PH.app==='inventory') { $('phClock').textContent=nowStr(); } else phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { drawBigMap(); if (PH.drawT <= 0) { PH.drawT = 0.5; paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && ['inventory','life'].includes(PH.app)) { $('phClock').textContent=nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
