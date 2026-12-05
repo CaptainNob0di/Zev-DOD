@@ -2,7 +2,7 @@
    Rise from nothing: flip bags bought from the plug, buy the lab (STORAGE 24), cook batches by hand at the stations,
    meet customers on the street and hand over the product. Rank up from Street Runner to Dream City Overlord.
    Police pressure (1-5) grows with every deal and batch: undercover buyers, lab raids and confiscation. Fictional products only. */
-import { THREE, makePerson, animPerson } from '../games/citykit/citykit.js?v=36';
+import { THREE, makePerson, animPerson } from '../games/citykit/citykit.js?v=37';
 
 export const CHIPS = [
   { id: 'red', name: 'Red Rock', rar: 'Common', base: 22, rank: 0, col: '#d7263d', col2: '#ffd1d6' },

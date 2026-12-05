@@ -3,7 +3,7 @@
    sparks drift, and the camera does a slow cinematic orbit. The DOM half (LOBBY_CSS + markup in each game)
    puts the logo and menu on the left and a player card on the right (stacked on phones).
    Used by Dream City Takeover. */
-import { THREE, makePerson, animPerson, holdItem, textTex } from './citykit.js?v=36';
+import { THREE, makePerson, animPerson, holdItem, textTex } from './citykit.js?v=37';
 
 export class MenuLobby {
   // opts: { at: {x,z}, y, yaw (direction the cast faces), title, kicker, accent, accent2 }

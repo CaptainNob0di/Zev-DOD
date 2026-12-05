@@ -4,28 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=41';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=5';
-import { initLocalSky } from './localsky.js?v=7';
-import { installGangs, RIVALS } from './gangs.js?v=15';
+import { installCrime } from '../games/citykit/crimekit.js?v=42';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=6';
+import { initLocalSky } from './localsky.js?v=8';
+import { installGangs, RIVALS } from './gangs.js?v=16';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=6';
-import { GPS, feet } from '../games/citykit/gps.js?v=8';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=36';
-import { REFL, makeReflections, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=36';
+import { installSignals } from './signals.js?v=7';
+import { GPS, feet } from '../games/citykit/gps.js?v=9';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=37';
+import { REFL, makeReflections, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=37';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=7';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=7';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=8';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=8';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=6';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=11';
-import { createBloom, createLightBudget } from './post.js?v=5';
-import { installPlaces } from './places.js?v=18';
-import { inShop, SHOP_SPOTS } from './shops.js?v=10';
-import { installFitness } from '../games/citykit/fitness.js?v=3';
+import { roadSurface, streetDetails } from './streets.js?v=7';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=12';
+import { createBloom, createLightBudget } from './post.js?v=6';
+import { installPlaces } from './places.js?v=19';
+import { inShop, SHOP_SPOTS } from './shops.js?v=11';
+import { installFitness } from '../games/citykit/fitness.js?v=4';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=4';
-import { installNetwork } from './network.js?v=7';
+import { installOps } from './ops.js?v=5';
+import { installNetwork } from './network.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
