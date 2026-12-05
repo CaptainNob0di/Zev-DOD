@@ -681,6 +681,11 @@ function update(dt) {
   if (state === 'create') {
     lobby.hide();
     stage.update(dt);
+    if (!BOUT && innerWidth <= 700) {
+      const position = stage.g.position;
+      camera.position.set(position.x, position.y + 1.25, position.z + 4.6);
+      camera.lookAt(position.x, position.y - .75, position.z);
+    }
     updatePresentationLighting(dt);
     return;
   }
