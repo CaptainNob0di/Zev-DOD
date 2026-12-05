@@ -28,6 +28,7 @@ export function installCrime(ctx) {
   #ckBar .slot{position:relative;flex:0 0 auto}#ckBar .slot i{position:absolute;left:4px;top:2px;font:900 9px Poppins,sans-serif;font-style:normal;opacity:.65}#ckBar .slot span{font:800 8px Poppins,sans-serif;letter-spacing:.3px;margin-top:1px;max-width:52px;overflow:hidden;white-space:nowrap}#ckBar .slot em{font:700 8px Poppins,sans-serif;font-style:normal;color:#ffd60a}#ckBar .slot.off{opacity:.4}#ckBar .slot.on{background:rgba(255,214,10,.18)}
   #ckBar .slot{width:58px;height:54px;border-radius:10px;background:rgba(14,10,24,.5);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:800 9px Poppins,sans-serif;cursor:pointer}#ckBar .slot.on{box-shadow:0 0 0 2px #ffd60a inset}#ckBar .slot b{font-size:18px;line-height:1}
   #ckCross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:11;pointer-events:none;display:none}#ckCross:before,#ckCross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#ckCross:before{left:10px;top:0;width:2px;height:22px}#ckCross:after{top:10px;left:0;height:2px;width:22px}body.armed #ckCross{display:block}#ckCross{width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 3px #000;transition:transform .08s,border-color .08s}#ckCross:before{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30}#ckCross:after{display:none}body.ads #ckCross{width:22px;height:22px;margin:-11px 0 0 -11px}#ckCross.onT{border-color:#ff3b30;box-shadow:0 0 8px #ff3b30,inset 0 0 3px #000}#ckLock{position:fixed;width:48px;height:48px;margin:-24px 0 0 -24px;pointer-events:none;z-index:11;display:none}#ckLock i{position:absolute;inset:0;border:2px solid #ff3b30;border-radius:4px;transform:rotate(45deg) scale(.6);box-shadow:0 0 6px #ff3b30}#ckLock b{position:absolute;left:2px;right:2px;top:52px;height:5px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden}#ckLock u{display:block;height:100%;background:#ff3b30;width:100%}.ckPop{position:fixed;z-index:12;pointer-events:none;font:900 15px Impact,Anton,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;animation:ckPop .75s ease-out forwards}.ckPop.hd{color:#ffd60a;font-size:19px}@keyframes ckPop{to{transform:translateY(-44px);opacity:0}}body.hitm #ckCross{border-color:#ff3b30;transform:scale(1.35)}
+  #holeFx{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 22%,rgba(0,0,0,.82) 70%,rgba(0,0,0,.95));display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:96px;color:#ff5a5a;font:900 22px Anton,Impact,sans-serif;letter-spacing:2px;text-shadow:0 2px 8px #000}#holeFx.on{opacity:1}#holeFx small{font:600 12px system-ui;color:#ddd;letter-spacing:0}
   #ckAct{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(52% + 14px);transform:none;max-width:44vw;overflow:hidden;text-overflow:ellipsis;z-index:12;font:16px Anton,Impact,sans-serif;letter-spacing:1px;color:#120a1c;background:#ffd60a;border:3px solid #000;border-radius:12px;padding:8px 14px;display:none;white-space:nowrap;cursor:pointer;user-select:none}
   #ckBig{position:fixed;left:0;right:0;top:36%;text-align:center;z-index:13;font:clamp(60px,14vw,120px) Anton,Impact,sans-serif;color:#ff3a4a;text-shadow:0 6px 0 #000;letter-spacing:4px;opacity:0;transition:opacity .2s;pointer-events:none}#ckBig.on{opacity:1}
   #ckHurt{position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,30,.6));opacity:0}
@@ -44,7 +45,7 @@ export function installCrime(ctx) {
   body.custody #ckBar,body.unarmed .ck-stick.fire,body.custody .ck-stick.fire{display:none!important}`;
   document.head.appendChild(css);
   const hud = document.createElement('div'); hud.innerHTML = `<div id="ckHud"><div>♥ <span id="ckHpN">100</span></div><div class="bar"><i id="ckHp" style="width:100%"></i></div><div class="bar"><i id="ckSh" style="width:0%"></i></div><div id="ckStars"></div></div>
-   <div id="ckTask"></div><div id="ckBar"></div><div id="ckCross"></div><div id="ckAct"></div><div id="ckBig"></div><div id="ckHurt"></div>
+   <div id="ckTask"></div><div id="ckBar"></div><div id="ckCross"></div><div id="ckAct"></div><div id="holeFx"><b></b><small>Solitary. No yard, no jobs, no visitors.</small></div><div id="ckBig"></div><div id="ckHurt"></div>
    <div id="ckShop"><div class="sbox"><span class="cash" id="ckCash"></span><h2 id="ckTitle"></h2><p class="hi" id="ckHi"></p><div id="ckRows"></div><button class="done" id="ckDone">DONE</button></div></div>`;
   document.body.appendChild(hud);
   const big = (t) => { $('ckBig').textContent = t; $('ckBig').classList.add('on'); setTimeout(() => $('ckBig').classList.remove('on'), 2200); };
@@ -654,7 +655,21 @@ export function installCrime(ctx) {
       { const bd = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3), new THREE.MeshBasicMaterial({ map: textTex('WORK DETAIL', 512, 366, '#2a5a3a', '#ffffff', '900 64px Anton, Impact, sans-serif'), side: THREE.DoubleSide })); bd.position.set(x0 + 27, 2.6, z0 + 8); bd.rotation.y = Math.PI; scene.add(bd); const bp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), barMat); bp.position.set(x0 + 27, 1.2, z0 + 8.1); scene.add(bp); }
       JUSTICE.board = { x: x0 + 27, z: z0 + 9.6 };
       JUSTICE.prison = { x0, z0, S, gate, gateSolid, gx, out: { x: gx, z: z0 - 6 }, tunnelOut: { x: x0 + 11, z: z0 + S + 4 } };
-      for (let k = 0; k < 3; k++) { const g = makePerson(GUARD_LOOK); scene.add(g.root); const t = tagSprite('C.O. ' + ['MARSH', 'OKAFOR', 'BELL'][k], '#3a3a30', '#ffffff', 2); t.position.y = 2.25; g.root.add(t); JUSTICE.guardsP.push({ p: g, x: x0 + 10 + k * 12, z: z0 + 20, tx: x0 + 10, tz: z0 + 20 }); }
+      /* ===== SEGREGATION ("THE HOLE"): two solitary cells with steel doors, front-right of the yard ===== */
+      { const sx0 = x0 + 42, sx1 = x0 + 55.5, sz0 = z0 + 1.6, sz1 = z0 + 10.5, H2 = 4, cw = sm('#8a857a', 0.95), steel = sm('#3a3c42', 0.45, 0.7), mid = (sx0 + sx1) / 2;
+        bx(sx1 - sx0, 0.04, sz1 - sz0, sm('#6a6a66', 0.9), mid, 0.37, (sz0 + sz1) / 2, false);
+        bx(sx1 - sx0, H2, 0.4, cw, mid, 0.3 + H2 / 2, sz0, true); bx(sx1 - sx0, H2, 0.4, cw, mid, 0.3 + H2 / 2, sz1, true);
+        bx(0.4, H2, sz1 - sz0, cw, sx0, 0.3 + H2 / 2, (sz0 + sz1) / 2, true); bx(0.4, H2, sz1 - sz0, cw, sx1, 0.3 + H2 / 2, (sz0 + sz1) / 2, true); bx(0.3, H2, sz1 - sz0, cw, mid, 0.3 + H2 / 2, (sz0 + sz1) / 2, true);
+        JUSTICE.holeCells = [];
+        for (const cx2 of [(sx0 + mid) / 2, (mid + sx1) / 2]) {
+          bx(1.3, 2.3, 0.08, steel, cx2, 1.45, sz1 + 0.24, false); bx(0.5, 0.12, 0.06, sm('#111', 0.3), cx2, 2.2, sz1 + 0.29, false); bx(0.3, 0.06, 0.1, steel, cx2 + 0.45, 1.4, sz1 + 0.3, false);
+          bx(2.2, 0.35, 0.9, sm('#55575c', 0.8), cx2 - 1.6, 0.55, sz0 + 1, false); bx(0.5, 0.45, 0.5, sm('#d9d9d9', 0.4, 0.3), cx2 + 2.2, 0.55, sz0 + 0.7, false);
+          JUSTICE.holeCells.push({ x: cx2, z: (sz0 + sz1) / 2 + 0.8 }); }
+        const roofG = new THREE.Group(); scene.add(roofG); { const r = new THREE.Mesh(new THREE.BoxGeometry(sx1 - sx0 + 0.6, 0.3, sz1 - sz0 + 0.6), sm('#4a4b4f', 0.9)); r.position.set(mid, H2 + 0.45, (sz0 + sz1) / 2); r.castShadow = true; roofG.add(r); } JUSTICE.holeRoof = roofG;
+        sign('SEGREGATION UNIT', mid, H2 - 0.4, sz1 + 0.24, 6, '#5a1010', '#ffffff', 0);
+        JUSTICE.hall = { x0: x0 + 26.3, x1: x0 + 30.7, z0: z0 + 40.6, z1: z0 + S - 0.6 };
+      }
+      for (let k = 0; k < 4; k++) { const g = makePerson(GUARD_LOOK); scene.add(g.root); const t = tagSprite('C.O. ' + ['MARSH', 'OKAFOR', 'BELL', 'DIAZ'][k], '#3a3a30', '#ffffff', 2); t.position.y = 2.25; g.root.add(t); const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.55, 8), sm('#111', 0.4)); baton.position.set(0, -0.2, 0.05); holdItem(g, baton); JUSTICE.guardsP.push({ p: g, x: x0 + 10 + k * 11, z: z0 + 20, tx: x0 + 10, tz: z0 + 20 }); }
       const NMP = { m: ['ROCK', 'JUNIOR', 'SLIM', 'KNUCKLES'], f: ['RITA', 'BOOTS', 'QUEEN B', 'NIKKI'] };
       for (const pod of ['m', 'f']) for (let k = 0; k < 4; k++) { const fem = pod === 'f', p = makePerson(Object.assign({}, JUMPSUIT, { skin: (k * 2 + (fem ? 1 : 0)) % 6, hair: fem ? ['long', 'bun', 'ponytail', 'long'][k] : ['fade', 'twists', 'fade', 'twists'][k], body: fem ? 'female' : 'male' })); scene.add(p.root); const tg = tagSprite(NMP[pod][k], '#3a2a1a', '#ff9a3a', 1.6); tg.position.y = 2.2; p.root.add(tg); const x = x0 + 8 + k * 9 + (fem ? 4 : 0), z = z0 + 22 + (fem ? 8 : 0); JUSTICE.inmates.push({ p, pod, x, z, tx: x, tz: z, tag: NMP[pod][k] }); }
     }
@@ -722,10 +737,12 @@ export function installCrime(ctx) {
     const walkC = (o, a, sp, dt) => { if (sp <= 0) return true; const q = city.collide({ x: o.x + Math.sin(a) * sp * dt, z: o.z + Math.cos(a) * sp * dt }, 0.35, 0.35), mv = Math.hypot(q.x - o.x, q.z - o.z); o.x = q.x; o.z = q.z; if (mv < sp * dt * 0.3) { o.stuck = (o.stuck || 0) + dt; if (o.stuck > 1.2) { o.stuck = 0; return false; } } else o.stuck = 0; return true; };
     if (!JUSTICE.gymSet && JUSTICE.inmates.length > 5) { JUSTICE.gymSet = true; const F = JUSTICE.fit.filter((f) => ['pullup', 'curl', 'bench'].includes(f.kind)); JUSTICE.inmates[1].gym = F.find((f) => f.kind === 'pullup'); JUSTICE.inmates[2].gym = F.filter((f) => f.kind === 'bench')[1]; JUSTICE.inmates[5].gym = F.find((f) => f.kind === 'curl'); }
     JUSTICE.visitCd = Math.max(0, (JUSTICE.visitCd || 0) - dt);
-    for (const g of JUSTICE.guardsP) { if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; } if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } const a = Math.atan2(g.tx - g.x, g.tz - g.z); if (!walkC(g, a, 1.2, dt)) { g.tx = g.x; g.tz = g.z; } g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = a; animPerson(g.p, 1.2, dt); }
+    if (P) guardAI(dt, P, walkC);
     for (const m of JUSTICE.inmates) {
-      if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; m.fight = 0; continue; } m.p.root.visible = true;
+      if (m.holeT > 0) { m.holeT -= dt; m.p.root.visible = false; continue; }
+      if (JUSTICE.phase === 'lockdown' && mode === 'prison') { m.p.root.visible = false; m.fight = 0; m.brawl = null; continue; } m.p.root.visible = true;
       if (m.down > 0) { m.down -= dt; if (m.down <= 0) m.p.root.rotation.x = 0; else { m.p.root.position.set(m.x, 0.45, m.z); continue; } }
+      if (m.brawl && mode === 'prison' && brawlStep(m, dt)) continue;
       const fighting = mode === 'prison' && foeTick(m, dt);
       if (!fighting && Math.hypot(m.tx - m.x, m.tz - m.z) < 1) { m.tx = P.x0 + 6 + Math.random() * (P.S - 12); m.tz = P.z0 + 10 + Math.random() * (P.S - 24); }
       if (!fighting && m.gym && mode === 'prison' && JUSTICE.phase === 'yard') { const G = m.gym, taken = Math.hypot(pl.x - G.x, pl.z - G.z) < 2.6;
@@ -766,7 +783,7 @@ export function installCrime(ctx) {
       if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); toast(JUSTICE.phase === 'yard' ? 'YARD TIME: doors open' : 'LOCKDOWN: back to your cell!', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, JUSTICE.phase === 'yard')); JUSTICE.outside = 0; }
       const inside = pl.x > P.x0 && pl.x < P.x0 + P.S && pl.z > P.z0 && pl.z < P.z0 + P.S;
       if (!inside) return escaped('prison');
-      if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job) { JUSTICE.outside += dt; if (JUSTICE.outside > 8) { JUSTICE.outside = 0; C.left += 30; toast('RULE BROKEN: out of cell at lockdown. +0:30', 2200); pl.x = cell.cx; pl.z = cell.cz + 0.5; setDoor(cell, false); } }
+      if (!prisonLife(dt, cell)) { JUSTICE.status = JUSTICE.hole ? `PRISON · IN THE HOLE ${fmtT(Math.max(0, JUSTICE.hole.left))} · ${fmtT(C.left)} left` : 'PRISON · TASED'; return; }
       jobTick(dt);
       custodyFights(dt, JUSTICE.inmates.filter((m) => m.p.root.visible), JUSTICE.guardsP, JUSTICE.phase === 'yard');
       JUSTICE.status = `PRISON · ${myPod() === 'f' ? 'POD B' : 'POD A'} · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT * 100)}%` : ''}${JUSTICE.craftT > 0 ? ` · crafting ${Math.round(JUSTICE.craftT / 3.5 * 100)}%` : ''}${toolLine() ? ' · ' + toolLine() : ''}${JUSTICE.job ? ` · ${PJOBS[JUSTICE.job.id].icon} ${JUSTICE.job.n}/${PJOBS[JUSTICE.job.id].need}` : ' · jobs at the WORK DETAIL board'}`;
@@ -790,6 +807,100 @@ export function installCrime(ctx) {
           if (JUSTICE.digT >= 1) { JUSTICE.digT = 0; if (tool.id === 'spoon') I.spoon = 0; else if (tool.id === 'digger') { I.digger--; } save(); pl.x = JUSTICE.prison.tunnelOut.x; pl.z = JUSTICE.prison.tunnelOut.z; toast(tool.id === 'spoon' ? 'Through the tunnel! (the spoon snapped)' : 'Through the tunnel!', 1800); } } else JUSTICE.fast = true; return; }
     }
   }
+  /* ===================== PRISON LIFE: rough yard, guards who enforce, the hole =====================
+     - inmates pick fights with you and with each other; guards run in, swing batons, tase whoever started it
+     - you CAN fight guards, but they never go down: backup comes running and you get tased and thrown in the hole
+     - rules: in your cell at lockdown, stay out of the staff hallway, shakedowns for contraband */
+  const GUARD_LINES = { warn: ['Back to your cell, NOW!', 'Inmate! Move it!', 'Last warning!'], tase: ['Stop resisting!', 'TASER, TASER!', 'Get on the ground!'], break: ['BREAK IT UP!', 'Hands where I can see them!', 'On the ground, both of you!'], frisk: ['Shakedown. Hands on the wall.', 'Spread em.', 'Random search, inmate.'], zone: ['Staff only. Turn around.', 'You lost? Out of my hallway.'] };
+  const BRAWL_LINES = ['You owe me!', 'Snitch!', 'Get off me!', "That's my table!", 'Come on then!'];
+  function wire(from, to) { const g = new THREE.BufferGeometry().setFromPoints([from, to]), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#7fdcff' })); scene.add(l); setTimeout(() => { scene.remove(l); g.dispose(); }, 900); }
+  function taseMe(g, why, holeSecs = 45) {
+    if (JUSTICE.tased || JUSTICE.hole) return; police.stun = 2.6; JUSTICE.tased = { t: 2.6, why, holeSecs }; FIGHT.block = false;
+    for (const m of JUSTICE.inmates) { m.fight = 0; m.hostile = false; }
+    wire(new THREE.Vector3(g.x, 1.2, g.z), new THREE.Vector3(pl.x, 1.1, pl.z)); chatter.say(g.p, pick(GUARD_LINES.tase)); audio.blip(1800, 900, 0.5, 'sawtooth', 0.12); toast('⚡ TASED!', 1200); big('TASED');
+  }
+  function sendToHole(secs, why) {
+    const C = SAVE.custody; if (!C) return; stopJob(); JUSTICE.alarm = 0; JUSTICE.outside = 0; JUSTICE.zoneT = 0; C.left += 30;
+    const H = JUSTICE.holeCells[0]; pl.x = H.x; pl.z = H.z; if (ctx.moved) ctx.moved(); JUSTICE.hole = { left: secs, total: secs };
+    fadeMsg(`THE HOLE · ${why}`); toast(`Segregation: ${fmtT(secs)} alone in the hole · +0:30 on your sentence`, 3200);
+  }
+  function inmateToHole(m, secs = 40) { m.holeT = secs; m.fight = 0; m.hostile = false; m.brawl = null; m.p.root.visible = false; }
+  const guardFree = (g) => !g.tower && !(g.busyT > 0);
+  function nearestGuard(x, z, free = true) { let best = null, bd = 1e9; for (const g of JUSTICE.guardsP) { if (g.tower || (free && !guardFree(g))) continue; const d = Math.hypot(g.x - x, g.z - z); if (d < bd) { bd = d; best = g; } } return best; }
+  // the guard brain: pursue the player (alarm), break up brawls, frisk, or patrol
+  function guardAI(dt, P, walkC) {
+    const alarm = JUSTICE.alarm > 0 && !JUSTICE.hole && !JUSTICE.tased;
+    const brawlers = JUSTICE.inmates.filter((m) => m.brawl && m.p.root.visible);
+    for (const g of JUSTICE.guardsP) {
+      if (g.tower) { g.p.root.rotation.y = Math.atan2(pl.x - g.x, pl.z - g.z); animPerson(g.p, 0, dt); continue; }
+      g.busyT = Math.max(0, (g.busyT || 0) - dt); g.swing = Math.max(0, (g.swing || 0) - dt); g.stagger = Math.max(0, (g.stagger || 0) - dt);
+      let tx = g.tx, tz = g.tz, sp = 1.2, face = null;
+      if (alarm) { tx = pl.x; tz = pl.z; sp = 4.4; const d = Math.hypot(pl.x - g.x, pl.z - g.z); if (d < 2.2 && !(g.stagger > 0)) { taseMe(g, JUSTICE.alarmWhy || 'Assaulting staff', JUSTICE.alarmHole || 45); } }
+      else if (g.frisk) { const d = Math.hypot(pl.x - g.x, pl.z - g.z); tx = pl.x; tz = pl.z; sp = 2.6; if (d < 1.6) { frisk(g); g.frisk = false; g.busyT = 3; } }
+      else if (g.target && g.target.brawl && g.target.p.root.visible) { const m = g.target; tx = m.x; tz = m.z; sp = 3.6; const d = Math.hypot(m.x - g.x, m.z - g.z);
+        if (d < 1.5) { const o = m.brawl; g.swing = 0.35; g.busyT = 5; chatter.say(g.p, pick(GUARD_LINES.break)); audio.blip(160, 90, 0.12, 'square', 0.12);
+          const loser = Math.random() < 0.5 ? m : o; wire(new THREE.Vector3(g.x, 1.2, g.z), new THREE.Vector3(loser.x, 1.1, loser.z)); loser.down = 2.5; loser.p.root.rotation.x = -Math.PI / 2; setTimeout(() => inmateToHole(loser), 2500);
+          for (const q of [m, o]) if (q) { q.brawl = null; q.brawlT = 0; } g.target = null; } }
+      else { if (Math.hypot(g.tx - g.x, g.tz - g.z) < 1) { g.tx = P.x0 + 6 + Math.random() * (P.S - 12); g.tz = P.z0 + 6 + Math.random() * (P.S - 18); } tx = g.tx; tz = g.tz;
+        if (!g.target && brawlers.length && guardFree(g)) { const b = brawlers.find((m) => !JUSTICE.guardsP.some((q) => q.target === m || q.target === m.brawl)); if (b) g.target = b; } }
+      if (g.stagger > 0) sp = 0;
+      const a = Math.atan2(tx - g.x, tz - g.z); if (!walkC(g, a, sp, dt)) { g.tx = g.x; g.tz = g.z; }
+      g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.set(0, face ?? a, g.stagger > 0 ? Math.sin(T * 30) * 0.08 : 0); animPerson(g.p, sp, dt);
+      if (g.swing > 0) { const A = g.p.arms[1]; A.up.rotation.x = -2.6 + (0.35 - g.swing) * 6; A.fore.rotation.x = -0.4; }
+    }
+  }
+  function frisk(g) {
+    const I = inv(), carry = ['trowel', 'digger', 'spoon', 'scrap', 'tape'].filter((k) => I[k] > 0); police.stun = Math.max(police.stun, 1.8); chatter.say(g.p, pick(GUARD_LINES.frisk));
+    if (!carry.length) { toast('🖐 Shakedown: you were clean', 2000); return; }
+    for (const k of carry) I[k] = 0; save(); const big2 = carry.includes('trowel') || carry.includes('digger');
+    toast(`🖐 Shakedown: they found your ${carry.map((k) => (LOOT_DEF[k] || TOOLS_DIG[k] || { name: k }).name).join(', ')}! Confiscated${big2 ? ' · straight to the hole' : ' · +0:20'}`, 3400);
+    if (big2) setTimeout(() => sendToHole(40, 'contraband'), 1800); else SAVE.custody.left += 20;
+  }
+  // an inmate-on-inmate brawl: they square up and trade punches until a guard gets there
+  function brawlStep(m, dt) {
+    const o = m.brawl; if (!o || !o.p.root.visible || o.down > 0) { m.brawl = null; return false; }
+    m.brawlT -= dt; if (m.brawlT <= 0) { m.brawl = null; o.brawl = null; return false; }
+    const d = Math.hypot(o.x - m.x, o.z - m.z), a = Math.atan2(o.x - m.x, o.z - m.z);
+    if (d > 1.2) { m.x += Math.sin(a) * 2.6 * dt; m.z += Math.cos(a) * 2.6 * dt; animPerson(m.p, 2.6, dt); }
+    else { animPerson(m.p, 0, dt); m.punchT = (m.punchT || Math.random()) - dt; const A = m.p.arms[(Math.floor(T * 3 + m.x) & 1)]; A.up.rotation.x = -1.4 - Math.max(0, Math.sin(T * 9 + m.z)) * 0.5; A.fore.rotation.x = -0.6;
+      if (m.punchT <= 0) { m.punchT = 0.5 + Math.random() * 0.5; o.x += Math.sin(a) * 0.25; o.z += Math.cos(a) * 0.25; o.p.root.rotation.z = (Math.random() - 0.5) * 0.3; if (Math.hypot(pl.x - m.x, pl.z - m.z) < 25) audio.blip(140, 60, 0.07, 'square', 0.06); if (Math.random() < 0.18) chatter.bubble(m.p, pick(BRAWL_LINES), 1.2); } }
+    m.p.root.position.set(m.x, 0.3, m.z); m.p.root.rotation.y = a; return true;
+  }
+  function prisonLife(dt, cell) {
+    const C = SAVE.custody, P = JUSTICE.prison; if (!C) return true;
+    // getting tased: drop, twitch, then the hole
+    if (JUSTICE.tased) { const t = JUSTICE.tased; t.t -= dt; police.stun = Math.max(police.stun, 0.2); const r = me().root; r.rotation.x = -Math.min(1, (2.6 - t.t) * 3) * Math.PI / 2; r.rotation.z = Math.sin(T * 40) * 0.05; r.position.y = 0.45;
+      if (t.t <= 0) { JUSTICE.tased = null; r.rotation.set(0, pl.yaw, 0); sendToHole(t.holeSecs, t.why); } return false; }
+    // in the hole: locked in, dark, the clock runs
+    if (JUSTICE.hole) { const H = JUSTICE.hole; H.left -= dt; $('holeFx').classList.add('on'); $('holeFx').querySelector('b').textContent = `THE HOLE · ${fmtT(Math.max(0, H.left))}`;
+      if (JUSTICE.holeRoof) JUSTICE.holeRoof.visible = false;
+      if (H.left <= 0) { JUSTICE.hole = null; $('holeFx').classList.remove('on'); if (JUSTICE.holeRoof) JUSTICE.holeRoof.visible = true; pl.x = cell.cx; pl.z = cell.cz + 0.5; if (ctx.moved) ctx.moved(); toast('Released from segregation. Keep your head down.', 2600); }
+      return false; }
+    $('holeFx').classList.remove('on');
+    JUSTICE.alarm = Math.max(0, (JUSTICE.alarm || 0) - dt);
+    // rule: staff-only hallway
+    const inHall = JUSTICE.hall && pl.x > JUSTICE.hall.x0 && pl.x < JUSTICE.hall.x1 && pl.z > JUSTICE.hall.z0 && pl.z < JUSTICE.hall.z1;
+    if (inHall) { JUSTICE.zoneT = (JUSTICE.zoneT || 0) + dt; if (JUSTICE.zoneT > 1 && !JUSTICE.zoneWarned) { JUSTICE.zoneWarned = true; const g = nearestGuard(pl.x, pl.z, false); if (g) chatter.say(g.p, pick(GUARD_LINES.zone)); toast('⚠ STAFF ONLY: get out of the hallway', 2400); } if (JUSTICE.zoneT > 7) { JUSTICE.alarm = 12; JUSTICE.alarmWhy = 'Restricted area'; JUSTICE.alarmHole = 30; } }
+    else { JUSTICE.zoneT = 0; JUSTICE.zoneWarned = false; }
+    // rule: in your cell at lockdown (warnings, then they come get you)
+    if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job) { JUSTICE.outside += dt;
+      if (JUSTICE.outside > 2.5 && !JUSTICE.lockWarn) { JUSTICE.lockWarn = true; const g = nearestGuard(pl.x, pl.z, false); if (g) chatter.say(g.p, pick(GUARD_LINES.warn)); toast('⚠ LOCKDOWN: get in your cell or the C.O.s drag you to the hole', 3000); }
+      if (JUSTICE.outside > 10 && !(JUSTICE.alarm > 0)) { JUSTICE.alarm = 15; JUSTICE.alarmWhy = 'Out of cell at lockdown'; JUSTICE.alarmHole = 35; } }
+    else { JUSTICE.outside = 0; JUSTICE.lockWarn = false; }
+    if (JUSTICE.phase === 'yard') {
+      // random shakedowns
+      JUSTICE.friskT = (JUSTICE.friskT ?? 50) - dt; if (JUSTICE.friskT <= 0) { JUSTICE.friskT = 60 + Math.random() * 60; if (Math.random() < 0.45) { const g = nearestGuard(pl.x, pl.z); if (g) { g.frisk = true; toast('A C.O. is heading your way…', 1800); } } }
+      // inmates square off with each other
+      JUSTICE.brawlCD = (JUSTICE.brawlCD ?? 20) - dt; if (JUSTICE.brawlCD <= 0) { JUSTICE.brawlCD = 22 + Math.random() * 25; const pool = JUSTICE.inmates.filter((m) => m.p.root.visible && !(m.down > 0) && !(m.fight > 0) && !m.brawl && !m.onGym);
+        for (const m of pool) { const o = pool.find((q) => q !== m && Math.hypot(q.x - m.x, q.z - m.z) < 14); if (o) { m.brawl = o; o.brawl = m; m.brawlT = o.brawlT = 18; chatter.say(m.p, pick(BRAWL_LINES)); if (Math.hypot(pl.x - m.x, pl.z - m.z) < 30) toast('🥊 Fight in the yard!', 1600); break; } } }
+      // trash talk + shoves from inmates who walk past you
+      for (const m of JUSTICE.inmates) { if (!m.p.root.visible || m.down > 0 || m.brawl || m.fight > 0 || m.onGym) continue; const d = Math.hypot(pl.x - m.x, pl.z - m.z);
+        if (d < 1.1 && !(m.shoveCD > 0) && Math.random() < dt * 0.6) { m.shoveCD = 20; const a = Math.atan2(pl.x - m.x, pl.z - m.z), q = city.collide({ x: pl.x + Math.sin(a) * 0.7, z: pl.z + Math.cos(a) * 0.7 }, 0.4, 0.35); pl.x = q.x; pl.z = q.z; hurtMe(3); chatter.bubble(m.p, pick(['Watch where you walking.', 'Move, new fish.', 'You bumped me?', 'Outta my way.']), 1.6); if (Math.random() < ((SAVE.respect || 0) >= 3 ? 0.15 : 0.4)) { m.fight = 14; m.hostile = true; FIGHT.instigator = false; } }
+        m.shoveCD = Math.max(0, (m.shoveCD || 0) - dt); }
+    }
+    return true;
+  }
+
   /* ---------- contraband for the tunnel: find a spoon, or build a digger from scrap metal + tape (or get lucky and find a garden trowel) ---------- */
   const TOOLS_DIG = { trowel: { id: 'trowel', name: 'GARDEN TROWEL', secs: 12, icon: '🪏' }, digger: { id: 'digger', name: 'MAKESHIFT DIGGER', secs: 20, icon: '🔨' }, spoon: { id: 'spoon', name: 'SPOON', secs: 40, icon: '🥄' } };
   const inv = () => { const C = SAVE.custody || (SAVE.custody = {}); return (C.items = C.items || { spoon: 0, scrap: 0, tape: 0, digger: 0, trowel: 0 }); };
@@ -1364,7 +1475,7 @@ export function installCrime(ctx) {
   function fightTargets() {
     let L = [];
     if (mode === 'free') L = [...ctx.peds(), ...police.officers, ...(ctx.targets ? ctx.targets() : [])];
-    else if (mode === 'prison') L = JUSTICE.inmates.filter((m) => m.p.root.visible);
+    else if (mode === 'prison') L = [...JUSTICE.inmates.filter((m) => m.p.root.visible), ...JUSTICE.guardsP.filter((g) => !g.tower)];
     else if (mode === 'jail') L = (JUSTICE.jInmates || []).filter((m) => m.pod === myPod());
     return L.filter((t) => !(t.down > 0));
   }
@@ -1382,6 +1493,9 @@ export function installCrime(ctx) {
     const at = new THREE.Vector3(t.x, 1.45, t.z); popDmg(at, dmg, heavy); burst(at, '#ffffff', heavy ? 6 : 3, 0.05); audio.blip(heavy ? 90 : 140, 50, 0.1, 'square', heavy ? 0.16 : 0.1);
     FIGHT.lastHitT = T; FIGHT.foe = t;
     if (t.gangHit) { t.gangHit(dmg); return; }
+    if (mode === 'prison' && JUSTICE.guardsP.includes(t)) { t.stagger = heavy ? 0.6 : 0.3; const kb = heavy ? 0.6 : 0.2, a = Math.atan2(t.x - pl.x, t.z - pl.z), p = { x: t.x + Math.sin(a) * kb, z: t.z + Math.cos(a) * kb }; city.collide(p, 0.35); t.x = p.x; t.z = p.z;
+      if (!(JUSTICE.alarm > 0)) { chatter.say(t.p, pick(['You just made a big mistake.', 'Code red! Inmate assault!', 'Backup to the yard!'])); toast('🚨 You hit a C.O. Every guard is coming for you.', 2600); SAVE.custody.left += 30; }
+      JUSTICE.alarm = 14; JUSTICE.alarmWhy = 'Assaulted a C.O.'; JUSTICE.alarmHole = 60; return; }
     const cop = police.officers.includes(t), inmate = mode !== 'free', first = !(t.fight > 0);
     if (inmate && first && !(t.hostile)) FIGHT.instigator = true;
     t.maxhp = t.maxhp || (cop ? 60 : inmate ? 45 : 30); t.hp = (t.hp ?? t.maxhp) - dmg; t.flinch = heavy ? 0.5 : 0.25;
@@ -1416,7 +1530,7 @@ export function installCrime(ctx) {
     const d = Math.hypot(pl.x - t.x, pl.z - t.z);
     if (d > 20 || ctx.inCar() || ctx.aboveStreet?.() || K.dead || state !== 'play') { t.fight = 0; t.hostile = false; return false; }
     t.tx = pl.x; t.tz = pl.z;
-    if (t.wind > 0) { t.wind -= dt; if (t.wind <= 0) { t.swingT = 0.25; const dd = Math.hypot(pl.x - t.x, pl.z - t.z); if (dd < 1.7) { const blk = FIGHT.block, dmg = blk ? 2 : 6 + Math.round(Math.random() * 4); hurtMe(dmg); popDmg(new THREE.Vector3(pl.x, 1.5, pl.z), dmg, false); audio.blip(blk ? 400 : 120, blk ? 300 : 60, 0.08, 'square', 0.12); if (blk) toast('Blocked!', 500); } else audio.blip(300, 200, 0.05, 'triangle', 0.04); } }
+    if (t.wind > 0) { t.wind -= dt; if (t.wind <= 0) { t.swingT = 0.25; const dd = Math.hypot(pl.x - t.x, pl.z - t.z); if (dd < 1.7) { const blk = FIGHT.block, dmg = blk ? 3 : (mode === 'prison' ? 8 : 6) + Math.round(Math.random() * (mode === 'prison' ? 6 : 4)); hurtMe(dmg); popDmg(new THREE.Vector3(pl.x, 1.5, pl.z), dmg, false); audio.blip(blk ? 400 : 120, blk ? 300 : 60, 0.08, 'square', 0.12); if (blk) toast('Blocked!', 500); } else audio.blip(300, 200, 0.05, 'triangle', 0.04); } }
     else if (d < 1.5 && !(t.flinch > 0)) { t.atk = (t.atk ?? 0.6) - dt; if (t.atk <= 0) { t.atk = 0.9 + Math.random() * 0.7; t.wind = 0.42; t.sarm = Math.random() < 0.5 ? 0 : 1; } }
     t.swingT = Math.max(0, (t.swingT || 0) - dt);
     return true;
@@ -1440,11 +1554,12 @@ export function installCrime(ctx) {
   function custodyFights(dt, pool, guards, inYard) {
     const C = SAVE.custody; if (!C) return;
     FIGHT.beefT -= dt;
-    if (FIGHT.beefT <= 0 && inYard) { FIGHT.beefT = 55 + Math.random() * 60; const cand = pool.filter((m) => !(m.down > 0) && !(m.fight > 0) && Math.hypot(m.x - pl.x, m.z - pl.z) < 28);
-      if (cand.length && Math.random() < ((SAVE.respect || 0) >= 3 ? 0.3 : 0.85)) { const m = cand[Math.floor(Math.random() * cand.length)]; m.fight = 16; m.hostile = true; FIGHT.instigator = false; chatter.say(m.p, pick(FOE_LINES.start), { vol: 0.7 }); toast(`⚠ ${m.tag || 'An inmate'} wants to fight! Punch back, block, or find a guard.`, 3200); } }
+    if (FIGHT.beefT <= 0 && inYard) { FIGHT.beefT = 28 + Math.random() * 30; const cand = pool.filter((m) => !(m.down > 0) && !(m.fight > 0) && Math.hypot(m.x - pl.x, m.z - pl.z) < 28);
+      if (cand.length && Math.random() < ((SAVE.respect || 0) >= 5 ? 0.35 : 0.9)) { const m = cand[Math.floor(Math.random() * cand.length)]; m.fight = 16; m.hostile = true; FIGHT.instigator = false; chatter.say(m.p, pick(FOE_LINES.start), { vol: 0.7 }); toast(`⚠ ${m.tag || 'An inmate'} wants to fight! Punch back, block, or find a guard.`, 3200); } }
     const fighting = pool.some((m) => m.fight > 0 && Math.hypot(m.x - pl.x, m.z - pl.z) < 4) || T - FIGHT.lastHitT < 1.5;
     if (fighting && !FIGHT.breakT) { const g = guards.find((g) => !g.tower && Math.hypot(g.x - pl.x, g.z - pl.z) < 10);
-      if (g) { FIGHT.breakT = 6; for (const m of pool) { m.fight = 0; m.hostile = false; } const add = FIGHT.instigator ? 30 : 10; C.left += add; chatter.say(g.p, 'BREAK IT UP!'); toast(FIGHT.instigator ? `Caught starting a fight · +${fmtT(add)}` : `Guards broke it up · +${fmtT(add)} for fighting`, 2600); FIGHT.instigator = false; } }
+      if (g) { FIGHT.breakT = 6; for (const m of pool) { if (m.fight > 0 && !FIGHT.instigator) { m.down = 2.5; m.p.root.rotation.x = -Math.PI / 2; const mm = m; setTimeout(() => inmateToHole(mm), 2500); } m.fight = 0; m.hostile = false; } chatter.say(g.p, pick(GUARD_LINES.break));
+        if (FIGHT.instigator) { JUSTICE.alarm = 10; JUSTICE.alarmWhy = 'Started a fight'; JUSTICE.alarmHole = 40; toast('The C.O.s saw you start it…', 2000); } else { C.left += 10; toast('Guards broke it up and dragged the other guy off · +0:10', 2600); } FIGHT.instigator = false; } }
   }
   /* ---------- prompts / interact ---------- */
   function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
@@ -1531,5 +1646,5 @@ export function installCrime(ctx) {
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }
       COURTCAM.p = null; COURTCAM.l = null; return false; }, inspector: () => INSP, armsStore: () => ARMS,
     aimTurn: () => (inp.fs && inp.fs.m > 0.15 && mode === 'free' ? Math.sign(inp.fs.dx) * Math.pow(Math.abs(inp.fs.dx), 1.3) * 2.6 : 0), armed: () => K.w >= 0 && mode === 'free',
-    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', inv, digTool, spawnLoot, takeLoot, messDecal, wetMark: (it) => { toolProps(K.clean && K.clean.tool); wetMark(it); }, startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
+    get mode() { return mode; }, foeTick, foePose, punch, enterCourt, inCourt: () => CT.on, get state() { return state; }, custody: () => mode !== 'free', taseMe, sendToHole, get prisonState() { return { alarm: JUSTICE.alarm, hole: JUSTICE.hole, tased: !!JUSTICE.tased }; }, inv, digTool, spawnLoot, takeLoot, messDecal, wetMark: (it) => { toolProps(K.clean && K.clean.tool); wetMark(it); }, startJob, get job() { return JUSTICE.job; }, jobHold, stunned: () => police.stun > 0, holdGun, interact };
 }
