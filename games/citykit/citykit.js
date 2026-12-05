@@ -955,6 +955,36 @@ export class Police {
     for (let i = 0; i < (opts.cars ?? 3); i++) this.addCar(city.randomRoadPoint(), true);
   }
   addOfficer(at) { const p = makePerson(PD_LOOK); const badge = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), new THREE.MeshStandardMaterial({ color: '#e8c14a', metalness: 1, roughness: 0.3 })); badge.position.set(-0.09, 0.5, 0.155); p.hips.add(badge); p.root.position.set(at.x, 0.25, at.z); this.scene.add(p.root); const o = { p, x: at.x, z: at.z, tx: at.x, tz: at.z, cd: 1 + Math.random() * 2, extra: false }; this.officers.push(o); return o; }
+  // street routing: follow the road grid intersection to intersection; drive straight only with a clear short line
+  route(c, T) {
+    const C = this.city, N = C.N, RW = C.RW, rc = C.roadC, B = C.B + RW, lo = rc(0), hi = rc(N);
+    const idx = (v) => Math.max(0, Math.min(N, Math.round((v - lo) / B))), clampR = (v) => Math.max(lo, Math.min(hi, v));
+    if (Math.hypot(T.x - c.x, T.z - c.z) < 28 && !C.blocked(c.x, c.z, T.x, T.z, 0.5)) return T;
+    // goal = the road point nearest the target (the target may be on a sidewalk or inside a block)
+    const gi = idx(T.x), gj = idx(T.z), gx = clampR(T.x), gz = clampR(T.z);
+    const G = Math.abs(T.x - rc(gi)) < Math.abs(T.z - rc(gj)) ? { x: rc(gi), z: gz, v: true } : { x: gx, z: rc(gj), v: false };
+    const i = idx(c.x), j = idx(c.z), onV = Math.abs(c.x - rc(i)) < RW * 0.6, onH = Math.abs(c.z - rc(j)) < RW * 0.6;
+    if (!onV && !onH) return Math.abs(c.x - rc(i)) < Math.abs(c.z - rc(j)) ? { x: rc(i), z: c.z } : { x: c.x, z: rc(j) };   // off-road: back to the street
+    const node = (a, b) => ({ x: rc(a), z: rc(b) }), sg = (v) => (v > 0 ? 1 : -1);
+    if (onV && onH) {   // at an intersection: go straight down the goal's street, or step toward it
+      if (G.v && Math.abs(G.x - rc(i)) < 1) return Math.abs(G.z - rc(j)) < B ? G : node(i, j + sg(G.z - rc(j)));
+      if (!G.v && Math.abs(G.z - rc(j)) < 1) return Math.abs(G.x - rc(i)) < B ? G : node(i + sg(G.x - rc(i)), j);
+      const ti = idx(G.x), tj = idx(G.z), di = ti - i, dj = tj - j;
+      if (!di && !dj) return G;
+      const alongX = Math.abs(di) > Math.abs(dj) || (Math.abs(di) === Math.abs(dj) && Math.abs(Math.sin(c.yaw)) > Math.abs(Math.cos(c.yaw)));
+      return alongX && di ? node(i + sg(di), j) : dj ? node(i, j + sg(dj)) : node(i + sg(di), j);
+    }
+    if (onV) {   // on a north-south street between two intersections
+      const j0 = Math.floor((c.z - lo) / B), j1 = Math.min(N, j0 + 1);
+      if (G.v && Math.abs(G.x - rc(i)) < 1 && G.z >= rc(j0) - 1 && G.z <= rc(j1) + 1) return G;
+      const cost = (jj) => Math.abs(idx(G.x) - i) + Math.abs(idx(G.z) - jj) + (Math.cos(c.yaw) * (rc(jj) - c.z) < 0 ? 0.6 : 0);
+      return cost(j0) <= cost(j1) ? node(i, Math.max(0, j0)) : node(i, j1);
+    }
+    const i0 = Math.floor((c.x - lo) / B), i1 = Math.min(N, i0 + 1);   // on an east-west street
+    if (!G.v && Math.abs(G.z - rc(j)) < 1 && G.x >= rc(i0) - 1 && G.x <= rc(i1) + 1) return G;
+    const cost = (ii) => Math.abs(idx(G.x) - ii) + Math.abs(idx(G.z) - j) + (Math.sin(c.yaw) * (rc(ii) - c.x) < 0 ? 0.6 : 0);
+    return cost(i0) <= cost(i1) ? node(Math.max(0, i0), j) : node(i1, j);
+  }
   addCar(at, patrol, extra = false) { const c = makeCopCar(this.label); c.x = at.x; c.z = at.z; c.yaw = Math.random() * 6.28; this.scene.add(c.root); c.patrol = patrol; c.extra = extra; c.wp = this.city.randomRoadPoint(); this.cars.push(c); driveCar(c, { gas: 0, brake: 0, steer: 0 }, 0.001, this.city); return c; }
   knock(o) { if (o.down > 0) return; o.down = 9; o.p.root.rotation.x = -Math.PI / 2; o.p.root.position.y = 0.45; }
   crime(stars, why) { const before = this.stars; this.stars = Math.min(5, Math.max(this.stars, 0) + stars); this.unseen = 0; if (this.stars > before && this.opts.onCrime) this.opts.onCrime(this.stars, why); }
@@ -993,8 +1023,9 @@ export class Police {
     for (const c of this.cars) {
       const target = W > 0 && (Math.hypot(player.x - c.x, player.z - c.z) < 140 || c.extra) ? player : c.wp; c.chasing = target === player;
       if (!c.chasing && Math.hypot(c.wp.x - c.x, c.wp.z - c.z) < 8) c.wp = C.randomRoadPoint();
-      const want = Math.atan2(target.x - c.x, target.z - c.z), err = wrapA(want - c.yaw), d = Math.hypot(target.x - c.x, target.z - c.z);
-      const gas = c.chasing ? (d > 7 ? 1 : 0.2) : 0.45, brake = c.chasing && d < 5 ? 1 : 0;
+      const goal = this.route(c, target), want = Math.atan2(goal.x - c.x, goal.z - c.z), err = wrapA(want - c.yaw), d = Math.hypot(target.x - c.x, target.z - c.z);
+      const turning = Math.abs(err) > 0.5 && Math.abs(c.speed) > 11;   // ease off for corners instead of sliding into buildings
+      const gas = turning ? 0 : c.chasing ? (d > 7 ? 1 : 0.2) : 0.45, brake = turning ? 0.6 : c.chasing && d < 5 ? 1 : 0;
       c.stuck = (c.stuck || 0) + (Math.abs(c.speed) < 1 && gas > 0.3 ? dt : -dt); c.stuck = Math.max(0, c.stuck);
       if (c.stuck > 1.5) { c.rev = 1.2; c.stuck = 0; } if (c.rev > 0) { c.rev -= dt; driveCar(c, { gas: 0, brake: 1, steer: -Math.sign(err) }, dt, C); }
       else driveCar(c, { gas: c.chasing ? gas : Math.min(gas, Math.abs(c.speed) < 9 ? 1 : 0), brake, steer: clamp(err * 1.5, -1, 1) }, dt, C);

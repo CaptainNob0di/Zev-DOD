@@ -9,10 +9,10 @@ import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=2
 import { initLocalSky } from './localsky.js?v=3';
 import { installGangs } from './gangs.js?v=7';
 import { installProgress } from './progress.js?v=1';
-import { installSignals } from './signals.js?v=2';
+import { installSignals } from './signals.js?v=3';
 import { GPS, feet } from '../games/citykit/gps.js?v=4';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=26';
-import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=26';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=27';
+import { buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=27';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=2';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=4';
@@ -218,7 +218,7 @@ const PARKED = [];   // cars you got out of (stolen or your own) stay where you 
 function tidyParked() { while (PARKED.length > 6) { const c = PARKED.shift(); scene.remove(c.root); } }
 function jack(c, cop) { tidyParked();
   // the driver bails out and runs; you take the wheel
-  const d = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]); scene.add(d.root); const q = { p: d, x: c.x + Math.cos(c.yaw) * 2, z: c.z - Math.sin(c.yaw) * 2, tx: c.x + Math.cos(c.yaw) * 40, tz: c.z - Math.sin(c.yaw) * 40, sp: 1.4, hop: 0, flee: 6 }; if (!cop) { PEDS.push(q); chatter.say(d, ['Hey! My car!', 'Not my ride!', 'Somebody call the cops!'][Math.floor(Math.random() * 3)]); } else scene.remove(d.root);
+  const d = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]); scene.add(d.root); const q = { p: d, x: c.x + Math.cos(c.yaw) * 2, z: c.z - Math.sin(c.yaw) * 2, tx: c.x + Math.cos(c.yaw) * 40, tz: c.z - Math.sin(c.yaw) * 40, sp: 1.4, hop: 0, flee: 6 }; curb(q); if (!cop) { PEDS.push(q); chatter.say(d, ['Hey! My car!', 'Not my ride!', 'Somebody call the cops!'][Math.floor(Math.random() * 3)]); } else scene.remove(d.root);
   c.stolen = true; c.cop = cop; c.speed = 0; if (myCar) PARKED.push(myCar); myCar = c; startBoard(c);
   const copNear = ck.police.officers.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 45) || ck.police.cars.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 60);
   if (cop) ck.crime(2, 'Stole a police car', 'copcar' + Math.random()); else if (copNear) ck.crime(1, 'Carjacking', 'jack' + Math.random());
@@ -242,10 +242,14 @@ function pedHome(q) {   // put a ped (back) on the nearest block corner
   let best = null, bd = 1e9; for (const L of city.lots) for (let c = 0; c < 4; c++) { const p = cornerXY(L, c), d = Math.hypot(p.x - q.x, p.z - q.z); if (d < bd) { bd = d; best = { L, c }; } }
   q.L = best.L; q.c = best.c; q.dir = Math.random() < 0.5 ? 1 : -1; q.cross = false; const t = cornerXY(q.L, q.c); q.tx = t.x; q.tz = t.z;
 }
+// a pedestrian who ends up in the road (fleeing, fighting, shoved by a car) is put straight back on the nearest curb
+function curb(q) { if (city.groundAt(q.x, q.z) > 0.1) return; let bd = 1e9, bx = q.x, bz = q.z;
+  for (const L of city.lots) { const x = Math.max(L.x0 + 0.6, Math.min(L.x1 - 0.6, q.x)), z = Math.max(L.z0 + 0.6, Math.min(L.z1 - 0.6, q.z)), d = (x - q.x) ** 2 + (z - q.z) ** 2; if (d < bd) { bd = d; bx = x; bz = z; } }
+  q.x = bx; q.z = bz; }
 function pedNext(q) {
   if (!q.L) return pedHome(q);
   const L = q.L, c = q.c;
-  if (!q.cross && Math.random() < 0.3) {   // cross the street at this corner's crosswalk
+  if (false) {   // pedestrians no longer cross the street: they stay on their block's sidewalk
     const viaX = Math.random() < 0.5, di = c === 1 || c === 2 ? 1 : -1, dj = c >= 2 ? 1 : -1, N = viaX ? LOTAT.get((L.i + di) + ',' + L.j) : LOTAT.get(L.i + ',' + (L.j + dj));
     if (N) { const nc = viaX ? c ^ 1 : 3 - c, t = cornerXY(N, nc), mx = (q.x + t.x) / 2, mz = (q.z + t.z) / 2;
       const busy = TRAFFIC.some((v) => Math.hypot(v.x - mx, v.z - mz) < 22) || (pl.car && myCar && Math.hypot(myCar.x - mx, myCar.z - mz) < 22);
@@ -830,7 +834,7 @@ function update(dt) {
   for (const c of PARKED) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
   for (const q of PEDS) { if (q.down > 0) continue; const was = q.flee || 0; q.flee = Math.max(0, was - dt); if ((!q.L && !(q.flee > 0)) || (was > 0 && q.flee <= 0)) pedHome(q); if (q.fight > 0) { q.wait = 0; q.tx = pl.x; q.tz = pl.z; } else if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) pedNext(q); } const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d < 0.8 && !(q.wait > 0) && !(q.fight > 0)) pedNext(q);
     let sp = q.sp; if (pl.car && Math.hypot(myCar.x - q.x, myCar.z - q.z) < 6) { const a = Math.atan2(q.x - myCar.x, q.z - myCar.z); q.x += Math.sin(a) * 6 * dt; q.z += Math.cos(a) * 6 * dt; sp = 5; }
-    if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z;
+    if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z; curb(q);
     const far = !nearby(q.x, q.z); q.p.root.visible = !far; if (far) continue;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); if (q.fight > 0 || q.flinch > 0) { q.flinch = Math.max(0, (q.flinch || 0) - (q.fight > 0 ? 0 : dt)); ck.foePose(q); } }
   for (const d of DISTRICTS) d.cloth.rotation.y = Math.sin(T * 2 + d.x) * 0.3;
