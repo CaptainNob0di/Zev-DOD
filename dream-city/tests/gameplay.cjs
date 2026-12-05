@@ -209,6 +209,7 @@ async function drivingTest(page, touch) {
     assert.deepEqual(mobileErrors, []);
     await mobile.close();
   } catch (error) {
+    console.error('FAILED:', error && error.stack || error);
     for (const context of browser.contexts()) for (const page of context.pages()) {
       console.error(await page.evaluate(() => window.DCT ? ({
         x: DCT.pl.x, y: DCT.pl.y, z: DCT.pl.z, key: [...DCT.inp.k],
