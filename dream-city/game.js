@@ -23,6 +23,7 @@ import { createBloom, createLightBudget } from './post.js?v=2';
 import { installPlaces } from './places.js?v=14';
 import { inShop } from './shops.js?v=6';
 import { createSoundscape } from './sound.js?v=5';
+import { installOps } from './ops.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -364,6 +365,12 @@ const SPOTS = installPlaces({ scene, city, ck, SAVE, save, toast, lotAt, textTex
   medkit: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return false; } if ((inv.medkits || 0) >= 5) return false; inv.medkits = (inv.medkits || 0) + 1; return true; },
   restyle: (k) => { const O = STYLE_OPTS[k] || []; if (!O.length) return 'Done'; const cur = SAVE.look[k], nx = O[(O.indexOf(cur) + 1 + Math.floor(Math.random() * (O.length - 1))) % O.length]; SAVE.look[k] = nx; if (k === 'capCol') SAVE.look.cap = true; rebuildMe(); return k === 'hair' ? 'New hairstyle: ' + nx : 'Looking fresh'; }, paintCash: () => paintCash(), money: (n) => money(n), hp: () => ck.K.hp,
   pause: () => { state = 'counter'; document.exitPointerLock?.(); document.body.classList.remove('playing'); }, resume: () => { state = 'play'; document.body.classList.add('playing'); } });
+// crew operations (ops.js): chop shop, knockoff kicks, dice den, smuggling warehouse
+const OPSYS = installOps({ scene, city, ck, SAVE, save, toast, money: (n) => money(n), paintCash: () => paintCash(), DISTRICTS, beep: (f) => beep(f),
+  isMine: (id) => turfOwner(id) === myCrew(),
+  nearestMine: () => DISTRICTS.filter((d) => turfOwner(d.id) === myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0],
+  route: (p, name) => { setPin(p.x, p.z, name); phApp('map'); },
+  startRun: (spec) => startOpRun(spec) });
 { const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => (CH && CH.kind === 'tacoshift' && CH.started ? tacoServe() : open0()); }
 const BOUTIQUES = [], SPARKLE = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
@@ -556,6 +563,13 @@ const TACO_GUESTS = [
   { body: 'female', skin: 1, hair: 'ponytail', hairCol: '#111', top: 'puffer', topCol: '#9b59ff', topCol2: '#111', pants: '#c9ccd2', shoes: '#fff', cap: false, chain: false },
   { skin: 5, hair: 'locs', hairCol: '#2a1a10', hl: '#2a1a10', top: 'tee', topCol: '#ffb02e', topCol2: '#111', pants: '#3a2a20', shoes: '#eee', cap: true, capStyle: 'beanie', capCol: '#2a6f4e', chain: false },
 ];
+// supply / sell runs for crew operations: pick up, drop off, beat the clock (sell runs bring police heat)
+function startOpRun(spec) {
+  if (CH) { toast('Finish what you are doing first'); return; } phToggle(false); clearCh();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1, .8, 1), new THREE.MeshStandardMaterial({ color: '#5a4630' })); box.position.set(spec.from.x, .65, spec.from.z); scene.add(box);
+  const goal = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, .2, 24), new THREE.MeshBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: .6 })); goal.position.set(spec.to.x, .35, spec.to.z); goal.visible = false; scene.add(goal);
+  CH = { kind: 'oprun', name: spec.name, spec, have: false, t: 0, limit: spec.limit, objs: [box, goal], box, goal, pay: 0 }; showCh(); toast(spec.name + ': pick up the load', 2000);
+}
 function startTacoShift() {
   if (!SPOTS.taco || !SPOTS.taco.stations) return;
   clearCh(); CH = { kind: 'tacoshift', name: "SUNSET TACO'S SHIFT", started: false, t: 0, done: 0, need: 5, missed: 0, order: null, carry: [], cook: null, cust: null, earned: 0, objs: [], pay: 0 };
@@ -633,6 +647,10 @@ function finishCh(ok, msg) {
 function updateCh(dt) {
   if (!CH) return; CH.t += dt; let line = '';
   if (CH.kind === 'race') { const q = CH.pts[CH.i]; target = q; CH.objs[CH.i].rotation.y += dt; const d = Math.hypot(q.x - (pl.car ? myCar.x : pl.x), q.z - (pl.car ? myCar.z : pl.z)); if (d < 6) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i >= CH.pts.length) { const t = CH.t; const best = SAVE.best.race; if (!best || t < best) SAVE.best.race = t; CH.pay = 400 + Math.max(0, Math.round((120 - t) * 5)); finishCh(true, `RACE ${t.toFixed(1)}s`); return; } CH.objs[CH.i].visible = true; } line = `CHECKPOINT ${CH.i + 1}/8 · ${CH.t.toFixed(1)}s · ${Math.round(d)}m`; target = q; }
+  else if (CH.kind === 'oprun') { const left = CH.limit - CH.t, sp = CH.spec; if (left <= 0) { sp.fail && CH.have && sp.fail(); return finishCh(false, 'TOO SLOW!'); } const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z;
+    if (!CH.have) { CH.box.rotation.y += dt; target = sp.from; if (Math.hypot(sp.from.x - px, sp.from.z - pz) < 3.2) { CH.have = true; CH.box.visible = false; CH.goal.visible = true; beep(660); toast(sp.pickMsg || 'Loaded'); sp.take && sp.take(); if (sp.stars) ck.crime(sp.stars, 'Moving contraband', 'op' + Math.random()); } }
+    else { target = sp.to; if (Math.hypot(sp.to.x - px, sp.to.z - pz) < 3.4) { CH.pay = sp.done() || 0; return finishCh(true, sp.msg || 'DONE'); } }
+    line = `${CH.have ? 'DROP IT OFF' : 'PICK UP THE LOAD'} · ${Math.ceil(left)}s · ${Math.round(Math.hypot(target.x - px, target.z - pz))}m`; }
   else if (CH.kind === 'delivery') { const left = CH.limit - CH.t; if (left <= 0) return finishCh(false, 'TOO SLOW!'); const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z;
     if (!CH.have) { CH.box.rotation.y += dt; target = CH.from; if (Math.hypot(CH.from.x - px, CH.from.z - pz) < 3) { CH.have = true; CH.box.visible = false; CH.goal.visible = true; beep(660); toast('Got it! Deliver to the blue spot'); } }
     else { target = CH.to; if (Math.hypot(CH.to.x - px, CH.to.z - pz) < 3.2) { CH.pay = 300 + Math.round(left * 4); return finishCh(true, 'DELIVERED'); } }
@@ -845,7 +863,8 @@ function update(dt) {
     return;
   }
   if (lobby.on) lobby.hide();
-  SPOTS.tick(dt);
+  SPOTS.tick(dt); OPSYS.tick(dt);
+  if (pl.car && myCar && !carTransition && OPSYS.tryChop(myCar.x, myCar.z, myCar.speed, !myCar.own)) { const car = myCar; leaveCar(true); scene.remove(car.root); for (const L of [PARKED, TRAFFIC]) { const i = L.indexOf(car); if (i >= 0) L.splice(i, 1); } spawnMyCar(true); }
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn();
@@ -1147,7 +1166,9 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+  } else if (PH.app === 'ops') {
+    h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html();
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
     for (const o of PH.offers) h += `<div class="pcard"><b>${o.title}</b><small>${o.desc}</small><div class="ppay">${o.pay}</div><div class="pbar"><i style="width:${(o.ttl / 25) * 100}%"></i></div><div class="prow"><button class="pbtn yes" data-acc="${o.id}">${o.accLabel || 'ACCEPT'}</button>${o.alt ? `<button class="pbtn yes" data-alt="${o.id}">${o.alt.label}</button>` : ''}<button class="pbtn no" data-dec="${o.id}">DECLINE</button></div></div>`;
@@ -1195,6 +1216,7 @@ function phDraw() {
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
+  OPSYS.bind(el, () => phDraw());
   el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.alt), true)));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
