@@ -4,28 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=49';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=9';
-import { initLocalSky } from './localsky.js?v=13';
-import { installGangs, RIVALS } from './gangs.js?v=20';
+import { installCrime } from '../games/citykit/crimekit.js?v=50';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=10';
+import { initLocalSky } from './localsky.js?v=14';
+import { installGangs, RIVALS } from './gangs.js?v=21';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=10';
-import { GPS, feet } from '../games/citykit/gps.js?v=12';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=40';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=40';
+import { installSignals } from './signals.js?v=11';
+import { GPS, feet } from '../games/citykit/gps.js?v=13';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=41';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=41';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=11';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=13';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=12';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=14';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=10';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=16';
-import { createBloom, createLightBudget } from './post.js?v=9';
-import { installPlaces } from './places.js?v=23';
-import { inShop, SHOP_SPOTS } from './shops.js?v=15';
-import { installFitness } from '../games/citykit/fitness.js?v=7';
+import { roadSurface, streetDetails } from './streets.js?v=11';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=17';
+import { createBloom, createLightBudget } from './post.js?v=10';
+import { installPlaces } from './places.js?v=24';
+import { inShop, SHOP_SPOTS } from './shops.js?v=16';
+import { installFitness } from '../games/citykit/fitness.js?v=8';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=8';
-import { installNetwork } from './network.js?v=11';
+import { installOps } from './ops.js?v=9';
+import { installNetwork } from './network.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -125,7 +125,7 @@ for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4;
   d.ring = ring; d.band = bandM; d.emb = emb; d.tag = tagM; d.curb = curbM; }
 
 /* ---------- player ---------- */
-const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { lift: 62, onKey, ignoreKey: e => PH.open && e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK' }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
+const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { lift: 62, onKey, ignoreKey: e => PH.open && e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK', swipeLook: 1.8 }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
 const map = new Minimap($('map'), city, 0.55);
 let me = makePerson(SAVE.look); scene.add(me.root);
 const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + Math.random() * 30, y: 0, vy: 0, yaw: 0, ground: true, car: null };
@@ -1339,7 +1339,7 @@ function update(dt) {
     $('spd').textContent = Math.round(Math.abs(myCar.speed) * 2.237) + ' MPH';
   } else {
     const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
-    const sprint = !ck.armed() && inp.k.has('ShiftLeft');
+    const sprint = !ck.armed() && (inp.k.has('ShiftLeft') || (inp.touch && inp.mv && inp.mv.m > .9));   // phones: push the stick all the way to run
     const sp = frozen ? 0 : (sprint ? 8 : 5.5) * (sprint ? FIT.runMul() : 1 + (FIT.runMul() - 1) * .4);
     const damping = 1 - Math.exp(-dt * (pl.ground ? 15 : 5));
     pl.vx = frozen ? 0 : lerp(pl.vx || 0, (f.x * -mv.y - rx * mv.x) * sp, damping);
@@ -1365,6 +1365,8 @@ function update(dt) {
       const facing = ck.armed() ? cam.yaw : Math.atan2(pl.vx, pl.vz);
       pl.yaw += wrapA(facing - pl.yaw) * (1 - Math.exp(-dt * 14));
     }
+    // phones: while you run forward and aren't touching the camera, it slowly swings in behind you
+    if (inp.touch && !fp && !ck.armed() && pl.sp > 2 && mv.y < -.55 && Math.abs(mv.x) < .5 && Math.abs(look.dx) < .5 && !turn && !(inp.st && inp.st.aim)) cam.yaw += wrapA(pl.yaw - cam.yaw) * Math.min(1, dt * .9);
     me.root.visible = ck.state !== 'inspect' && !ck.K.dead;
     me.root.position.set(pl.x, pl.y, pl.z);
     me.root.rotation.set(0, pl.yaw, 0);

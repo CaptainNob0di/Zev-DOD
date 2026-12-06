@@ -796,10 +796,12 @@ export class Input {
       for (const t of e.changedTouches) {
         if (t.clientX >= innerWidth / 2 && !this.st.fire && fireZone(t.clientX, t.clientY)) { const f = home('fire'); this.st.fire = { id: t.identifier, x: f.x, y: f.y, cx: t.clientX, cy: t.clientY }; this.fs = from(t, this.st.fire); this.ftap.t0 = performance.now(); this.ftap.max = this.fs.m; continue; }
         const side = t.clientX < innerWidth / 2 ? 'move' : 'aim';
+        // swipe look: a drag anywhere on the right half turns the camera directly (only the stick's own spot acts as a stick)
+        if (side === 'aim' && opts.swipeLook && !this.st.aim && Math.hypot(t.clientX - home('aim').x, t.clientY - home('aim').y) > 70) { this.st.aim = { id: t.identifier, swipe: true, lx: t.clientX, ly: t.clientY, x: t.clientX, y: t.clientY, cx: t.clientX, cy: t.clientY }; continue; }
         if (!this.st[side]) { const h = home(side), near = Math.hypot(t.clientX - h.x, t.clientY - h.y) < 90, o = near ? h : { x: t.clientX, y: t.clientY }; this.st[side] = { id: t.identifier, x: o.x, y: o.y, cx: t.clientX, cy: t.clientY }; const v = from(t, this.st[side]); if (side === 'move') this.mv = v; else this.aim = v; }
       } this.drawSticks(); }, { passive: false });
     el.addEventListener('touchmove', (e) => { e.preventDefault();
-      for (const t of e.changedTouches) for (const side of ['move', 'aim', 'fire']) { const s = this.st[side]; if (s && s.id === t.identifier) { s.cx = t.clientX; s.cy = t.clientY; const v = from(t, s); if (side === 'move') this.mv = v; else if (side === 'aim') this.aim = v; else { this.fs = v; this.ftap.max = Math.max(this.ftap.max, v.m); } } }
+      for (const t of e.changedTouches) for (const side of ['move', 'aim', 'fire']) { const s = this.st[side]; if (s && s.id === t.identifier && s.swipe) { const k = opts.swipeLook; this.look.dx += (t.clientX - s.lx) * k; this.look.dy += (t.clientY - s.ly) * k * 0.8; s.lx = t.clientX; s.ly = t.clientY; continue; } if (s && s.id === t.identifier) { s.cx = t.clientX; s.cy = t.clientY; const v = from(t, s); if (side === 'move') this.mv = v; else if (side === 'aim') this.aim = v; else { this.fs = v; this.ftap.max = Math.max(this.ftap.max, v.m); } } }
       this.drawSticks(); }, { passive: false });
     const end = (e) => { for (const t of e.changedTouches) for (const side of ['move', 'aim', 'fire']) { const s = this.st[side]; if (s && s.id === t.identifier) { delete this.st[side]; if (side === 'move') this.mv = null; else if (side === 'aim') this.aim = null; else { this.fs = null; if (performance.now() - this.ftap.t0 < 220 && this.ftap.max < 0.4) this.quick = Math.max(this.quick, 0.28); } } } this.drawSticks(); };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
@@ -807,7 +809,7 @@ export class Input {
     addEventListener('resize', () => this.drawSticks()); this.drawSticks();
   }
   drawSticks() {
-    for (const side in this.dom) { const d = this.dom[side], s = this.st[side], h = s || this.home(side), r = side === 'fire' ? 46 : 58, lim = r - 4;
+    for (const side in this.dom) { const d = this.dom[side], s0 = this.st[side], s = s0 && s0.swipe ? null : s0, h = s || this.home(side), r = side === 'fire' ? 46 : 58, lim = r - 4;
       d.style.left = h.x - r + 'px'; d.style.top = h.y - r + 'px'; d.classList.toggle('on', !!s);
       const dx = s ? clamp(s.cx - s.x, -lim, lim) : 0, dy = s ? clamp(s.cy - s.y, -lim, lim) : 0; d.firstChild.style.transform = `translate(${dx}px,${dy}px)`; }
   }

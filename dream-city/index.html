@@ -44,7 +44,7 @@ body:not(.playing) .hud{display:none!important}
 body.playing.touch .tbtn{display:flex}
 #tCar{right:200px;bottom:236px;background:rgba(34,230,255,.45)}
 #tDash{right:180px;bottom:140px;font:15px Anton,Impact;background:rgba(255,214,10,.25);border-color:rgba(255,214,10,.8)}#tDash.ready{background:rgba(255,214,10,.75);color:#120a1c}#tDash b{font:22px Anton}
-#tGas,#tBrake{display:none!important;width:80px;height:80px}
+#tGas,#tBrake{display:none!important;width:92px;height:92px;font-size:13px}
 body.playing.touch.driving #tGas,body.playing.touch.driving #tBrake{display:flex!important}
 /* car radio chip (tap to change station, R on keyboard) */
 #radio{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 46px);z-index:33;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(8,6,16,.62);backdrop-filter:blur(6px);color:#fff;font:800 12px Poppins,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid rgba(255,255,255,.18)}
@@ -129,7 +129,7 @@ body:has(#chHud.on) #gpsBar{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 #ckTask{left:12px!important;transform:none!important;top:calc(max(12px,env(safe-area-inset-top)) + 200px)!important;font-size:11px!important;white-space:normal!important;max-width:55vw}
 #ckBar .slot{width:52px!important;height:50px!important}
 #feed{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 190px);max-width:58vw}
-#tCar{right:168px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px);width:60px;height:60px}
+#tCar{right:168px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 104px);width:72px;height:72px;font-size:12px}
 body.driving #tCar{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 180px)}
 #tGas{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 84px)}
 #tBrake{right:106px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px)}
@@ -338,6 +338,6 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
 <script src="../zev-store/zev-store.js?v=8"></script>
-<script type="module" src="game.js?v=102"></script>
+<script type="module" src="game.js?v=103"></script>
 </body>
 </html>
