@@ -2,9 +2,9 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=39';
-import { posePerson } from './fitness.js?v=6';
-import { GunInspect } from './gunshop.js?v=8';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=40';
+import { posePerson } from './fitness.js?v=7';
+import { GunInspect } from './gunshop.js?v=9';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
   const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
@@ -159,7 +159,17 @@ export function installCrime(ctx) {
   /* ---------- police ---------- */
   const police = new Police(scene, city, { label: N.pd.split(' ')[0] === 'DREAM' ? 'POLICE' : 'POLICE', foot: ctx.copFoot ?? 8, cars: ctx.copCars ?? 4, onCrime: (n, why) => { toast(`${'★'.repeat(n)}  ${why}`, 1600); audio.blip(520, 380, 0.25, 'square', 0.06); } });
   const crimeCD = {};
-  function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2; police.crime(n, why); addCharge(why, n); }
+  // small stuff (a punch, a fender-bender, bumping a pedestrian) only counts if a cop actually SEES it; a bystander calls it in now and then.
+  // Serious stuff (hurting officers, explosions, stealing a cop car) always counts.
+  let report = null, lastNoWit = -99;
+  function copSees(x, z, r = 38) { return police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - x, o.z - z) < r && !city.blocked(o.x, o.z, x, z)) || police.cars.some((c) => Math.hypot(c.x - x, c.z - z) < r * 1.3 && !city.blocked(c.x, c.z, x, z)); }
+  function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2;
+    if (n < 2 && !copSees(pl.x, pl.z)) {
+      if (!report && Math.random() < 0.15) report = { why, t: T + 10 };   // a witness might phone it in a little later
+      else if (T - lastNoWit > 20) { lastNoWit = T; toast('No cops saw that', 1200); }
+      return; }
+    police.crime(n, why); addCharge(why, n); }
+  function reportTick() { if (!report || T < report.t) return; const r = report; report = null; if (mode !== 'free' || police.stars) return; police.crime(1, 'Witness reported: ' + r.why); addCharge(r.why, 1); toast('📞 A witness called the cops on you', 2200); }
   function makeGun(id) {
     const g = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.4, metalness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8f98', roughness: 0.3, metalness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.7 }), olive = new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 0.6 });
     const B = (w, h, d, m, x, y, z, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; g.add(b); return b; };
@@ -726,11 +736,12 @@ export function installCrime(ctx) {
   
   /* ---------- per frame ---------- */
   function justiceTick(dt) {
+    reportTick();
     const custody = mode === 'jail' || mode === 'prison'; document.body.classList.toggle('custody', custody);
     // court date
     if (SAVE.court && !custody && Date.now() > SAVE.court.due) { SAVE.court = null; addCharge('Failure to appear in court', 2); issueWarrant('Failure to appear'); }
     // warrant: cops recognize you
-    if (SAVE.warrant && !custody && !police.stars) for (const o of police.officers) { if (o.down > 0) continue; const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (d < (ctx.inCar() ? 10 : 18) && !city.blocked(o.x, o.z, pl.x, pl.z)) { police.crime(2, 'Officer recognized you: WARRANT'); chatter.say(o.p, 'Hey! You got a warrant!'); break; } }
+    if (SAVE.warrant && !custody && !police.stars) for (const o of police.officers) { if (o.down > 0 || (o.wChk || 0) > T) continue; const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (d < (ctx.inCar() ? 5 : 8) && !city.blocked(o.x, o.z, pl.x, pl.z)) { o.wChk = T + 30; if (Math.random() < 0.35) { police.crime(1, 'Officer recognized you: WARRANT'); chatter.say(o.p, 'Hey! You got a warrant!'); break; } } }
     for (const g of JUSTICE.guardsJ) { g.x += g.dir * 1.3 * dt; if (g.x > g.x1) g.dir = -1; if (g.x < g.x0) g.dir = 1; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = g.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(g.p, 1.3, dt); }
     const P = JUSTICE.prison;
     // walk with collision; returns false once stuck against a wall for a moment
@@ -1601,7 +1612,7 @@ export function installCrime(ctx) {
     if (inCar && car) { const sp = Math.abs(car.speed);
       for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - car.x, q.z - car.z) < 1.9 && sp > 6) { knockPed(q); crime(1, 'Hit a pedestrian', 'hitped'); }
       const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
-      for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 3.5 && sp > 9) crime(1, 'Reckless driving', 'reck'); }
+      for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 2.6 && sp > 14) crime(1, 'Reckless driving', 'reck'); }
     // police
     const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car, aboveStreet: ctx.aboveStreet?.() });
     audio.siren(ev.siren); if (ev.dmg) hurtMe(ev.dmg); if (ev.tased) toast('TASED!', 700);

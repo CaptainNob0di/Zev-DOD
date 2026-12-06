@@ -1173,10 +1173,11 @@ export class Police {
     }
     // arrest: an officer next to you on foot, or a cop car boxing in your stopped car
     if (W > 0) {
-      const foot = !player.inCar && !player.aboveStreet && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.5);
-      const boxed = player.inCar && Math.abs(player.car.speed) < 2 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
+      // a cop has to stay on you for a few seconds (longer at 1 star) — a brush past is not an arrest
+      const foot = !player.inCar && !player.aboveStreet && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.3);
+      const boxed = player.inCar && Math.abs(player.car.speed) < 1.5 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
       this.arrestT = foot || boxed ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 2);
-      if (this.arrestT > (foot ? 1.2 : 2.2)) { this.arrestT = 0; ev.busted = true; }
+      if (this.arrestT > (foot ? (W <= 1 ? 3 : 2) : (W <= 1 ? 4 : 3))) { this.arrestT = 0; ev.busted = true; }
       // losing them: stars drop when no cop has seen you for a while
       if (seen) this.lastKnown = { x: player.x, z: player.z };
       this.unseen = seen ? 0 : this.unseen + dt;
