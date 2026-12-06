@@ -1,7 +1,7 @@
 /* Dream City post-processing: bloom so neon signs, lit windows, headlights and street lamps glow.
    The scene renders into an HDR target, the bright parts are blurred at quarter resolution, then everything is
    composited with the renderer's own tone mapping + colour space. Only runs on MEDIUM/HIGH graphics. */
-import { THREE } from '../games/citykit/citykit.js?v=43';
+import { THREE } from '../games/citykit/citykit.js?v=44';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 export function createBloom(renderer) {

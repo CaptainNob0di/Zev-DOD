@@ -4,29 +4,30 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=52';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=12';
-import { initLocalSky } from './localsky.js?v=16';
-import { installGangs, RIVALS } from './gangs.js?v=23';
-import { installMissions, MISSIONS } from './missions.js?v=4';
+import { installCrime } from '../games/citykit/crimekit.js?v=54';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=13';
+import { initLocalSky } from './localsky.js?v=17';
+import { installGangs, RIVALS } from './gangs.js?v=24';
+import { installMissions, MISSIONS } from './missions.js?v=5';
+import { installHospital } from './hospital.js?v=1';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=13';
-import { GPS, feet } from '../games/citykit/gps.js?v=15';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=43';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=43';
+import { installSignals } from './signals.js?v=14';
+import { GPS, feet } from '../games/citykit/gps.js?v=16';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=44';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=44';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=14';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=16';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=15';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=17';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=13';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=19';
-import { createBloom, createLightBudget } from './post.js?v=12';
-import { installPlaces } from './places.js?v=26';
-import { inShop, SHOP_SPOTS } from './shops.js?v=18';
-import { installFitness } from '../games/citykit/fitness.js?v=10';
+import { roadSurface, streetDetails } from './streets.js?v=14';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=20';
+import { createBloom, createLightBudget } from './post.js?v=13';
+import { installPlaces } from './places.js?v=27';
+import { inShop, SHOP_SPOTS } from './shops.js?v=19';
+import { installFitness } from '../games/citykit/fitness.js?v=11';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=11';
-import { installNetwork } from './network.js?v=14';
+import { installOps } from './ops.js?v=12';
+import { installNetwork } from './network.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -60,7 +61,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, HOSP_BLOCK = [5, 2], RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', '5,2', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
@@ -159,8 +160,10 @@ function viewBtn() {
 }
 document.body.classList.toggle('fp', fp); setTimeout(viewBtn, 0);
 // phones: pin the view button just above the FIRE stick, measured from where the stick really is (browser toolbars shift the bottom edge)
-function placeViewBtn() { const b = $('tView'); if (!b || !inp.touch || !inp.home) return; const f = inp.home('fire'), h = b.offsetHeight || 36; b.style.bottom = 'auto'; b.style.top = Math.max(60, Math.round(f.y - 46 - 14 - h)) + 'px'; }
-addEventListener('resize', () => setTimeout(placeViewBtn, 50)); setInterval(placeViewBtn, 1000); setTimeout(placeViewBtn, 0);
+function placeViewBtn() { const b = $('tView'); if (!b || !inp.touch || !inp.home) return; const f = inp.home('fire'), h = b.offsetHeight || 36; let top = f.y - 46;
+  for (const id of ['ckPunch', 'ckBlock']) { const el = $(id); if (el && el.offsetParent) top = Math.min(top, el.getBoundingClientRect().top); }   // fists out: stay above PUNCH / BLOCK too
+  b.style.bottom = 'auto'; b.style.top = Math.max(60, Math.round(top - 14 - h)) + 'px'; }
+addEventListener('resize', () => setTimeout(placeViewBtn, 50)); setInterval(placeViewBtn, 400); setTimeout(placeViewBtn, 0);
 function toggleView() { if (pl.car) setCockpit(!cockpit); else setFP(!fp); }
 function fpCam(dt, look) {
   cam.yaw -= look.dx * .0032; cam.pitch = clamp(cam.pitch + look.dy * .0032, -1.05, 1.25);
@@ -348,7 +351,7 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({ onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -546,6 +549,7 @@ function lifeAction(code) {
 function homeTarget() {
   if (pl.car || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return null;
   { const ft = FIT.target(); if (ft) return ft; }
+  { const ht = HOSP.target(); if (ht) return ht; }
   const near = (x, z, r) => Math.hypot(pl.x - x, pl.z - z) < r;
   for (const home of HOMES) {
     const floor = floorAt(pl, home.floors);
@@ -1441,7 +1445,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1458,7 +1462,7 @@ function update(dt) {
   hudTimer -= dt;
   if (hudTimer <= 0) {
   hudTimer = Q.level < 2 ? .09 : .048;
-  const dots = [...G.dots(), ...MIS.dots(), ...(CH && CH.kind === 'race' ? CH.racers.filter((r) => !r.gone).map((r) => ({ x: r.car.x, z: r.car.z, c: r.col, r: 5 })) : []), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
+  const dots = [...G.dots(), ...MIS.dots(), ...HOSP.dots(), ...(CH && CH.kind === 'race' ? CH.racers.filter((r) => !r.gone).map((r) => ({ x: r.car.x, z: r.car.z, c: r.col, r: 5 })) : []), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
   if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
   for (const c of PARKED) if (c.own) dots.push({ x: c.x, z: c.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
@@ -1482,6 +1486,7 @@ const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => to
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
 const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
 const MIS = installMissions({ scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
 const money = (n) => '$' + Math.round(n).toLocaleString();
@@ -1895,7 +1900,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, MIS, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

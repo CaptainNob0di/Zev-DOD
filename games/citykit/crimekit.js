@@ -2,9 +2,9 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic, driveCar } from './citykit.js?v=43';
-import { posePerson } from './fitness.js?v=10';
-import { GunInspect } from './gunshop.js?v=12';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic, driveCar } from './citykit.js?v=44';
+import { posePerson } from './fitness.js?v=11';
+import { GunInspect } from './gunshop.js?v=13';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
   const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
@@ -153,6 +153,7 @@ export function installCrime(ctx) {
   function hurtMe(dmg) { if (K.dead) return; K.hurtT = T; const s = Math.min(K.sh, dmg); K.sh -= s; K.hp -= dmg - s; if (K.hp <= 0) { K.hp = 0; K.dead = true; down(); } }
   function down() {
     if (mode === 'jail' || mode === 'prison') { if (SAVE.custody) SAVE.custody.left += 15; for (const m of [...JUSTICE.inmates, ...(JUSTICE.jInmates || [])]) { m.fight = 0; m.hostile = false; } toast('Knocked out. Woke up in your cell. Infirmary +0:15', 2400); setTimeout(() => { const c = mode === 'jail' ? myJCell() : myPCell(); pl.x = c.cx; pl.z = c.cz + 0.5; K.hp = 100; K.dead = false; }, 2000); return; }
+    if (ctx.onDowned && mode === 'free') { big('DOWN'); if (ctx.inCar()) ctx.exitCar(); police.clear(); ctx.onDowned(); return; }   // lie there until the EMTs come (or go to the hospital)
     big('KNOCKED OUT'); if (ctx.inCar()) ctx.exitCar(); const bill = Math.min(SAVE.cash, 150); cash(-bill); police.clear();
     setTimeout(() => { const s = ctx.spawn(); pl.x = s.x; pl.z = s.z; K.hp = 100; K.sh = 0; K.dead = false; toast(`Hospital bill ${money(bill)}`, 2200); if (ctx.moved) ctx.moved(); }, 2400);
   }

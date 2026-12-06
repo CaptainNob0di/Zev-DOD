@@ -1,6 +1,6 @@
 /* Dream City crews: rival NPC crews that raid territory, defenders that hold yours, and crew upgrades. */
-import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=43';
-import { inShop } from './shops.js?v=18';
+import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=44';
+import { inShop } from './shops.js?v=19';
 
 export const RIVALS = [
   { name: 'NEON VIPERS', col: '#39ff14', hair: '#111111', skin: 2 },

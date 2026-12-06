@@ -1132,8 +1132,8 @@ export class Police {
     // light bars flash when chasing
     for (const c of this.cars) { const on = (W > 0 && (c.chasing || c.extra || c.parked > 0)) || c.lightsOn, ph = Math.sin(this.t * 14) > 0; c.lights.red.emissiveIntensity = on ? (ph ? 2.5 : 0.1) : 0.15; c.lights.blue.emissiveIntensity = on ? (ph ? 0.1 : 2.5) : 0.15; }
     // reinforcements at 3+ stars
-    if (W >= 4 && this.cars.filter((c) => c.extra).length < W - 3 && Math.random() < dt * 0.18) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
-    if (W >= 2 && this.officers.filter((o) => o.extra).length < Math.max(1, W - 1) && Math.random() < dt * 0.2) { let at; do at = C.randomSidewalk(); while (Math.hypot(at.x - player.x, at.z - player.z) < 45 || Math.hypot(at.x - player.x, at.z - player.z) > 90); const o = this.addOfficer(at); o.extra = true; }
+    if (W >= 4 && this.cars.filter((c) => c.extra).length < Math.max(1, W - 4) && Math.random() < dt * 0.12) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
+    if (W >= 3 && this.officers.filter((o) => o.extra).length < Math.max(1, W - 2) && Math.random() < dt * 0.15) { let at; do at = C.randomSidewalk(); while (Math.hypot(at.x - player.x, at.z - player.z) < 45 || Math.hypot(at.x - player.x, at.z - player.z) > 90); const o = this.addOfficer(at); o.extra = true; }
     let seen = false, near = 1e9;
     // police only know where you are while someone can see you; otherwise they search around your last known position
     if (W > 0 && !this.lastKnown) this.lastKnown = { x: player.x, z: player.z };
