@@ -207,6 +207,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
    <button class="lbb main lbin" style="animation-delay:.15s" id="bStart"><span class="ic">▶</span><span>ENTER THE CITY<small id="lbWho">Pick a name and a crew</small></span></button>
    <button class="lbb lbin" style="animation-delay:.2s" id="lbStyle"><span class="ic">🧍</span><span>CHARACTER<small>Male or female, hair, fits, colors</small></span></button>
    <button class="lbb lbin" style="animation-delay:.25s" id="lbCrew"><span class="ic">🏴</span><span>NAME + CREW<small>Same crew name = same crew</small></span></button>
+   <button class="lbb lbin p2w" style="animation-delay:.28s" id="lbPacks"><span class="ic">👑</span><span>STARTER PACKS<small>Cash, guns and a gold Neon GT</small></span></button>
    <button class="lbb lbin" style="animation-delay:.3s" id="lbHelp"><span class="ic">❔</span><span>HOW TO PLAY<small>Controls, crime, phone</small></span></button>
   </div>
  </div>
@@ -286,6 +287,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 <div class="scr" id="menu"><div class="box"><h2>MENU</h2>
  <button class="btn" id="mResume">BACK TO THE CITY</button>
  <button class="btn alt" id="mCh">CHALLENGES</button>
+ <button class="btn" id="mPacks" style="background:linear-gradient(90deg,#ffd60a,#ff8a1a);color:#1a1000">👑 STARTER PACKS</button>
  <button class="btn alt" id="mGarage">GARAGE + DREAM MOTORS</button>
  <button class="btn alt" id="mStyle">EDIT YOUR CHARACTER</button>
  <button class="btn alt" id="mKeys">KEYS (REMAP)</button>
@@ -317,6 +319,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 #tView{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px);z-index:12;min-height:40px;padding:0 12px;border:1px solid #b3dae7;border-radius:10px;background:#192a3b;color:#fff;font:700 12px system-ui;cursor:pointer}
 body.touch #tView{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 248px)}
 body:not(.playing) #tView,#tView[hidden]{display:none}
+#lbPacks .ic{background:linear-gradient(135deg,#ffd60a,#ff8a1a)!important}#lbPacks small{color:#ffd60a}
 #fpDot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.55);z-index:6;pointer-events:none;display:none}
 body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 #phScr{touch-action:pan-y;overscroll-behavior:contain}
@@ -334,6 +337,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script type="module" src="game.js?v=95"></script>
+<script src="../zev-store/zev-store.js?v=8"></script>
+<script type="module" src="game.js?v=96"></script>
 </body>
 </html>

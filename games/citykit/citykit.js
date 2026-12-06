@@ -115,6 +115,7 @@ function matKey(m) {
   const t = m.map, bk = BAKE && bakeable(m); return [m.type, bk ? 'baked' : m.color && m.color.getHexString(), m.roughness, m.metalness, bk ? (hasEm(m) ? 'em' + (m.userData.archNight !== undefined ? 'n' + m.userData.archNight + ':' + (m.userData.archDay || 0) : m.emissiveIntensity) : '-') : (m.emissive && m.emissive.getHexString()), bk ? '-' : m.emissiveIntensity, m.transparent, m.opacity, m.side, m.depthWrite, m.alphaTest, m.vertexColors, m.flatShading, m.fog,
     t ? t.source.uuid + ':' + t.wrapS + ':' + t.wrapT : '-'].join('|');
 }
+function freeArr() { this.array = null; }
 export function mergeStatic(root, cell = 90, opts = {}) {
   root.updateMatrixWorld(true); BAKE = !!opts.bake;
   const buckets = new Map(), done = [];
@@ -148,6 +149,8 @@ export function mergeStatic(root, cell = 90, opts = {}) {
     if (E) geo.setAttribute('emis', new THREE.BufferAttribute(E, 3));
     let mat = b.m; if (C) { mat = b.m.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true; if (E) { mat.emissive.setRGB(1, 1, 1); vertexEmissive(mat); } }
     else if (map) { mat = b.m.clone(); const t = map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.needsUpdate = true; mat.map = t; }
+    // nothing reads these vertices back on the CPU, so once they're on the GPU the JS copy is dropped (halves memory for the city: phones were running out)
+    geo.computeBoundingSphere(); geo.computeBoundingBox(); for (const k in geo.attributes) geo.attributes[k].onUpload(freeArr); if (geo.index) geo.index.onUpload(freeArr);
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; out.add(mesh);
   }
   for (const o of done) o.parent && o.parent.remove(o);
@@ -491,6 +494,17 @@ function headDeform(g, R) {   // narrower jaw + chin, fuller back of the skull, 
 const HEAD_GEO = headDeform(new THREE.SphereGeometry(0.16, 28, 20), 0.16);
 const FACE_GEO2 = headDeform(new THREE.SphereGeometry(0.1622, 24, 16, Math.PI / 2 - 0.7, 1.4, 0.9, 1.3), 0.1622);
 const NOSE_GEO = (() => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(0.022, 0.03, 0.022); g.translate(0, -0.005, 0); g.userData.shared = true; return g; })();
+// every person used to build its own copy of the same shoes, collars, ears, locs... (~1 MB each). Identical shapes now share one copy.
+const GEO_POOL = new Map();
+function geoKey(g) {
+  const p = g.attributes.position; if (!p || !p.array) return null; const a = p.array; let s1 = 0, s2 = 0;
+  for (let i = 0; i < a.length; i++) { s1 += a[i]; s2 += a[i] * ((i % 13) + 1); }
+  return g.type + '|' + p.count + '|' + (g.index ? g.index.count : -1) + '|' + Object.keys(g.attributes).join(',') + '|' + s1.toFixed(5) + '|' + s2.toFixed(5);
+}
+function dedupeGeo(root) {
+  root.traverse((o) => { if (!o.isMesh || !o.geometry || o.geometry.userData.shared) return; const k = geoKey(o.geometry); if (!k) return;
+    const hit = GEO_POOL.get(k); if (hit) { o.geometry.dispose(); o.geometry = hit; } else { o.geometry.userData.shared = true; GEO_POOL.set(k, o.geometry); } });
+}
 export const PEOPLE = new Set();   // every character root, so the game can cull far-away people cheaply
 export function makePerson(look = LOOK0, opts = {}) {
   const L = Object.assign({}, LOOK0, look); const root = new THREE.Group(); const fem = L.body === 'female'; const skinHex = SKIN[L.skin] || L.skin, skin = smat(skinHex, 0.55, 0, 'skin');
@@ -574,7 +588,7 @@ export function makePerson(look = LOOK0, opts = {}) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03; root.add(shadow);
   root.traverse((o) => { if (!o.isMesh || o === shadow) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.castShadow = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > 0.085; });
   bakeParts(root, new Set([torso, face, shadow, ...arms.map((x) => x.hand)]));
-  PEOPLE.add(root);
+  dedupeGeo(root); PEOPLE.add(root);
   return { root, hips, legs, arms, head, torso, face, phase: Math.random() * 6, look: L };
 }
 export function holdItem(p, mesh) { p.arms[1].hand.add(mesh); p.held = mesh; }

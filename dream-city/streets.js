@@ -1,4 +1,4 @@
-import { THREE, rng } from '../games/citykit/citykit.js?v=38';
+import { THREE, rng } from '../games/citykit/citykit.js?v=39';
 
 export function roadSurface() {
   const canvas = document.createElement('canvas');

@@ -4,28 +4,28 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=45';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=7';
-import { initLocalSky } from './localsky.js?v=9';
-import { installGangs, RIVALS } from './gangs.js?v=18';
+import { installCrime } from '../games/citykit/crimekit.js?v=46';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=8';
+import { initLocalSky } from './localsky.js?v=10';
+import { installGangs, RIVALS } from './gangs.js?v=19';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=8';
-import { GPS, feet } from '../games/citykit/gps.js?v=10';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=38';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=38';
+import { installSignals } from './signals.js?v=9';
+import { GPS, feet } from '../games/citykit/gps.js?v=11';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=39';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=39';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=9';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=9';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=10';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=10';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=8';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=14';
-import { createBloom, createLightBudget } from './post.js?v=7';
-import { installPlaces } from './places.js?v=21';
-import { inShop, SHOP_SPOTS } from './shops.js?v=13';
-import { installFitness } from '../games/citykit/fitness.js?v=5';
+import { roadSurface, streetDetails } from './streets.js?v=9';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=15';
+import { createBloom, createLightBudget } from './post.js?v=8';
+import { installPlaces } from './places.js?v=22';
+import { inShop, SHOP_SPOTS } from './shops.js?v=14';
+import { installFitness } from '../games/citykit/fitness.js?v=6';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=6';
-import { installNetwork } from './network.js?v=9';
+import { installOps } from './ops.js?v=7';
+import { installNetwork } from './network.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -36,6 +36,9 @@ const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
 const RR = makeRenderer($('cv')), { renderer, scene, camera, follow } = RR;
+// if the graphics driver gives up, come back on lower settings instead of leaving a frozen black screen
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { const L = ['ultra', 'high', 'medium', 'low', 'potato'], cur = SAVE.gfx && SAVE.gfx !== 'auto' ? SAVE.gfx : (['potato', 'low', 'medium', 'high', 'ultra'][Q.level] || 'low');
+  SAVE.gfx = L[Math.min(L.length - 1, L.indexOf(cur) + 1)]; save(); localStorage.removeItem('dct_alive'); } catch (err) {} try { toast('Graphics crashed, reloading on lighter settings…', 3000); } catch (err) {} setTimeout(() => location.reload(), 1800); });
 const REFLX = makeReflections(renderer, scene);
 // Dream City visual pass 1: local shadow quality, without changing shared games.
 RR.sun.shadow.normalBias = 0.035;
@@ -298,7 +301,10 @@ function jack(c, cop) { tidyParked();
 streetDetails(city);
 const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
-const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: matchMedia('(pointer:coarse)').matches ? 1 : 2 });
+// crash recovery: if the last visit died without closing (phone ran out of memory / graphics crashed), start lighter this time
+const CRASHES = (() => { try { const alive = localStorage.getItem('dct_alive'); let n = +(localStorage.getItem('dct_crash') || 0); n = alive ? n + 1 : Math.max(0, n - 1); localStorage.setItem('dct_crash', n); localStorage.setItem('dct_alive', '1');
+  addEventListener('pagehide', () => { try { localStorage.removeItem('dct_alive'); } catch (e) {} }); return n; } catch (e) { return 0; } })();
+const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: Math.max(0, (matchMedia('(pointer:coarse)').matches ? 1 : 2) - Math.min(2, CRASHES)) });
 Q.farMul = SAVE.viewMul || 1; Q.apply(Q.level);
 // weather: live / dynamic / fixed; thunder follows lightning
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
@@ -1117,6 +1123,38 @@ function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = 
 /* ---------- UI ---------- */
 function toast(t, ms = 1800) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
 function feed(t) { const d = document.createElement('div'); d.className = 'kf'; d.textContent = t; $('feed').prepend(d); setTimeout(() => d.remove(), 6000); while ($('feed').children.length > 4) $('feed').lastChild.remove(); }
+/* ---------- STARTER PACKS (real money or Zev Coins through the shared ZEV Store; prices are checked on the server) ---------- */
+const PACKS_P2W = [
+  { id: 'dct_street', icon: '💵', name: 'STREET STARTER', cash: 5000, gun: 'pistol', coins: 1000, usd: '1.99' },
+  { id: 'dct_hustler', icon: '💰', name: 'HUSTLER PACK', cash: 15000, gun: 'smg', coins: 2800, usd: '4.99' },
+  { id: 'dct_boss', icon: '🎖️', name: 'BOSS PACK', cash: 40000, gun: 'rifle', coins: 6000, usd: '9.99' },
+  { id: 'dct_kingpin', icon: '👑', name: 'KINGPIN PACK', cash: 100000, gun: 'minigun', car: 'sport', coins: 13500, usd: '19.99', tag: 'BEST VALUE' },
+];
+const gunName = (id) => (ck.WEAPONS.find((w) => w.id === id) || {}).name || id;
+function grantPack(id, n = 1) {
+  const P = PACKS_P2W.find((p) => p.id === id); if (!P) return;
+  SAVE.cash += P.cash * n; paintCash();
+  ck.giveGun(P.gun);
+  if (P.car) {
+    if (!SAVE.cars.includes(P.car)) SAVE.cars.push(P.car);
+    SAVE.car = P.car; SAVE.carCol[P.car] = '#d4af37';   // Kingpin gold
+    SAVE.tune[P.car] = { eng: 3, turbo: 3, tires: 3, brakes: 3, susp: 3, nitro: 1 };   // fully built at Zev Sports
+  }
+  save();
+  if (P.car && state === 'play' && !pl.car && !carTransition) spawnMyCar(true);
+  toast(`${P.icon} ${P.name}: +$${(P.cash * n).toLocaleString()} · ${gunName(P.gun)}${P.car ? ' · Kingpin ' + CAR_MODELS[P.car].name : ''}`, 4000);
+  audio.blip(660, 880, .25, 'triangle', .2);
+}
+function initPacks() {
+  if (!window.ZevStore) return;
+  ZevStore.init({ game: 'dreamcity', title: 'DREAM CITY STARTER PACKS',
+    items: PACKS_P2W.map((P) => ({ id: P.id, icon: P.icon, coins: P.coins, usd: P.usd, qty: 1, chips: true,
+      name: P.name + (P.tag ? ' · ' + P.tag : ''),
+      desc: `$${P.cash.toLocaleString()} Dream Cash + ${gunName(P.gun)}${P.car ? ' + fully upgraded gold ' + CAR_MODELS[P.car].name + ' with nitrous' : ''}. In-game items only, no cash value.` })),
+    onGrant: (id, n) => grantPack(id, n) });
+}
+setTimeout(initPacks, 0);
+function openPacks() { if (!window.ZevStore) { toast('Store is loading, try again in a second'); return; } ZevStore.open(); }
 function paintCash() { $('cash').textContent = '$' + SAVE.cash.toLocaleString(); if (window.DC_PROG) window.DC_PROG.onCash(); }
 let AC; function beep(f) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.2); } catch (e) {} }
 function panel(id) { if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup', 'keys']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
@@ -1761,6 +1799,7 @@ applyKeys();
 $('lbStyle').onclick = () => { openCreator(() => { save(); lobbyCast(); panel('title'); }); $('crTitle').textContent = 'YOUR CHARACTER'; $('crDone').textContent = 'SAVE'; };
 $('lbCrew').onclick = () => { $('inName').value = SAVE.name || ''; $('inCrew').value = SAVE.crew || ''; panel('setup'); };
 $('lbHelp').onclick = () => { BACK = 'title'; panel('help'); };
+$('lbPacks').onclick = () => openPacks(); $('mPacks').onclick = () => openPacks();
 $('lbSound').onclick = () => { audio.start(); audio.toggle(); lobbyCast(); };
 $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 16) || SAVE.name; SAVE.crew = $('inCrew').value.trim().toUpperCase().slice(0, 18); save(); lobbyCast(); panel('title'); };
 
@@ -1771,7 +1810,8 @@ let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, warmed = false;
 let lastDraw = 0;
 function frame(now) { requestAnimationFrame(frame); if (SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return; lastDraw = now; const raw = (now - last) / 1000; last = now; if (state === 'play') Q.tick(raw);
   dtS += (Math.min(0.05, Math.max(0, raw)) - dtS) * 0.35; const dt = Math.abs(raw - dtS) > 0.03 ? Math.min(0.05, raw) : dtS;
-  try { update(dt); LIGHTS.update();
+  try { update(dt); } catch (e) { console.error(e); }
+  try { LIGHTS.update();
     if (!warmed) { warmed = true; try { renderer.compile(scene, camera); } catch (e) {} }
     if (Q.fps < 50 && bloomOn && Q.level < 3) { bloomOn = false; bloomRetry = now + 20000; } else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
     if (POST && POST.enabled && Q.level >= 2 && bloomOn) { try { POST.render(scene, camera, Math.min(1, LSKY.night)); } catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); } } else renderer.render(scene, camera); } catch (e) { console.error(e); } }
@@ -1832,7 +1872,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
