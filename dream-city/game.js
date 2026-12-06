@@ -6,7 +6,7 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=49';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=9';
-import { initLocalSky } from './localsky.js?v=11';
+import { initLocalSky } from './localsky.js?v=13';
 import { installGangs, RIVALS } from './gangs.js?v=20';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=10';
@@ -455,6 +455,15 @@ const HOMES = [
 const livingRoomLight = new THREE.PointLight('#ffdfad', 0, 18, 1.65);
 scene.add(livingRoomLight);
 const occupiedHome = () => HOMES.find(home => inResidence(home, pl));
+// is there a roof over this spot? (cached on a 2 m grid; used so rain never falls through buildings)
+const ROOF = new Map(); let ROOF_SOL = null;
+function roofOver(x, z) {
+  const k = Math.floor(x / 2) * 100003 + Math.floor(z / 2); let v = ROOF.get(k); if (v !== undefined) return v;
+  if (!ROOF_SOL) ROOF_SOL = city.solids.filter((q) => q.h >= 3.5 && q.tag !== 'sea' && q.tag !== 'edge' && q.tag !== 'pole' && q.tag !== 'tree' && (q.x1 - q.x0) * (q.z1 - q.z0) > 6);
+  const p = { x: x, z: z };
+  v = ck.INTERIORS.some((R) => R.inside(x, z)) || HOMES.some((h) => inResidence(h, p)) || inShop(x, z) || !!ck.JUSTICE.cellHouse?.inside(x, z) || ROOF_SOL.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+  if (ROOF.size > 60000) ROOF.clear(); ROOF.set(k, v); return v;
+}
 function homeInside() { return !!occupiedHome(); }
 
 const RENT_DAY = 86400000;
@@ -1433,7 +1442,7 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); { const w = LSKY.wet, rm = city.roadMaterial; rm.roughness = .95 - .64 * w; rm.metalness = .2 * w; rm.color.setScalar(1 - .3 * w); rm.envMapIntensity = 1 + 1.2 * w; } archNight(scene, Math.min(1, LSKY.night));
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z, { indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z)), covered: roofOver }); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); { const w = LSKY.wet, rm = city.roadMaterial; rm.roughness = .95 - .64 * w; rm.metalness = .2 * w; rm.color.setScalar(1 - .3 * w); rm.envMapIntensity = 1 + 1.2 * w; } archNight(scene, Math.min(1, LSKY.night));
   // (road wetness is driven by LSKY.wet above: it soaks in during rain and dries slowly after)
   const nav = navTick(dt);
   hudTimer -= dt;
@@ -1872,7 +1881,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */

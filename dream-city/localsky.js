@@ -37,7 +37,7 @@ export function initLocalSky({ scene, RR, camera, toast }) {
   let MODE = 'live', dyn = { code: 0, t: 0 }, wetK = 0, flash = 0, nextBolt = 8, onThunder = null;
   const FIXED = { clear: 0, cloudy: 3, rain: 63, storm: 95, fog: 45 };
   function dynamicCode(dt) { dyn.t -= dt; if (dyn.t <= 0) { const r = Math.random(); dyn.code = r < .38 ? 0 : r < .62 ? 3 : r < .82 ? 63 : r < .94 ? 95 : 45; dyn.t = 180 + Math.random() * 240; } return dyn.code; }
-  function apply(dt, cx, cz) {
+  function apply(dt, cx, cz, env = {}) {
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600, dayLen = Math.max(6, W.set - W.rise);
     const ph = (h - W.rise) / dayLen; // 0 sunrise .. 1 sunset
     const el = ph >= 0 && ph <= 1 ? Math.sin(ph * Math.PI) : -Math.min(1, ((ph < 0 ? -ph : ph - 1) * dayLen) / 2.5) * 0.35;   // sun height -.35..1
@@ -61,11 +61,13 @@ export function initLocalSky({ scene, RR, camera, toast }) {
     sd.set(Math.cos(az) * 0.8 * (moonDir ? -1 : 1), sy, 0.35).normalize();
     if (sun) { sun.position.copy(sun.target.position).addScaledVector(sd, 200); }
     k.rain = wet ? 1 : 0; k.snow = snowy ? 1 : 0;
-    rain.visible = !!k.rain; snow.visible = !!k.snow;
+    // no weather indoors: hide it while you're inside, and never spawn drops over a roof
+    const indoor = !!env.indoor, cov = env.covered;
+    rain.visible = !!k.rain && !indoor; snow.visible = !!k.snow && !indoor;
     rain.position.set(cx, 0, cz); snow.position.set(cx, 0, cz);
-    if (k.rain) { const a = rg.attributes.position.array, v = (storm ? 38 : 28) * dt, wx = Math.min(8, W.wind) * 0.04 * dt * 10; for (let i = 0; i < N; i++) { for (let j = 0; j < 2; j++) { const o = i * 6 + j * 3; a[o + 1] -= v; a[o] -= wx * 0.3; } if (a[i * 6 + 1] < 0) { const x = (Math.random() - 0.5) * 50, z = (Math.random() - 0.5) * 50, y = 18 + Math.random() * 6; a.set([x, y, z, x - 0.05 - wx * 0.02, y - 0.7, z], i * 6); } } rg.attributes.position.needsUpdate = true; }
-    if (k.snow) { const a = sg.attributes.position.array, t = performance.now() / 1000; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= 2.2 * dt; a[i * 3] += Math.sin(t + i) * 0.4 * dt; if (a[i * 3 + 1] < 0) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = 20 + Math.random() * 4; a[i * 3 + 2] = (Math.random() - 0.5) * 50; } } sg.attributes.position.needsUpdate = true; }
+    if (k.rain) { const a = rg.attributes.position.array, v = (storm ? 38 : 28) * dt, wx = Math.min(8, W.wind) * 0.04 * dt * 10; for (let i = 0; i < N; i++) { for (let j = 0; j < 2; j++) { const o = i * 6 + j * 3; a[o + 1] -= v; a[o] -= wx * 0.3; } if (a[i * 6 + 1] < 0) { const x = (Math.random() - 0.5) * 50, z = (Math.random() - 0.5) * 50, y = cov && cov(cx + x, cz + z) ? -60 : 18 + Math.random() * 6; a.set([x, y, z, x - 0.05 - wx * 0.02, y - 0.7, z], i * 6); } } rg.attributes.position.needsUpdate = true; }
+    if (k.snow) { const a = sg.attributes.position.array, t = performance.now() / 1000; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= 2.2 * dt; a[i * 3] += Math.sin(t + i) * 0.4 * dt; if (a[i * 3 + 1] < 0) { a[i * 3] = (Math.random() - 0.5) * 50; a[i * 3 + 2] = (Math.random() - 0.5) * 50; a[i * 3 + 1] = cov && cov(cx + a[i * 3], cz + a[i * 3 + 2]) ? -60 : 20 + Math.random() * 4; } } sg.attributes.position.needsUpdate = true; }
     if (!announced && W.got && toast) { announced = true; toast(`Dream City matches your sky: ${Math.round(W.temp)}°F, ${DESC(W.code)}${W.place ? ' in ' + W.place : ''}`, 3800); }
   }
-  return { setMode(m) { MODE = m; dyn.t = 0; nextBolt = 3; }, get mode() { return MODE; }, set onThunder(f) { onThunder = f; }, get wet() { return wetK; }, get raining() { return !!k.rain; }, get storm() { return (MODE === 'live' ? W.code : MODE === 'dynamic' ? dyn.code : FIXED[MODE]) >= 95; }, update(dt, cx, cz) { try { apply(Math.min(dt, 0.1), cx, cz); } catch (e) { } }, weather: W, get night() { return nightK; } };
+  return { setMode(m) { MODE = m; dyn.t = 0; nextBolt = 3; }, get mode() { return MODE; }, set onThunder(f) { onThunder = f; }, get wet() { return wetK; }, get raining() { return !!k.rain; }, get storm() { return (MODE === 'live' ? W.code : MODE === 'dynamic' ? dyn.code : FIXED[MODE]) >= 95; }, update(dt, cx, cz, env = {}) { try { apply(Math.min(dt, 0.1), cx, cz, env); } catch (e) { } }, weather: W, get night() { return nightK; } };
 }
