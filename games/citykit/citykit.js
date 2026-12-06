@@ -1130,7 +1130,7 @@ export class Police {
     this.t += dt; const C = this.city, ev = { siren: 0 }, W = this.stars;
     this.stun = Math.max(0, this.stun - dt); this.cool = Math.max(0, this.cool - dt);
     // light bars flash when chasing
-    for (const c of this.cars) { const on = W > 0 && (c.chasing || c.extra), ph = Math.sin(this.t * 14) > 0; c.lights.red.emissiveIntensity = on ? (ph ? 2.5 : 0.1) : 0.15; c.lights.blue.emissiveIntensity = on ? (ph ? 0.1 : 2.5) : 0.15; }
+    for (const c of this.cars) { const on = (W > 0 && (c.chasing || c.extra || c.parked > 0)) || c.lightsOn, ph = Math.sin(this.t * 14) > 0; c.lights.red.emissiveIntensity = on ? (ph ? 2.5 : 0.1) : 0.15; c.lights.blue.emissiveIntensity = on ? (ph ? 0.1 : 2.5) : 0.15; }
     // reinforcements at 3+ stars
     if (W >= 4 && this.cars.filter((c) => c.extra).length < W - 3 && Math.random() < dt * 0.18) { let at; do at = C.randomRoadPoint(); while (Math.hypot(at.x - player.x, at.z - player.z) < 70); this.addCar(at, false, true); }
     if (W >= 2 && this.officers.filter((o) => o.extra).length < Math.max(1, W - 1) && Math.random() < dt * 0.2) { let at; do at = C.randomSidewalk(); while (Math.hypot(at.x - player.x, at.z - player.z) < 45 || Math.hypot(at.x - player.x, at.z - player.z) > 90); const o = this.addOfficer(at); o.extra = true; }
@@ -1144,6 +1144,7 @@ export class Police {
     // officers on foot
     for (const o of this.officers) {
       if (o.down > 0) { o.down -= dt; if (o.down <= 0) { if (o.extra) { this.scene.remove(o.p.root); o.gone = true; } else { o.p.root.rotation.x = 0; } } continue; }
+      if (o.ctrl) continue;   // walking up for a traffic stop: the stop script drives this officer
       const dx = player.x - o.x, dz = player.z - o.z, d = Math.hypot(dx, dz), sees = W > 0 && !player.aboveStreet && inView(o.x, o.z, o.p.root.rotation.y, 35, 2.0) && !C.blocked(o.x, o.z, player.x, player.z);
       if (sees) { seen = true; near = Math.min(near, d); }
       let tx, tz, sp;
@@ -1162,6 +1163,12 @@ export class Police {
     for (let i = this.taser.length - 1; i >= 0; i--) { const b = this.taser[i]; b.t -= dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position; if (!player.aboveStreet && Math.hypot(p.x - player.x, p.z - player.z) < (player.inCar ? 1.6 : 0.75) && (b.dmg || !player.inCar)) { if (b.dmg) ev.dmg = (ev.dmg || 0) + b.dmg; else { this.stun = 1.3; ev.tased = true; } b.t = 0; } else if (C.blocked(p.x - b.v.x * dt, p.z - b.v.z * dt, p.x, p.z, 1.3)) b.t = 0; if (b.t <= 0) { this.scene.remove(b.m); this.taser.splice(i, 1); } }
     // patrol cars: wander between road points; chase when wanted
     for (const c of this.cars) {
+      if (c.ctrl) continue;
+      const dP0 = Math.hypot(player.x - c.x, player.z - c.z);
+      // on foot and they caught up: pull over, two officers jump out and chase you on foot
+      if (W > 0 && !player.inCar && !player.aboveStreet && dP0 < 16 && !(c.parked > 0) && !c.deployed && (c.chasing || c.extra)) { c.parked = 18; c.deployed = true; for (const sd of [-1, 1]) { const o = this.addOfficer({ x: c.x + Math.cos(c.yaw) * sd * 1.6, z: c.z - Math.sin(c.yaw) * sd * 1.6 }); o.extra = true; o.fromCar = c; } }
+      if (c.parked > 0) { c.parked -= dt; if (c.speed > 0.5) driveCar(c, { gas: 0, brake: 1, steer: 0 }, dt, C); else c.speed = 0; if (dP0 > 70 || W === 0) c.parked = 0; continue; }
+      if (W === 0) c.deployed = false;
       const dP = Math.hypot(player.x - c.x, player.z - c.z), target = W > 0 && hot && dP < 140 ? player : W > 0 && (c.extra || Math.hypot(LK.x - c.x, LK.z - c.z) < 220) ? searchPt(c) : c.wp; c.chasing = W > 0 && target !== c.wp;
       if (!c.chasing && Math.hypot(c.wp.x - c.x, c.wp.z - c.z) < 8) c.wp = C.randomRoadPoint();
       const goal = this.route(c, target), want = Math.atan2(goal.x - c.x, goal.z - c.z), err = wrapA(want - c.yaw), d = Math.hypot(target.x - c.x, target.z - c.z);
@@ -1179,7 +1186,7 @@ export class Police {
       const foot = !player.inCar && !player.aboveStreet && this.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - player.x, o.z - player.z) < 1.3);
       const boxed = player.inCar && Math.abs(player.car.speed) < 1.5 && this.cars.some((c) => Math.hypot(c.x - player.x, c.z - player.z) < 4.5);
       this.arrestT = foot || boxed ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 2);
-      if (this.arrestT > (foot ? (W <= 1 ? 3 : 2) : (W <= 1 ? 4 : 3))) { this.arrestT = 0; ev.busted = true; }
+      if (this.arrestT > (foot ? (W <= 1 ? 2.2 : 2) : (W <= 1 ? 3 : 3))) { this.arrestT = 0; if (player.ticketable && W <= 1) ev.ticket = true; else ev.busted = true; }
       // losing them: stars drop when no cop has seen you for a while
       if (seen) this.lastKnown = { x: player.x, z: player.z };
       this.unseen = seen ? 0 : this.unseen + dt;

@@ -2,9 +2,9 @@
    One module any city-kit game can plug in (Dream City uses it). installCrime(ctx) returns hooks the game calls.
    ctx: { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, me(), wear(lookOrNull), inCar(), car(), exitCar(),
           peds(), traffic(), blocks: { arms, pd, court, prison } (city lots), names: { arms, pd, court, prison, city }, spawn(), moved(), onArrest() } */
-import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic } from './citykit.js?v=41';
-import { posePerson } from './fitness.js?v=8';
-import { GunInspect } from './gunshop.js?v=10';
+import { THREE, makePerson, animPerson, holdItem, textTex, clamp, lerp, wrapA, Police, mergeStatic, driveCar } from './citykit.js?v=43';
+import { posePerson } from './fitness.js?v=10';
+import { GunInspect } from './gunshop.js?v=12';
 export function installCrime(ctx) {
   const { scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast } = ctx, pl = ctx.pl;
   const N = Object.assign({ arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' }, ctx.names || {});
@@ -164,6 +164,7 @@ export function installCrime(ctx) {
   let report = null, lastNoWit = -99;
   function copSees(x, z, r = 38) { return police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - x, o.z - z) < r && !city.blocked(o.x, o.z, x, z)) || police.cars.some((c) => Math.hypot(c.x - x, c.z - z) < r * 1.3 && !city.blocked(c.x, c.z, x, z)); }
   function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2;
+    if (n < 2 && ctx.inCar() && !police.stars && !STOP && copSees(pl.x, pl.z, 45) && !(ctx.noStops && ctx.noStops())) { startStop(why, n); return; }
     if (n < 2 && !copSees(pl.x, pl.z)) {
       if (!report && Math.random() < 0.15) report = { why, t: T + 10 };   // a witness might phone it in a little later
       else if (T - lastNoWit > 20) { lastNoWit = T; toast('No cops saw that', 1200); }
@@ -723,7 +724,7 @@ export function installCrime(ctx) {
   }
   function release(how) {
     const was = mode, cutT = SAVE.custody ? SAVE.custody.cut || 0 : 0; mode = 'free'; SAVE.custody = null; save(); stopJob(); wearJumpsuit(false);
-    if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast(cutT ? `Released. Your work cut ${fmtT(cutT)} off your sentence. Clean record.` : 'Released. Time served. Clean record.', 3200); }
+    if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; SAVE.missedCourt = 0; SAVE.tickets = []; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast(cutT ? `Released. Your work cut ${fmtT(cutT)} off your sentence. Clean record.` : 'Released. Time served. Clean record.', 3200); }
     JUSTICE.lockGrace = 0; lockHud(); JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false)); setGate('m', false); setGate('f', false); if (was === 'jail' && how === 'served') fadeMsg('Released · back up the stairs');
   }
   function escaped(kind) {
@@ -734,7 +735,20 @@ export function installCrime(ctx) {
   const fmtT = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   
   /* ---------- court ---------- */
-  function sentenceFor(S, guilty) { const k = guilty ? 0.6 : 1; if (S <= 2) return { kind: 'service', fine: 75 * S, secs: 0 }; if (S <= 5) return { kind: 'jail', fine: 60 * S, secs: Math.round(S * 35 * k) }; return { kind: 'prison', fine: 80 * S, secs: Math.round(Math.min(1200, S * 75) * k) }; }
+  /* ---------- THE LAW: what every charge is worth ----------
+     FELONY (prison): anything against officers, taking someone down, explosions, armed robbery, stealing a cruiser, escapes.
+     MISDEMEANOR (county jail): assault, carjacking, reckless driving, fleeing, resisting, failure to appear, 5 unpaid tickets.
+     INFRACTION (fine / community service): speeding, a single ticket.
+     Repeat offenders: 3+ misdemeanors with 2+ priors goes to prison. 2 missed court dates = mandatory jail. */
+  const FELONY = /officer|cop car|police car|cruiser|took someone down|explosion|blew up|armored truck|robbery|prison break|escaped custody|fleeing arrest/i;
+  const INFRACTION = /speeding|^ticket|disorderly|jaywalk/i;
+  const lawClass = (why) => (FELONY.test(why) ? 'F' : INFRACTION.test(why) ? 'I' : 'M');
+  function sentenceFor(S, guilty) {
+    const k = guilty ? 0.6 : 1, cls = SAVE.pending.map((c) => lawClass(c.why)), fel = cls.filter((c) => c === 'F').length, mis = cls.filter((c) => c === 'M').length, missed = SAVE.missedCourt || 0, priors = SAVE.priors || 0;
+    if (fel || (mis >= 3 && priors >= 2)) return { kind: 'prison', fine: 80 * S, secs: Math.round(Math.min(1200, Math.max(150, S * 75 + fel * 60)) * k) };
+    if (mis || missed >= 2 || SAVE.warrant) return { kind: 'jail', fine: 60 * S, secs: Math.round(Math.max(missed >= 2 ? 120 : 45, S * 35) * k) };
+    return { kind: 'service', fine: Math.max(75, 75 * S), secs: 0 };
+  }
   function trial(plea) {
     const S = severity() + (SAVE.warrant ? 1 : 0), odds = clamp(0.45 - S * 0.05 + (JUSTICE.lawyer ? 0.3 : 0) - (SAVE.priors || 0) * 0.1, 0.05, 0.85);
     audio.blip(180, 90, 0.18, 'square', 0.12); setTimeout(() => audio.blip(180, 90, 0.18, 'square', 0.12), 260);
@@ -752,7 +766,7 @@ export function installCrime(ctx) {
     reportTick();
     const custody = mode === 'jail' || mode === 'prison'; document.body.classList.toggle('custody', custody);
     // court date
-    if (SAVE.court && !custody && Date.now() > SAVE.court.due) { SAVE.court = null; addCharge('Failure to appear in court', 2); issueWarrant('Failure to appear'); }
+    if (SAVE.court && !custody && Date.now() > SAVE.court.due) { SAVE.court = null; SAVE.missedCourt = (SAVE.missedCourt || 0) + 1; addCharge('Failure to appear in court', 2); issueWarrant(SAVE.missedCourt >= 2 ? '2 missed court dates: mandatory jail' : 'Failure to appear'); }
     // warrant: cops recognize you
     if (SAVE.warrant && !custody && !police.stars) for (const o of police.officers) { if (o.down > 0 || (o.wChk || 0) > T) continue; const d = Math.hypot(o.x - pl.x, o.z - pl.z); if (d < (ctx.inCar() ? 5 : 8) && !city.blocked(o.x, o.z, pl.x, pl.z)) { o.wChk = T + 30; if (Math.random() < 0.35) { police.crime(1, 'Officer recognized you: WARRANT'); chatter.say(o.p, 'Hey! You got a warrant!'); break; } } }
     for (const g of JUSTICE.guardsJ) { g.x += g.dir * 1.3 * dt; if (g.x > g.x1) g.dir = -1; if (g.x < g.x0) g.dir = 1; g.p.root.position.set(g.x, 0.3, g.z); g.p.root.rotation.y = g.dir > 0 ? Math.PI / 2 : -Math.PI / 2; animPerson(g.p, 1.3, dt); }
@@ -1186,7 +1200,8 @@ export function installCrime(ctx) {
   document.body.appendChild(cdiv);
   $('ccBox').addEventListener('click', (e) => { if (!e.target.closest('button')) CT.skip = true; });
   function chargeChips() { const G = new Map(); for (const c of SAVE.pending) { const g = G.get(c.why) || { n: 0, stars: c.stars }; g.n++; G.set(c.why, g); }
-    return `<div class="cchips">${[...G].map(([why, g]) => `<span>${why}${g.n > 1 ? ` <b>×${g.n}</b>` : ''} <i>${'★'.repeat(g.stars)}</i></span>`).join('')}</div>`; }
+    const TAG = { F: '<b style="color:#ff4d5e">FELONY</b>', M: '<b style="color:#ffb347">MISD.</b>', I: '<b style="color:#9fd3ff">INFR.</b>' };
+    return `<div class="cchips">${[...G].map(([why, g]) => `<span>${TAG[lawClass(why)]} ${why}${g.n > 1 ? ` <b>×${g.n}</b>` : ''} <i>${'★'.repeat(g.stars)}</i></span>`).join('')}</div>${SAVE.missedCourt ? `<p class="warn">Missed court dates: ${SAVE.missedCourt}${SAVE.missedCourt >= 2 ? ' · MANDATORY JAIL' : ''}</p>` : ''}`; }
   const meName = () => (ctx.playerName ? ctx.playerName() : SAVE.name) || 'Rider';
   const spk = (k) => SPK[k] || (k === 'you' ? { n: meName().toUpperCase(), c: '#ff78c8', a: meName()[0].toUpperCase(), sub: 'YOU' } : typeof k === 'object' ? k : { n: String(k).toUpperCase(), c: '#bbbbbb', a: String(k)[0] });
   const LOG = [];
@@ -1338,6 +1353,10 @@ export function installCrime(ctx) {
     $('ccX').innerHTML = `<b style="font:15px Anton,Impact;color:#22e6ff;letter-spacing:1px">CHARGES · severity ${S}</b>${chargeChips()}${SAVE.warrant ? `<p class="warn">⚠ Warrant: ${SAVE.warrant.why}</p>` : ''}`;
     await line('judge', `${name}. You are charged with ${SAVE.pending.length} count${SAVE.pending.length === 1 ? '' : 's'}. Severity ${S}.${S >= 10 ? ' That is a long list.' : ''}`, J, 1700);
     if (SAVE.warrant) await line('judge', `And there is an active warrant: ${SAVE.warrant.why.toLowerCase()}.`, J);
+    { const cls = SAVE.pending.map((c) => lawClass(c.why)); const fel = cls.filter((c) => c === 'F').length;
+      if (fel) await line('judge', `${fel} of these ${fel === 1 ? 'is a felony' : 'are felonies'}. A guilty verdict means state prison.`, J);
+      else if ((SAVE.missedCourt || 0) >= 2) await line('judge', 'You have missed this court twice. Jail time is mandatory.', J);
+      else if (SAVE.pending.some((c) => /unpaid tickets/i.test(c.why))) await line('judge', 'A stack of unpaid tickets. This court does not take that lightly.', J); }
     if (SAVE.priors) await line('pros', `The defendant has ${SAVE.priors} prior${SAVE.priors > 1 ? 's' : ''}, Your Honor. The People ask for the maximum.`, CF.pros && CF.pros.p);
     else if (S >= 8) await line('pros', 'The People will be asking for prison time, Your Honor.', CF.pros && CF.pros.p);
     if (JUSTICE.lawyer) await line('lee', 'Attorney Lee for the defense. My client is ready, Your Honor.');
@@ -1401,7 +1420,7 @@ export function installCrime(ctx) {
   }
   function applyVerdict(v) {
     JUSTICE.lawyer = false; SAVE.court = null; SAVE.warrant = null;
-    if (v.win) { SAVE.pending = []; save(); toast('NOT GUILTY! Case dismissed.', 2600); mode = 'free'; return; }
+    if (v.win) { SAVE.pending = []; SAVE.missedCourt = 0; save(); toast('NOT GUILTY! Case dismissed.', 2600); mode = 'free'; return; }
     const sen = v.sen; cash(-Math.min(SAVE.cash, sen.fine)); mode = 'free';
     if (sen.kind === 'service') { SAVE.pending = []; save(); startService(); toast(`GUILTY: fine ${money(sen.fine)} + community service (pick up 6 bags of trash)`, 3200); }
     else { SAVE.pending = []; save(); startCustody(sen.kind, sen.secs); }
@@ -1536,8 +1555,9 @@ export function installCrime(ctx) {
     } else if (P.kind === 'pd') {
       $('ckHi').textContent = police.stars ? `Sgt. Reyes: "${police.stars} star${police.stars > 1 ? 's' : ''} on you. Pay up and we call it even."` : SAVE.warrant ? 'Sgt. Reyes: "You have a warrant. Take it up with the judge."' : 'Sgt. Reyes: "Clean record today. Keep it that way."';
       h += row('Pay off your wanted level', `${police.stars} ★ · $100 per star`, 100 * police.stars, 'payfine', !police.stars, police.stars ? null : 'CLEAN');
+      { const T = SAVE.tickets || [], sum = T.reduce((a, t) => a + t.fine, 0); h += row('Pay your unpaid tickets', T.length ? `${T.length} ticket${T.length > 1 ? 's' : ''} · 5 unpaid = warrant + judge` : 'No unpaid tickets', sum, 'paytickets', !T.length, T.length ? null : 'NONE'); }
       h += row('Turn yourself in', 'Go before the judge now (clears a warrant if you win or serve).', 0, 'surrender', !(SAVE.pending.length || SAVE.warrant), 'SURRENDER');
-      h += `<h4>HOW IT WORKS</h4><p class="dim" style="font-size:12px">1-2 ★ officers chase, tase and arrest. 3+ ★ they shoot and more units join. Lose them by staying out of sight. BUSTED = booking here, then bail or court. Skip court, flee after serious crimes or escape custody = WARRANT.</p>`;
+      h += `<h4>THE LAW</h4><p class="dim" style="font-size:12px;line-height:1.5"><b style="color:#9fd3ff">INFRACTIONS</b> (speeding, small stuff): a ticket. Pay it, sign it, or fight it in court.<br><b style="color:#ffb347">MISDEMEANORS</b> (assault, carjacking, reckless driving, fleeing, resisting, missing court): county jail.<br><b style="color:#ff4d5e">FELONIES</b> (anything against officers, taking someone down, explosions, armed robbery, stealing a cruiser, escapes): state prison.<br>5 unpaid tickets = warrant and a judge (possible jail). 2 missed court dates = mandatory jail. 3+ misdemeanors with 2+ priors = prison.<br>Cops pull you over for speeding and small driving offences; stop and the officer walks up. Drive off and it's a chase.</p>`;
     } else if (P.kind === 'jobs') h += jobsPanel();
     else if (P.kind === 'court' || P.kind === 'booking') h += courtPanel(P);
     $('ckRows').innerHTML = h; $('ckRows').querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act)));
@@ -1553,6 +1573,7 @@ export function installCrime(ctx) {
     else if (a === 'heal' && pay(60)) { K.hp = 100; toast('Patched up'); }
     else if (a === 'ammoall' && pay(300)) { WEAPONS.forEach((w, i) => { if (ownedG(i)) AMMO[w.id] = { mag: w.mag, res: w.reserve }; }); toast('All guns loaded'); }
     else if (a === 'payfine' && pay(100 * police.stars)) { police.clear(); toast('Wanted level cleared'); }
+    else if (a === 'paytickets') { const T = SAVE.tickets || [], sum = T.reduce((x, t) => x + t.fine, 0); if (T.length && pay(sum)) { SAVE.tickets = []; save(); toast(`Tickets paid · ${T.length} cleared`); } }
     else if (a === 'surrender') { closeShop(); police.clear(); mode = 'court'; pl.x = JUSTICE.court.x; pl.z = JUSTICE.court.z - 2; if (ctx.moved) ctx.moved(); setTimeout(() => openPlace(JUSTICE.court), 600); return; }
     draw();
   }
@@ -1677,6 +1698,97 @@ export function installCrime(ctx) {
   }
   function interact() { if (state === 'play' && mode === 'prison' && takeLoot()) return true; if (state === 'play' && mode === 'prison' && K.fitUse && K.fitUse()) return true; if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
+  /* ---------- TRAFFIC STOPS + CITATIONS ----------
+     Speeding past a patrol car, or a small driving offence a cop sees, gets you pulled over: lights on, the cruiser
+     follows you; stop and an officer walks up to your window. Clean record = a ticket. Warrant or serious charges = arrest.
+     Drive off and it becomes a chase. On foot with only small stuff, the officer who catches you writes a citation. */
+  let STOP = null, stopCD = 8;
+  const FINES = { 'Speeding': 150, 'Reckless driving': 250, 'Hit a pedestrian': 400, 'Assault': 300, 'Knocked someone out': 350, 'Carjacking': 500, 'Shot at a civilian': 600 };
+  const fineFor = (why) => FINES[why] || 200;
+  const minorOnly = () => !SAVE.warrant && SAVE.pending.every((c) => c.stars <= 1) && SAVE.pending.length <= 2;
+  const ticketable = () => police.stars <= 1 && minorOnly();
+  function stopUI(html) { let el = $('stopUI'); if (!el) { el = document.createElement('div'); el.id = 'stopUI'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);z-index:40;width:min(92vw,420px);background:rgba(10,14,30,.94);border:2px solid #3a6df0;border-radius:16px;padding:12px 14px;color:#fff;font:600 13px Poppins,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);display:none'; document.body.appendChild(el); }
+    if (!html) { el.style.display = 'none'; return el; } el.innerHTML = html; el.style.display = 'block'; return el; }
+  function stopButtons(lines, opts) { const el = stopUI(`<div style="font:18px Anton,Impact,sans-serif;letter-spacing:1px;color:#7fb2ff">🚓 OFFICER</div><div style="margin:6px 0 10px;line-height:1.4">${lines}</div><div id="stopBtns" style="display:grid;gap:7px"></div>`);
+    const box = el.querySelector('#stopBtns'); for (const o of opts) { const b = document.createElement('button'); b.textContent = o.t; b.disabled = !!o.off; b.style.cssText = `padding:11px;border-radius:11px;border:2px solid #000;font:800 13px Poppins,system-ui;cursor:pointer;background:${o.c || '#ffd60a'};color:${o.fc || '#120a1c'};opacity:${o.off ? .45 : 1}`; const go = (e) => { e.preventDefault(); e.stopPropagation(); if (!o.off) o.go(); }; b.addEventListener('click', go); b.addEventListener('touchstart', go, { passive: false }); box.appendChild(b); } }
+  function nearestCruiser(maxD) { let best = null, bd = maxD; for (const c of police.cars) { if (c.ctrl) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } } return best; }
+  function startStop(why, n) {
+    if (stopCD > 0) { if (copSees(pl.x, pl.z)) { police.crime(n, why); addCharge(why, n); } return; }
+    let c = nearestCruiser(70);
+    if (!c) { let at = null; for (let k = 0; k < 20; k++) { const q = city.randomRoadPoint(); const d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d > 30 && d < 90) { at = q; break; } } if (!at) { police.crime(n, why); addCharge(why, n); return; } c = police.addCar(at, false, true); }
+    c.ctrl = true; c.lightsOn = true; STOP = { why, n, c, state: 'pull', t: 0, still: 0, fine: fineFor(why) };
+    toast(`🚨 ${why}! Pull over: stop your car`, 2600);
+  }
+  function startTicketOnFoot(inCar) {
+    const o = police.officers.filter((q) => !(q.down > 0)).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0];
+    const why = SAVE.pending.length ? SAVE.pending[SAVE.pending.length - 1].why : 'Disorderly conduct';
+    STOP = { why, n: 1, c: null, o, state: 'talk', t: 0, foot: !inCar, fine: SAVE.pending.reduce((a, q) => a + fineFor(q.why), 0) || 200 };
+    if (o) { o.ctrl = true; o.p.root.rotation.y = Math.atan2(pl.x - o.x, pl.z - o.z); chatter.say(o.p, 'Hold it right there.'); }
+    talk();
+  }
+  const walkers = [];   // officers walking back to their cruiser after a stop
+  function endStop(msg) { const S = STOP; STOP = null; stopUI(null); stopCD = 60; if (!S) return;
+    if (S.o) { if (S.c) { S.o.walkBack = S.c; walkers.push(S.o); } else S.o.ctrl = false; }
+    if (S.c) { const c = S.c; c.lightsOn = false; setTimeout(() => { c.ctrl = false; if (c.extra && police.stars === 0) { scene.remove(c.root); const i = police.cars.indexOf(c); if (i >= 0) police.cars.splice(i, 1); } }, 6000); }
+    if (msg) toast(msg, 2200); }
+  function flee(why, n) { const S = STOP; if (!S) return; if (S.o) chatter.say(S.o.p, 'Hey! Stop!'); if (S.o && !S.c) S.o.ctrl = false; if (S.o && S.c) { S.o.ctrl = false; } if (S.c) { S.c.ctrl = false; } STOP = null; stopUI(null); stopCD = 60; police.crime(n, why); addCharge(why, n); big('FLEEING'); }
+  function talk() {
+    const S = STOP; S.state = 'talk';
+    if (!ticketable() || SAVE.warrant) {
+      const reason = SAVE.warrant ? `There's a warrant out for you: ${SAVE.warrant.why.toLowerCase()}.` : 'Your record came back with some serious charges.';
+      if (S.o) chatter.say(S.o.p, S.foot ? 'Hands where I can see them.' : 'Step out of the vehicle.');
+      stopButtons(`${S.foot ? 'Hands where I can see them.' : 'License and registration...'} ${reason} <b>You're under arrest.</b>`, [
+        { t: '🙌 Comply', go: () => { endStop(null); arrest(); } },
+        { t: S.foot ? '🏃 Run for it' : '💨 Floor it', c: '#ff4d5e', fc: '#fff', go: () => flee(S.foot ? 'Resisting arrest' : 'Fleeing arrest', 3) },
+      ]); return; }
+    if (S.o) chatter.say(S.o.p, S.foot ? "I'm writing you a citation." : 'License and registration, please.');
+    const canPay = SAVE.cash >= S.fine;
+    stopButtons(`${S.foot ? `You're being cited for <b>${S.why.toLowerCase()}</b>.` : `Do you know why I pulled you over? <b>${S.why}.</b>`} The fine is <b style="color:#ffd60a">$${S.fine}</b>.`, [
+      { t: `💵 Pay the ticket ($${S.fine})`, off: !canPay, go: () => { cash(-S.fine, 'ticket paid'); SAVE.pending = []; save(); police.stars = 0; police.unseen = 0; police.clear(); if (S.o) chatter.say(S.o.p, 'Have a good one. Slow down.'); endStop("✔ Ticket paid. You're free to go."); } },
+      { t: `✍️ Sign it, pay later (${(SAVE.tickets || []).length}/5 unpaid)`, c: '#ffffff', go: () => { addTicket(S.why, S.fine); SAVE.pending = SAVE.pending.filter((c) => c.stars >= 2); save(); police.stars = 0; police.unseen = 0; police.clear(); endStop(`Ticket on your record. Pay it at ${N.pd}.`); } },
+      { t: '⚖️ Fight it in court', c: '#cfe0ff', go: () => { addCharge(S.why, 1); SAVE.court = { due: Date.now() + 240000 }; save(); police.stars = 0; police.unseen = 0; police.clear(); endStop(`Court date in 4:00 at ${N.court}. Miss it = warrant.`); } },
+      { t: S.foot ? '🏃 Run' : '💨 Drive off', c: '#ff4d5e', fc: '#fff', go: () => flee(S.foot ? 'Running from police' : 'Fleeing a traffic stop', 2) },
+    ]);
+  }
+  function addTicket(why, fine) {
+    SAVE.tickets = SAVE.tickets || []; SAVE.tickets.push({ why, fine, t: Date.now() }); save();
+    if (SAVE.tickets.length >= 5) { const n = SAVE.tickets.length; addCharge(`Unpaid tickets (${n})`, 2); SAVE.tickets = []; save(); issueWarrant(`${n} unpaid tickets: see the judge`); toast(`⚠ ${n} unpaid tickets. A judge wants to see you (possible jail).`, 3600); }
+    else if (SAVE.tickets.length >= 3) toast(`${SAVE.tickets.length} unpaid tickets. At 5 a judge issues a warrant.`, 2600);
+  }
+  // stop a car and keep it stopped (brake alone turns into reverse once it's still)
+  function holdCar(c, dt) { if (c.speed > 0.5) driveCar(c, { gas: 0, brake: 1, steer: 0 }, dt, city); else if (c.speed < -0.5) driveCar(c, { gas: 1, brake: 0, steer: 0 }, dt, city); else c.speed = 0; }
+  function stopTick(dt, inCar, car) {
+    stopCD = Math.max(0, stopCD - dt);
+    for (let i = walkers.length - 1; i >= 0; i--) { const o = walkers[i], c = o.walkBack; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 1.2 || !police.cars.includes(c)) { scene.remove(o.p.root); const k = police.officers.indexOf(o); if (k >= 0) police.officers.splice(k, 1); walkers.splice(i, 1); continue; } o.ctrl = true; o.x += dx / d * 2.2 * dt; o.z += dz / d * 2.2 * dt; o.p.root.position.set(o.x, city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = Math.atan2(dx, dz); animPerson(o.p, 2.2, dt); }
+    // speeding past a patrol car that can see you
+    if (!STOP && inCar && car && !police.stars && stopCD <= 0 && Math.abs(car.speed) > 31 && !(ctx.noStops && ctx.noStops())) { const c = nearestCruiser(40); if (c && !city.blocked(c.x, c.z, car.x, car.z)) startStop('Speeding', 1); }
+    const S = STOP; if (!S) return; S.t += dt;
+    if (mode !== 'free' || K.dead) { endStop(null); return; }
+    if (S.state === 'pull') {
+      const c = S.c; if (!inCar) { flee('Running from a traffic stop', 2); return; }
+      const by = car.yaw, bx = car.x - Math.sin(by) * 8, bz = car.z - Math.cos(by) * 8, d = Math.hypot(bx - c.x, bz - c.z), err = wrapA(Math.atan2(bx - c.x, bz - c.z) - c.yaw);
+      const goal = d > 26 ? police.route(c, { x: car.x, z: car.z }) : { x: bx, z: bz }, ge = wrapA(Math.atan2(goal.x - c.x, goal.z - c.z) - c.yaw);
+      driveCar(c, { gas: d > 4 ? Math.min(1, d / 18) * (Math.abs(c.speed) > 26 ? .6 : 1) : 0, brake: d < 3 && c.speed > 0.5 ? 1 : 0, steer: clamp((d > 26 ? ge : err) * 1.5, -1, 1) }, dt, city); if (d < 3 && c.speed <= 0.5) c.speed = 0;
+      if (Math.abs(car.speed) < 1.5) S.still += dt; else S.still = Math.max(0, S.still - dt * .5);
+      if (S.t > 4 && Math.abs(car.speed) > 20 && Math.hypot(car.x - c.x, car.z - c.z) > 45) { flee('Failure to yield', 2); return; }
+      if (S.t > 35) { flee('Failure to yield', 2); return; }
+      if (S.still > 1.6 && Math.hypot(car.x - c.x, car.z - c.z) < 16) { S.state = 'walk'; S.t = 0; const o = police.addOfficer({ x: c.x + Math.cos(c.yaw) * 1.5, z: c.z - Math.sin(c.yaw) * 1.5 }); o.extra = true; o.ctrl = true; S.o = o; toast('Stay in the car. The officer is walking up.', 2000); }
+      return; }
+    if (S.state === 'walk') {
+      holdCar(S.c, dt);
+      if (!inCar || Math.abs(car.speed) > 4) { flee(inCar ? 'Fleeing a traffic stop' : 'Running from a traffic stop', 2); return; }
+      const o = S.o, wx = car.x + Math.cos(car.yaw) * 1.7, wz = car.z - Math.sin(car.yaw) * 1.7, dx = wx - o.x, dz = wz - o.z, d = Math.hypot(dx, dz);
+      if (d > .4) { o.x += dx / d * 1.9 * dt; o.z += dz / d * 1.9 * dt; o.p.root.rotation.y = Math.atan2(dx, dz); animPerson(o.p, 1.9, dt); } o.p.root.position.set(o.x, city.groundAt(o.x, o.z), o.z);
+      if (d <= .4 || S.t > 25) { o.p.root.rotation.y = Math.atan2(car.x - o.x, car.z - o.z); animPerson(o.p, 0, dt); talk(); }
+      return; }
+    if (S.state === 'talk') {
+      if (S.c) holdCar(S.c, dt);
+      if (S.o) { animPerson(S.o.p, 0, dt); S.o.p.root.position.set(S.o.x, city.groundAt(S.o.x, S.o.z), S.o.z); }
+      if (!S.foot && inCar && car && Math.abs(car.speed) > 5) { flee('Fleeing a traffic stop', 2); return; }
+      if (S.foot && S.o && Math.hypot(pl.x - S.o.x, pl.z - S.o.z) > 9) { flee('Running from police', 2); return; }
+    }
+  }
+
   /* ---------- per frame ---------- */
   let lastPlayerCar = null;
   let barT = 0;
@@ -1713,7 +1825,9 @@ export function installCrime(ctx) {
       const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
       for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 2.6 && sp > 14) crime(1, 'Reckless driving', 'reck'); }
     // police
-    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car, aboveStreet: ctx.aboveStreet?.() });
+    stopTick(dt, inCar, car);
+    const ev = police.update(dt, { x: pl.x, z: pl.z, inCar, car, aboveStreet: ctx.aboveStreet?.(), ticketable: ticketable() });
+    if (ev.ticket && !STOP) startTicketOnFoot(inCar);
     audio.siren(ev.siren); if (ev.dmg) hurtMe(ev.dmg); if (ev.tased) toast('TASED!', 700);
     if (ev.lost) { toast(police.stars ? 'Losing them…' : 'You lost the cops', 1400); if (!police.stars && severity() >= 2) issueWarrant('Fled from police'); }
     if (ev.busted) arrest();
@@ -1751,7 +1865,7 @@ export function installCrime(ctx) {
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; AMMO[w.id] = { mag: w.mag, res: w.reserve * 2 }; save(); buildBar(); return w; }
-  return { giveGun, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }

@@ -4,29 +4,29 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=50';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=10';
-import { initLocalSky } from './localsky.js?v=14';
-import { installGangs, RIVALS } from './gangs.js?v=21';
-import { installMissions, MISSIONS } from './missions.js?v=2';
+import { installCrime } from '../games/citykit/crimekit.js?v=52';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=12';
+import { initLocalSky } from './localsky.js?v=16';
+import { installGangs, RIVALS } from './gangs.js?v=23';
+import { installMissions, MISSIONS } from './missions.js?v=4';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=11';
-import { GPS, feet } from '../games/citykit/gps.js?v=13';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=41';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=41';
+import { installSignals } from './signals.js?v=13';
+import { GPS, feet } from '../games/citykit/gps.js?v=15';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=43';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=43';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=12';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=14';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=14';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=16';
 import { createInventory } from './inventory.js?v=1';
-import { roadSurface, streetDetails } from './streets.js?v=11';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=17';
-import { createBloom, createLightBudget } from './post.js?v=10';
-import { installPlaces } from './places.js?v=24';
-import { inShop, SHOP_SPOTS } from './shops.js?v=16';
-import { installFitness } from '../games/citykit/fitness.js?v=8';
+import { roadSurface, streetDetails } from './streets.js?v=13';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=19';
+import { createBloom, createLightBudget } from './post.js?v=12';
+import { installPlaces } from './places.js?v=26';
+import { inShop, SHOP_SPOTS } from './shops.js?v=18';
+import { installFitness } from '../games/citykit/fitness.js?v=10';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=9';
-import { installNetwork } from './network.js?v=12';
+import { installOps } from './ops.js?v=11';
+import { installNetwork } from './network.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -348,7 +348,7 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({ noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },

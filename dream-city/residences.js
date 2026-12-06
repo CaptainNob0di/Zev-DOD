@@ -1,4 +1,4 @@
-import { THREE, clamp, mergeStatic, rng, textTex } from '../games/citykit/citykit.js?v=41';
+import { THREE, clamp, mergeStatic, rng, textTex } from '../games/citykit/citykit.js?v=43';
 
 export const FLOOR_COUNT = 5;   // the tallest building (Dream Towers); each home also carries its own .floors
 export const FLOOR_HEIGHT = 3.3;

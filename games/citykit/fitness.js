@@ -5,7 +5,7 @@
      tread                  → mash to keep the belt speed up      → CARDIO (faster sprint)
      hoops                  → stop the shot meter in the green    → points, best score, a little cardio
    A station can also bring its own activity (run/start/update) — the prison visiting booths use that. */
-import { THREE, clamp, lerp } from './citykit.js?v=41';
+import { THREE, clamp, lerp } from './citykit.js?v=43';
 
 const KIND = {
   bench: { name: 'BENCH PRESS', stat: 'str', reps: 8 },
