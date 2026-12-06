@@ -122,19 +122,20 @@
   /* ---------- effects: particles, shake, glitch slices, beam reveal ---------- */
   const FX = { parts: [], shake: 0, glitch: 0, reveal: 1, flash: 0, wave: null, stars: [] };
   for (let i = 0; i < 90; i++) FX.stars.push({ x: Math.random(), y: Math.random(), z: 0.2 + Math.random() * 0.8 });
-  function burst(x, y, col, n = 14, sp = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (40 + Math.random() * 160) * sp; FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.5, t: 0, col, r: 1.5 + Math.random() * 2.5 }); } }
+  function burst(x, y, col, n = 14, sp = 1) { if (FX.parts.length > (LOW ? 120 : 300)) return; if (LOW) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (40 + Math.random() * 160) * sp; FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.5, t: 0, col, r: 1.5 + Math.random() * 2.5 }); } }
   const cellXY = (x, y) => [ox + (x + 0.5) * cell, oy + (y + 0.5) * cell];
 
   /* ---------- layout + draw ---------- */
-  let cell = 50, ox = 0, oy = 0, DPR = 1, lastT = 0;
-  function layout() { DPR = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; if (!L) return; const top = 70, bot = 64; cell = Math.floor(Math.min((innerWidth - 24) / (L.W + 1), (innerHeight - top - bot) / L.H)); ox = (innerWidth - cell * (L.W + 1)) / 2 + cell; oy = top + (innerHeight - top - bot - cell * L.H) / 2; }
+  const TOUCH = matchMedia('(pointer:coarse)').matches;
+  let cell = 50, ox = 0, oy = 0, DPR = 1, lastT = 0, LOW = TOUCH, slowT = 0, fastT = 0;
+  function layout() { DPR = Math.min(TOUCH ? 1.5 : 2, devicePixelRatio || 1); cv.width = innerWidth * DPR; cv.height = innerHeight * DPR; if (!L) return; const top = 70, bot = 64; cell = Math.floor(Math.min((innerWidth - 24) / (L.W + 1), (innerHeight - top - bot) / L.H)); ox = (innerWidth - cell * (L.W + 1)) / 2 + cell; oy = top + (innerHeight - top - bot - cell * L.H) / 2; }
   addEventListener('resize', layout);
   function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function background(dt) {
     // deep space grid with drifting stars and a slow horizon pulse
     const Wd = innerWidth, Ht = innerHeight;
     const bg = g.createRadialGradient(Wd / 2, -Ht * 0.1, 0, Wd / 2, Ht * 0.3, Ht * 1.1); bg.addColorStop(0, '#3a1a6a'); bg.addColorStop(0.55, '#170b2a'); bg.addColorStop(1, '#07040e'); g.fillStyle = bg; g.fillRect(0, 0, Wd, Ht);
-    for (const s of FX.stars) { s.y += dt * 0.012 * s.z; if (s.y > 1) { s.y = 0; s.x = Math.random(); } g.globalAlpha = 0.3 + 0.7 * s.z * (0.6 + 0.4 * Math.sin(anim * 3 + s.x * 40)); g.fillStyle = s.z > 0.8 ? '#bff4ff' : '#ffffff'; g.fillRect(s.x * Wd, s.y * Ht, s.z * 2, s.z * 2); }
+    for (const s of LOW ? FX.stars.slice(0, 40) : FX.stars) { s.y += dt * 0.012 * s.z; if (s.y > 1) { s.y = 0; s.x = Math.random(); } g.globalAlpha = 0.3 + 0.7 * s.z * (0.6 + 0.4 * Math.sin(anim * 3 + s.x * 40)); g.fillStyle = s.z > 0.8 ? '#bff4ff' : '#ffffff'; g.fillRect(s.x * Wd, s.y * Ht, s.z * 2, s.z * 2); }
     g.globalAlpha = 1;
     // perspective floor grid at the bottom
     g.save(); g.strokeStyle = 'rgba(155,89,255,.22)'; g.lineWidth = 1; const hz = Ht * 0.62;
@@ -154,7 +155,11 @@
       else g.lineTo(b[0], b[1]); acc += l; }
   }
   function draw(now) {
-    requestAnimationFrame(draw); const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now; anim = now / 1000;
+    requestAnimationFrame(draw); const raw = (now - (lastT || now)) / 1000, dt = Math.min(0.05, raw); lastT = now; anim = now / 1000;
+    if (raw > 0.034) { slowT += raw; fastT = 0; if (slowT > 1.5) LOW = true; } else { fastT += raw; slowT = Math.max(0, slowT - raw * 0.5); if (fastT > 6 && !TOUCH) LOW = false; }
+    try { drawFrame(dt); } catch (e) { console.warn('draw', e); }
+  }
+  function drawFrame(dt) {
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     background(dt);
     if (!L) return;
@@ -163,7 +168,7 @@
     g.setTransform(DPR, 0, 0, DPR, shx * DPR, shy * DPR);
     const { W, H, grid } = L, tr = lit;
     // board: glass panel with a glowing rim
-    g.save(); g.shadowColor = won ? '#7dff6a' : tr.end === 'broke' ? '#ff2a3a' : '#9b59ff'; g.shadowBlur = 30; rr(ox - 10, oy - 10, cell * W + 20, cell * H + 20, 20); g.fillStyle = 'rgba(16,8,30,.88)'; g.fill(); g.restore();
+    g.save(); g.shadowColor = won ? '#7dff6a' : tr.end === 'broke' ? '#ff2a3a' : '#9b59ff'; g.shadowBlur = LOW ? 0 : 30; rr(ox - 10, oy - 10, cell * W + 20, cell * H + 20, 20); g.fillStyle = 'rgba(16,8,30,.88)'; g.fill(); g.restore();
     rr(ox - 10, oy - 10, cell * W + 20, cell * H + 20, 20); g.strokeStyle = won ? 'rgba(125,255,106,.7)' : 'rgba(255,214,10,.45)'; g.lineWidth = 2; g.stroke();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { g.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.055)'; g.fillRect(ox + x * cell + 1, oy + y * cell + 1, cell - 2, cell - 2); }
     // scanline sweeping the board
@@ -180,14 +185,14 @@
     paths.forEach((pts, i) => {
       const start = i === 0 ? 0 : cell * 0.6 * i, len = Math.max(0, shown - start); if (pts.length < 2 || len <= 0) return;
       const fl = 0.85 + 0.15 * Math.sin(anim * 14 + i);
-      for (const [w, a, c, dxo] of [[cell * 0.5, 0.07, col, 0], [cell * 0.28, 0.16, col, 0], [cell * 0.1, 0.5, '#ff2a6a', -2], [cell * 0.1, 0.5, '#2a7aff', 2], [cell * 0.07, 0.9, col, 0], [cell * 0.025, 1, core, 0]]) {
-        g.save(); g.translate(dxo * (FX.glitch > 0 ? 3 : 0.6), 0); strokeUpTo(pts, len, w < cell * 0.08 && w > cell * 0.03 ? cell * 0.06 : 0); g.strokeStyle = c; g.globalAlpha = a * fl; g.lineWidth = w; g.stroke(); g.restore();
+      for (const [w, a, c, dxo] of (LOW ? [[cell * 0.34, 0.14, col, 0], [cell * 0.1, 0.55, '#ff2a6a', -2], [cell * 0.1, 0.55, '#2a7aff', 2], [cell * 0.05, 1, core, 0]] : [[cell * 0.5, 0.07, col, 0], [cell * 0.28, 0.16, col, 0], [cell * 0.1, 0.5, '#ff2a6a', -2], [cell * 0.1, 0.5, '#2a7aff', 2], [cell * 0.07, 0.9, col, 0], [cell * 0.025, 1, core, 0]])) {
+        g.save(); g.translate(dxo * (FX.glitch > 0 ? 3 : 0.6), 0); strokeUpTo(pts, len, !LOW && w < cell * 0.08 && w > cell * 0.03 ? cell * 0.06 : 0); g.strokeStyle = c; g.globalAlpha = a * fl; g.lineWidth = w; g.stroke(); g.restore();
       }
       // electric arcs crackling along the beam
-      if (Math.random() < 0.5) { g.globalAlpha = 0.7; strokeUpTo(pts, len, cell * 0.22); g.strokeStyle = core; g.lineWidth = 1; g.stroke(); }
+      if (!LOW && Math.random() < 0.5) { g.globalAlpha = 0.7; strokeUpTo(pts, len, cell * 0.22); g.strokeStyle = core; g.lineWidth = 1; g.stroke(); }
       // pulses
       const pl = Math.min(len, polyLen(pts));
-      for (let s2 = 0; s2 < 5; s2++) { const dpos = (anim * cell * 6 + s2 * pl / 5) % pl; let acc = 0; for (let k = 1; k < pts.length; k++) { const a2 = pts[k - 1], b2 = pts[k], l = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]); if (acc + l >= dpos) { const kk = (dpos - acc) / l, px = a2[0] + (b2[0] - a2[0]) * kk, py = a2[1] + (b2[1] - a2[1]) * kk; g.globalAlpha = 1; const rg = g.createRadialGradient(px, py, 0, px, py, cell * 0.22); rg.addColorStop(0, '#ffffff'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(px - cell * 0.22, py - cell * 0.22, cell * 0.44, cell * 0.44); break; } acc += l; } }
+      for (let s2 = 0; s2 < 5; s2++) { const dpos = (anim * cell * 6 + s2 * pl / 5) % pl; let acc = 0; for (let k = 1; k < pts.length; k++) { const a2 = pts[k - 1], b2 = pts[k], l = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]); if (acc + l >= dpos) { const kk = (dpos - acc) / l, px = a2[0] + (b2[0] - a2[0]) * kk, py = a2[1] + (b2[1] - a2[1]) * kk; g.fillStyle = '#ffffff'; g.globalAlpha = 0.35; g.beginPath(); g.arc(px, py, cell * 0.16, 0, 6.283); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(px, py, cell * 0.06, 0, 6.283); g.fill(); break; } acc += l; } }
       // impact flare where the beam ends on something
       if (FX.reveal >= 1 && (tr.beams[i].end === 'wall' || tr.beams[i].end === 'broke')) { const e = pts[pts.length - 1], p = pts[pts.length - 2], ix = (e[0] + p[0]) / 2 + (e[0] - p[0]) * 0.1, iy = (e[1] + p[1]) / 2 + (e[1] - p[1]) * 0.1, rad = cell * (0.35 + 0.1 * Math.sin(anim * 20));
         const rg = g.createRadialGradient(ix, iy, 0, ix, iy, rad); rg.addColorStop(0, '#fff'); rg.addColorStop(0.3, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.9; g.fillStyle = rg; g.fillRect(ix - rad, iy - rad, rad * 2, rad * 2); if (Math.random() < 0.3) burst(ix, iy, col, 1, 0.5); }
@@ -197,7 +202,7 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const c = grid[y][x]; if (!c) continue; const [cx, cy] = cellXY(x, y), s = cell;
       if (c.k === 'mir') { const fl = c.flip ? Math.max(0, 1 - (anim - c.flip) * 6) : 0; g.save(); g.translate(cx, cy); g.rotate((c.m === '/' ? -Math.PI / 4 : Math.PI / 4) + fl * (c.m === '/' ? 1 : -1) * Math.PI / 2);
-        g.shadowColor = c.lock ? '#ffd60a' : '#9fe8ff'; g.shadowBlur = 10; rr(-s * 0.42, -s * 0.075, s * 0.84, s * 0.15, s * 0.05); const gr = g.createLinearGradient(0, -s * 0.075, 0, s * 0.075); gr.addColorStop(0, c.lock ? '#fff0a0' : '#ffffff'); gr.addColorStop(0.5, c.lock ? '#e0b020' : '#a9dcf5'); gr.addColorStop(1, c.lock ? '#8a6400' : '#3a7aa8'); g.fillStyle = gr; g.fill(); g.shadowBlur = 0; g.strokeStyle = c.lock ? '#5a4000' : '#0d2a40'; g.lineWidth = 1.5; g.stroke();
+        if (!LOW) { g.shadowColor = c.lock ? '#ffd60a' : '#9fe8ff'; g.shadowBlur = 10; } rr(-s * 0.42, -s * 0.075, s * 0.84, s * 0.15, s * 0.05); const gr = g.createLinearGradient(0, -s * 0.075, 0, s * 0.075); gr.addColorStop(0, c.lock ? '#fff0a0' : '#ffffff'); gr.addColorStop(0.5, c.lock ? '#e0b020' : '#a9dcf5'); gr.addColorStop(1, c.lock ? '#8a6400' : '#3a7aa8'); g.fillStyle = gr; g.fill(); g.shadowBlur = 0; g.strokeStyle = c.lock ? '#5a4000' : '#0d2a40'; g.lineWidth = 1.5; g.stroke();
         g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(-s * 0.36 + ((anim * 0.6 + x * 0.3) % 1) * s * 0.6, -s * 0.05, s * 0.06, s * 0.03); g.restore();
         if (c.lock) { g.fillStyle = '#ffd60a'; g.font = `${s * 0.22}px sans-serif`; g.textAlign = 'center'; g.fillText('🔒', cx + s * 0.3, cy - s * 0.24); }
         if (mode === 'storm' && c.storm && anim - c.storm < 0.6) { g.save(); g.globalAlpha = 1 - (anim - c.storm) / 0.6; g.strokeStyle = '#ff3af0'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, s * (0.3 + (anim - c.storm)), 0, 6.283); g.stroke(); g.restore(); } }
@@ -221,7 +226,7 @@
     // win shockwave
     if (FX.wave) { const k = (anim - FX.wave.t) / 0.9; if (k > 1) FX.wave = null; else { g.save(); g.strokeStyle = '#7dff6a'; g.globalAlpha = 1 - k; g.lineWidth = 6 * (1 - k) + 1; g.beginPath(); g.arc(FX.wave.x, FX.wave.y, k * Math.max(innerWidth, innerHeight), 0, 6.283); g.stroke(); g.restore(); } }
     // glitch: RGB-split slices of the frame
-    if (FX.glitch > 0) { FX.glitch -= dt; g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 6; i++) { const hh = (6 + Math.random() * 30) * DPR, yy = Math.random() * cv.height, off = (Math.random() - 0.5) * 40 * DPR; try { g.drawImage(cv, 0, yy, cv.width, hh, off, yy, cv.width, hh); } catch (e) {} } g.fillStyle = 'rgba(255,0,80,.06)'; g.fillRect(0, 0, cv.width, cv.height); }
+    if (FX.glitch > 0) { FX.glitch -= dt; g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 7; i++) { const hh = (3 + Math.random() * 18) * DPR, yy = Math.random() * cv.height, off = (Math.random() - 0.5) * 60 * DPR; g.fillStyle = ['rgba(255,40,110,.28)', 'rgba(40,140,255,.28)', 'rgba(255,255,255,.18)'][i % 3]; g.fillRect(off, yy, cv.width, hh); } g.fillStyle = 'rgba(255,0,80,.06)'; g.fillRect(0, 0, cv.width, cv.height); }
     if (FX.flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(255,255,255,${FX.flash})`; g.fillRect(0, 0, cv.width, cv.height); FX.flash = Math.max(0, FX.flash - dt * 2.5); }
     // status
     const head = modeHead();
