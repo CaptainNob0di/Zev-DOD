@@ -15,7 +15,7 @@ import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=40';
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=40';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=11';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=11';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=13';
 import { createInventory } from './inventory.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=10';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=16';
@@ -475,7 +475,10 @@ const lifeData = () => {
   if (!data.career) data.career = data.job && data.shifts ? { [data.job]: Number(data.shifts) || 0 } : {};
   return data;
 };
-const leaseActive = (home, floor) => Number(lifeData().leases[leaseKey(home.index, floor)]) > Date.now();
+const unitActive = (u) => Number(lifeData().leases[u.key]) > Date.now();
+const leaseActive = (home, floor) => home.units.some((u) => u.floor === floor && unitActive(u));
+const unitAt = (home) => { const fl = floorAt(pl, home.floors); let best = null, bd = 1e9; for (const u of home.units) if (u.floor === fl) { const d = Math.hypot(pl.x - u.door.x, pl.z - u.door.z); if (d < bd) { bd = d; best = u; } } return best; };
+const myUnitHere = (home) => { const fl = floorAt(pl, home.floors), inside = pl.z < home.z + 2.2; if (!inside) return null; return home.units.find((u) => u.floor === fl && (home.units.filter((v) => v.floor === fl).length === 1 || Math.sign(pl.x - home.x) === u.side)) || null; };
 const wage = completed => 50 + Math.min(4, Math.floor(completed / 3)) * 20;
 
 function lifeHTML() {
@@ -483,11 +486,11 @@ function lifeHTML() {
   const completed = Number(d.career[d.job]) || 0;
   const housing = HOMES.map(home => '<div class="pcard"><b>' + home.name +
     '</b><button class="pbtn" data-life="route:' + home.index + '">ROUTE</button>' +
-    Array.from({ length: FLOOR_COUNT }, (_, floor) => {
-      const key = leaseKey(home.index, floor), active = leaseActive(home, floor);
-      return '<div class="dcLease"><small>Suite ' + (floor + 1) + '01 · $' + rentRate(home.index, floor) +
-        '/day' + (active ? '<br>Paid through ' + new Date(d.leases[key]).toLocaleString() : '') +
-        '</small><button class="pbtn" data-life="rent:' + home.index + ':' + floor + '">' +
+    home.units.map((u) => {
+      const active = unitActive(u);
+      return '<div class="dcLease"><small>' + u.label + ' · $' + u.rate +
+        '/day' + (active ? '<br>Paid through ' + new Date(d.leases[u.key]).toLocaleString() : '') +
+        '</small><button class="pbtn" data-life="rent:' + home.index + ':' + u.i + '">' +
         (active ? 'RENEW' : 'RENT') + '</button></div>';
     }).join('') + '</div>').join('');
   return '<h4>HOUSING</h4>' + housing +
@@ -509,16 +512,16 @@ function lifeAction(code) {
     const home = HOMES[Number(id)];
     if (home) { setPin(home.x, home.entryZ, home.name); phApp('map'); }
   } else if (op === 'rent') {
-    const home = HOMES[Number(id)], floor = Number(rawFloor);
-    if (!home || !Number.isInteger(floor) || floor < 0 || floor >= FLOOR_COUNT) return;
-    const rate = rentRate(home.index, floor);
+    const home = HOMES[Number(id)], u = home && home.units[Number(rawFloor)];
+    if (!u) return;
+    const rate = u.rate;
     if (SAVE.cash < rate) { toast('Not enough Dream Cash'); return; }
-    const key = leaseKey(home.index, floor);
+    const key = u.key;
     SAVE.cash -= rate;
     d.leases[key] = Math.max(Date.now(), Number(d.leases[key]) || 0) + RENT_DAY;
     save();
     paintCash();
-    toast('Rent paid · Suite ' + (floor + 1) + '01');
+    toast('Rent paid · ' + u.label);
   } else if (!CH && op === 'hire' && Object.hasOwn(EMPLOYERS, id)) {
     d.job = id;
     save();
@@ -540,16 +543,16 @@ function homeTarget() {
   if (pl.car || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return null;
   { const ft = FIT.target(); if (ft) return ft; }
   const near = (x, z, r) => Math.hypot(pl.x - x, pl.z - z) < r;
-  const floor = floorAt(pl);
   for (const home of HOMES) {
+    const floor = floorAt(pl, home.floors);
     if (!floor && near(home.entry.x, home.entry.z, 2.5)) return { name: 'ENTRY', use: () => { home.entry.open = true; } };
     if (!inResidence(home, pl)) continue;
     if (home.moving) return null;
-    const door = home.suiteDoors[floor];
-    if (near(door.x, door.z, 2.25)) {
-      return { name: leaseActive(home, floor) || pl.z < door.z ? 'SUITE' : 'RENT', use: () => {
-        if (leaseActive(home, floor) || pl.z < door.z) door.open = true;
-        else { toast('Rent this suite to unlock it'); phApp('life'); }
+    const u = unitAt(home), door = u && u.door;
+    if (door && near(door.x, door.z, 2.0)) {
+      return { name: unitActive(u) || pl.z < door.z ? u.label.toUpperCase() : 'RENT ' + u.label.toUpperCase(), use: () => {
+        if (unitActive(u) || pl.z < door.z) door.open = true;
+        else { toast('Rent ' + u.label + ' to unlock it'); phApp('life'); }
       } };
     }
     if (near(home.lift.x, home.lift.z, 2.9)) return { name: 'LIFT', use: () => {
@@ -562,7 +565,7 @@ function homeTarget() {
         toast('Elevator called');
       }
     } };
-    if (near(home.cabinet.x, home.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') };
+    { const mu = myUnitHere(home); if (mu && near(mu.cabinet.x, mu.cabinet.z, 2.15)) return { name: 'STORAGE', use: () => phApp('inventory') }; }
   }
   { const nt = NET.target(); if (nt) return nt; }
   if (CH && CH.kind === 'tacoshift' && CH.started && CH.mess && !CH.cleaning) for (const it of CH.mess) if (!it.got && near(it.x, it.z, it.kind === 'table' ? 2.0 : 1.9)) return { name: it.kind === 'table' ? 'WIPE TABLE' : 'MOP SPILL', use: () => startClean(it) };
@@ -577,8 +580,8 @@ function sendLift(floor) {
   const home = liftHome;
   if (!home || home.moving || !invReady() || !inResidence(home, pl) ||
       Math.abs(pl.x - home.lift.x) > 1.8 || pl.z < home.lift.z + .28 || pl.z > home.lift.z + 2.8 ||
-      !Number.isInteger(floor) || floor < 0 || floor >= FLOOR_COUNT) return;
-  const from = floorAt(pl);
+      !Number.isInteger(floor) || floor < 0 || floor >= home.floors) return;
+  const from = floorAt(pl, home.floors);
   phToggle(false);
   if (floor === from) { home.liftDoors[from].open = true; return; }
   home.liftDoors.forEach(door => { door.open = false; });
@@ -587,14 +590,14 @@ function sendLift(floor) {
 
 function updateHousing(dt) {
   for (const home of HOMES) updateResidence(home, pl, dt, !pl.car && !ck.custody() && !ck.K.dead && inResidence(home, pl),
-    floor => leaseActive(home, floor), Q.level);
+    (u) => unitActive(u), Q.level);
   const home = occupiedHome();
   livingRoomLight.intensity = home ? 9 : 0;
-  if (home) livingRoomLight.position.set(home.x, levelY(floorAt(pl)) + 2.5, pl.z < home.z + 2 ? home.z - 3 : home.z + 4.8);
+  if (home) livingRoomLight.position.set(home.floors > 3 && pl.z < home.z + 2 ? home.x + Math.sign(pl.x - home.x) * 6 : home.x, levelY(floorAt(pl, home.floors)) + 2.5, pl.z < home.z + 2 ? home.z - 3 : home.z + 4.8);
 }
 function walkingGround() {
   const home = occupiedHome();
-  return home ? levelY(floorAt(pl)) : Math.max(streetGround(pl.x, pl.z), ck.floorAt ? ck.floorAt(pl.x, pl.z, pl.y || 0) : -Infinity);
+  return home ? levelY(floorAt(pl, home.floors)) : Math.max(streetGround(pl.x, pl.z), ck.floorAt ? ck.floorAt(pl.x, pl.z, pl.y || 0) : -Infinity);
 }
 
 /* ---------- Dream Coins ---------- */
@@ -1522,17 +1525,17 @@ function inventoryStorage() {
   if (!invReady()) return null;
   const home = occupiedHome();
   const d = inventory.data();
-  if (home && Math.hypot(pl.x - home.cabinet.x, pl.z - home.cabinet.z) < 2.35) {
-    const floor = floorAt(pl);
-    if (!leaseActive(home, floor)) return null;
-    const key = leaseKey(home.index, floor);
+  const mu = home && myUnitHere(home);
+  if (mu && Math.hypot(pl.x - mu.cabinet.x, pl.z - mu.cabinet.z) < 2.35) {
+    if (!unitActive(mu)) return null;
+    const key = mu.key;
     // The old branch used one shared cabinet. Move it once into the first suite the player accesses.
     if (d.home && !d.apartments[key]) {
       d.apartments[key] = d.home;
       delete d.home;
       save();
     }
-    return { name: 'SUITE ' + (floor + 1) + '01 CABINET', box: d.apartments[key] ||= {} };
+    return { name: mu.label.toUpperCase() + ' CABINET', box: d.apartments[key] ||= {} };
   }
   const car = [myCar, ...PARKED].find(c => c?.own && !c.open && Math.abs(c.speed || 0) < 1 &&
     Math.abs(pl.y) < 1 && Math.hypot(pl.x - c.x, pl.z - c.z) < 4.5);
@@ -1628,8 +1631,8 @@ function phDraw() {
     h = lifeHTML();
   } else if (PH.app === 'lift' && liftHome) {
     h = '<h4>' + liftHome.name + ' · ELEVATOR</h4>' +
-      Array.from({ length: FLOOR_COUNT }, (_, floor) => '<button class="pbtn wide" data-lift="' + floor +
-        '">FLOOR ' + (floor + 1) + (floor === floorAt(pl) ? ' · OPEN DOORS' : '') + '</button>').join('');
+      Array.from({ length: liftHome.floors }, (_, floor) => '<button class="pbtn wide" data-lift="' + floor +
+        '">FLOOR ' + (floor + 1) + (floor === floorAt(pl, liftHome.floors) ? ' · OPEN DOORS' : '') + '</button>').join('');
   } else if (PH.app === 'inventory') {
     h = inventory.html();
   } else if (PH.app === 'bank') {
@@ -1835,7 +1838,7 @@ function begin() {
   enterCity();
 }
 /* ---------- where you appear: inside your apartment if you rent one, otherwise at a business ---------- */
-function myLease() { for (const home of HOMES) for (let f = FLOOR_COUNT - 1; f >= 0; f--) if (leaseActive(home, f)) return { home, floor: f }; return null; }
+function myLease() { for (const home of HOMES) for (let k = home.units.length - 1; k >= 0; k--) { const u = home.units[k]; if (unitActive(u)) return { home, floor: u.floor, unit: u }; } return null; }
 function businessSpawn() {
   const job = lifeData().job, list = [SPOTS.taco, SPOTS.maybe, SPOTS.bank].filter((P) => P && P.room);
   const P = job === 'delivery' && SPOTS.taco ? SPOTS.taco : list[Math.floor(Math.random() * list.length)];
@@ -1844,7 +1847,7 @@ function businessSpawn() {
 // inside = straight into your suite (joining the game); outside = in front of your building (after the hospital)
 function spawnPoint(inside) {
   const ls = myLease();
-  if (ls) return inside ? { x: ls.home.x + 2, z: ls.home.z - 3, y: levelY(ls.floor), yaw: 0, name: 'your apartment (Suite ' + (ls.floor + 1) + '01)' } : { x: ls.home.x, z: ls.home.entryZ + 2.5, y: 0, yaw: 0, name: ls.home.name };
+  if (ls) return inside ? { x: ls.unit.spawn.x, z: ls.unit.spawn.z, y: levelY(ls.floor), yaw: 0, name: 'your apartment (' + ls.unit.label + ')' } : { x: ls.home.x, z: ls.home.entryZ + 2.5, y: 0, yaw: 0, name: ls.home.name };
   return businessSpawn();
 }
 function enterCity() {

@@ -84,21 +84,21 @@ async function cabinetTest(page) {
   await pressUse(page, false);
   await page.locator('[data-lift="1"]').click();
   await wait(page, () => !DCT.HOMES[0].moving && Math.abs(DCT.pl.y - 3.55) < .03);
-  assert.equal(await page.evaluate(() => DCT.HOMES[0].suiteDoors[1].solid.disabled), false);
+  assert.equal(await page.evaluate(() => DCT.HOMES[0].units[2].door.solid.disabled), false);
 
   await page.evaluate(() => {
     const h = DCT.HOMES[0];
-    Object.assign(DCT.pl, { x: h.x, z: h.z + 3.4, y: 3.55, vx: 0, vz: 0 });
+    Object.assign(DCT.pl, { x: h.units[2].door.x, z: h.z + 3.4, y: 3.55, vx: 0, vz: 0 });
   });
   await pressUse(page, false);
-  await page.locator('[data-life="rent:0:1"]').click();
+  await page.locator('[data-life="rent:0:2"]').click();
   await page.locator('#phClose').click();
   await pressUse(page, false);
-  await wait(page, () => DCT.HOMES[0].suiteDoors[1].solid.disabled);
+  await wait(page, () => DCT.HOMES[0].units[2].door.solid.disabled);
 
   await page.evaluate(() => {
     const h = DCT.HOMES[0];
-    Object.assign(DCT.pl, { x: h.cabinet.x, z: h.cabinet.z, y: 3.55, vx: 0, vz: 0 });
+    Object.assign(DCT.pl, { x: h.units[2].cabinet.x + .9, z: h.units[2].cabinet.z, y: 3.55, vx: 0, vz: 0 });
   });
   await pressUse(page, false);
   await page.locator('[data-inv="store:ammo-pistol"]').click();
