@@ -158,6 +158,9 @@ function viewBtn() {
   else { b.setAttribute('aria-pressed', String(fp)); b.textContent = fp ? '3RD PERSON' : '1ST PERSON'; }
 }
 document.body.classList.toggle('fp', fp); setTimeout(viewBtn, 0);
+// phones: pin the view button just above the FIRE stick, measured from where the stick really is (browser toolbars shift the bottom edge)
+function placeViewBtn() { const b = $('tView'); if (!b || !inp.touch || !inp.home) return; const f = inp.home('fire'), h = b.offsetHeight || 36; b.style.bottom = 'auto'; b.style.top = Math.max(60, Math.round(f.y - 46 - 14 - h)) + 'px'; }
+addEventListener('resize', () => setTimeout(placeViewBtn, 50)); setInterval(placeViewBtn, 1000); setTimeout(placeViewBtn, 0);
 function toggleView() { if (pl.car) setCockpit(!cockpit); else setFP(!fp); }
 function fpCam(dt, look) {
   cam.yaw -= look.dx * .0032; cam.pitch = clamp(cam.pitch + look.dy * .0032, -1.05, 1.25);
