@@ -329,7 +329,7 @@ export function installCrime(ctx) {
       for (let r = 0; r < 3; r++) for (const sx of [-1, 1]) bench(cx + sx * ((R.w - 6) / 4 + 1.5), bz - 14.5 - r * 2.2, Math.PI, (R.w - 6) / 2 - 2);
       // jury box on the left
       bx(1, 1, 6, '#6a4424', x0 + 4, 0.8, bz - 9, true); const JL = [{ skin: 0, hair: 'fade', top: 'jacket', topCol: '#2a6fd6', pants: '#222222' }, { skin: 3, hair: 'long', hairCol: '#2a1a10', top: 'tank', topCol: '#d22b3a', pants: '#2a3a5a' }, { skin: 1, hair: 'bun', hairCol: '#c9a227', top: 'jacket', topCol: '#2a9d8f', pants: '#333333' }, { skin: 4, hair: 'fade', top: 'tank', topCol: '#ffb300', pants: '#222222' }, { skin: 2, hair: 'long', hairCol: '#222222', top: 'jacket', topCol: '#9b59ff', pants: '#222222' }, { skin: 5, hair: 'fade', top: 'jacket', topCol: '#e8e8ee', pants: '#2a2a30' }];
-      for (let k = 0; k < 6; k++) { bx(0.6, 0.5, 0.6, '#2a2a30', x0 + 2.2, 0.55, bz - 11.4 + k * 0.95, false); if (k !== 4) seatNPC(JL[k], x0 + 2.2, bz - 11.4 + k * 0.95, Math.PI / 2, null, 0.8); }
+      for (let k = 0; k < 6; k++) { bx(0.6, 0.5, 0.6, '#2a2a30', x0 + 2.2, 0.55, bz - 11.4 + k * 0.95, false); const j = seatNPC(k === 4 ? { skin: 4, hair: 'ponytail', hairCol: '#1d1410', top: 'tee', topCol: '#8a5cd6', pants: '#333333' } : JL[k], x0 + 2.2, bz - 11.4 + k * 0.95, Math.PI / 2, null, 0.8); (COURTFOLK.jury ||= []).push(j); }
       for (let r = 0; r < 3; r++) for (const sx of [-1, 1]) for (let q = 0; q < 2; q++) if ((r * 3 + q + (sx > 0 ? 1 : 0)) % 3 !== 2) seatNPC(JL[(r * 2 + q + (sx > 0 ? 3 : 0)) % 6], cx + sx * ((R.w - 6) / 4 + 1.5) + (q ? 1.1 : -1.1), bz - 14.5 - r * 2.2 + 0.1, 0, null, 0.81);
       const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3, R.D - 6), new THREE.MeshStandardMaterial({ color: '#6a1a24', roughness: 1 })); carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.31, fz + (R.D - 6) / 2); scene.add(carpet); },
     jewelry(R) { const { cx, fz, bz, x0, x1 } = R, gl = new THREE.MeshPhysicalMaterial({ color: '#dff6ff', transparent: true, opacity: 0.28, roughness: 0.03, depthWrite: false });
@@ -1150,6 +1150,7 @@ export function installCrime(ctx) {
   .copts button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:12px;border:2px solid #000;background:#ffd60a;color:#120a1c;font:800 14px Poppins,sans-serif;cursor:pointer}
   .copts button i{font-style:normal;font-size:20px}.copts button span{flex:1}.copts button small{display:block;font:600 11px Poppins,sans-serif;opacity:.8}.copts button em{font-style:normal;font:900 13px Poppins,sans-serif}
   .copts button.alt{background:#2a1d40;color:#fff;border-color:#4a3a66}.copts button.bad{background:#ff6b5e}.copts button.good{background:#7dff6a}.copts button:disabled{opacity:.4}
+  .cjury{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.cjury span{padding:8px 4px;border-radius:8px;background:#1c1f2a;color:#8a90a0;font:700 11px/1.1 system-ui,sans-serif;text-align:center;letter-spacing:.5px;transition:background .2s}.cjury span.ng{background:#1d5a2a;color:#9dffa0}.cjury span.gu{background:#6a1a24;color:#ffb0b8}
   .cverd{font:clamp(42px,12vw,66px)/1 Anton,Impact,sans-serif;text-align:center;letter-spacing:3px;margin:8px 0 2px;text-shadow:0 4px 0 #000}.cverd.g{color:#7dff6a}.cverd.r{color:#ff4d5e}.cverd small{display:block;font:700 13px Poppins,sans-serif;letter-spacing:0;color:#fff;text-shadow:none;margin-top:6px}
   .codds{display:flex;align-items:center;gap:8px;font:800 11px Poppins,sans-serif;margin:6px 0}.codds div{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}.codds i{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ffd60a,#7dff6a);transition:width .5s}
   @media (max-height:520px){#ckCourt .cbox{max-height:62vh;padding:8px 12px}.cbox .csay{font-size:14px;min-height:2.4em}.cdk .cb{display:none}.copts button{padding:7px 10px}}`;
@@ -1236,6 +1237,71 @@ export function installCrime(ctx) {
   const oddsNow = () => clamp(baseOdds() + CT.mod, 0.03, 0.92);
   const oddsBar = () => `<div class="codds">TRIAL ODDS<div><i style="width:${Math.round(oddsNow() * 100)}%"></i></div>${Math.round(oddsNow() * 100)}%</div>`;
   const senTxt = (s) => (s.kind === 'service' ? 'community service' : `${s.kind === 'jail' ? 'county jail' : 'state prison'} ${fmtT(s.secs)}`) + ` + ${money(s.fine)} fine`;
+  /* --- the jury (six townspeople in the box) and witnesses for serious cases --- */
+  const JUROR_NAMES = ['Juror 1 · Mr. Okafor', 'Juror 2 · Ms. Reyes', 'Juror 3 · Mr. Lindqvist', 'Juror 4 · Mrs. Chen', 'Juror 5 · Ms. Duval', 'Juror 6 · Mr. Brooks'];
+  const jurorSpk = (k) => ({ n: JUROR_NAMES[k].split(' · ')[1].toUpperCase(), c: '#e9c46a', a: String(k + 1), sub: 'JUROR ' + (k + 1) });
+  async function standUp(j, up, tok) { if (!j) return; const y0 = 0.8 - 0.85, y1 = 0.28; for (let i = 0; i <= 8; i++) { j.p.root.position.y = up ? y0 + (y1 - y0) * i / 8 : y1 + (y0 - y1) * i / 8; await frame(); } }
+  function jurorMurmur(good) {   // the jury reacts to what they just heard
+    const JY = CF.jury || []; if (!JY.length) return; const j = JY[Math.floor(Math.random() * JY.length)];
+    chatter.say(j.p, good ? ['Hm. Fair point.', 'That makes sense.', '*nods*'][Math.floor(Math.random() * 3)] : ['Oh, come on.', 'Yeah right.', '*shakes head*'][Math.floor(Math.random() * 3)], { vol: 0.4 });
+  }
+  // the jury votes one by one; the foreperson reads the result
+  async function juryVerdict(tok) {
+    const JY = CF.jury || [], odds = oddsNow();
+    const win = Math.random() < odds, hung = Math.random() < 0.08;
+    let ng = hung ? 3 : win ? 4 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 3);   // not-guilty votes out of 6
+    const votes = Array.from({ length: 6 }, (_, k) => k < ng).sort(() => Math.random() - 0.5);
+    await line('judge', 'Members of the jury, have you reached a verdict?', JUSTICE.court.clerk.p, 300);
+    await standUp(JY[0], true, tok);
+    await line(jurorSpk(0), 'We have, Your Honor. We will poll the jury.', JY[0] && JY[0].p, 500);
+    const chips = []; const paint = () => { $('ccX').innerHTML = `<div class="cjury">${votes.map((v, k) => `<span class="${k < chips.length ? (chips[k] ? 'ng' : 'gu') : ''}">${k < chips.length ? (chips[k] ? 'NOT GUILTY' : 'GUILTY') : 'JUROR ' + (k + 1)}</span>`).join('')}</div>`; };
+    paint(); $('ccTap').classList.add('off');
+    for (let k = 0; k < 6; k++) {
+      if (k) await standUp(JY[k], true, tok);
+      audio.blip(votes[k] ? 520 : 160, votes[k] ? 620 : 120, 0.12, 'triangle', 0.12);
+      chips.push(votes[k]); paint(); if (JY[k]) chatter.say(JY[k].p, votes[k] ? 'Not guilty.' : 'Guilty.', { vol: 0.6 });
+      await pause(750, tok); if (k) await standUp(JY[k], false, tok);
+    }
+    await standUp(JY[0], false, tok);
+    if (hung) { await line('judge', 'Three to three. The jury is hung. I am declaring a mistrial, and the People will not retry this case.', JUSTICE.court.clerk.p); return { win: true, sen: null, hung: true }; }
+    return { win: ng >= 4, sen: ng >= 4 ? null : sentenceFor(severity() + (SAVE.warrant ? 1 : 0), false), votes: ng };
+  }
+  // what a witness saw, built from the charges you are actually facing
+  function witnessFor(c) {
+    const cop = /officer|cop|police/i.test(c.why), gun = /shot|shoot|gun|fired/i.test(c.why), boom = /explo|blew/i.test(c.why);
+    if (cop) return { n: 'OFFICER DIAZ', look: { skin: 2, hair: 'fade', hairCol: '#111111', top: 'jacket', topCol: '#1b2a4a', pants: '#1b2a4a' }, cop: true,
+      says: [`I was on patrol when the defendant ${/down|knock|ran/i.test(c.why) ? 'took my partner down' : 'came at us'}.`, 'I got a good look. It was the defendant, no question.'] };
+    const who = [['MS. ALVAREZ', { skin: 3, hair: 'long', hairCol: '#2a1a10', top: 'tee', topCol: '#e76f51', pants: '#2a3a5a' }], ['MR. WASHINGTON', { skin: 5, hair: 'fade', top: 'jacket', topCol: '#3a5a40', pants: '#222222' }], ['MRS. KOWALSKI', { skin: 0, hair: 'bun', hairCol: '#bbbbbb', top: 'suit', topCol: '#6d597a', pants: '#333333' }]][Math.floor(Math.random() * 3)];
+    return { n: who[0], look: who[1], says: [gun ? 'I heard shots and dove behind a car.' : boom ? 'There was a huge explosion. The windows shook.' : 'I was across the street when it happened.', 'When I looked up, I saw the defendant right there.'] };
+  }
+  async function witnessStand(c, tok) {
+    const R = courtRoom(), W = witnessFor(c), p = makePerson(W.look); const n = { p, x: R.cx - 2, z: R.fz + 1.2, sit: false, path: [], yaw: 0 };
+    p.root.position.set(n.x, 0.28, n.z); scene.add(p.root); CT.npcs.push(n);
+    const S = { n: W.n, c: W.cop ? '#5aa0ff' : '#cfcfcf', a: W.n[0] === 'O' ? '👮' : W.n.split(' ')[1][0], sub: 'WITNESS FOR THE PROSECUTION' };
+    await line('pros', `The People call ${W.n.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase())} to the stand.`, CF.pros && CF.pros.p);
+    walk(n, [{ x: R.cx, z: R.bz - 13.6 }, { x: R.cx + 4.6, z: R.bz - 8.6 }, { x: R.cx + 6.5, z: R.bz - 6.6 }]); await arrived(n, tok); n.face = Math.PI;
+    await line('bailiff', 'Do you swear to tell the truth, the whole truth and nothing but the truth?', CF.bailiff && CF.bailiff.p, 600);
+    await line(S, 'I do.', p, 400);
+    await line('pros', `Tell the jury what you saw.`, CF.pros && CF.pros.p, 300);
+    for (const t of W.says) await line(S, t, p);
+    jurorMurmur(false); CT.mod -= W.cop ? 0.08 : 0.05;
+    $('ccX').innerHTML = oddsBar();
+    await line('judge', 'Cross-examination?', JUSTICE.court.clerk.p, 200);
+    const opts = [
+      { k: 'far', icon: '🔍', label: '"How far away were you?"', sub: 'Shake their memory', cls: 'alt' },
+      { k: 'liar', icon: '😠', label: '"You\'re lying!"', sub: 'Attack them. Risky.', cls: 'bad' },
+      { k: 'none', icon: '🤐', label: 'No questions', sub: 'Let it go' },
+    ];
+    if (JUSTICE.lawyer) opts.unshift({ k: 'lee', icon: '⚖️', label: 'Attorney Lee cross-examines', sub: 'He is good at this', cls: 'good' });
+    const k = await choose(opts, tok);
+    if (k === 'lee') { await line('lee', 'You said it was dark. And you were how far away? Fifty feet? A hundred?', null); await line(S, 'I... it happened fast.', p); CT.mod += 0.12; jurorMurmur(true); }
+    else if (k === 'far') { await line('you', 'How far away were you, exactly?'); if (Math.random() < 0.55) { await line(S, 'Well... pretty far, I guess.', p); CT.mod += 0.08; jurorMurmur(true); } else { await line(S, 'Close enough to see your face.', p); CT.mod -= 0.03; jurorMurmur(false); } }
+    else if (k === 'liar') { await line('you', 'You are lying! You were not even there!'); if (Math.random() < 0.25) { await line(S, 'I... I might have the wrong person.', p); CT.mod += 0.14; jurorMurmur(true); } else { gavel(2); await line('judge', 'Order! Badgering the witness will not help you.', JUSTICE.court.clerk.p); CT.mod -= 0.08; jurorMurmur(false); } }
+    else await line('you', 'No questions, Your Honor.');
+    await line('judge', 'The witness may step down.', JUSTICE.court.clerk.p, 300);
+    n.face = undefined; walk(n, [{ x: R.cx + 4.6, z: R.bz - 8.6 }, { x: R.cx, z: R.bz - 13.6 }, { x: R.cx, z: R.fz + 0.8 }]); setTimeout(() => { n.dead = true; scene.remove(p.root); }, 7000);
+    $('ccX').innerHTML = oddsBar();
+  }
   async function hearing(tok) {
     const R = courtRoom(), J = JUSTICE.court.clerk.p, name = meName();
     CT.phase = 'hear'; paintDocket();
@@ -1282,24 +1348,27 @@ export function installCrime(ctx) {
     if (JUSTICE.lawyer) opts.unshift({ k: 'lee', icon: '⚖️', label: 'Let Attorney Lee do the talking', sub: 'Best move with a lawyer', cls: 'good' });
     $('ccX').innerHTML = oddsBar();
     const say = await choose(opts, tok);
-    if (say === 'lee') { await line('lee', 'Your Honor, the evidence is thin and the witnesses contradict each other.'); CT.mod += 0.1; await line('judge', 'Noted, counselor.', J); }
+    if (say === 'lee') { await line('lee', 'Your Honor, the evidence is thin and the witnesses contradict each other.'); CT.mod += 0.1; jurorMurmur(true); await line('judge', 'Noted, counselor.', J); }
     else if (say === 'sorry') { await line('you', 'I am sorry, Your Honor. It will not happen again.'); CT.mod += 0.06; await line('judge', 'Remorse is noted.', J); }
     else if (say === 'self') { await line('you', 'It was self-defense. I had no choice.'); if (heavy) { CT.mod -= 0.06; await line('pros', 'Self-defense? Against police officers?', CF.pros && CF.pros.p); } else { CT.mod += 0.1; await line('judge', 'The court will consider that.', J); } }
     else if (say === 'there') { await line('you', 'I was not even there, Your Honor!'); if (Math.random() < 0.4) { CT.mod += 0.14; await line('pros', 'Uh... the witness is not sure about the face, Your Honor.', CF.pros && CF.pros.p); } else { CT.mod -= 0.1; await line('pros', 'We have you on three different cameras.', CF.pros && CF.pros.p); } }
-    else { await line('you', 'This whole court is a joke!'); gavel(3); CT.mod -= 0.2; addCharge('Contempt of court', 1); await line('judge', 'Order! That is contempt of court. One more charge.', J); }
+    else { await line('you', 'This whole court is a joke!'); gavel(3); CT.mod -= 0.2; jurorMurmur(false); addCharge('Contempt of court', 1); await line('judge', 'Order! That is contempt of court. One more charge.', J); }
     $('ccX').innerHTML = oddsBar();
+    // serious cases: the prosecution puts witnesses on the stand
+    const serious = SAVE.pending.filter((c) => c.stars >= 2 || /officer|cop|shot|explo|took someone/i.test(c.why));
+    if (serious.length || severity() >= 8) { const picks = (serious.length ? serious : SAVE.pending).slice(-2); for (const c of picks.slice(0, severity() >= 10 ? 2 : 1)) await witnessStand(c, tok); }
     await line('pros', 'The People rest, Your Honor.', CF.pros && CF.pros.p, 700);
     if (JUSTICE.lawyer) await line('lee', 'The defense rests.', null, 600);
     // the verdict, with a beat of suspense
-    await line('judge', 'The court has reached a verdict.', J, 300);
+    await line('judge', 'The jury will now deliberate.', J, 300);
     $('ccX').innerHTML = `${oddsBar()}<div class="cverd" id="ccV">· · ·</div>`; $('ccTap').classList.add('off');
     for (let k = 0; k < 6; k++) { audio.blip(110 + k * 12, 100 + k * 12, 0.09, 'triangle', 0.08); await pause(260, tok); }
-    const win = Math.random() < oddsNow();
-    return finish({ win, sen: win ? null : sentenceFor(severity() + (SAVE.warrant ? 1 : 0), false) }, tok);
+    return finish(await juryVerdict(tok), tok);
   }
   async function finish(v, tok) {
     const J = JUSTICE.court.clerk.p; gavel(2);
-    $('ccX').innerHTML = v.win ? `<div class="cverd g">NOT GUILTY<small>Case dismissed. Your record is clean.</small></div>` : `<div class="cverd r">GUILTY<small>${senTxt(v.sen)}</small></div>`;
+    const tally = v.votes !== undefined ? `<br>Jury ${v.win ? v.votes + '–' + (6 - v.votes) + ' not guilty' : (6 - v.votes) + '–' + v.votes + ' guilty'}` : '';
+    $('ccX').innerHTML = v.hung ? `<div class="cverd g">MISTRIAL<small>Hung jury, 3–3. Charges dropped.</small></div>` : v.win ? `<div class="cverd g">NOT GUILTY<small>Case dismissed. Your record is clean.${tally}</small></div>` : `<div class="cverd r">GUILTY<small>${senTxt(v.sen)}${tally}</small></div>`;
     await line('judge', v.win ? 'Not guilty. You are free to go.' : v.sen.kind === 'service' ? `Guilty. ${money(v.sen.fine)} fine and community service.` : v.sen.kind === 'jail' ? `Guilty. ${fmtT(v.sen.secs)} in county jail.` : `Guilty. ${fmtT(v.sen.secs)} in ${N.prison.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}.`, J, 300);
     await choose([{ k: 'ok', icon: v.win ? '🎉' : '⛓️', label: v.win ? 'Walk out free' : v.sen.kind === 'service' ? 'Start community service' : 'Go with the bailiff', cls: v.win ? 'good' : '' }], tok);
     endCourt(); applyVerdict(v);
