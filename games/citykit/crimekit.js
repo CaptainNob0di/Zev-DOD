@@ -561,6 +561,19 @@ export function installCrime(ctx) {
         // inside: the front wall's upper storeys turn see-through (still there, just ghosted) instead of vanishing
         const fade = { get visible() { return hideG.visible; }, set visible(v) { hideG.visible = v; upM.opacity = v ? 1 : 0.38; upM.depthWrite = v; } };
         INTERIORS.push({ cx: MX, fz: HZ, D: BZ - HZ, h: 6, w: RX - LX, roof: fade, glassMats: [], inside: (x, z) => x > LX && x < RX && z > HZ + 0.3 && z < BZ });
+        // INTERIOR LIGHTING: hanging fluorescent fixtures over the dayroom, a light in every cell, lamps along each tier,
+        // plus a fill light so the block is never pitch black at night (real lights are pooled to the nearest ones, so these cost nothing far away)
+        { const hot = sm('#fff8e6', 0.5, 0, '#fff4d6'); hot.emissiveIntensity = 2.4; hot.userData.noBake = true;
+          for (const fx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) for (const fz of [HZ + 4, HZ + 9.5]) { bx(2.6, 0.12, 0.45, trim, fx, 6.2, fz, false); bx(2.5, 0.04, 0.34, hot, fx, 6.12, fz, false); for (const ox of [-1, 1]) cyl(0.012, RH - 6.3, barMat, fx + ox * 1.1, (RH + 6.2) / 2, fz); }
+          for (const c of JUSTICE.prisonCells) { bx(0.9, 0.05, 0.3, hot, c.cx, 3.25, c.cz + 0.6, false); }
+          for (const [cx0] of [[x0 + 6], [x0 + 32]]) for (const ty of [T1, T2]) for (let k = 0; k < 3; k++) bx(0.9, 0.05, 0.3, hot, cx0 + k * 6 + 3, ty + 3.25, zf + 2.6, false);
+          JUSTICE.pLights = [];
+          const L = (x, y, z, i, d) => { const l = new THREE.PointLight('#fff1d8', 0, d, 1.4); l.position.set(x, y, z); l.userData.on = i; scene.add(l); JUSTICE.pLights.push(l); };
+          for (const fx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) L(fx, 5.6, HZ + 7, 3.2, 22);
+          for (const cx0 of [x0 + 15, x0 + 41]) { L(cx0, 3.1, zf + 1.5, 2.6, 16); L(cx0, T1 + 2.9, zf - 0.6, 2.4, 14); L(cx0, T2 + 2.9, zf - 0.6, 2.4, 14); }
+          L(x0 + 28.5, 3.1, HZ + 9, 2.2, 16); L(x0 + 28.5, 3.1, BZ - 4, 2, 14);
+          JUSTICE.pFill = new THREE.AmbientLight('#ffeedd', 0); scene.add(JUSTICE.pFill);
+          JUSTICE.cellHouse = { inside: (x, z) => x > LX && x < RX && z > HZ + 0.3 && z < BZ }; }
       }
       /* ===== VISITATION: a hallway in from the yard, four booths with glass partitions and handset phones. Sit down (USE) and someone comes to see you. ===== */
       { const VX0 = x0 + 44, VX1 = x0 + S - 0.5, VZ0 = z0 + 20.5, VZ1 = z0 + 29.5, VH = 4, GZ = z0 + 26.5, wv = sm('#d2cbbd', 0.9), trim = sm('#5d5f63', 0.5, 0.6), roofV = new THREE.Group(); scene.add(roofV);
@@ -711,7 +724,7 @@ export function installCrime(ctx) {
   function release(how) {
     const was = mode, cutT = SAVE.custody ? SAVE.custody.cut || 0 : 0; mode = 'free'; SAVE.custody = null; save(); stopJob(); wearJumpsuit(false);
     if (how === 'served') { SAVE.pending = []; SAVE.warrant = null; save(); const out = was === 'prison' ? JUSTICE.prison.out : JUSTICE.jailExit; pl.x = out.x; pl.z = out.z; toast(cutT ? `Released. Your work cut ${fmtT(cutT)} off your sentence. Clean record.` : 'Released. Time served. Clean record.', 3200); }
-    JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false)); setGate('m', false); setGate('f', false); if (was === 'jail' && how === 'served') fadeMsg('Released · back up the stairs');
+    JUSTICE.lockGrace = 0; lockHud(); JUSTICE.jailCells.forEach((c) => setDoor(c, false)); JUSTICE.prisonCells.forEach((c) => setDoor(c, false)); setGate('m', false); setGate('f', false); if (was === 'jail' && how === 'served') fadeMsg('Released · back up the stairs');
   }
   function escaped(kind) {
     stopJob(); mode = 'free'; SAVE.custody = null; SAVE.priors = (SAVE.priors || 0) + 1; addCharge(kind === 'prison' ? 'Prison break' : 'Escaped custody', kind === 'prison' ? 4 : 3); issueWarrant(kind === 'prison' ? 'Prison break' : 'Escaped custody'); save();
@@ -791,7 +804,14 @@ export function installCrime(ctx) {
       JUSTICE.status = `JAIL · ${pod === 'f' ? 'POD B' : 'POD A'} · ${fmtT(C.left)} left · ${JUSTICE.jphase === 'dayroom' ? 'DAYROOM ' : 'LOCKDOWN '}${fmtT(JUSTICE.jphaseT)}${gate.open ? ' · GATE OPEN, TAKE THE STAIRS!' : JUSTICE.gateT > 0 ? ` · picking gate ${Math.round(JUSTICE.gateT / 7 * 100)}%` : JUSTICE.pickT > 0 ? ` · picking cell ${Math.round(JUSTICE.pickT / 6 * 100)}%` : ''}`;
     } else {
       JUSTICE.phaseT -= dt * fast; const cell = myPCell();
-      if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); toast(JUSTICE.phase === 'yard' ? 'YARD TIME: doors open' : 'LOCKDOWN: back to your cell!', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, JUSTICE.phase === 'yard')); JUSTICE.outside = 0; }
+      if (JUSTICE.phaseT <= 0) { JUSTICE.phase = JUSTICE.phase === 'yard' ? 'lockdown' : 'yard'; JUSTICE.phaseT = JUSTICE.phase === 'yard' ? 40 : 25; audio.blip(660, 660, 0.6, 'square', 0.08); JUSTICE.outside = 0;
+        if (JUSTICE.phase === 'yard') { toast('YARD TIME: doors open', 2000); JUSTICE.prisonCells.forEach((x) => setDoor(x, true)); JUSTICE.lockGrace = 0; }
+        else { JUSTICE.prisonCells.forEach((x) => setDoor(x, x === cell && !inCell())); JUSTICE.lockGrace = inCell() || JUSTICE.job ? 0 : 10; JUSTICE.lockWarn = false;
+          if (JUSTICE.lockGrace) { toast('🚨 LOCKDOWN: 10 seconds to get in your cell!', 2600); lockArrowAt(cell); } else { setDoor(cell, false); toast('LOCKDOWN: you\'re in your cell', 1600); } } }
+      if (JUSTICE.lockGrace > 0) { JUSTICE.lockGrace -= dt;
+        if (inCell()) { JUSTICE.lockGrace = 0; setDoor(cell, false); audio.blip(220, 160, 0.25, 'square', 0.1); toast('🔒 Cell door locks behind you. Made it.', 1800); }
+        else if (JUSTICE.lockGrace <= 0) { JUSTICE.lockGrace = 0; setDoor(cell, false); toast('⏰ Too late: the C.O.s are coming for you', 2200); }
+        lockHud(); } else lockHud();
       const inside = pl.x > P.x0 && pl.x < P.x0 + P.S && pl.z > P.z0 && pl.z < P.z0 + P.S;
       if (!inside) return escaped('prison');
       if (!prisonLife(dt, cell)) { JUSTICE.status = JUSTICE.hole ? `PRISON · IN THE HOLE ${fmtT(Math.max(0, JUSTICE.hole.left))} · ${fmtT(C.left)} left` : 'PRISON · TASED'; return; }
@@ -800,6 +820,12 @@ export function installCrime(ctx) {
       JUSTICE.status = `PRISON · ${myPod() === 'f' ? 'POD B' : 'POD A'} · ${fmtT(C.left)} left · ${JUSTICE.phase === 'yard' ? 'YARD ' + fmtT(JUSTICE.phaseT) : 'LOCKDOWN ' + fmtT(JUSTICE.phaseT)}${JUSTICE.digT > 0 ? ` · tunnel ${Math.round(JUSTICE.digT * 100)}%` : ''}${JUSTICE.craftT > 0 ? ` · crafting ${Math.round(JUSTICE.craftT / 3.5 * 100)}%` : ''}${toolLine() ? ' · ' + toolLine() : ''}${JUSTICE.job ? ` · ${PJOBS[JUSTICE.job.id].icon} ${JUSTICE.job.n}/${PJOBS[JUSTICE.job.id].need}` : ' · jobs at the WORK DETAIL board'}`;
     }
   }
+  function lockArrowAt(c) {
+    if (!JUSTICE.lockArrow) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffd60a' }); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 4), m); cone.rotation.x = Math.PI; g.add(cone); const t = tagSprite('YOUR CELL', '#1a1400', '#ffd60a', 1.8); t.position.y = 0.8; g.add(t); scene.add(g); JUSTICE.lockArrow = g; }
+    JUSTICE.lockArrow.position.set(c.cx, 3.1, c.cz - 2.6); JUSTICE.lockArrow.visible = true; }
+  function lockHud() { let el = document.getElementById('lockCD'); const on = mode === 'prison' && JUSTICE.lockGrace > 0;
+    if (!el) { el = document.createElement('div'); el.id = 'lockCD'; el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;pointer-events:none;font:900 clamp(30px,8vw,56px)/1 Anton,Impact,sans-serif;color:#ff3b4e;text-shadow:0 3px 0 #000,0 0 22px rgba(255,40,60,.6);text-align:center;letter-spacing:2px;display:none'; document.body.appendChild(el); }
+    el.style.display = on ? 'block' : 'none'; if (on) { el.innerHTML = `LOCKDOWN ${Math.ceil(JUSTICE.lockGrace)}<div style="font:700 14px system-ui,sans-serif;color:#fff;letter-spacing:1px">GET IN YOUR CELL</div>`; if (JUSTICE.lockArrow) JUSTICE.lockArrow.position.y = 3.1 + Math.sin(T * 6) * 0.15; } }
   function inCell() { const c = mode === 'jail' ? myJCell() : myPCell(); return Math.abs(pl.x - c.cx) < 2.8 && pl.z > c.cz - 2.4 && pl.z < c.cz + 2.6; }
   // hold-E actions in custody: pick lock (jail), dig tunnel (prison, lockdown, in cell), climb crates (yard)
   function custodyHold(dt, holding) {
@@ -894,8 +920,8 @@ export function installCrime(ctx) {
     if (inHall) { JUSTICE.zoneT = (JUSTICE.zoneT || 0) + dt; if (JUSTICE.zoneT > 1 && !JUSTICE.zoneWarned) { JUSTICE.zoneWarned = true; const g = nearestGuard(pl.x, pl.z, false); if (g) chatter.say(g.p, pick(GUARD_LINES.zone)); toast('⚠ STAFF ONLY: get out of the hallway', 2400); } if (JUSTICE.zoneT > 7) { JUSTICE.alarm = 12; JUSTICE.alarmWhy = 'Restricted area'; JUSTICE.alarmHole = 30; } }
     else { JUSTICE.zoneT = 0; JUSTICE.zoneWarned = false; }
     // rule: in your cell at lockdown (warnings, then they come get you)
-    if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job) { JUSTICE.outside += dt;
-      if (JUSTICE.outside > 2.5 && !JUSTICE.lockWarn) { JUSTICE.lockWarn = true; const g = nearestGuard(pl.x, pl.z, false); if (g) chatter.say(g.p, pick(GUARD_LINES.warn)); toast('⚠ LOCKDOWN: get in your cell or the C.O.s drag you to the hole', 3000); }
+    if (JUSTICE.phase === 'lockdown' && !inCell() && !JUSTICE.job && !(JUSTICE.lockGrace > 0)) { JUSTICE.outside = Math.max(JUSTICE.outside, 10);
+      if (!JUSTICE.lockWarn) { JUSTICE.lockWarn = true; const g = nearestGuard(pl.x, pl.z, false); if (g) chatter.say(g.p, pick(GUARD_LINES.warn)); toast('⚠ LOCKDOWN: get in your cell or the C.O.s drag you to the hole', 3000); }
       if (JUSTICE.outside > 10 && !(JUSTICE.alarm > 0)) { JUSTICE.alarm = 15; JUSTICE.alarmWhy = 'Out of cell at lockdown'; JUSTICE.alarmHole = 35; } }
     else { JUSTICE.outside = 0; JUSTICE.lockWarn = false; }
     if (JUSTICE.phase === 'yard') {
@@ -1661,6 +1687,10 @@ export function installCrime(ctx) {
       for (const { R, d } of ranked) { const inn = R.inside(pl.x, pl.z); const gl = night * (d < 120 ? 1 : 0); for (const m of R.glassMats || []) m.emissiveIntensity = lerp(m.emissiveIntensity, gl * 0.85, Math.min(1, dt * 2)); if (R.spill) { R.spill.visible = night > 0.05 && d < 120; R.spill.material.opacity = lerp(R.spill.material.opacity, night * 0.26, Math.min(1, dt * 2)); } }
       ck_lights.forEach((l, i) => { const e = ranked[i]; if (!e) { l.intensity = 0; return; } const R = e.R, inn = R.inside(pl.x, pl.z), want = inn ? 1.6 + night * 1.6 : e.d < 45 ? night * 1.8 : 0; l.position.set(R.cx, Math.min(R.h - 1, 4.2), R.fz + R.D / 2); l.distance = Math.max(22, R.D * 1.6); l.intensity = lerp(l.intensity, want, Math.min(1, dt * 3)); }); }
     T += dt; document.body.classList.toggle('custody', mode === 'jail' || mode === 'prison'); if (JUSTICE.base) { const inB = JUSTICE.base.inside(pl.x, pl.z); for (const l of JUSTICE.baseLights) l.intensity = inB ? 2.4 : 0; } for (const R of INTERIORS) { const inn = R.inside(pl.x, pl.z); if (R.roof.visible === inn) R.roof.visible = !inn; } for (const g of GLINT) { g.rotation.y += dt * 1.2; g.material.emissiveIntensity = 0.4 + Math.max(0, Math.sin(T * 3 + g.position.x * 5 + g.position.z)) * 0.8; } if (ARMS) { const near = Math.hypot(pl.x - (ARMS.spots[0] ? ARMS.spots[0].x : pl.x), pl.z - (ARMS.spots[0] ? ARMS.spots[0].z : pl.z)) < 45; for (const l of STORE_LIGHTS) l.visible = near; }
+    if (JUSTICE.cellHouse) { const inn = JUSTICE.cellHouse.inside(pl.x, pl.z), night = ctx.night ? clamp(ctx.night(), 0, 1) : 0, k = Math.min(1, dt * 3);
+      for (const l of JUSTICE.pLights) l.intensity = lerp(l.intensity, inn ? l.userData.on * (0.75 + night * 0.5) : 0, k);
+      JUSTICE.pFill.intensity = lerp(JUSTICE.pFill.intensity, inn ? 0.35 + night * 0.9 : 0, k);
+      if (JUSTICE.lockArrow) JUSTICE.lockArrow.visible = JUSTICE.lockGrace > 0; }
     if (CT.on || CT.npcs.length) courtNpcTick(dt);
     if (!playing || state !== 'play') { $('ckAct').style.display = 'none'; return; }
     const inCar = ctx.inCar(), car = ctx.car();

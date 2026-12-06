@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=48';
+import { installCrime } from '../games/citykit/crimekit.js?v=49';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=9';
 import { initLocalSky } from './localsky.js?v=11';
 import { installGangs, RIVALS } from './gangs.js?v=20';
@@ -156,7 +156,7 @@ function viewBtn() {
   if (pl.car) { b.setAttribute('aria-pressed', String(cockpit)); b.textContent = cockpit ? 'CHASE' : 'COCKPIT'; }
   else { b.setAttribute('aria-pressed', String(fp)); b.textContent = fp ? '3RD PERSON' : '1ST PERSON'; }
 }
-document.body.classList.toggle('fp', fp);
+document.body.classList.toggle('fp', fp); setTimeout(viewBtn, 0);
 function toggleView() { if (pl.car) setCockpit(!cockpit); else setFP(!fp); }
 function fpCam(dt, look) {
   cam.yaw -= look.dx * .0032; cam.pitch = clamp(cam.pitch + look.dy * .0032, -1.05, 1.25);
