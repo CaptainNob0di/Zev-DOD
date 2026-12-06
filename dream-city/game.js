@@ -8,6 +8,7 @@ import { installCrime } from '../games/citykit/crimekit.js?v=50';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=10';
 import { initLocalSky } from './localsky.js?v=14';
 import { installGangs, RIVALS } from './gangs.js?v=21';
+import { installMissions, MISSIONS } from './missions.js?v=2';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=11';
 import { GPS, feet } from '../games/citykit/gps.js?v=13';
@@ -344,7 +345,7 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({ barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 18, copCars: 8, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -608,7 +609,7 @@ scatterCoins();
 /* ---------- challenges ---------- */
 let CH = null;   // active challenge
 const ringGeo = new THREE.TorusGeometry(4, 0.35, 8, 32);
-function clearCh() { if (typeof ck !== 'undefined') ck.K.clean = null; if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
+function clearCh() { if (typeof ck !== 'undefined') ck.K.clean = null; if (CH && CH.kind === 'mission' && typeof MIS !== 'undefined') setTimeout(() => { if (!CH || CH.kind !== 'mission') MIS.stop(); }, 3500); if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
 /* ---------- STREET RACES: real grid start + 3-2-1 lights, AI racers driving the road grid, live positions.
    Online, the starter's race is sent as an invite to everyone in the lobby; whoever joins lines up on the same grid. ---------- */
 const RACE_AI = [
@@ -1023,6 +1024,7 @@ function updateCh(dt) {
       line = o && c && c.state === 'wait' ? `ORDER ${CH.done + 1}/${CH.need}: ${o.items.map((it) => TACO_ITEMS[it].ic).join(' ')} · ${todo.length ? 'make ' + todo.map((it) => TACO_ITEMS[it].name).join(', ') : 'SERVE AT THE COUNTER'} · ${Math.ceil(o.limit - o.t)}s${cooking}` : `ORDER ${CH.done + 1}/${CH.need} · next customer coming in · $${CH.earned} so far`;
       { const n = (CH.mess || []).filter((q) => !q.got).length; if (n) line += ` · 🧽 ${n} mess${n > 1 ? 'es' : ''} to clean`; }
     } }
+  else if (CH.kind === 'mission') { const r = MIS.tick(dt); if (!r) return; if (r.done !== undefined) { CH.pay = MIS.active ? MIS.active.pay : CH.pay; return finishCh(r.done, r.msg); } line = r.line; target = r.target; }
   else if (CH.kind === 'takeover') { const d = CH.d, need = CH.need || 8; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, dd = Math.hypot(d.x - px, d.z - pz), inside = dd < 3.8 && !pl.car && !ck.K.dead;
     const foes = G.threats(d.x, d.z, 9), pct = Math.min(100, Math.round(CH.hold / need * 100)), bar = '▮'.repeat(Math.round(pct / 10)) + '▯'.repeat(10 - Math.round(pct / 10));
     d.ring.material.color.set(inside && !foes && Math.sin(T * 8) > 0 ? SAVE.crewCol : TURF[d.id] ? TURF[d.id].col : '#ffffff');
@@ -1453,7 +1455,7 @@ function update(dt) {
   hudTimer -= dt;
   if (hudTimer <= 0) {
   hudTimer = Q.level < 2 ? .09 : .048;
-  const dots = [...G.dots(), ...(CH && CH.kind === 'race' ? CH.racers.filter((r) => !r.gone).map((r) => ({ x: r.car.x, z: r.car.z, c: r.col, r: 5 })) : []), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
+  const dots = [...G.dots(), ...MIS.dots(), ...(CH && CH.kind === 'race' ? CH.racers.filter((r) => !r.gone).map((r) => ({ x: r.car.x, z: r.car.z, c: r.col, r: 5 })) : []), ...[...OTHERS.values()].map((o) => ({ x: o.x, z: o.z, c: o.meta && o.meta.crew === myCrew() ? SAVE.crewCol : '#ff78c8', r: 4 })), { x: DEALER.x, z: DEALER.z, c: '#ffd60a', r: 6 }, ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, c: TURF[d.id] ? TURF[d.id].col : '#999', r: 3 }))];
   if (myCar && !pl.car) dots.push({ x: myCar.x, z: myCar.z, c: '#22e6ff', r: 6, icon: '🚘' });
   for (const c of PARKED) if (c.own) dots.push({ x: c.x, z: c.z, c: '#22e6ff', r: 6, icon: '🚘' });
   dots.push(...ck.dots());
@@ -1477,6 +1479,8 @@ const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => to
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
 const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const MIS = installMissions({ scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
+function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
   clearCh(); const far = (o, m) => { let q, n = 0; do { q = city.randomSidewalk(); n++; } while (n < 60 && Math.hypot(q.x - o.x, q.z - o.z) < m); return q; };
@@ -1490,6 +1494,7 @@ const GIGS = [
   { kind: 'race', title: 'Street race invite', desc: '8 checkpoints across the city.', pay: '$400', go: startRace },
   { kind: 'hunt', title: 'Coin Hunt', desc: '12 Dream Coins in 2:00.', pay: '$250', go: startHunt },
   { kind: 'takeover', title: 'Turf call', desc: 'A district is open. Hold its ring 8 s.', pay: '$350', go: startTakeover },
+  ...Object.entries(MISSIONS).map(([k, m]) => ({ kind: 'mis-' + k, title: m.icon + ' ' + m.name + ' · side mission', desc: m.desc, pay: '$' + m.pay.toLocaleString() + '+', go: () => startMission(k), mission: true })),
 ];
 function acceptOffer(o, alt) { if (!o) return; if (CH) { toast('Finish what you are doing first'); return; } if (ck.custody()) return; PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phToggle(false); (alt && o.alt ? o.alt.go : o.go)(); }
 function declineOffer(o) { PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phDraw(); }
@@ -1613,7 +1618,8 @@ function phDraw() {
     h += `<div class="pfoot">Jobs done: ${SAVE.stats.jobs}</div>`;
   } else if (PH.app === 'challenges') {
     h = '<h4>CITYWIDE CHALLENGES</h4>' + cur;
-    for (const g of GIGS) h += `<div class="pcard"><b>${g.title.split(' · ')[0]}</b><small>${g.desc}</small><div class="ppay">${g.pay}</div><div class="prow"><button class="pbtn yes" data-gig="${g.kind}" ${CH ? 'disabled' : ''}>START</button></div></div>`;
+    let misHead = false;
+    for (const g of GIGS) h += (g.mission && !misHead && (misHead = true) ? '<h4 style="color:#ff4d5e">🔫 SIDE MISSIONS</h4>' : '') + `<div class="pcard"><b>${g.title.split(' · ')[0]}</b><small>${g.desc}</small><div class="ppay">${g.pay}</div><div class="prow"><button class="pbtn yes" data-gig="${g.kind}" ${CH ? 'disabled' : ''}>START</button></div></div>`;
     h += `<div class="pfoot">Challenges done: ${SAVE.stats.challenges}</div>`;
   } else if (PH.app === 'crew') {
     const mine = Object.values(TURF).filter((t) => t.crew === myCrew()).length, mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew());
@@ -1886,7 +1892,7 @@ requestAnimationFrame(frame);
 // boot screen: fade out once the first frames (and their shader compiles) are done
 { const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { FIT, MIS, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
