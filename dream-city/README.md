@@ -43,3 +43,5 @@ Open-world multiplayer city game (website only: desktop and phone browsers). Use
 ## Validation
 
 Run the model and save-compatibility checks with `node dream-city/tests/overhaul.test.mjs`. Serve the repository root with `python3 -m http.server 3000`, then run `node dream-city/tests/gameplay.cjs` with Playwright installed. Optionally set `DCT_CHROMIUM` to a Chromium executable and `DCT_TEST_URL` to the test page. The gameplay suite uses a legacy-save fixture and keeps its test sessions out of the public city.
+
+- **Phone graphics:** nearby gameplay is unchanged when graphics step down. Mobile budgets reduce distant rendering and effects after sustained slow frames. The separate low-graphics link uses `?safe=1` without overwriting the saved preference.

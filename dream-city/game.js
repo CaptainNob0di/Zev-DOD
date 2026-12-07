@@ -9,6 +9,9 @@ import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=4';
+import { createMobileFrameBudget } from './mobile-frame-budget.js?v=1';
+import { useLocalCitySolids } from './local-city-solids.js?v=1';
+import { tileScenery } from './tile-scenery.js?v=1';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
 import { buildParkingLot, createActiveParking } from './active-parking.js?v=1';
@@ -72,6 +75,7 @@ injectCss(CREATOR_CSS);
 const safeGraphics = new URLSearchParams(location.search).get('safe') === '1';
 const touchGraphics = matchMedia('(pointer:coarse)').matches;
 const lightStartup = safeGraphics || touchGraphics;
+const mobileFrameBudget = lightStartup ? createMobileFrameBudget({ safe: safeGraphics }) : null;
 const letMenuPaint = () => new Promise((resolve) => setTimeout(resolve, 0));
 await letMenuPaint();
 window.dctBootPhase = 'graphics';
@@ -79,17 +83,27 @@ const RR = makeRenderer($('cv'), {
   environment: false, antialias: !lightStartup, maxPixelRatio: lightStartup ? .6 : .85,
 });
 const { renderer, scene, camera, follow } = RR;
-let rendered = false;
+let rendered = false, contextRetry;
 renderer.domElement.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
   window.dctBootFailure?.('Graphics stopped.');
   if (!safeGraphics && rendered) {
     const retry = new URL(location.href);
     retry.searchParams.set('safe', '1');
-    setTimeout(() => location.replace(retry), 1800);
+    clearTimeout(contextRetry);
+    contextRetry = setTimeout(() => location.replace(retry), 1800);
   }
 });
-renderer.domElement.addEventListener('webglcontextrestored', () => { if (rendered) location.reload(); });
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  clearTimeout(contextRetry);
+  if (!rendered) return;
+  // Merged city meshes release their CPU vertices after upload; rebuild once when the GPU loses them.
+  if (!safeGraphics && mobileFrameBudget) {
+    const retry = new URL(location.href);
+    retry.searchParams.set('safe', '1');
+    location.replace(retry);
+  } else location.reload();
+});
 let reflectionProbe;
 const REFLX = { live: false, tick(...args) {
   reflectionProbe ||= makeReflections(renderer, scene);
@@ -379,7 +393,8 @@ function jack(c, cop, vacant = false) { tidyParked();
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 if (!safeGraphics) streetDetails(city);
-const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
+if (lightStartup) tileScenery(city.group);
+const MERGED = mergeStatic(city.group, lightStartup ? 78 : 150, { bake: true }); archRefresh(); city.refreshLamps();
 await letMenuPaint();
 const LSKY = initLocalSky({ scene, RR, safe: safeGraphics, toast });
 const GRAPHICS = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'];
@@ -389,6 +404,22 @@ const Q = new Quality(RR, { mode: 'auto', start: lightStartup ? 0 : 1 });
 if (safeGraphics) Q.set('potato');
 Q.farMul = SAVE.viewMul || 1;
 Q.apply(Q.level);
+function applyPhoneBudget() {
+  if (!mobileFrameBudget) return true;
+  const cap = mobileFrameBudget.limits(Q.level, SAVE.viewMul);
+  if (renderer.getPixelRatio() > cap.ratio) {
+    Q.dpr = cap.ratio;
+    renderer.setPixelRatio(cap.ratio);
+  }
+  if (camera.far !== cap.far) {
+    camera.far = cap.far;
+    scene.fog.near = cap.far * .48;
+    scene.fog.far = cap.far * .94;
+    camera.updateProjectionMatrix();
+  }
+  return cap.effects;
+}
+applyPhoneBudget();
 // weather: live / dynamic / fixed; thunder follows lightning
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
 const WEATHERS = ['live', 'dynamic', 'clear', 'cloudy', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
@@ -2411,20 +2442,33 @@ let last = performance.now();
 // smooth frame loop: light budget before each render, eased frame time, bloom only while there is headroom
 let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, POST;
 let lastDraw = 0, playFrames = 0;
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+  dtS = 1 / 60;
+  mobileFrameBudget?.reset();
+});
 function frame(now) {
   requestAnimationFrame(frame);
-  if (renderer.getContext().isContextLost()) return;
+  if (document.hidden || renderer.getContext().isContextLost()) {
+    last = now;
+    dtS = 1 / 60;
+    return;
+  }
   if (rendered && SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return;
   lastDraw = now;
   const raw = (now - last) / 1000;
   last = now;
-  if (state === 'play') Q.tick(raw);
+  if (state === 'play') {
+    Q.tick(raw);
+    if (playFrames > 12 && mobileFrameBudget?.sample(raw * 1000) && Q.level > 1) Q.apply(1);
+  }
+  const effectsAllowed = applyPhoneBudget();
   dtS += (Math.min(.05, Math.max(0, raw)) - dtS) * .35;
   const dt = Math.abs(raw - dtS) > .03 ? Math.min(.05, raw) : dtS;
   try { update(dt); } catch (e) { console.error(e); }
   try {
     LIGHTS.update();
-    if (state === 'play' && ++playFrames > 45 && Q.level >= 2 && !safeGraphics && (!touchGraphics || Q.fps >= 42)) {
+    if (state === 'play' && ++playFrames > 45 && Q.level >= 2 && effectsAllowed && !safeGraphics && (!touchGraphics || Q.fps >= 42)) {
       const night = Math.min(1, LSKY.night);
       REFL.setLevel(.35 + .65 * (1 - night));
       REFLX.live = Q.level >= 3;
@@ -2432,7 +2476,7 @@ function frame(now) {
     }
     if (Q.fps < 50 && bloomOn && Q.level < 3) { bloomOn = false; bloomRetry = now + 20000; }
     else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
-    const useBloom = state === 'play' && playFrames > 45 && !safeGraphics && Q.level >= 2 && bloomOn;
+    const useBloom = state === 'play' && playFrames > 45 && !safeGraphics && Q.level >= 2 && bloomOn && effectsAllowed;
     if (useBloom && POST === undefined) {
       try { POST = renderer.capabilities.isWebGL2 ? createBloom(renderer) : null; } catch { POST = null; }
     }
@@ -2514,6 +2558,7 @@ inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
+useLocalCitySolids(city);
 window.dctBootPhase = 'first frame';
 paintCash(); paintTurf();
 try {
@@ -2526,7 +2571,7 @@ try {
 lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- the site owner: the law only comes after them for killing a cop, plus one-time cash gifts.
