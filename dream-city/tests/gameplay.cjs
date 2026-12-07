@@ -4,11 +4,13 @@ const { chromium } = require('playwright');
 
 const url = process.env.DCT_TEST_URL || 'http://127.0.0.1:3000/dream-city/';
 const origin = new URL(url).origin;
+const softwareWebGLFast = process.env.DCT_SOFTWARE_WEBGL_FAST === '1';
 const wait = (page, condition, arg) => page.waitForFunction(condition, arg, { timeout: 60000 });
 const pressUse = (page, touch) => touch ? page.locator('#tCar').tap() : page.keyboard.press('e');
 
 async function setup(page, name) {
   const errors = [];
+  page.setDefaultTimeout(60000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
@@ -32,6 +34,13 @@ async function setup(page, name) {
   }, name);
   await page.goto(url, { waitUntil: 'commit' });
   await wait(page, () => !!window.DCT && !document.getElementById('boot'));
+  if (softwareWebGLFast) {
+    // A real WebGL frame opened the menu. Keep the same browser inputs and simulation for the controls.
+    await page.evaluate(() => {
+      DCT.renderer.render = () => {};
+      DCT.REFLX.tick = () => {};
+    });
+  }
   return errors;
 }
 
@@ -44,6 +53,9 @@ async function begin(page) {
 
 async function presentationTest(page) {
   await wait(page, () => DCT.camera.position.z > DCT.HOMES[1].z + 25);
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Street lobby').visible), true);
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Neon stage rings').visible), true);
+  assert.equal(await page.locator('#title .dx-crest svg').count(), 1);
   await page.locator('#lbStyle').click();
   await wait(page, () => document.querySelector('#creator').classList.contains('on') &&
     Math.abs(DCT.camera.position.x - DCT.HOMES[1].x) < 3 && DCT.camera.position.z < DCT.HOMES[1].z);
@@ -51,10 +63,17 @@ async function presentationTest(page) {
   await page.getByRole('button', { name: 'Hair fade', exact: true }).click();
   await wait(page, () => DCT.SAVE.look.hair === 'fade');
   assert.deepEqual(await page.evaluate(() => DCT.camera.position.toArray()), camera);
+  await page.getByRole('button', { name: 'Blue', exact: true }).click();
+  await page.getByRole('button', { name: 'Faded', exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => {
+    const look = JSON.parse(localStorage.getItem('dct_save_v1')).look;
+    return [look.faceCovering, look.denimWash];
+  }), ['Blue', true]);
   await page.locator('#crDone').click();
   await wait(page, () => document.querySelector('#title').classList.contains('on') &&
     DCT.camera.position.z > DCT.HOMES[1].z + 25);
-  console.log('PASS reference stages in menu and character creator, including style redraw');
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Street lobby').getObjectsByProperty('name', 'Pleated face covering').length >= 3), true);
+  console.log('PASS street menu, character creator, and saved face covering and denim');
 }
 
 async function cabinetTest(page) {
