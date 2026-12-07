@@ -1,0 +1,10 @@
+.git
+.github
+.assetsignore
+wrangler.jsonc
+CNAME
+README.md
+**/README.md
+**/tests
+**/*.sql
+node_modules
