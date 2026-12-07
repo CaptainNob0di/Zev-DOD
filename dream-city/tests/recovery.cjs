@@ -41,6 +41,7 @@ async function mobileRecovery(browser) {
   await page.goto(url, { waitUntil: 'commit' });
   const retry = page.getByRole('link', { name: 'Retry in low graphics' });
   await retry.waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#boot .verge').isVisible(), true);
   assert.equal(await retry.getAttribute('href'), safe.href);
   await page.unroute(gameModule, failModule);
   await retry.tap();
