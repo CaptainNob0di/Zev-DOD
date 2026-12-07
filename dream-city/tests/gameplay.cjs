@@ -4,11 +4,13 @@ const { chromium } = require('playwright');
 
 const url = process.env.DCT_TEST_URL || 'http://127.0.0.1:3000/dream-city/';
 const origin = new URL(url).origin;
+const softwareWebGLFast = process.env.DCT_SOFTWARE_WEBGL_FAST === '1';
 const wait = (page, condition, arg) => page.waitForFunction(condition, arg, { timeout: 60000 });
 const pressUse = (page, touch) => touch ? page.locator('#tCar').tap() : page.keyboard.press('e');
 
 async function setup(page, name) {
   const errors = [];
+  page.setDefaultTimeout(60000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
@@ -32,6 +34,13 @@ async function setup(page, name) {
   }, name);
   await page.goto(url, { waitUntil: 'commit' });
   await wait(page, () => !!window.DCT && !document.getElementById('boot'));
+  if (softwareWebGLFast) {
+    // A real WebGL frame opened the menu. Keep the same browser inputs and simulation for the controls.
+    await page.evaluate(() => {
+      DCT.renderer.render = () => {};
+      DCT.REFLX.tick = () => {};
+    });
+  }
   return errors;
 }
 

@@ -307,8 +307,11 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 <style id="dctPresentation">
 #title:before{background:linear-gradient(90deg,#10081bee 0%,#10081bc9 29%,#10081b00 64%),linear-gradient(0deg,#10081be0 0%,#10081b00 30%)}
 #title .dx-aur{opacity:.15;filter:blur(42px)}
+#title .lb-l{transform:none;transition:none}
 #title .lb-logo{font-size:clamp(45px,6vw,94px);font-weight:900;letter-spacing:-.026em}
 #title .lb-logo i{white-space:nowrap}
+#title .lbb:is(:hover,:focus-visible){transform:none}
+@media(min-aspect-ratio:23/20){#title .dx-crest svg{transform:perspective(800px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .25s ease-out}}
 @media(max-aspect-ratio:23/20){
   #title:before{background:linear-gradient(0deg,#10081bf5 0%,#10081bbd 36%,#10081b00 64%),linear-gradient(180deg,#10081bdc 0%,#10081b00 34%)}
   #title .lb-logo{font-size:clamp(38px,11.9vw,76px)}
