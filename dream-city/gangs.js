@@ -17,6 +17,7 @@ const UPG = {
 };
 const SKINS = [0, 1, 2, 3, 4, 5];
 const GUNS = ['pistol', 'pistol', 'smg', 'smg', 'rifle', 'rifle'];
+const BACKUP_SIGHT = 24, BACKUP_LEASH = 28, BACKUP_TIME = 7;
 
 export function installGangs(C) {
   const { scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash, phoneBuzz } = C, N = C.net;
@@ -47,7 +48,8 @@ export function installGangs(C) {
      The earliest-joined player is the HOST: only the host runs the AI. Everyone else renders puppets from the host's snapshots
      and sends their shots / damage back through the lobby channel, so the whole city sees the same crews, raids and fights. */
   const MEN = [], PUP = new Map(), tracers = [];
-  let UID = 1, wasHost = null, snapT = 0;
+  let UID = 1, wasHost = null, snapT = 0, fightTime = 0;
+  let streetScan = 0, streetId = 0, streetFight = null;
   const tmat = new THREE.MeshBasicMaterial({ color: '#ffe08a' });
   function tracer(a, b) { const len = Math.hypot(b.x - a.x, b.z - a.z); if (len < 0.1) return; const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, len), tmat); m.position.set((a.x + b.x) / 2, 1.3, (a.z + b.z) / 2); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); scene.add(m); tracers.push({ m, t: 0.09 }); }
   function build(col, x, z, hair, skin, gun) {
@@ -58,13 +60,13 @@ export function installGangs(C) {
   function spawn(team, col, x, z, d, hair, skin, hp, dmg, gun, crew) {
     const { p, g } = build(col, x, z, hair, skin, gun);
     const m = { id: UID++, p, g, team, col, d, crew, x, z, hp, maxhp: hp, dmg, cd: rnd(0.4, 1.4), down: 0, sp: 0, yaw: rnd(0, 6.28), gang: true, aim: false,
-      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; if (this.patrol) {
+      gangHit(dmgIn, by = N.id) { if (this.down > 0) return; if (this.team === 'riv' || this.team === 'raid') noteFight(by, { kind: 'gang', id: this.id }); if (this.patrol) {
         if (territoryCrew(this) === this.crew && players().some(q => q.id === by && q.crew !== this.crew && !q.safe && territoryCrew(q) === this.crew)) { this.patrolTarget = by; this.patrolProvoked = true; }
       } else if (this.team === 'riv') for (const q of MEN) if (!q.patrol && q.team === 'riv' && q.d === this.d) q.hostile = true; this.flinch = 0.28; this.hp -= dmgIn; if (this.hp <= 0) kill(this, by); } };
     MEN.push(m); return m;
   }
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
-  function kill(m, by) { if (m.patrol) { m.patrolTarget = null; m.patrolProvoked = m.patrolHot = m.hostile = false; }
+  function kill(m, by) { m.backup = null; if (m.patrol) { m.patrolTarget = null; m.patrolProvoked = m.patrolHot = m.hostile = false; }
     m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (!by || (m.team !== 'raid' && m.team !== 'riv')) return;
     const cash = m.team === 'raid' ? 60 : 25;
     // The host owns the AI. Keep the existing payout protocol for remote players.
@@ -282,6 +284,102 @@ export function installGangs(C) {
 
   /* ---------- AI (host) ---------- */
   const foe = (a, b) => (a.team === 'def' ? b.team === 'raid' : a.team === 'raid' ? b.team === 'def' || b.team === 'cop' : a.team === 'cop' ? b.team === 'raid' || (b.team === 'riv' && b.hostile) : a.team === 'riv' ? !!a.hostile && b.team === 'cop' : false);
+  const canJoinFight = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.z) && !p.ko && !p.car && !p.cu && !p.safe && !(p.y > 2.8);
+  const seesFight = (a, b) => !inShop(b.x, b.z) && !city.blocked(a.x, a.z, b.x, b.z);
+  const defendingRaid = m => RAID?.state === 'on' && RAID.d === m.d;
+  function fightOpponent(enemy, allyId, ps) {
+    if (enemy.kind === 'player') return ps.find(p => p.id === enemy.id && canJoinFight(p));
+    if (enemy.kind === 'gang') return MEN.find(m => m.id === enemy.id && !(m.down > 0) && !m.gone);
+    if (allyId === N.id) return streetFight?.id === enemy.id && C.isStreetFoe(streetFight.foe) ? streetFight.foe : null;
+    return enemy;
+  }
+  function noteFight(allyId, enemy, ps = players()) {
+    const ally = ps.find(p => p.id === allyId && canJoinFight(p));
+    if (!ally) return;
+    const target = fightOpponent(enemy, allyId, ps);
+    if (!target || target.crew === ally.crew || dist(ally, target) > BACKUP_SIGHT) return;
+    const existing = MEN.find(m => m.backup?.ally === allyId && m.crew === ally.crew && !(m.down > 0) && !defendingRaid(m));
+    if (existing && existing.backup.enemy.kind !== 'street' && enemy.kind === 'street') return;
+    const sameOpponent = existing && existing.backup.enemy.kind === enemy.kind && existing.backup.enemy.id === enemy.id;
+    if (existing && !sameOpponent && (!seesFight(existing, ally) || !seesFight(existing, target))) return;
+    let helper = existing;
+    if (!helper) {
+      let nearest = BACKUP_SIGHT;
+      for (const m of MEN) {
+        if (m.team !== 'def' || m.crew !== ally.crew || m.down > 0 || m.backup || defendingRaid(m)) continue;
+        const range = dist(m, ally);
+        if (range >= nearest || dist(m, target) > BACKUP_SIGHT || !seesFight(m, ally) || !seesFight(m, target)) continue;
+        nearest = range; helper = m;
+      }
+    }
+    if (!helper) return;
+    helper.backup = { ally: allyId, enemy, until: fightTime + BACKUP_TIME };
+    if (!existing) {
+      if (allyId === N.id) toast('Your crew stepped in', 2200);
+      else N.send({ t: 'gev', ev: 'backup-joined', to: allyId, crew: ally.crew });
+    }
+  }
+  function notePvp(from, to, damage) {
+    if (!N.host() || from === to || !Number.isFinite(damage) || damage <= 0) return;
+    const ps = players();
+    noteFight(to, { kind: 'player', id: from }, ps);
+    noteFight(from, { kind: 'player', id: to }, ps);
+  }
+  function clearStreetBackup(ally, id) {
+    for (const m of MEN) if (m.backup?.ally === ally && m.backup.enemy.kind === 'street' && m.backup.enemy.id === id) m.backup = null;
+  }
+  function scanStreetFight(dt, host) {
+    streetScan -= dt;
+    if (streetScan > 0) return;
+    streetScan = .6;
+    const foe = C.canConfront?.() === false ? null : C.streetFoe?.();
+    if (streetFight && streetFight.foe !== foe) {
+      if (host) clearStreetBackup(N.id, streetFight.id);
+      else N.send({ t: 'gev', ev: 'street-fight-ended', id: streetFight.id });
+      streetFight = null;
+    }
+    if (!foe) return;
+    streetFight ||= { id: ++streetId, foe };
+    const id = streetFight.id;
+    if (host) noteFight(N.id, { kind: 'street', id });
+    else if ([...PUP.values()].some(m => m.team === 'def' && m.crew === myCrew() && dist(m, pl) < BACKUP_SIGHT))
+      N.send({ t: 'gev', ev: 'street-fight', id, x: foe.x, z: foe.z });
+  }
+  function takeBackupDamage(shot) {
+    if (shot.to !== N.id || C.canConfront?.() === false || pl.y > 2.8 || shot.crew === myCrew() && shot.kind === 'player') return;
+    const damage = Math.max(0, Math.min(10, shot.dmg));
+    if (!(damage > 0)) return;
+    if (shot.kind === 'player' && dist(shot, pl) < 6) ck.hurtMe(damage);
+    else if (shot.kind === 'street' && streetFight?.id === shot.fight && dist(shot, streetFight.foe) < 6 && C.isStreetFoe(streetFight.foe))
+      C.hitStreetFoe(streetFight.foe, damage);
+  }
+  function backUpAlly(m, dt, ps) {
+    const order = m.backup;
+    if (!order) return false;
+    const ally = ps.find(p => p.id === order.ally && p.crew === m.crew && canJoinFight(p));
+    const target = ally && fightOpponent(order.enemy, order.ally, ps);
+    if (!target || defendingRaid(m) || order.until <= fightTime || target.crew === m.crew ||
+        dist(ally, m.post) > BACKUP_LEASH || dist(target, m.post) > BACKUP_LEASH || dist(target, ally) > BACKUP_SIGHT ||
+        inShop(ally.x, ally.z) || inShop(target.x, target.z)) {
+      m.backup = null;
+      return false;
+    }
+    const range = dist(m, target);
+    m.aim = seesFight(m, target);
+    m.yaw += wrapA(Math.atan2(target.x - m.x, target.z - m.z) - m.yaw) * Math.min(1, dt * 12);
+    if (range > 9 || !m.aim) step(m, dt, target.x, target.z, 3.1); else m.sp = 0;
+    m.cd -= dt;
+    if (!m.aim || range > 17 || m.cd > 0 || !seesFight(m, target)) return true;
+    m.cd = rnd(1, 1.45);
+    const { kind, id } = order.enemy;
+    const shot = { t: 'gev', ev: 'backup-shot', guard: m.id, crew: m.crew, kind, fight: id,
+      to: kind === 'player' ? id : kind === 'street' ? ally.id : null, x: target.x, z: target.z, dmg: Math.min(10, m.dmg) };
+    tracer(m, target);
+    if (kind === 'gang') { target.hp -= shot.dmg; if (target.hp <= 0) kill(target, null); }
+    else if (shot.to === N.id) takeBackupDamage(shot);
+    N.send(shot);
+    return true;
+  }
   function think(m, dt, ps, reservations) {
     if (m.patrol) {
       const previous = m.patrolTarget;
@@ -311,12 +409,14 @@ export function installGangs(C) {
       if (m.cd <= 0) {
         m.cd = rnd(1.2, 1.8);
         tracer(m, target);
+        noteFight(target.id, { kind: 'gang', id: m.id }, ps);
         if (target.id === N.id) ck.hurtMe(m.dmg);
         else N.send({ t: 'gev', ev: 'hurt', to: target.id, dmg: m.dmg, patrol: true, crew: m.crew });
       }
       return;
     }
     if (m.flinch > 0) { m.flinch -= dt; m.sp = 0; return; }
+    if (m.team === 'def' && backUpAlly(m, dt, ps)) return;
     let tgt = null, td = 99;
     for (const q of MEN) { if (q.down > 0 || !foe(m, q)) continue; const d = dist(q, m); if (d < 34 && d < td) { td = d; tgt = q; } }
     if (m.team === 'raid' || (m.team === 'riv' && m.hostile)) for (const q of ps) { if (q.car || q.y > 2.8) continue; const d = dist(q, m); if (d < 28 && d < td) { td = d; tgt = { x: q.x, z: q.z, pid: q.id }; } }
@@ -327,7 +427,7 @@ export function installGangs(C) {
       m.cd -= dt;
       if (m.cd <= 0 && td < 28) {
         m.cd = rnd(0.9, 1.5); tracer({ x: m.x, z: m.z }, { x: tgt.x + rnd(-0.6, 0.6), z: tgt.z + rnd(-0.6, 0.6) });
-        if (Math.random() < (m.team === 'raid' ? 0.4 : 0.55)) { if (tgt.pid) { if (tgt.pid === N.id) ck.hurtMe(m.dmg); else N.send({ t: 'gev', ev: 'hurt', to: tgt.pid, dmg: m.dmg }); } else { tgt.hp -= m.dmg; if (tgt.hp <= 0) kill(tgt, null); } }
+        if (Math.random() < (m.team === 'raid' ? 0.4 : 0.55)) { if (tgt.pid) { noteFight(tgt.pid, { kind: 'gang', id: m.id }, ps); if (tgt.pid === N.id) ck.hurtMe(m.dmg); else N.send({ t: 'gev', ev: 'hurt', to: tgt.pid, dmg: m.dmg }); } else { tgt.hp -= m.dmg; if (tgt.hp <= 0) kill(tgt, null); } }
       }
     } else if (m.team === 'raid') step(m, dt, RAID ? RAID.d.x : m.x, RAID ? RAID.d.z : m.z, 3.4);
     else if (m.team === 'cop') step(m, dt, m.d.x + 6, m.d.z + 6, 3.6);
@@ -351,16 +451,18 @@ export function installGangs(C) {
       m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw;
     }
     snapT += dt;
-    if (snapT > 0.1) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, ({ def: 0, raid: 1, cop: 2, riv: 3 })[m.team], m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'def' || m.team === 'raid' || m.patrol ? m.crew : '', m.d.id, m.patrol ? 1 : 0]), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
+    if (snapT > 0.1) { snapT = 0; N.send({ t: 'gsnap', men: MEN.map((m) => [m.id, ({ def: 0, raid: 1, cop: 2, riv: 3 })[m.team], m.col, +m.x.toFixed(1), +m.z.toFixed(1), +m.yaw.toFixed(2), Math.round(m.hp), m.down > 0 ? 1 : 0, m.aim ? 1 : 0, +m.sp.toFixed(1), m.team === 'def' || m.team === 'raid' || m.patrol ? m.crew : '', m.d.id, m.patrol ? 1 : 0, backupPlayer(m) || '']), raid: RAID && { d: RAID.d.id, rv: RAID.rv.name, crew: RAID.crew, state: RAID.state, t: Math.round(RAID.t), prog: Math.round(RAID.prog) } }); }
   }
+  const backupPlayer = (m) => m.backup?.enemy.kind === 'player' ? m.backup.enemy.id : null;
 
   /* ---------- puppets (everyone who is not the host) ---------- */
   function onSnap(m) {
     VIEW = m.raid || null; const now = performance.now(), seen = new Set();
     for (const a of m.men) {
-      const [id, tc, col, x, z, yaw, hp, down, aim, sp, crew, did, patrol] = a; const raid = tc === 1 || tc === 3; seen.add(id); let q = PUP.get(id);
+      const [id, tc, col, x, z, yaw, hp, down, aim, sp, crew, did, patrol, counterPlayer] = a; const raid = tc === 1 || tc === 3; seen.add(id); let q = PUP.get(id);
       if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : tc === 2 ? '#222' : '#111', raid ? rv?.skin : tc === 2 ? 1 : undefined, tc === 0 ? 'smg' : 'pistol'); q = { id, p, g, team: ['def', 'raid', 'cop', 'riv'][tc], col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; if (patrol && rv) { q.patrol = true; q.crew = rv.name; q.label = addPatrolLabel(p, rv); } PUP.set(id, q); }
       if (tc === 0) identifyDefender(q, crew || owner(did), did);
+      q.counterPlayer = counterPlayer;
       const ds = Math.max(0.05, (now - (q.seen || now - 100)) / 1000); q.vx = Math.max(-6, Math.min(6, (x - q.tx) / ds)); q.vz = Math.max(-6, Math.min(6, (z - q.tz) / ds));
       q.tx = x; q.tz = z; q.tyaw = yaw; q.hp = hp; if (!q.hitDown) q.dwn = down; if (!down) q.hitDown = false; q.aim = aim; q.ssp = sp; q.seen = now;
     }
@@ -378,8 +480,20 @@ export function installGangs(C) {
   function clearAll() { for (const m of [...MEN]) remove(m); for (const q of PUP.values()) removeModel(q); PUP.clear(); spawned.clear(); rspawned.clear(); patrolScan = 0; RAID = null; VIEW = null; }
   function onMsg(m) {
     if (m.t === 'gsnap') { if (!N.host()) onSnap(m); }
-    else if (m.t === 'ghit') { if (N.host()) { const q = MEN.find((x) => x.id === m.id && (x.team === 'raid' || x.team === 'riv')); if (q) q.gangHit(Math.min(40, +m.dmg || 0), m.from); } }
-    else if (m.t === 'gev') { if (m.ev === 'hurt') {
+    else if (m.t === 'ghit') { if (N.host()) { const q = MEN.find((x) => x.id === m.id && (x.team === 'raid' || x.team === 'riv' || m.from && backupPlayer(x) === m.from)); if (q) q.gangHit(Math.max(0, Math.min(40, +m.dmg || 0)), m.from); } }
+    else if (m.t === 'gev') { if (m.ev === 'street-fight' || m.ev === 'street-fight-ended') {
+      if (!N.host() || !Number.isSafeInteger(m.id) || m.id <= 0) return;
+      if (m.ev === 'street-fight-ended') clearStreetBackup(m.from, m.id);
+      else if (Number.isFinite(m.x) && Number.isFinite(m.z)) noteFight(m.from, { kind: 'street', id: m.id, x: m.x, z: m.z });
+    } else if (m.ev === 'backup-joined' || m.ev === 'backup-shot') {
+      if (!N.fromHost?.(m.from)) return;
+      if (m.ev === 'backup-joined') { if (m.to === N.id && m.crew === myCrew()) toast('Your crew stepped in', 2200); }
+      else if (Number.isFinite(m.x) && Number.isFinite(m.z)) {
+        const guard = PUP.get(m.guard);
+        if (guard && dist(guard, pl) < 50) tracer(guard, m);
+        takeBackupDamage(m);
+      }
+    } else if (m.ev === 'hurt') {
       if (m.to !== N.id || pl.y > 2.8) return;
       if (m.patrol && (C.canConfront?.() === false || (m.crew ? territoryCrew(pl) !== m.crew : !isRivalCrew(territoryCrew(pl))))) return;
       ck.hurtMe(m.dmg);
@@ -387,6 +501,8 @@ export function installGangs(C) {
   }
   function tick(dt) {
     const h = N.host(); if (h !== wasHost) { clearAll(); wasHost = h; nextRaid = rnd(40, 60); }
+    fightTime += dt;
+    scanStreetFight(dt, h);
     if (h) simTick(dt); else puppetTick(dt);
     income += dt; if (income >= 60) { income = 0; const n = DISTRICTS.filter((d) => mine(d.id)).length; if (n) { const v = Math.round(10 * (1 + 0.6 * U.bank)) * n; SAVE.cash += v; save(); paintCash(); toast(`Crew income +$${v}`, 1600); } }
     for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].m); tracers[i].m.geometry.dispose(); tracers.splice(i, 1); } }
@@ -418,8 +534,8 @@ export function installGangs(C) {
     const R = raidNow(); if (R) { const d = DISTRICTS.find((q) => q.id === R.d); if (d) out.push({ x: d.x, z: d.z, c: '#ff3b30', r: 9 }); }
     return out;
   }
-  const targets = () => (N.host() ? MEN.filter((m) => (m.team === 'raid' || m.team === 'riv') && m.down <= 0) : [...PUP.values()].filter((q) => (q.team === 'raid' || q.team === 'riv') && !(q.down > 0)));
+  const targets = () => (N.host() ? MEN.filter((m) => (m.team === 'raid' || m.team === 'riv' || backupPlayer(m) === N.id) && m.down <= 0) : [...PUP.values()].filter((q) => (q.team === 'raid' || q.team === 'riv' || q.counterPlayer === N.id) && !(q.down > 0)));
   // where the GPS should send you when your crew is under attack
   function alert() { const R = raidNow(); if (!R || R.crew !== myCrew()) return null; const d = DISTRICTS.find((q) => q.id === R.d); return d ? { x: d.x, z: d.z, label: `Defend ${d.name} · ${R.rv}` } : null; }
-  return { provoke, threats, tick, html, bind, dots, targets, alert, onMsg, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
+  return { provoke, threats, tick, html, bind, dots, targets, alert, onMsg, notePvp, get raid() { return RAID; }, MEN, PUP, U, forceRaid: () => { nextRaid = 0; }, stats: () => statsOf(myCrew()) };
 }
