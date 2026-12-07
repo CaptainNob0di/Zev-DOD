@@ -164,6 +164,7 @@ function placeViewBtn() { const b = $('tView'); if (!b || !inp.touch || !inp.hom
   for (const id of ['ckPunch', 'ckBlock']) { const el = $(id); if (el && el.offsetParent) top = Math.min(top, el.getBoundingClientRect().top); }   // fists out: stay above PUNCH / BLOCK too
   b.style.bottom = 'auto'; b.style.top = Math.max(60, Math.round(top - 14 - h)) + 'px'; }
 addEventListener('resize', () => setTimeout(placeViewBtn, 50)); setInterval(placeViewBtn, 400); setTimeout(placeViewBtn, 0);
+const AUTOCAM = { wait: 0, from: null };
 function toggleView() { if (pl.car) setCockpit(!cockpit); else setFP(!fp); }
 function fpCam(dt, look) {
   cam.yaw -= look.dx * .0032; cam.pitch = clamp(cam.pitch + look.dy * .0032, -1.05, 1.25);
@@ -1348,7 +1349,12 @@ function update(dt) {
     }
     $('spd').textContent = Math.round(Math.abs(myCar.speed) * 2.237) + ' MPH';
   } else {
-    const f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+    // phones: the camera turns with your character. Steer left or right and it comes around behind you; pull straight back and it swings all the way round.
+    // Dragging to look always wins, and it waits a moment after you let go.
+    AUTOCAM.wait = Math.abs(look.dx) > .5 || Math.abs(look.dy) > .5 || turn ? 1.1 : Math.max(0, AUTOCAM.wait - dt);
+    const push = Math.hypot(mv.x, mv.y), steer = Math.abs(Math.atan2(mv.x, -mv.y)), autoCam = inp.touch && SAVE.autoCam !== false && !fp && !frozen && !ck.armed() && !FIT.active && push > .25 && !AUTOCAM.wait && !(inp.st && inp.st.aim);
+    if (!autoCam || steer < 2.1) AUTOCAM.from = null; else if (AUTOCAM.from === null && steer > 2.4) AUTOCAM.from = cam.yaw;   // turning around: keep walking the same way while the view swings
+    const mvYaw = AUTOCAM.from ?? cam.yaw, f = { x: Math.sin(mvYaw), z: Math.cos(mvYaw) }, rx = Math.cos(mvYaw), rz = -Math.sin(mvYaw);
     const sprint = !ck.armed() && (inp.k.has('ShiftLeft') || (inp.touch && inp.mv && inp.mv.m > .9));   // phones: push the stick all the way to run
     const sp = frozen ? 0 : (sprint ? 8 : 5.5) * (sprint ? FIT.runMul() : 1 + (FIT.runMul() - 1) * .4);
     const damping = 1 - Math.exp(-dt * (pl.ground ? 15 : 5));
@@ -1375,8 +1381,8 @@ function update(dt) {
       const facing = ck.armed() ? cam.yaw : Math.atan2(pl.vx, pl.vz);
       pl.yaw += wrapA(facing - pl.yaw) * (1 - Math.exp(-dt * 14));
     }
-    // phones: while you run forward and aren't touching the camera, it slowly swings in behind you
-    if (inp.touch && !fp && !ck.armed() && pl.sp > 2 && mv.y < -.55 && Math.abs(mv.x) < .5 && Math.abs(look.dx) < .5 && !turn && !(inp.st && inp.st.aim)) cam.yaw += wrapA(pl.yaw - cam.yaw) * Math.min(1, dt * .9);
+    if (autoCam && pl.sp > .8) { const err = wrapA(Math.atan2(pl.vx, pl.vz) - cam.yaw);
+      cam.yaw += AUTOCAM.from !== null ? clamp(err * 3.2, -3.4, 3.4) * dt : steer < 2.4 ? clamp(err * 1.5, -1.7, 1.7) * dt : 0; }
     me.root.visible = ck.state !== 'inspect' && !ck.K.dead;
     me.root.position.set(pl.x, pl.y, pl.z);
     me.root.rotation.set(0, pl.yaw, 0);
@@ -1532,7 +1538,8 @@ function phToggle(force) {
   phDraw();
 }
 function phApp(a) { if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
-function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs'); }
+function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs');
+  clearTimeout(n._t); if (innerWidth <= 600) n._t = setTimeout(() => n.classList.remove('on'), 6000); }   // phones: the alert slides away; the offer stays in the phone
 function invReady() {
   return state === 'play' && ck.state === 'play' && !ck.custody() && !ck.K.dead && !ck.stunned() &&
     !pl.car && !carTransition && !occupiedHome()?.moving;
@@ -1818,6 +1825,7 @@ function keysView(waiting) {
       SAVE.keys[def] = code; for (const k of Object.keys(SAVE.keys)) if (SAVE.keys[k] === k) delete SAVE.keys[k]; save(); applyKeys(); keysView(); }; }));
 }
 function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
+{ const b = $('mCam'), paint = () => { b.textContent = 'CAMERA TURNS WITH YOU: ' + (SAVE.autoCam === false ? 'OFF' : 'ON'); }; b.onclick = () => { SAVE.autoCam = SAVE.autoCam === false; save(); paint(); }; paint(); }
 $('mGfx').onclick = () => { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
 setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
@@ -1892,6 +1900,9 @@ $('crewSave').onclick = () => { SAVE.crew = $('crewName').value.trim().toUpperCa
 $('cRace').onclick = () => { panel(null); startRace(); }; $('cDel').onclick = () => { panel(null); startDelivery(); }; $('cHunt').onclick = () => { panel(null); startHunt(); }; $('cTurf').onclick = () => { panel(null); startTakeover(); }; $('cQuit').onclick = () => { clearCh(); panel(null); };
 $('tCar').onclick = () => onKey('KeyE');
 $('tView').onclick = () => { if (!PH.open && state === 'play') toggleView(); };
+for (const id of ['tGas', 'tBrake']) { const b = $(id), up = () => b.classList.remove('press');   // the pedal goes down under your thumb
+  b.addEventListener('touchstart', () => b.classList.add('press'), { passive: true }); b.addEventListener('mousedown', () => b.classList.add('press'));
+  for (const t of ['touchend', 'touchcancel', 'mouseup', 'mouseleave']) b.addEventListener(t, up); addEventListener('blur', up); }
 inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
