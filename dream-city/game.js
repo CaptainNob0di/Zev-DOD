@@ -40,6 +40,7 @@ const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
 const safeGraphics = new URLSearchParams(location.search).get('safe') === '1';
+$('title').classList.toggle('lowFx', safeGraphics);
 const RR = makeRenderer($('cv')), { renderer, scene, camera, follow } = RR;
 renderer.domElement.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
@@ -1823,7 +1824,11 @@ $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phTogg
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
 
 /* ---------- MAIN MENU LOBBY: your character, crew and car on the street by Dream Lofts ---------- */
-const lobby = new MenuLobby(scene, camera, { at: { x: HOMES[1].x, z: HOMES[1].z + 26 }, makeActor: makePerson });
+const lobby = new MenuLobby(scene, camera, {
+  at: { x: HOMES[1].x, z: HOMES[1].z + 26 },
+  makeActor: makePerson,
+  effects: !safeGraphics && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+});
 function lobbyCast() {
   const cc = SAVE.crewCol;
   const mate = (k) => Object.assign({}, PED_LOOKS[k % PED_LOOKS.length], {

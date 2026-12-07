@@ -45,6 +45,8 @@ async function begin(page) {
 async function presentationTest(page) {
   await wait(page, () => DCT.camera.position.z > DCT.HOMES[1].z + 25);
   assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Street lobby').visible), true);
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Neon stage rings').visible), true);
+  assert.equal(await page.locator('#title .dx-crest svg').count(), 1);
   await page.locator('#lbStyle').click();
   await wait(page, () => document.querySelector('#creator').classList.contains('on') &&
     Math.abs(DCT.camera.position.x - DCT.HOMES[1].x) < 3 && DCT.camera.position.z < DCT.HOMES[1].z);
