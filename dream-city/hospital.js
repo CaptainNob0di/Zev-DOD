@@ -212,5 +212,5 @@ export function installHospital(C) {
   }
   const dots = () => [{ x: CX, z: Z0 - 2, c: '#e63946', r: 7, icon: '🏥', name: 'Hospital' }, ...UNITS.filter((u) => u.state !== 'idle').map((u) => ({ x: u.c.x, z: u.c.z, c: '#ffffff', r: 4 }))];
   const target = () => (nearNurse() && !ck.K.dead ? { name: 'TREATMENT $60', use: treat } : null);
-  return { tick, onDowned, revivePlayer, dots, target, inside, entrance: { x: CX, z: Z0 - 4 }, get downed() { return playerDown.on; }, UNITS };
+  return { tick, onDowned, revivePlayer, dots, target, inside, entrance: { x: CX, z: Z0 - 4 }, roofHeight: top + 6, get downed() { return playerDown.on; }, UNITS };
 }

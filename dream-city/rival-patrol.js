@@ -2,6 +2,14 @@
 export const PATROL_LIMIT_PER_CREW = 2;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+export function patrolTerritoryCrew(point, turf, roadsX, roadsZ) {
+  // A district includes its sidewalks and the adjoining road lanes up to their centerlines.
+  const i = Math.floor((point.x - roadsX[0]) / (roadsX[1] - roadsX[0]));
+  const j = Math.floor((point.z - roadsZ[0]) / (roadsZ[1] - roadsZ[0]));
+  if (i < 0 || j < 0 || i >= roadsX.length - 1 || j >= roadsZ.length - 1) return null;
+  return turf[`${i}-${j}`]?.crew ?? null;
+}
+
 export function patrolThreat(m, players, dt, visible, unclaimed = () => true) {
   const canMeet = q => unclaimed(q.id) && q.crew !== m.crew && !q.safe && !q.ko && !q.cu && !q.car && !(q.y > 2.8);
   const before = m.patrolTarget;

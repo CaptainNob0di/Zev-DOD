@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PATROL_LIMIT_PER_CREW, patrolThreat, patrolRoute, nextPatrolCorner, patrolSpots, choosePatrolSpot, patrolOffscreen } from '../rival-patrol.js';
+import { PATROL_LIMIT_PER_CREW, patrolTerritoryCrew, patrolThreat, patrolRoute, nextPatrolCorner, patrolSpots, choosePatrolSpot, patrolOffscreen } from '../rival-patrol.js';
 const visible = () => true;
 const player = { id: 'p', crew: 'BLUE', x: 5, z: 0 };
 const squad = () => ({ x: 0, z: 0, crew: 'NEON VIPERS' });
@@ -25,6 +25,22 @@ test('leaving the warning radius early defuses the challenge', () => {
   assert.deepEqual(patrolThreat(m, [{ ...player, x: 9 }], 2.8, visible), {});
   assert.equal(m.patrolTarget, null);
   assert.equal(m.patrolHot, false);
+});
+test('patrols break off at a territory boundary even while the player is in attack range', () => {
+  const roads = [-78, 0, 78];
+  const turf = { '0-0': { crew: 'NEON VIPERS' }, '1-0': { crew: 'IRON KINGS' } };
+  const m = { ...squad(), x: -5, z: -5 };
+  const inside = { ...player, x: -2, z: -5 };
+  const otherCrew = { ...inside, x: 1 };
+  const sameTerritory = (a, b) => [a, b].every(p => patrolTerritoryCrew(p, turf, roads, roads) === m.crew);
+  assert.deepEqual(patrolThreat(m, [otherCrew], .1, sameTerritory), {});
+  assert.equal(patrolThreat(m, [inside], .1, sameTerritory).warn, inside);
+  assert.equal(patrolThreat(m, [inside], 2.7, sameTerritory).target, inside);
+  assert.deepEqual(patrolThreat(m, [otherCrew], .1, sameTerritory), {});
+  assert.equal(m.patrolHot, false);
+  turf['0-0'].crew = 'BLUE';
+  assert.deepEqual(patrolThreat(m, [inside], 3, sameTerritory), {});
+  assert.equal(patrolTerritoryCrew({ x: 78, z: 0 }, turf, roads, roads), null);
 });
 test('a new player gets their own warning when the first player leaves', () => {
   const m = squad();
