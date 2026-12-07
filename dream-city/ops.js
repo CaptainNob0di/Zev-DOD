@@ -89,7 +89,8 @@ export function installOps(ctx) {
     for (const k of KEYS) { const o = S.list[k]; if (!o) continue;
       if (live(o) && !props[k]) build(k);
       if (!live(o)) continue; produce(o, k, step, false);
-      if (o.heat >= 100) { const lost = k === 'den' ? Math.floor(o.stock * .4) : Math.floor(o.stock * .4); o.stock -= lost; if (k === 'kicks') o.sup = Math.floor(o.sup * .6); o.heat = 35; save(); toast(`🚨 Police shook down your ${OPS[k].name}${lost ? ` · lost ${k === 'den' ? money(lost) : lost + (k === 'kicks' ? ' pairs' : ' crates')}` : ''}`, 3200); }
+      if (o.heat >= 100 && ck.immune()) o.heat = 100;
+      else if (o.heat >= 100) { const lost = k === 'den' ? Math.floor(o.stock * .4) : Math.floor(o.stock * .4); o.stock -= lost; if (k === 'kicks') o.sup = Math.floor(o.sup * .6); o.heat = 35; save(); toast(`🚨 Police shook down your ${OPS[k].name}${lost ? ` · lost ${k === 'den' ? money(lost) : lost + (k === 'kicks' ? ' pairs' : ' crates')}` : ''}`, 3200); }
     }
   }
 

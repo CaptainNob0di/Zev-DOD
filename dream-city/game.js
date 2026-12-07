@@ -4,11 +4,11 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=54';
+import { installCrime } from '../games/citykit/crimekit.js?v=55';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=13';
 import { initLocalSky } from './localsky.js?v=17';
 import { installGangs, RIVALS } from './gangs.js?v=24';
-import { installMissions, MISSIONS } from './missions.js?v=5';
+import { installMissions, MISSIONS } from './missions.js?v=6';
 import { installHospital } from './hospital.js?v=1';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=14';
@@ -26,8 +26,8 @@ import { installPlaces } from './places.js?v=27';
 import { inShop, SHOP_SPOTS } from './shops.js?v=19';
 import { installFitness } from '../games/citykit/fitness.js?v=11';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=12';
-import { installNetwork } from './network.js?v=15';
+import { installOps } from './ops.js?v=13';
+import { installNetwork } from './network.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const SK = 'dct_save_v1';
@@ -351,7 +351,8 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
-const ck = installCrime({ onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const OWNER = { on: false };   // set once the server confirms the site owner is signed in (bottom of this file)
+const ck = installCrime({ immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -1902,6 +1903,30 @@ requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
+
+/* ---------- the site owner: the law only comes after them for killing a cop, plus one-time cash gifts.
+   Only the server can say who the owner is: zev_shoutout_mark() refuses everyone who isn't in zev_admins, and an all-zero id changes nothing. ---------- */
+const OWNER_GIFTS = { 'owner-2026-12-07': 10000 };
+(async () => {
+  const me0 = () => { try { const s = JSON.parse(localStorage.getItem('ps_auth') || 'null'), c = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return c.email && !c.is_anonymous ? { s, id: c.sub } : null; } catch (e) { return null; } };
+  const apply = () => {
+    ck.forgive(); SAVE.gifts = SAVE.gifts || {}; let got = 0;
+    for (const [k, amt] of Object.entries(OWNER_GIFTS)) if (!SAVE.gifts[k]) { SAVE.gifts[k] = Date.now(); got += amt; }
+    if (got) PROG.credit(got);
+    toast(`👑 Owner mode${got ? ` · ${money(got)} added` : ''} · cops only care if you kill one`, 4500);
+  };
+  let asked = '';
+  const look = async () => {
+    const m = me0(); if (OWNER.on && (!m || m.id !== OWNER.id)) { OWNER.on = false; asked = ''; }   // signed out or switched account
+    if (!m || asked === m.id || m.s.expires_at < Date.now() / 1000 + 5) return;                     // the store renews an expired sign-in; try again later
+    try {
+      const r = await fetch('https://gfxtobocpqagikouxqmp.supabase.co/rest/v1/rpc/zev_shoutout_mark', { method: 'POST', headers: { apikey: 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev', Authorization: 'Bearer ' + m.s.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: '00000000-0000-0000-0000-000000000000', p_status: 'waiting' }) });
+      if (r.status >= 500 || r.status === 429) return; asked = m.id;
+      if (r.ok) { OWNER.on = true; OWNER.id = m.id; apply(); }
+    } catch (e) {}
+  };
+  look(); setInterval(look, 5000);
+})();
 
 /* ---------- one-time gift links: ?gift=<code>. Only the SHA-256 of each code lives here; each pays once per save ---------- */
 const GIFTS = { '599925688e345be3fea81c13e6b944392b9b9ebe58ad8573eb195b67f4b846a8': 10000 };

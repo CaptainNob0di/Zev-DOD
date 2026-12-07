@@ -186,7 +186,7 @@ export function installMissions(C) {
     if (M.kind === 'truck') {
       if (M.stage === 'fight') { if (left === 0) { M.stage = 'bags'; for (const b of M.bagsAt) b.m.visible = true; toast('Guards down. Grab the cash bags!', 2000); } return { line: `Drop the truck guards · ${left} left`, target: s }; }
       if (M.stage === 'bags') { for (const b of M.bagsAt) if (!b.got && dist(me, b) < 1.6 && !pl.car) { b.got = true; b.m.visible = false; M.bags++; toast(`💰 Bag ${M.bags}/3`, 900); }
-        const next = M.bagsAt.find((b) => !b.got); if (!next) { M.stage = 'heat'; ck.police.crime(3, 'Armored truck robbery'); toast('🚨 3 STARS. Lose the cops to get paid!', 2600); return { line: 'Lose the cops!', target: null }; }
+        const next = M.bagsAt.find((b) => !b.got); if (!next) { M.stage = 'heat'; ck.police.crime(3, 'Armored truck robbery'); if (ck.police.stars) toast('🚨 3 STARS. Lose the cops to get paid!', 2600); return { line: 'Lose the cops!', target: null }; }
         return { line: `Grab the cash bags · ${M.bags}/3`, target: next }; }
       if (M.stage === 'heat') { if (ck.police.stars <= 0) return { done: true, msg: 'CLEAN GETAWAY' }; return { line: `LOSE THE COPS · ${ck.police.stars}★`, target: null }; }
     }

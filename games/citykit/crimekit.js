@@ -160,11 +160,15 @@ export function installCrime(ctx) {
   /* ---------- police ---------- */
   const police = new Police(scene, city, { label: N.pd.split(' ')[0] === 'DREAM' ? 'POLICE' : 'POLICE', foot: ctx.copFoot ?? 8, cars: ctx.copCars ?? 4, onCrime: (n, why) => { toast(`${'★'.repeat(n)}  ${why}`, 1600); audio.blip(520, 380, 0.25, 'square', 0.06); } });
   const crimeCD = {};
+  // ctx.immune(): a player the law leaves alone unless they kill a cop. Everyone else plays by the normal rules.
+  const COP_KILL = /^(took down|blew up|ran down) an officer/i, immune = () => !!(ctx.immune && ctx.immune());
+  { const real = police.crime.bind(police); police.crime = (n, why) => { if (immune() && !COP_KILL.test(why) && !/warrant|prison ?break|jailbreak/i.test(why)) return; real(n, why); }; }
+  function forgive() { report = null; if (STOP) endStop(null); if (SAVE.pending.some((c) => COP_KILL.test(c.why))) return; SAVE.pending = []; SAVE.warrant = null; SAVE.court = null; SAVE.missedCourt = 0; SAVE.tickets = []; if (mode === 'free') police.clear(); save(); }
   // small stuff (a punch, a fender-bender, bumping a pedestrian) only counts if a cop actually SEES it; a bystander calls it in now and then.
   // Serious stuff (hurting officers, explosions, stealing a cop car) always counts.
   let report = null, lastNoWit = -99;
   function copSees(x, z, r = 38) { return police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - x, o.z - z) < r && !city.blocked(o.x, o.z, x, z)) || police.cars.some((c) => Math.hypot(c.x - x, c.z - z) < r * 1.3 && !city.blocked(c.x, c.z, x, z)); }
-  function crime(n, why, key) { if (mode !== 'free') return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2;
+  function crime(n, why, key) { if (mode !== 'free' || (immune() && !COP_KILL.test(why))) return; if (crimeCD[key] > T) return; crimeCD[key] = T + 2;
     if (n < 2 && ctx.inCar() && !police.stars && !STOP && copSees(pl.x, pl.z, 45) && !(ctx.noStops && ctx.noStops())) { startStop(why, n); return; }
     if (n < 2 && !copSees(pl.x, pl.z)) {
       if (!report && Math.random() < 0.15) report = { why, t: T + 10 };   // a witness might phone it in a little later
@@ -1714,6 +1718,7 @@ export function installCrime(ctx) {
     const box = el.querySelector('#stopBtns'); for (const o of opts) { const b = document.createElement('button'); b.textContent = o.t; b.disabled = !!o.off; b.style.cssText = `padding:11px;border-radius:11px;border:2px solid #000;font:800 13px Poppins,system-ui;cursor:pointer;background:${o.c || '#ffd60a'};color:${o.fc || '#120a1c'};opacity:${o.off ? .45 : 1}`; const go = (e) => { e.preventDefault(); e.stopPropagation(); if (!o.off) o.go(); }; b.addEventListener('click', go); b.addEventListener('touchstart', go, { passive: false }); box.appendChild(b); } }
   function nearestCruiser(maxD) { let best = null, bd = maxD; for (const c of police.cars) { if (c.ctrl) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } } return best; }
   function startStop(why, n) {
+    if (immune()) return;
     if (stopCD > 0) { if (copSees(pl.x, pl.z)) { police.crime(n, why); addCharge(why, n); } return; }
     let c = nearestCruiser(70);
     if (!c) { let at = null; for (let k = 0; k < 20; k++) { const q = city.randomRoadPoint(); const d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d > 30 && d < 90) { at = q; break; } } if (!at) { police.crime(n, why); addCharge(why, n); return; } c = police.addCar(at, false, true); }
@@ -1866,7 +1871,7 @@ export function installCrime(ctx) {
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; AMMO[w.id] = { mag: w.mag, res: w.reserve * 2 }; save(); buildBar(); return w; }
-  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }

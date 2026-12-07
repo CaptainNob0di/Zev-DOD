@@ -142,7 +142,7 @@ export function installNetwork(ctx) {
     const c = chip(o.prod), I = N.inv[c.id], P = PERSONAS.find((p) => p.id === o.pers), cu = custs.get(o.id);
     if (I.n < o.qty) { toast(`You need ${o.qty} bags of ${c.name} (you have ${I.n})`); return; }
     I.n -= o.qty; paintStash();
-    if (o.undercover) { log(`${o.name} was undercover. Lost ${o.qty} ${c.name}`); N.stats.lost++; ck.crime(2, 'Selling to an undercover officer', 'net' + o.id); chatter.say(cu.p, "Police! Don't move!"); toast('🚨 It was a setup. Product confiscated', 3000); N.heat = Math.min(100, N.heat + 15); finish(o); return; }
+    if (o.undercover && !ck.immune()) { log(`${o.name} was undercover. Lost ${o.qty} ${c.name}`); N.stats.lost++; ck.crime(2, 'Selling to an undercover officer', 'net' + o.id); chatter.say(cu.p, "Police! Don't move!"); toast('🚨 It was a setup. Product confiscated', 3000); N.heat = Math.min(100, N.heat + 15); finish(o); return; }
     if (o.pers === 'flaky' && Math.random() < .12) { log(`${o.name} ran off with ${o.qty} ${c.name}`); N.stats.lost++; chatter.say(cu.p, 'Later!'); cu.run = 1; toast(`${o.name} snatched the bags and ran`, 2600); finish(o, true); return; }
     const pay = Math.round(o.qty * o.each * (.7 + .5 * I.q / 100)); SAVE.cash += pay; N.stats.earned += pay; N.stats.deals++; paintCash();
     const gain = Math.round(o.qty * (1 + c.rank) * (I.q / 100) * 2 + (o.big ? 25 : 0)); const before = rankIdx(); N.rep += gain; N.heat = Math.min(100, N.heat + 4 + o.qty * .25);
@@ -181,7 +181,7 @@ export function installNetwork(ctx) {
     // pressure cools slowly; at level 5 the police hit the lab
     N.heat = Math.max(0, N.heat - dt * .015);
     evT -= dt; if (evT <= 0) { evT = 90 + Math.random() * 120;
-      if (N.heat >= 95 && N.lab) { let lost = 0; for (const c of CHIPS) { const k = Math.floor(N.inv[c.id].n * .4); N.inv[c.id].n -= k; lost += k; } const fine = Math.min(SAVE.cash, 400 + rankIdx() * 250); SAVE.cash -= fine; N.heat = 45; paintCash(); paintStash(); log(`Police raided STORAGE 24: ${lost} bags seized, ${money(fine)} fine`); ctx.notify(`🚨 Police raided STORAGE 24 · ${lost} bags seized · ${money(fine)} fine`); save(); }
+      if (N.heat >= 95 && N.lab && !ck.immune()) { let lost = 0; for (const c of CHIPS) { const k = Math.floor(N.inv[c.id].n * .4); N.inv[c.id].n -= k; lost += k; } const fine = Math.min(SAVE.cash, 400 + rankIdx() * 250); SAVE.cash -= fine; N.heat = 45; paintCash(); paintStash(); log(`Police raided STORAGE 24: ${lost} bags seized, ${money(fine)} fine`); ctx.notify(`🚨 Police raided STORAGE 24 · ${lost} bags seized · ${money(fine)} fine`); save(); }
       else if (N.lab && Math.random() < .12 && CHIPS.some((c) => N.inv[c.id].n > 5)) { const c = rnd(CHIPS.filter((q) => N.inv[q.id].n > 5)), k = Math.ceil(N.inv[c.id].n * .15); N.inv[c.id].n -= k; paintStash(); log(`Someone lifted ${k} ${c.name} from the stash`); ctx.notify(`🕸️ ${k} bags of ${c.name} went missing from the stash`); save(); } }
     saveT += dt; if (saveT > 10) { saveT = 0; save(); }
   }
