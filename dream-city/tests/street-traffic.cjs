@@ -65,7 +65,7 @@ const origin = new URL(url).origin;
     });
     assert.deepEqual(results, {
       tier: 0, total: 20, moving: true,
-      patrols: ['IRON KINGS', 'NEON VIPERS', 'NIGHT OWLS'], walking: true, warned: true, confronting: 1, tookDamage: true, released: true,
+      patrols: ['IRON KINGS', 'IRON KINGS', 'NEON VIPERS', 'NEON VIPERS', 'NIGHT OWLS', 'NIGHT OWLS'], walking: true, warned: true, confronting: 1, tookDamage: true, released: true,
       colors: [['IRON KINGS','#ff3b30'], ['NEON VIPERS','#39ff14'], ['NIGHT OWLS','#b36bff']],
     });
     assert.deepEqual(errors, []);

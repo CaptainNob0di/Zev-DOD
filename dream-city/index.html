@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=134">
+<link rel="modulepreload" href="game.js?v=135">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -595,7 +595,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=134').catch((error) => {
+    import('./game.js?v=135').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';

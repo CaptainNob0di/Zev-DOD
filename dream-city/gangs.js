@@ -1,7 +1,7 @@
 /* Dream City crews: rival NPC crews that raid territory, defenders that hold yours, and crew upgrades. */
 import { THREE, makePerson, animPerson, wrapA, PEOPLE, textTex } from '../games/citykit/citykit.js?v=46';
 import { inShop } from './shops.js?v=22';
-import { PATROL_LIMIT_PER_CREW, patrolThreat, patrolRoute, nextPatrolCorner } from './rival-patrol.js?v=1';
+import { PATROL_LIMIT_PER_CREW, patrolThreat, patrolRoute, nextPatrolCorner, patrolSpots, choosePatrolSpot, patrolOffscreen } from './rival-patrol.js?v=2';
 
 export const RIVALS = [
   { name: 'NEON VIPERS', col: '#39ff14', hair: '#111111', skin: 2 },
@@ -114,46 +114,49 @@ export function installGangs(C) {
     }
   }
 
-  // One named walker per faction, independent of district ownership. Walking routes use outer
-  // sidewalks and occasionally cross into an adjacent block. Never teleport a visible patrol.
+  // Two named sidewalk walkers per faction, independent of district ownership.
   const patrolLots = new Map(city.lots.map(lot => [`${lot.i},${lot.j}`, lot]));
+  const allSpots = patrolSpots(city.lots);
   const patrolLabels = new Map();
   function addPatrolLabel(p, rv) {
     let map = patrolLabels.get(rv.name);
     if (!map) { map = textTex(rv.name, 512, 80, '#15101d', rv.col, '800 36px Poppins, sans-serif'); patrolLabels.set(rv.name, map); }
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
-    label.position.y = 2.26; label.scale.set(2.25, .34, 1); p.root.add(label);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map }));
+    label.position.y = 2.29; label.scale.set(2.55, .37, 1); p.root.add(label);
+    p.root.userData.roamingRival = true;
     return label;
   }
   let patrolScan = 0;
   function managePatrols(dt, ps) {
     patrolScan -= dt;
     if (patrolScan > 0) return;
-    patrolScan = .6;
-    const active = ps.filter(q => Number.isFinite(q.x) && Number.isFinite(q.z) && !q.ko && !q.cu);
+    patrolScan = 1;
+    const active = ps.filter(q => Number.isFinite(q.x) && Number.isFinite(q.z) && !q.ko && !q.cu && !(q.y > 2.8));
     if (!active.length) return;
-    for (const m of MEN.filter(q => q.patrol)) if (active.every(q => dist(q, m) > 150)) remove(m);
-    const occupied = new Set(MEN.filter(q => q.patrol).map(m => m.routeLot));
+    for (const q of active) if (q.me) q.view = C.patrolView?.();
+    const sight = (a, b) => !city.blocked(a.x, a.z, b.x, b.z);
+    const clear = at => !inShop(at.x, at.z) && !city.collide({ ...at }, .45, 0).hit;
+    const walkers = MEN.filter(q => q.patrol);
+    for (let i = walkers.length - 1; i >= 0; i--) {
+      const m = walkers[i];
+      m.quiet = patrolOffscreen(m, active, sight, 12) ? (m.quiet || 0) + 1 : 0;
+      if (patrolOffscreen(m, active, sight, m.quiet)) { remove(m); walkers.splice(i, 1); }
+    }
+    // Stagger builds: add at most one member per faction each scan rather than six at once.
     for (const [k, rv] of RIVALS.entries()) {
-      if (MEN.filter(q => q.patrol && q.crew === rv.name).length >= PATROL_LIMIT_PER_CREW) continue;
-      const focus = active[k % active.length];
-      const locations = [];
-      for (const lot of city.lots) {
-        if (occupied.has(lot)) continue;
-        for (const [index, at] of patrolRoute(lot).entries()) {
-          const r = dist(at, focus);
-          if (r < 14 || r > 125 || inShop(at.x, at.z) || city.collide({ ...at }, .45, 0).hit) continue;
-          locations.push({ lot, index, at, score: Math.abs(r - (23 + k * 8)) });
-        }
-      }
-      locations.sort((a, b) => a.score - b.score);
-      const spot = locations[0]; if (!spot) continue;
+      const existing = walkers.filter(q => q.crew === rv.name).length;
+      if (existing >= PATROL_LIMIT_PER_CREW) continue;
+      const focus = active[(k + existing) % active.length];
+      const spot = choosePatrolSpot(allSpots, focus, active, walkers, clear, sight, 16.5 + k * 1.8 + existing);
+      if (!spot) continue;
       const d = DISTRICTS.reduce((best, q) => !best || dist(q, spot.at) < dist(best, spot.at) ? q : best, null);
       if (!d) continue;
+      const dir = (k + existing) % 2 ? -1 : 1;
+      const index = (spot.index + (dir > 0 ? 1 : 0)) % 4;
       const m = spawn('riv', rv.col, spot.at.x, spot.at.z, d, rv.hair, rv.skin, 45, 5, 'pistol', rv.name);
-      Object.assign(m, { patrol: true, post: spot.at, routeLot: spot.lot, routeIndex: spot.index, routeDir: k % 2 ? -1 : 1, hops: k });
+      Object.assign(m, { patrol: true, post: spot.at, routeLot: spot.lot, routeIndex: index, routeDir: dir, hops: k });
       m.label = addPatrolLabel(m.p, rv);
-      occupied.add(spot.lot);
+      walkers.push(m);
     }
   }
   function patrolWalk(m, dt) {

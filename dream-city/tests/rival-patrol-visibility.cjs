@@ -1,0 +1,63 @@
+/* Mobile low-graphics visibility, using actual scene, camera and draw layers (local server only). */
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const url = process.env.DCT_TEST_URL || 'http://127.0.0.1:3000/dream-city/?safe=1';
+const origin = new URL(url).origin;
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.DCT_CHROMIUM || undefined,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      const u = new URL(route.request().url());
+      return u.origin === origin && u.pathname !== '/zev-welcome.js' ? route.continue() : route.abort();
+    });
+    await page.addInitScript(() => {
+      const d = new Date(), today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+      localStorage.setItem('dct_save_v1', JSON.stringify({ name: 'Patrol QA', crew: 'TEST', cash: 500,
+        made: true, gfx: 'potato', daily: { day: today, last: today, goals: [] } }));
+    });
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 90000 });
+    const result = await page.evaluate(() => {
+      const { G } = window.__dct;
+      const { TURF, Q, update, renderer, city, pl, camera, cam, scene } = DCT;
+      const draw = renderer.render.bind(renderer);
+      renderer.render = () => {};
+      document.getElementById('bStart').click();
+      document.getElementById('bGo').click();
+      for (const id of Object.keys(TURF)) delete TURF[id];
+      const walk = () => G.MEN.filter(m => m.patrol);
+      for (let i = 0; i < 20; i++) { update(.1); scene.updateMatrixWorld(true); }
+      const initial = walk().map(m => [m.crew, Math.hypot(pl.x - m.x, pl.z - m.z)]);
+      function inView(m) {
+        const r = m.p.root;
+        if (!r.visible || !r.userData.roamingRival || !camera.layers.test(m.label.layers) ||
+            city.blocked(camera.position.x, camera.position.z, m.x, m.z, 1.5)) return false;
+        const p = r.position.clone().add({ x: 0, y: 1.5, z: 0 }).project(camera);
+        return Math.abs(p.x) < .95 && Math.abs(p.y) < .95 && p.z > -1 && p.z < 1;
+      }
+      const seen = new Set();
+      let peak = 0;
+      for (let k = 0; k < 12; k++) {
+        cam.yaw = k * Math.PI / 6;
+        cam.init = false;
+        for (let i = 0; i < 4; i++) { update(.1); scene.updateMatrixWorld(true); }
+        camera.updateMatrixWorld();
+        const onScreen = walk().filter(inView);
+        onScreen.forEach(m => seen.add(m.crew));
+        if (onScreen.length > peak) { draw(scene, camera); peak = onScreen.length; }
+      }
+      return { initial, peak, seen: [...seen].sort(), tier: Q.level };
+    });
+    assert.equal(result.tier, 0, JSON.stringify(result));
+    assert.equal(result.initial.length, 6, JSON.stringify(result));
+    assert.ok(result.initial.every(([, d]) => d > 10 && d < 34), JSON.stringify(result));
+    assert.ok(result.peak >= 2, JSON.stringify(result));
+    assert.deepEqual(result.seen, ['IRON KINGS', 'NEON VIPERS', 'NIGHT OWLS'], JSON.stringify(result));
+    assert.deepEqual(errors, []);
+    console.log('PASS: six mobile low-graphics walkers spawn near the player, and all three crews render in the camera sweep');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

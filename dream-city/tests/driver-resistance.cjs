@@ -59,7 +59,7 @@ const origin = new URL(url).origin;
       DCT.leaveCar(true);
       click('tCar');
       step(10);
-      const emptyReentry = pl.car === car && PEDS.length === size + 1;
+      const emptyReentry = pl.car === car && PEDS.filter(p => p.carOwner).length === 1;
       return { contested, foughtBack, downed, stole, emptyReentry };
     });
     assert.deepEqual(results, { contested: true, foughtBack: true, downed: true, stole: true, emptyReentry: true });

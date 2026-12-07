@@ -11,12 +11,14 @@ import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
+import { buildParkingLot, createActiveParking } from './active-parking.js?v=1';
+import { sidewalkBudget, pickNeighborhoodWalk, nearbyLaneSpec } from './neighborhood-traffic.js?v=1';
 import { trafficBudget, trafficSpec, moveStreetTraffic } from './street-traffic.js?v=1';
 import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=28';
+import { installGangs, RIVALS } from './gangs.js?v=29';
 import { installMissions, MISSIONS } from './missions.js?v=10';
 import { installHospital } from './hospital.js?v=4';
 import { installProgress } from './progress.js?v=2';
@@ -36,7 +38,7 @@ import { installPlaces } from './places.js?v=30';
 import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { installFitness } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=15';
+import { installOps } from './ops.js?v=16';
 import { installNetwork } from './network.js?v=19';
 
 const $ = (id) => document.getElementById(id);
@@ -98,7 +100,7 @@ RR.sun.shadow.radius = 2;
 // Keep the existing adaptive quality manager in charge of shadow enablement and resolution.
 
 /* ---------- the city: 7x7 blocks, beach on the west, Dream Motors lot, districts ---------- */
-const DISTRICTS = [];
+const DISTRICTS = [], parkingLots = [];
 const DEALER = { x: 0, z: 0 }; const SELLERS = []; const SHOWCARS = [];
 const audio = new CityAudio();
 // fuller street soundscape + car radio (sound.js). The old hum/crowd/beep honks are retired; footsteps and waves stay.
@@ -115,6 +117,8 @@ const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }
 window.dctBootPhase = 'world';
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface: safeGraphics ? undefined : roadSurface, detailedFacades: !safeGraphics, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
+  const parking = buildParkingLot(c, i, j, x0, z0, B);
+  if (parking) { parkingLots.push(parking); return true; }
   return RESERVED.has(i + ',' + j);
 } });
 await letMenuPaint();
@@ -329,7 +333,7 @@ function nearTraffic() {
   const active = driverResistance.car;
   if (active && distance(active) < 4.2) return active;
   let best = null, closest = 4.2;
-  for (const c of TRAFFIC) { const d = distance(c); if (d < closest) { best = c; closest = d; } }
+  for (const c of TRAFFIC) { if (activeParking.owns(c) && !activeParking.canTake(c)) continue; const d = distance(c); if (d < closest) { best = c; closest = d; } }
   return best;
 }
 function enterExit() {
@@ -348,10 +352,11 @@ function enterExit() {
   }
   const tc = nearTraffic();
   if (tc) {
-    if (driverResistance.attempt(tc)) {
+    const vacant = activeParking.canTake(tc) && activeParking.take(tc);
+    if (vacant || driverResistance.attempt(tc)) {
       TRAFFIC.splice(TRAFFIC.indexOf(tc), 1);
       trafficRestock.set(tc.trafficSlot, trafficClock + 35);
-      jack(tc, false);
+      jack(tc, false, vacant);
     }
     return;
   }
@@ -363,11 +368,11 @@ function enterExit() {
 
 const PARKED = [];   // cars you got out of (stolen or your own) stay where you left them and can be taken again
 function tidyParked() { while (PARKED.length > 6) { const c = PARKED.shift(); scene.remove(c.root); } }
-function jack(c, cop) { tidyParked();
+function jack(c, cop, vacant = false) { tidyParked();
   c.stolen = true; c.cop = cop; c.speed = 0; if (myCar) PARKED.push(myCar); myCar = c; startBoard(c);
   const copNear = ck.police.officers.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 45) || ck.police.cars.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 60);
-  if (cop) ck.crime(2, 'Stole a police car', 'copcar' + Math.random()); else if (copNear) ck.crime(1, 'Carjacking', 'jack' + Math.random());
-  toast(cop ? 'You stole a cop car!' : 'Carjacked!'); beep(520);
+  if (cop) ck.crime(2, 'Stole a police car', 'copcar' + Math.random()); else if (copNear) ck.crime(1, vacant ? 'Stole a parked car' : 'Carjacking', 'jack' + Math.random());
+  toast(cop ? 'You stole a cop car!' : vacant ? 'Took a parked car' : 'Carjacked!'); beep(520);
 }
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
@@ -389,12 +394,21 @@ const TRAFFIC = [], PEDS = [];
 const trafficSpare = new Map(), trafficRestock = new Map();
 let trafficClock = 0, trafficRefresh = 0;
 function addTraffic(slot) {
-  const spec = trafficSpec(city, slot, RIVALS);
+  const base = trafficSpec(city, slot, RIVALS);
+  let spec = slot >= 16 ? nearbyLaneSpec(city, pl, base, slot, TRAFFIC) : base;
+  if (slot === 16) {
+    const lot = parkingLots.slice().sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0];
+    if (lot && Math.hypot(lot.x - pl.x, lot.z - pl.z) < 56) {
+      const z = lot.entry.z, x = lot.entry.x - 27;
+      if (Math.hypot(x - pl.x, z - pl.z) > 14 && !TRAFFIC.some(c => Math.hypot(c.x - x, c.z - z) < 12))
+        spec = { ...base, x, z, s: x, lane: z, road: lot.road, alongX: true, dir: 1, yaw: Math.PI / 2, nearSlot: true };
+    }
+  }
   if (TRAFFIC.some(car => Math.hypot(car.x - spec.x, car.z - spec.z) < 5) ||
       (state === 'play' && Math.hypot(pl.x - spec.x, pl.z - spec.z) < 14)) return;
   const c = trafficSpare.get(slot) || makeCar(STREET_MODELS[slot % STREET_MODELS.length], spec.color);
   trafficSpare.delete(slot);
-  Object.assign(c, spec, { trafficSlot: slot, speed: 0 });
+  Object.assign(c, { nearSlot: false }, spec, { trafficSlot: slot, speed: 0 });
   c.root.position.set(c.x, 0, c.z);
   c.root.rotation.y = c.yaw;
   c.root.visible = false;
@@ -408,7 +422,9 @@ function refreshTraffic(dt) {
   const limit = trafficBudget(safeGraphics ? 0 : Q.level);
   for (let i = TRAFFIC.length - 1; i >= 0; i--) {
     const c = TRAFFIC[i];
-    if (c.trafficSlot < limit || driverResistance.holds(c) || Math.hypot(pl.x - c.x, pl.z - c.z) < 125) continue;
+    const away = Math.hypot(pl.x - c.x, pl.z - c.z);
+    const outsideNeighborhood = c.nearSlot && away > Math.max(92, Q.viewDist * 1.4);
+    if ((!outsideNeighborhood && (c.trafficSlot < limit || away < 125)) || driverResistance.holds(c) || activeParking.owns(c)) continue;
     TRAFFIC.splice(i, 1); scene.remove(c.root); trafficSpare.set(c.trafficSlot, c);
   }
   if (TRAFFIC.length >= limit) return;
@@ -449,6 +465,10 @@ const driverResistance = createDriverResistance({
   },
   notify: toast,
 });
+const activeParking = createActiveParking({
+  scene, city, lots: parkingLots, traffic: TRAFFIC, player: pl,
+  low: () => safeGraphics || Q.level <= 1, held: c => driverResistance.holds(c),
+});
 /* pedestrians walk the sidewalk ring around a block, corner to corner, and only step into the street at a crosswalk
    (straight across to the next block's corner, when no car is close). */
 const LOTAT = new Map(city.lots.map((L) => [L.i + ',' + L.j, L])), SW = 1.1;
@@ -476,6 +496,52 @@ function pedNext(q) {
 }
 for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.length]); const L = city.lots[(i * 5) % city.lots.length], c = i % 4, a = cornerXY(L, c), b = cornerXY(L, (c + 1) % 4), t = Math.random(); scene.add(p.root);
   const q = { p, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, sp: 1.1 + Math.random() * 0.4, hop: 0, L, c: (c + 1) % 4, dir: 1 }; q.tx = b.x; q.tz = b.z; PEDS.push(q); }
+
+const sideWalkers = [], spareWalkers = [];
+let sidewalkRefresh = 0, sidewalkSerial = 0;
+function refreshSidewalks(dt) {
+  if ((sidewalkRefresh -= dt) > 0) return;
+  sidewalkRefresh = .28;
+  if (ck.custody() || ck.K.dead || ck.indoors() || homeInside() || pl.y > 3) return;
+  const budget = sidewalkBudget(safeGraphics ? 0 : Q.level);
+  const retireBeyond = Math.max(42, [27, 35, 48, 62, 78][Q.level] + 13);
+  for (let i = sideWalkers.length - 1; i >= 0; i--) {
+    const q = sideWalkers[i];
+    if (q.fight > 0 || q.down > 0 || Math.hypot(q.x - pl.x, q.z - pl.z) < retireBeyond) continue;
+    sideWalkers.splice(i, 1);
+    PEDS.splice(PEDS.indexOf(q), 1);
+    PEOPLE.delete(q.p.root); scene.remove(q.p.root);
+    spareWalkers.push(q.p);
+  }
+  if (sideWalkers.length >= budget) return;
+  const n = sidewalkSerial;
+  const view = { x: camera.position.x, z: camera.position.z, yaw: cam.yaw };
+  const at = pickNeighborhoodWalk(city, pl, view, PEDS, n, q => !inShop(q.x, q.z) && city.groundAt(q.x, q.z) < 1);
+  if (!at) return;
+  sidewalkSerial++;
+  const role = n % 5 === 4 ? 'fighter' : n % 3 === 1 ? 'customer' : 'walker';
+  const p = spareWalkers.pop() || makePerson(PED_LOOKS[n % PED_LOOKS.length]);
+  p.root.name = 'Neighborhood ' + role;
+  p.root.rotation.set(0, 0, 0);
+  p.root.position.set(at.x, city.groundAt(at.x, at.z), at.z);
+  p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  scene.add(p.root); PEOPLE.add(p.root);
+  const goal = cornerXY(at.L, at.c);
+  const q = { p, x: at.x, z: at.z, L: at.L, c: at.c, dir: at.dir, tx: goal.x, tz: goal.z,
+    sp: role === 'fighter' ? 1.65 : 1.24 + n % 4 * .12, hop: 0, neighborhoodRole: role,
+    brave: role === 'fighter' ? true : undefined, tag: role === 'fighter' ? 'LOCAL FIGHTER' : role === 'customer' ? 'CUSTOMER' : undefined };
+  if (role === 'customer') {
+    const shops = ck.PLACES.filter(store => ['food', 'boutique'].includes(store.kind) && store.room);
+    for (const store of shops) {
+      const front = { x: store.room.cx + 2.6, z: store.room.fz - 1.22 };
+      if (Math.hypot(front.x - q.x, front.z - q.z) > 18 ||
+          city.groundAt(front.x, front.z) < .2 || city.collide({ ...front }, .35, .24).hit ||
+          city.blocked(q.x, q.z, front.x, front.z)) continue;
+      q.tx = front.x; q.tz = front.z; q.shopVisit = true; break;
+    }
+  }
+  PEDS.push(q); sideWalkers.push(q);
+}
 
 /* ---------- crime kit: police, DREAM ARMS, court, jail, prison ---------- */
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
@@ -958,7 +1024,7 @@ function cullPeople(dt) {
   const cp = camera.position, far = [26, 34, 46, 60, 75][Q.level] || 46, shad = [0, 12, 18, 24, 30][Q.level] || 18;
   for (const r of PEOPLE) {
     if (!r.parent) { PEOPLE.delete(r); continue; }
-    const e = r.matrixWorld.elements, d = Math.hypot(e[12] - cp.x, e[14] - cp.z), want = r === me.root || d < shad ? 2 : d < far ? 1 : 0;
+    const e = r.matrixWorld.elements, d = Math.hypot(e[12] - cp.x, e[14] - cp.z), want = r === me.root || d < shad ? 2 : d < far + (r.userData.roamingRival ? 8 : 0) ? 1 : 0;
     if (r.userData.lod === want) continue; r.userData.lod = want;
     r.traverse((o) => { if (!o.isMesh && !o.isSprite) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.layers.set(want ? 0 : 1); if (o.isMesh) o.castShadow = want === 2 && o.userData.cs; });
   }
@@ -1628,8 +1694,9 @@ function update(dt) {
   // traffic: drives its lane, brakes for the player car and the player on foot
   driverResistance.tick(dt, TRAFFIC);
   refreshTraffic(dt);
+  activeParking.tick(dt);
   for (const c of TRAFFIC) {
-    if (driverResistance.holds(c)) continue;
+    if (driverResistance.holds(c) || activeParking.owns(c)) continue;
     const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw);
     const ahead = (x, z) => { const dx = x - c.x, dz = z - c.z, fwd = dx * sx + dz * cz; return fwd > 0 && fwd < 12 && Math.abs(dx * cz - dz * sx) < 2.4; };
     let want = Math.min(c.v, SIG.stopCap(c)); if (ahead(pl.x, pl.z)) want = 0; for (const o of TRAFFIC) if (o !== c && ahead(o.x, o.z)) want = Math.min(want, 2);
@@ -1642,13 +1709,17 @@ function update(dt) {
       myCar.speed *= -0.3; const a = Math.atan2(myCar.x - c.x, myCar.z - c.z); myCar.x += Math.sin(a) * 0.6; myCar.z += Math.cos(a) * 0.6; }
   }
   // pedestrians wander sidewalks and hop out of the way of cars
+  refreshSidewalks(dt);
   const viewLimit = [32, 53, 91, 140, 180][Q.level] * Math.min(1.4, SAVE.viewMul || 1);
   const nearby = (x, z, range = viewLimit) => Math.abs(x - camera.position.x) < range && Math.abs(z - camera.position.z) < range;
   for (const c of TRAFFIC) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
   for (const c of ck.police.cars) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
   for (const o of ck.police.officers) o.p.root.visible = nearby(o.x, o.z);
   for (const c of PARKED) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
-  for (const q of PEDS) { if (q.down > 0) continue; const was = q.flee || 0; q.flee = Math.max(0, was - dt); if ((!q.L && !(q.flee > 0)) || (was > 0 && q.flee <= 0)) pedHome(q); if (q.fight > 0) { q.wait = 0; q.tx = pl.x; q.tz = pl.z; } else if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) pedNext(q); } const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d < 0.8 && !(q.wait > 0) && !(q.fight > 0)) pedNext(q);
+  for (const q of PEDS) { if (q.down > 0) continue; const was = q.flee || 0; q.flee = Math.max(0, was - dt); if ((!q.L && !(q.flee > 0)) || (was > 0 && q.flee <= 0)) pedHome(q); if (q.fight > 0) { q.wait = 0; q.tx = pl.x; q.tz = pl.z; } else if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) pedNext(q); } const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d < 0.8 && !(q.wait > 0) && !(q.fight > 0)) {
+      if (q.shopVisit) { q.shopVisit = false; q.wait = 4.5; q.tx = q.x; q.tz = q.z; }
+      else pedNext(q);
+    }
     let sp = q.sp; if (pl.car && Math.hypot(myCar.x - q.x, myCar.z - q.z) < 6) { const a = Math.atan2(q.x - myCar.x, q.z - myCar.z); q.x += Math.sin(a) * 6 * dt; q.z += Math.cos(a) * 6 * dt; sp = 5; }
     if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z; if (!(q.carOwner && q.fight > 0)) curb(q);
     const far = !nearby(q.x, q.z); q.p.root.visible = !far; if (far) continue;
@@ -1728,7 +1799,7 @@ function canConfront() {
   return state === 'play' && !CH && !pl.car && !carTransition && !ck.K.dead && !ck.custody() &&
     !FIT.active && !PH.open && !pvpSafe() && !ck.indoors() && !inShop(pl.x, pl.z);
 }
-const G = installGangs({ canConfront, onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.position.z, yaw: cam.yaw, range: [34, 42, 54, 68, 83][Q.level] }), canConfront, onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
 const MIS = installMissions({ onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
@@ -2057,6 +2128,7 @@ function DESTS() {
   if (gps.dest && !WP) L.push({ icon: '🎯', name: 'Objective', x: gps.dest.x, z: gps.dest.z });
   for (const B of BOUTIQUES) L.push({ icon: B.icon, name: B.short, x: B.P.x, z: B.P.z });
   for(const h of HOMES)L.push({icon:'🏠',name:h.name,x:h.x,z:h.entryZ});
+  for (const lot of parkingLots) L.push({ icon: '🅿️', name: lot.name, x: lot.x, z: lot.z });
   L.push({ icon: '🚗', name: 'Dream Motors', x: DEALER.x, z: DEALER.z }, { icon: '🔫', name: 'Dream Arms', x: P('arms').x, z: P('arms').z }, { icon: '🚓', name: 'Dream City PD', x: P('pd').x, z: P('pd').z }, { icon: '⚖️', name: 'Courthouse', x: P('court').x, z: P('court').z });
   if (myCar && !pl.car) L.push({ icon: '🚘', name: 'Your car', x: myCar.x, z: myCar.z, car: true });
   const open = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; if (open) L.push({ icon: '🏴', name: 'Nearest turf', x: open.x, z: open.z });
@@ -2330,7 +2402,7 @@ try {
 lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- the site owner: the law only comes after them for killing a cop, plus one-time cash gifts.

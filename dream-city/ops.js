@@ -14,6 +14,30 @@ export const OPS = {
   smug: { name: 'Smuggling Warehouse', icon: '📦', cost: 6000, slot: 50, col: '#9b5de5', blurb: 'Bring crates in from out of town, then sell them on risky runs.', max: 12, per: 250, run: 420 },
 };
 const KEYS = Object.keys(OPS);
+const COOL_MS = 60000, COOL_HEAT = 60;
+
+export function chopCoolState(shop, now = Date.now()) {
+  const c = shop?.cooling;
+  if (!c || !Number.isFinite(c.startedAt) || !Number.isFinite(c.until) ||
+      !Number.isFinite(c.startHeat) || c.until - c.startedAt !== COOL_MS) return null;
+  const elapsed = Math.min(COOL_MS, Math.max(0, now - c.startedAt));
+  return { remaining: COOL_MS - elapsed, heat: Math.max(0, c.startHeat - COOL_HEAT * elapsed / COOL_MS) };
+}
+
+export function startChopCooling(shop, now = Date.now()) {
+  if (!shop || !(shop.heat > 0) || chopCoolState(shop, now)?.remaining) return false;
+  shop.cooling = { startedAt: now, until: now + COOL_MS, startHeat: shop.heat };
+  return true;
+}
+
+export function applyChopCooling(shop, now = Date.now()) {
+  if (!shop?.cooling) return 'open';
+  const c = chopCoolState(shop, now);
+  if (c) shop.heat = c.heat;
+  if (c?.remaining) return 'closed';
+  delete shop.cooling;
+  return c ? 'reopened' : 'open';
+}
 
 export function installOps(ctx) {
   const { scene, city, ck, SAVE, save, toast, money, paintCash, DISTRICTS } = ctx;
@@ -45,12 +69,22 @@ export function installOps(ctx) {
     if (k === 'den') { const owned = DISTRICTS.filter((d) => ctx.isMine(d.id)).length; o.stock = Math.min(T.max, o.stock + dt / 60 * (10 + 5 * owned)); o.heat += dt * .012; }
     if (offline) o.heat = Math.min(95, o.heat);
   }
-  { const away = Math.min(7200, (Date.now() - (S.last || Date.now())) / 1000); if (away > 30) for (const k of KEYS) { const o = S.list[k]; if (live(o)) produce(o, k, away, true); } S.last = Date.now(); }
+  {
+    const now = Date.now(), away = Math.min(7200, (now - (S.last || now)) / 1000);
+    const chopRestored = applyChopCooling(S.list.chop, now);
+    if (away > 30) for (const k of KEYS) { const o = S.list[k]; if (live(o) && (k !== 'chop' || chopRestored === 'open')) produce(o, k, away, true); }
+    S.last = now;
+    if (chopRestored === 'reopened') save();
+  }
 
   function collect(k) {
     const o = S.list[k]; if (!o) return;
     if (!live(o)) { toast(`Shut down: take ${dOf(o)?.name || 'the district'} back first`); return; }
-    if (k === 'chop') { toast('Chop Shop: stop a stolen car right here to strip it'); return; }
+    if (k === 'chop') {
+      const cool = chopCoolState(o);
+      toast(cool?.remaining ? `Chop Shop cooling down · reopens in ${Math.ceil(cool.remaining/1000)}s` : 'Chop Shop: stop a stolen car right here to strip it');
+      return;
+    }
     const val = k === 'den' ? Math.floor(o.stock) : Math.floor(o.stock) * OPS[k].per;
     if (val <= 0) { toast(k === 'kicks' ? (o.sup > 0 ? 'Still making the first boxes' : 'No supplies. Do a supply run from the Ops app') : k === 'smug' ? 'No crates. Do a supply run from the Ops app' : 'Nothing to collect yet'); return; }
     o.stock -= k === 'den' ? val : Math.floor(o.stock); SAVE.cash += val; o.earned = (o.earned || 0) + val; save(); paintCash(); ctx.beep(880);
@@ -63,7 +97,19 @@ export function installOps(ctx) {
     SAVE.cash -= T.cost; S.list[k] = { d: d.id, stock: 0, sup: k === 'kicks' ? 30 : 0, heat: 0, earned: 0 }; if (k === 'smug') S.list[k].stock = 2;
     save(); paintCash(); build(k); toast(`${T.icon} ${T.name} open in ${d.name}`, 2600); ctx.beep(700);
   }
-  function layLow(k) { const o = S.list[k]; const c = Math.round(250 + o.heat * 5); if (SAVE.cash < c) { toast(`Need ${money(c)} to lay low`); return; } SAVE.cash -= c; o.heat = Math.max(0, o.heat - 60); save(); paintCash(); toast(`${OPS[k].name} is laying low · heat -60`); }
+  function coolChop() {
+    const o = S.list.chop;
+    if (!live(o)) { toast('You need to control the Chop Shop district.'); return; }
+    if (applyChopCooling(o) === 'closed' || !startChopCooling(o)) return;
+    save(); toast('Chop Shop closed for 60s. Only shop heat goes down.', 2700);
+  }
+  function layLow(k) {
+    const o = S.list[k]; if (!live(o)) { toast('Operation is shut down'); return; }
+    if (k === 'chop' && applyChopCooling(o) === 'closed') { toast('The Chop Shop is already cooling down'); return; }
+    if (!(o.heat > 5)) return;
+    const c = Math.round(250 + o.heat * 5); if (SAVE.cash < c) { toast(`Need ${money(c)} to lay low`); return; }
+    SAVE.cash -= c; o.heat = Math.max(0, o.heat - 60); save(); paintCash(); toast(`${OPS[k].name} is laying low · up to 60 heat removed`);
+  }
   function supplyRun(k) {
     const o = S.list[k]; if (!live(o)) { toast('Operation is shut down'); return; } const d = dOf(o), p = spot(d, k);
     let from; do from = city.randomSidewalk(); while (Math.hypot(from.x - p.x, from.z - p.z) < 220);
@@ -78,8 +124,8 @@ export function installOps(ctx) {
   }
   // stopping a stolen car at your chop shop strips it
   function tryChop(px, pz, speed, stolen) {
-    const o = S.list.chop; if (!o || !live(o) || !stolen || Math.abs(speed) > 2) return false; const p = spot(dOf(o), 'chop');
-    if (Math.hypot(px - (p.x - 3), pz - p.z) > 6) return false;
+    const o = S.list.chop; if (!live(o) || !stolen || Math.abs(speed) > 2) return false; const p = spot(dOf(o), 'chop');
+    if (Math.hypot(px - (p.x - 3), pz - p.z) > 6 || applyChopCooling(o) === 'closed') return false;
     const pay = 350 + Math.floor(Math.random() * 7) * 50; o.heat += 12; o.earned = (o.earned || 0) + pay; SAVE.cash += pay; save(); paintCash(); ctx.beep(880); toast(`🔧 Car stripped for parts · +${money(pay)}`, 2400); return true;
   }
 
@@ -87,8 +133,10 @@ export function installOps(ctx) {
   function tick(dt) {
     acc += dt; if (acc < 1) return; const step = acc; acc = 0; S.last = Date.now();
     for (const k of KEYS) { const o = S.list[k]; if (!o) continue;
-      if (live(o) && !props[k]) build(k);
-      if (!live(o)) continue; produce(o, k, step, false);
+      const on = live(o), cooling = k === 'chop' ? applyChopCooling(o) : 'open';
+      if (on && !props[k]) build(k);
+      if (cooling === 'reopened') { save(); if (on) toast('Chop Shop reopened', 2200); }
+      if (!on || cooling === 'closed') continue; produce(o, k, step, false);
       if (o.heat >= 100 && ck.immune()) o.heat = 100;
       else if (o.heat >= 100) { const lost = k === 'den' ? Math.floor(o.stock * .4) : Math.floor(o.stock * .4); o.stock -= lost; if (k === 'kicks') o.sup = Math.floor(o.sup * .6); o.heat = 35; save(); toast(`🚨 Police shook down your ${OPS[k].name}${lost ? ` · lost ${k === 'den' ? money(lost) : lost + (k === 'kicks' ? ' pairs' : ' crates')}` : ''}`, 3200); }
     }
@@ -99,15 +147,18 @@ export function installOps(ctx) {
     let h = owned ? '' : '<div class="pcard"><small>Operations run out of districts your crew owns. Take a district over from its corner first.</small></div>';
     for (const k of KEYS) { const T = OPS[k], o = S.list[k];
       if (!o) { h += `<div class="pcard"><b>${T.icon} ${T.name}</b><small>${T.blurb}</small><div class="ppay">${money(T.cost)}</div><div class="prow"><button class="pbtn yes" data-op="buy:${k}" ${!owned || SAVE.cash < T.cost ? 'disabled' : ''}>BUY</button></div></div>`; continue; }
-      const on = live(o), d = dOf(o), heat = Math.min(100, Math.round(o.heat));
+      const on = live(o), d = dOf(o), cool = k === 'chop' ? chopCoolState(o) : null, closed = cool?.remaining > 0;
+      const shopHeat = cool?.heat ?? o.heat, heat = Math.min(100, Math.round(shopHeat));
+      const coolButton = k === 'chop' ? `<button class="pbtn" data-op="cool:chop" ${on && shopHeat > 0 && !closed ? '' : 'disabled'}>CLOSE TO COOL (60s)</button>` : '';
+      const coolHint = k === 'chop' && closed ? `<small data-chop-cooling>Closed to cool · ${Math.ceil(cool.remaining/1000)}s remaining. Wanted stars unchanged.</small>` : '';
       const stock = k === 'den' ? `Cash waiting: ${money(Math.floor(o.stock))}` : k === 'kicks' ? `${Math.floor(o.stock)} / ${T.max} pairs · supplies ${Math.floor(o.sup)}` : k === 'smug' ? `${Math.floor(o.stock)} / ${T.max} crates` : 'Bring stolen cars here';
       h += `<div class="pcard"><b>${T.icon} ${T.name}</b><small>${on ? d.name : '⛔ SHUT DOWN · ' + (d ? d.name : '') + ' was taken'} · earned ${money(o.earned || 0)}</small><small>${stock}</small>
-        <div class="pbar"><i style="width:${heat}%;background:${heat > 70 ? '#ff3b30' : heat > 40 ? '#ffb02e' : '#7dff6a'}"></i></div><small>Heat ${heat}%</small>
-        <div class="prow">${k === 'kicks' || k === 'smug' ? `<button class="pbtn yes" data-op="sup:${k}" ${on ? '' : 'disabled'}>SUPPLY RUN</button><button class="pbtn yes" data-op="sell:${k}" ${on && o.stock >= 1 ? '' : 'disabled'}>SELL RUN</button>` : ''}<button class="pbtn" data-op="route:${k}">ROUTE</button><button class="pbtn no" data-op="low:${k}" ${heat > 5 ? '' : 'disabled'}>LAY LOW $${Math.round(250 + o.heat * 5)}</button></div></div>`; }
+        <div class="pbar"><i style="width:${heat}%;background:${heat > 70 ? '#ff3b30' : heat > 40 ? '#ffb02e' : '#7dff6a'}"></i></div><small>Heat ${heat}%</small>${coolHint}
+        <div class="prow">${k === 'kicks' || k === 'smug' ? `<button class="pbtn yes" data-op="sup:${k}" ${on ? '' : 'disabled'}>SUPPLY RUN</button><button class="pbtn yes" data-op="sell:${k}" ${on && o.stock >= 1 ? '' : 'disabled'}>SELL RUN</button>` : ''}<button class="pbtn" data-op="route:${k}">ROUTE</button>${coolButton}<button class="pbtn no" data-op="low:${k}" ${on && shopHeat > 5 && !closed ? '' : 'disabled'}>LAY LOW $${Math.round(250 + shopHeat * 5)}</button></div></div>`; }
     return h;
   }
   function bind(el, after) { el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => { const [op, k] = b.dataset.op.split(':');
-    if (op === 'buy') buy(k); else if (op === 'low') layLow(k); else if (op === 'sup') supplyRun(k); else if (op === 'sell') sellRun(k); else if (op === 'route') { const o = S.list[k], p = spot(dOf(o), k); ctx.route({ x: p.x - 2.6, z: p.z }, OPS[k].name); }
+    if (op === 'buy') buy(k); else if (op === 'low') layLow(k); else if (op === 'cool' && k === 'chop') coolChop(); else if (op === 'sup') supplyRun(k); else if (op === 'sell') sellRun(k); else if (op === 'route') { const o = S.list[k], p = spot(dOf(o), k); ctx.route({ x: p.x - 2.6, z: p.z }, OPS[k].name); }
     after && after(); })); }
 
   for (const k of KEYS) if (live(S.list[k])) build(k);
