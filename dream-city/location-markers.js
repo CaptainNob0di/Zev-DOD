@@ -7,7 +7,7 @@ export function createLocationMarkers(scene, locations) {
   scene.add(group);
   const textures = new Map();
   const sprites = Array.from({ length: 7 }, () => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     sprite.visible = false;
     group.add(sprite);
     return sprite;
@@ -55,30 +55,43 @@ export function createLocationMarkers(scene, locations) {
     refresh = .12;
     camera.updateMatrixWorld();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    const range = quality < 2 ? 52 : 86, limit = quality < 2 ? 4 : sprites.length;
+    const range = Math.min(camera.far - 10, quality < 2 ? 180 : 275);
+    const limit = quality < 2 ? 4 : sprites.length;
     const visible = [];
     for (const location of locations) {
       const dx = location.x - camera.position.x, dz = location.z - camera.position.z;
       const distance = Math.hypot(dx, dz);
       if (distance > range) continue;
-      point.set(location.x, location.y, location.z).applyMatrix4(viewProjection);
+      const y = location.y + Math.min(23, Math.max(0, distance - 42) * .125);
+      point.set(location.x, y, location.z).applyMatrix4(viewProjection);
       if (point.z < -1 || point.z > 1 || Math.abs(point.x) > 1.13 || Math.abs(point.y) > 1.13) continue;
-      visible.push({ location, distance });
+      const score = distance + 105 * Math.hypot(point.x, point.y * .6);
+      visible.push({ location, distance, y, score, xOnScreen: point.x, yOnScreen: point.y });
     }
-    visible.sort((a, b) => a.distance - b.distance);
+    visible.sort((a, b) => a.score - b.score);
+    const skyline = visible.find((entry) => entry.distance >= 85 && Math.abs(entry.xOnScreen) < .38);
+    const displayed = skyline ? [skyline] : [];
+    for (const entry of visible) {
+      if (displayed.length === limit) break;
+      if (displayed.some((other) => Math.abs(entry.xOnScreen - other.xOnScreen) < .12 &&
+        Math.abs(entry.yOnScreen - other.yOnScreen) < .09)) continue;
+      displayed.push(entry);
+    }
 
     sprites.forEach((sprite, i) => {
-      const entry = i < limit && visible[i];
+      const entry = displayed[i];
       sprite.visible = Boolean(entry);
       if (!entry) return;
-      const { location, distance } = entry;
+      const { location, distance, y } = entry;
       sprite.name = location.name;
-      sprite.position.set(location.x, location.y, location.z);
-      sprite.scale.setScalar(2.35 + distance * .033);
+      sprite.position.set(location.x, y, location.z);
+      sprite.scale.setScalar(Math.max(2.35, distance * .068));
+      // Long-range icons act as skyline waypoints, even when another block is in front.
+      sprite.material.depthTest = distance < 85;
       const map = texture(location.icon, location.color);
       if (!sprite.material.map) sprite.material.needsUpdate = true;
       sprite.material.map = map;
-      sprite.material.opacity = Math.min(1, (range - distance) / 12);
+      sprite.material.opacity = .65 + .35 * Math.min(1, (range - distance) / 24);
     });
   }
 
