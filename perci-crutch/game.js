@@ -1635,6 +1635,10 @@ async function share() {
 
 /* ---------------- wire up ---------------- */
 $('bPlay').onclick = () => (SAVE.mode === 'online' ? netJoin() : startRun(SAVE.mode in MODES ? SAVE.mode : 'endless'));
+// 3D chase mode (run3d.js) shares cash, runner, jacket and sound with this game
+window.CD3 = { addCash: (n) => { SAVE.cash = Math.max(0, SAVE.cash + n); persist(); menuStats(); }, cash: () => SAVE.cash, char: () => SAVE.char, runner: () => RUNNERS[SAVE.char],
+  jacket: () => JACKETS.find((j) => j.id === SAVE.jacket) || JACKETS[0], best: () => SAVE.best.chase | 0, setBest: (v) => { SAVE.best.chase = Math.max(SAVE.best.chase | 0, v | 0); persist(); }, sound: () => SAVE.snd, back: () => { menuStats(); showOv('sTitle'); } };
+$('b3d').onclick = () => { if (window.CD3_OPEN) { showOv(null); window.CD3_OPEN(); } };
 $('bModes').onclick = modesScreen;
 $('bChar').onclick = () => { charsView(); showOv('sChars'); };
 $('bOnline').onclick = () => { SAVE.mode = 'online'; persist(); menuStats(); netJoin(); };

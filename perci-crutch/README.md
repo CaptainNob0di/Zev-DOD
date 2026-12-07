@@ -40,3 +40,14 @@ Perci broke his left leg and runs anyway: small-town Nebraska by day, the 1987 C
 - RUNNER picker on the title screen (saved as zev_cd_char): PERCI (on crutches, canon), MIRACLE, JESSICA, MIXI, TREX, CHATGPT. The crew run on two legs with their portrait heads. Same hitbox for everyone. The old guest "turfs" (crew as obstacle givers) were removed.
 - Difficulty: every run starts gentler (lower speed, wider gaps, mostly low obstacles) and ramps up over ~1500 m (diffAt / baseSpeed). Combos only after 300 m.
 - ONLINE RACE (mode `online`, title button or MODES): one Supabase Realtime lobby `crutch-race-1` (presence). Tap READY; when 2+ are ready the host starts a race for up to 6 with a shared seed, so every obstacle and bill is in the same place (spawn uses RNG = mulberry32(seed) and positions, not frame timing). Opponents appear as see-through ghosts with names; live standing at the top. One life, no revives, no head start, no shield. Farthest wins +$100. Online runs are not posted to the leaderboards and are not resumable.
+
+## Build 10: CHASE 3D (Temple Run style)
+- New headline mode on the title screen (`run3d.js`, three.js from `perci-moto/vendor`). Third-person 3D runner: BROKE-pilot chases you down a
+  3-lane path through Nebraska farm roads (day) and the 1987 Chicago dream (night, brick + neon), switching every ~900m.
+- Swipe left/right (arrows/A-D) = change lanes, and TURN at corners (an arrow shows which way; miss it and you hit the wall).
+  Swipe up / tap / Space = jump (hay bales, barriers, gaps). Swipe down / S = slide (banners, logs).
+- Head-on hit, missed corner or gap = caught. Clipping the side of a tractor/car = stumble: BROKE-pilot gets right behind you; stumble again
+  before you shake him (8 s) and he grabs you. Power-ups: ChatGPT shield (one save), The Algorithm (magnet), Fresh Kicks (boost, invincible).
+- Shares cash, runner, jacket and sound with the 2D game through `window.CD3` (game.js). Best distance saved as `SAVE.best.chase`.
+  Second chance costs $150 (once per run). Scores post to `perci_arcade_scores` with mode `chase` (falls back to a local note).
+- The old modes are still there as CLASSIC.

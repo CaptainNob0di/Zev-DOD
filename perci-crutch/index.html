@@ -15,7 +15,7 @@
 /* auto-update: phones keep old saved copies. On every open, check version.json (never cached) and reload once if a
    newer build is out. When you ship: bump BUILD here, "build" in version.json, and the ?v= on game.js (same value). */
 (function () {
-  var BUILD = '7';
+  var BUILD = '10';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -100,7 +100,8 @@ a{color:#ffd60a}
 <section class="ov on" id="sTitle">
   <img class="art" src="../games/crutch-art.jpg" alt="Crutch Dash">
   <div class="stat"><span>BEST <b id="tBest">0m</b></span><span>CASH <b id="tCash">$0</b></span></div>
-  <button class="btn" id="bPlay">RUN: <span id="tMode">ENDLESS</span></button>
+  <button class="btn" id="b3d" style="background:linear-gradient(90deg,#ff3b5c,#ffd60a);color:#120a1c">🏃🏾 CHASE 3D <small style="font-size:12px">NEW</small></button>
+  <button class="btn" id="bPlay">CLASSIC: <span id="tMode">ENDLESS</span></button>
   <button class="btn" id="bChar">RUNNER: <span id="tChar">PERCI</span></button>
   <button class="btn" id="bModes">MODES</button>
   <button class="btn" id="bOnline">🌐 ONLINE RACE</button>
@@ -207,6 +208,7 @@ a{color:#ffd60a}
 </section>
 
 <script src="../zev-store/zev-store.js?v=8"></script>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
+<script type="module" src="run3d.js?v=3"></script>
 </body>
 </html>
