@@ -66,6 +66,56 @@ export function installCrime(ctx) {
   const ownedG = (i) => !!SAVE.guns2[WEAPONS[i].id];
   const AMMO = {}; WEAPONS.forEach((w) => (AMMO[w.id] = Object.assign({ mag: w.mag, res: w.reserve }, (SAVE.ammo2 || {})[w.id] || {})));
   const loadout = () => WEAPONS.map((w, i) => i).filter(ownedG);
+  const ARMOR_PRICE = 250;
+  const CAPACITY = [
+    { ammo: 100, armor: 100 },
+    { ammo: 125, armor: 125, ammoPrice: 600, armorPrice: 750 },
+    { ammo: 150, armor: 150, ammoPrice: 1200, armorPrice: 1500 },
+    { ammo: 200, armor: 200, ammoPrice: 2400, armorPrice: 3000 },
+  ];
+  const capacityTier = (kind) => clamp(Math.floor(Number(SAVE.supplyCapacity?.[kind]) || 0), 0, CAPACITY.length - 1);
+  const armorLimit = () => CAPACITY[capacityTier('armor')].armor;
+  const reserveLimit = (w) => Math.ceil(w.reserve * CAPACITY[capacityTier('ammo')].ammo / 100);
+  function refillAmmo(w) {
+    AMMO[w.id] = { mag: w.mag, res: Math.max(AMMO[w.id].res, reserveLimit(w)) };
+    SAVE.ammo2 = AMMO;
+  }
+  function refillOwnedAmmo() {
+    for (const i of loadout()) refillAmmo(WEAPONS[i]);
+  }
+  function capacityOffer(kind) {
+    const tier = capacityTier(kind), current = CAPACITY[tier], next = CAPACITY[tier + 1];
+    const ammo = kind === 'ammo', label = ammo ? 'Ammo reserve capacity' : 'Armor capacity', unit = ammo ? '% of base' : ' points';
+    return { id: 'capacity:' + kind, label, icon: ammo ? '🎒' : '🛡️',
+      detail: `Tier ${tier + 1}/${CAPACITY.length} · ${current[kind]}${unit}${next ? ` → ${next[kind]}${unit}` : ''}`,
+      price: next?.[kind + 'Price'], full: !next };
+  }
+  function supplyOffers() {
+    return [
+      { id: 'armor', label: 'Body armor refill', icon: '🛡️', detail: `${Math.ceil(K.sh)} / ${armorLimit()} armor`, price: ARMOR_PRICE, full: K.sh >= armorLimit() },
+      ...loadout().map((i) => {
+        const w = WEAPONS[i], a = AMMO[w.id], limit = reserveLimit(w);
+        return { id: 'ammo:' + i, label: w.name + ' ammo', icon: w.icon, price: w.ammoP,
+          detail: `${a.mag} / ${w.mag} loaded · ${a.res} / ${limit} reserve`, full: a.mag >= w.mag && a.res >= limit };
+      }),
+      capacityOffer('ammo'), capacityOffer('armor'),
+    ];
+  }
+  function buySupply(id) {
+    if (K.dead || mode !== 'free' || police.stun > 0) return;
+    const offer = supplyOffers().find((item) => item.id === id);
+    if (!offer || offer.full) return;
+    if (SAVE.cash < offer.price) { toast('Not enough cash'); return; }
+    if (id === 'armor') K.sh = armorLimit();
+    else if (id.startsWith('ammo:')) refillAmmo(WEAPONS[Number(id.slice(5))]);
+    else {
+      const kind = id.slice(9);
+      SAVE.supplyCapacity = { ...SAVE.supplyCapacity, [kind]: capacityTier(kind) + 1 };
+    }
+    cash(-offer.price);
+    buildBar();
+    toast(`${offer.label} ${id.startsWith('capacity:') ? 'upgraded' : 'refilled'}`);
+  }
   function muzzle() { const v = new THREE.Vector3(); const h = me().held; if (h) { h.updateWorldMatrix(true, false); v.set(0, 0.04, (h.userData.len || 0.3) + 0.02); h.localToWorld(v); } else v.set(pl.x, 1.4, pl.z); return v; }
   function holdGun() { const m = me(); if (m.held) { m.held.parent && m.held.parent.remove(m.held); m.held = null; } if (K.w >= 0 && mode === 'free') { const gn = makeGun(WEAPONS[K.w].id); gn.scale.setScalar(2.1); gn.rotation.x = Math.PI / 2; gn.position.set(0, -0.06, 0); m.aimArm = 0; m.arms[0].hand.add(gn); m.held = gn; } const armed = K.w >= 0 && mode === 'free'; document.body.classList.toggle('armed', armed); document.body.classList.toggle('unarmed', !armed); inp.fireStick = armed; }
   function pickWeapon(i) { if (i >= 0 && !ownedG(i)) { toast(`Buy it at ${N.arms}`); return; } K.w = i; K.reload = 0; K.spin = 0; holdGun(); buildBar(); }
@@ -1556,7 +1606,7 @@ export function installCrime(ctx) {
     if (P.kind === 'arms') {
       $('ckHi').textContent = 'Big Dee: "Look, but buy."'; h += '<h4>GUNS</h4>';
       WEAPONS.forEach((w, i) => { const own = ownedG(i); h += `<div class="sr"><div><b>${w.icon} ${w.name}</b><small>${w.desc} · dmg ${w.dmg}${w.pellets ? 'x' + w.pellets : ''} · ${w.mag} rds${w.auto ? ' · auto' : ''}</small></div>${own ? `<button data-act="arm:${i}">${K.w === i ? 'EQUIPPED' : 'EQUIP'}</button><button data-act="ammo:${i}">AMMO ${money(w.ammoP)}</button>` : `<button data-act="buyg:${i}">${money(w.price)}</button>`}</div>`; });
-      h += '<h4>GEAR</h4>' + row('Body armor', 'Armor to 100.', 250, 'armor', K.sh >= 100) + row('Full ammo, every gun', 'Refills everything you own.', 300, 'ammoall') + row('First aid kit', 'Health back to 100.', 60, 'heal', K.hp >= 100);
+      h += '<h4>GEAR</h4>' + row('Body armor', `Armor to ${armorLimit()}.`, ARMOR_PRICE, 'armor', K.sh >= armorLimit()) + row('Full ammo, every gun', 'Refills everything you own.', 300, 'ammoall') + row('First aid kit', 'Health back to 100.', 60, 'heal', K.hp >= 100);
     } else if (P.kind === 'pd') {
       $('ckHi').textContent = police.stars ? `Sgt. Reyes: "${police.stars} star${police.stars > 1 ? 's' : ''} on you. Pay up and we call it even."` : SAVE.warrant ? 'Sgt. Reyes: "You have a warrant. Take it up with the judge."' : 'Sgt. Reyes: "Clean record today. Keep it that way."';
       h += row('Pay off your wanted level', `${police.stars} ★ · $100 per star`, 100 * police.stars, 'payfine', !police.stars, police.stars ? null : 'CLEAN');
@@ -1571,12 +1621,14 @@ export function installCrime(ctx) {
     if (SHOP && (SHOP.kind === 'court' || SHOP.kind === 'booking') && courtAct(a)) return;
     if (a.startsWith('job:')) { startJob(a.slice(4)); closeShop(); return; }
     if (a === 'jobquit') { stopJob(); toast('Quit the job'); draw(); return; }
-    if (a.startsWith('buyg:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.price)) { SAVE.guns2[w.id] = true; save(); AMMO[w.id] = { mag: w.mag, res: w.reserve }; pickWeapon(i); toast(`${w.name} is yours`); } }
+    if (a.startsWith('buyg:')) { const i = +a.slice(5), w = WEAPONS[i]; if (SAVE.cash >= w.price) { SAVE.guns2[w.id] = true; refillAmmo(w); cash(-w.price); pickWeapon(i); toast(`${w.name} is yours`); } else toast('Not enough cash'); }
     else if (a.startsWith('arm:')) pickWeapon(+a.slice(4));
-    else if (a.startsWith('ammo:')) { const i = +a.slice(5), w = WEAPONS[i]; if (pay(w.ammoP)) { AMMO[w.id] = { mag: w.mag, res: w.reserve }; toast(`${w.name}: ammo full`); } }
-    else if (a === 'armor' && pay(250)) { K.sh = 100; toast('Body armor on'); }
+    else if (a.startsWith('ammo:') || a === 'armor') buySupply(a);
     else if (a === 'heal' && pay(60)) { K.hp = 100; toast('Patched up'); }
-    else if (a === 'ammoall' && pay(300)) { WEAPONS.forEach((w, i) => { if (ownedG(i)) AMMO[w.id] = { mag: w.mag, res: w.reserve }; }); toast('All guns loaded'); }
+    else if (a === 'ammoall') {
+      if (SAVE.cash >= 300) { refillOwnedAmmo(); cash(-300); toast('All guns loaded'); }
+      else toast('Not enough cash');
+    }
     else if (a === 'payfine' && pay(100 * police.stars)) { police.clear(); toast('Wanted level cleared'); }
     else if (a === 'paytickets') { const T = SAVE.tickets || [], sum = T.reduce((x, t) => x + t.fine, 0); if (T.length && pay(sum)) { SAVE.tickets = []; save(); toast(`Tickets paid · ${T.length} cleared`); } }
     else if (a === 'surrender') { closeShop(); police.clear(); mode = 'court'; pl.x = JUSTICE.court.x; pl.z = JUSTICE.court.z - 2; if (ctx.moved) ctx.moved(); setTimeout(() => openPlace(JUSTICE.court), 600); return; }
@@ -1843,7 +1895,7 @@ export function installCrime(ctx) {
     if (K.service) { const S = K.service; for (const b of S.bits) if (!b.got && Math.hypot(b.x - pl.x, b.z - pl.z) < 2.2) { b.got = true; scene.remove(b.m); S.got++; toast(`Trash ${S.got}/6`); } if (S.got >= 6) { K.service = null; toast('Community service done. Record clean.', 2400); } }
     // HUD
     const st = police.stars; $('ckStars').innerHTML = st ? '★'.repeat(st) + '<i>' + '★'.repeat(5 - st) + '</i>' : ''; $('ckStars').classList.toggle('flash', st > 0 && ev.seen); $('ckStars').classList.toggle('arrest', ev.arrest > 0.3);
-    $('ckHp').style.width = K.hp + '%'; $('ckSh').style.width = K.sh + '%'; $('ckHpN').textContent = Math.ceil(K.hp); $('ckHurt').style.opacity = clamp(1 - (T - K.hurtT) * 2, 0, 0.7);
+    $('ckHp').style.width = K.hp + '%'; $('ckSh').style.width = (K.sh / armorLimit() * 100) + '%'; $('ckHpN').textContent = Math.ceil(K.hp); $('ckHurt').style.opacity = clamp(1 - (T - K.hurtT) * 2, 0, 0.7);
     $('ckBar').querySelectorAll('.slot').forEach((s) => { const i = +s.dataset.w, e = s.querySelector('em'); if (e && i >= 0) { const A = AMMO[WEAPONS[i].id]; e.textContent = `${A.mag}/${A.res}`; } });
     const line = (mode === 'jail' || mode === 'prison') ? JUSTICE.status : K.service ? `COMMUNITY SERVICE · trash ${K.service.got}/6` : JUSTICE.status; $('ckTask').style.display = line ? 'block' : 'none'; if (line) $('ckTask').textContent = line; $('ckTask').classList.toggle('warn', !!SAVE.warrant || mode !== 'free');
     const lab = label(); $('ckAct').style.display = lab ? 'block' : 'none'; $('ckAct').textContent = (inp.touch ? '' : 'E: ') + lab;
@@ -1870,8 +1922,8 @@ export function installCrime(ctx) {
     const g = new THREE.Group(); for (const o of scene.children.slice()) if (!pre.has(o) && o.isMesh && !o.isInstancedMesh && !keep.has(o)) g.add(o); scene.add(g); mergeStatic(g); }
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
-  function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; AMMO[w.id] = { mag: w.mag, res: w.reserve * 2 }; save(); buildBar(); return w; }
-  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+  function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; refillAmmo(w); AMMO[w.id].res = Math.max(AMMO[w.id].res, w.reserve * 2); save(); buildBar(); return w; }
+  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, supplyOffers, buySupply, refillOwnedAmmo, reserveLimit, armorLimit, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }

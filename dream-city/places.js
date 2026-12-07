@@ -29,7 +29,7 @@ export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintC
   const sm = (c, r = 0.6, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || '#000', emissiveIntensity: e ? 0.9 : 0 });
 
   /* every walk-in city shop: a menu that fits the shop, with real effects */
-  const heal = (n) => (ck.K.hp = Math.min(100, ck.K.hp + n)), armor = (n) => (ck.K.sh = Math.min(100, (ck.K.sh || 0) + n));
+  const heal = (n) => (ck.K.hp = Math.min(100, ck.K.hp + n)), armor = (n) => (ck.K.sh = Math.min(ck.armorLimit(), (ck.K.sh || 0) + n));
   const F = (ic, n, d, p, h) => ({ ic, n, d, p, ok: () => hp() < 100, why: 'You\'re full', go: () => { heal(h); return `+${h} health`; } });
   const AR = (ic, n, d, p, a) => ({ ic, n, d, p, ok: () => (ck.K.sh || 0) < 100, why: 'Armor full', go: () => { armor(a); return `+${a} armor`; } });
   const ODD = (ic, n, d, p, fn) => ({ ic, n, d, p, ok: () => true, go: fn });

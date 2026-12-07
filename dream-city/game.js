@@ -4,12 +4,12 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=55';
+import { installCrime } from '../games/citykit/crimekit.js?v=56';
 import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=13';
 import { initLocalSky } from './localsky.js?v=17';
 import { installGangs, RIVALS } from './gangs.js?v=24';
 import { installMissions, MISSIONS } from './missions.js?v=6';
-import { installHospital } from './hospital.js?v=1';
+import { installHospital } from './hospital.js?v=2';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=14';
 import { GPS, feet } from '../games/citykit/gps.js?v=16';
@@ -18,11 +18,11 @@ import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, C
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=15';
 import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=17';
-import { createInventory } from './inventory.js?v=1';
+import { createInventory } from './inventory.js?v=2';
 import { roadSurface, streetDetails } from './streets.js?v=14';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=20';
 import { createBloom, createLightBudget } from './post.js?v=13';
-import { installPlaces } from './places.js?v=27';
+import { installPlaces } from './places.js?v=28';
 import { inShop, SHOP_SPOTS } from './shops.js?v=19';
 import { installFitness } from '../games/citykit/fitness.js?v=11';
 import { createSoundscape } from './sound.js?v=7';
@@ -37,10 +37,18 @@ const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, 
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS); injectCss(LOBBY_CSS);
 
+const safeGraphics = new URLSearchParams(location.search).get('safe') === '1';
 const RR = makeRenderer($('cv')), { renderer, scene, camera, follow } = RR;
-// if the graphics driver gives up, come back on lower settings instead of leaving a frozen black screen
-renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { const L = ['ultra', 'high', 'medium', 'low', 'potato'], cur = SAVE.gfx && SAVE.gfx !== 'auto' ? SAVE.gfx : (['potato', 'low', 'medium', 'high', 'ultra'][Q.level] || 'low');
-  SAVE.gfx = L[Math.min(L.length - 1, L.indexOf(cur) + 1)]; save(); localStorage.removeItem('dct_alive'); } catch (err) {} try { toast('Graphics crashed, reloading on lighter settings…', 3000); } catch (err) {} setTimeout(() => location.reload(), 1800); });
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  window.dctBootFailure?.('Graphics stopped. Retry with lighter settings.');
+  if (!safeGraphics) {
+    const retry = new URL(location.href);
+    retry.searchParams.set('safe', '1');
+    setTimeout(() => location.replace(retry), 1800);
+  }
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 const REFLX = makeReflections(renderer, scene);
 // Dream City visual pass 1: local shadow quality, without changing shared games.
 RR.sun.shadow.normalBias = 0.035;
@@ -309,11 +317,13 @@ function jack(c, cop) { tidyParked();
 streetDetails(city);
 const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
 const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
-// crash recovery: if the last visit died without closing (phone ran out of memory / graphics crashed), start lighter this time
-const CRASHES = (() => { try { const alive = localStorage.getItem('dct_alive'); let n = +(localStorage.getItem('dct_crash') || 0); n = alive ? n + 1 : Math.max(0, n - 1); localStorage.setItem('dct_crash', n); localStorage.setItem('dct_alive', '1');
-  addEventListener('pagehide', () => { try { localStorage.removeItem('dct_alive'); } catch (e) {} }); return n; } catch (e) { return 0; } })();
-const Q = new Quality(RR, { mode: SAVE.gfx || 'auto', start: Math.max(0, (matchMedia('(pointer:coarse)').matches ? 1 : 2) - Math.min(2, CRASHES)) });
-Q.farMul = SAVE.viewMul || 1; Q.apply(Q.level);
+const GRAPHICS = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'];
+const preferredGraphics = safeGraphics ? 'potato' : GRAPHICS.includes(SAVE.gfx) ? SAVE.gfx : 'auto';
+// Start the menu without bloom or shadow compilation. Apply an explicit saved quality once play begins.
+const Q = new Quality(RR, { mode: 'auto', start: safeGraphics ? 0 : 1 });
+if (safeGraphics) Q.set('potato');
+Q.farMul = SAVE.viewMul || 1;
+Q.apply(Q.level);
 // weather: live / dynamic / fixed; thunder follows lightning
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
 const WEATHERS = ['live', 'dynamic', 'clear', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
@@ -1222,7 +1232,6 @@ function updatePresentationLighting(dt) {
   const night = Math.min(1, LSKY.night);
   scene.environmentIntensity = .10 + .32 * (1 - night);
   REFL.setLevel(.35 + .65 * (1 - night));
-  REFLX.live = Q.level >= 3; REFLX.tick(dt, camera.position, night, [pl.car ? myCar.root : null, me.root]);
   city.lampBulb.emissiveIntensity = .3 + 2.6 * night;
   city.setLampLevel(Math.min(.8, night * 1.1));
   archNight(scene, night);
@@ -1515,7 +1524,7 @@ function acceptOffer(o, alt) { if (!o) return; if (CH) { toast('Finish what you 
 function declineOffer(o) { PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phDraw(); }
 const CONTACTS = [
   { id: 'mike', name: 'Big Mike · Dream Motors', av: 'M', col: '#ffd60a', line: "Your ride's pulling up now.", act: () => { spawnMyCar(true); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); } },
-  { id: 'dee', name: 'Big Dee · Dream Arms', av: 'D', col: '#b5121b', line: 'Ammo drop for every gun you own. $80.', act: () => { if (!ck.WEAPONS.some((w) => SAVE.guns2[w.id])) { phSay('Big Dee', "You don't own a gun yet. Come see me at DREAM ARMS."); return; } if (SAVE.cash < 80) { toast('Not enough cash'); return; } SAVE.cash -= 80; save(); paintCash(); setTimeout(() => { ck.WEAPONS.forEach((w) => { if (SAVE.guns2[w.id]) ck.AMMO[w.id] = { mag: w.mag, res: w.reserve }; }); toast('Ammo drop landed'); beep(990); }, 3500); } },
+  { id: 'dee', name: 'Big Dee · Dream Arms', av: 'D', col: '#b5121b', line: 'Ammo drop for every gun you own. $80.', act: () => { if (!ck.WEAPONS.some((w) => SAVE.guns2[w.id])) { phSay('Big Dee', "You don't own a gun yet. Come see me at DREAM ARMS."); return; } if (SAVE.cash < 80) { toast('Not enough cash'); return; } SAVE.cash -= 80; save(); paintCash(); setTimeout(() => { ck.refillOwnedAmmo(); save(); toast('Ammo drop landed'); beep(990); }, 3500); } },
   { id: 'tacos', name: 'Rosa · Sunset Tacos', av: 'R', col: '#ff7a1a', line: 'Tacos on the way. $25.', act: () => { if (SAVE.cash < 25) { toast('Not enough cash'); return; } SAVE.cash -= 25; save(); paintCash(); setTimeout(() => { ck.K.hp = Math.min(100, ck.K.hp + 50); toast('Tacos delivered: +50 health'); beep(990); }, 4000); } },
   { id: 'lee', name: 'Attorney Lee', av: 'L', col: '#2a9d8f', line: 'I can make that warrant go away. $500.', act: () => { if (!SAVE.warrant) { phSay('Attorney Lee', 'No warrant on you. Keep it that way.'); return; } if (SAVE.cash < 500) { toast('Not enough cash'); return; } SAVE.cash -= 500; SAVE.warrant = null; save(); paintCash(); toast('Warrant recalled'); } },
   { id: 'reyes', name: 'Sgt. Reyes · Dream City PD', av: 'S', col: '#1b2a4a', line: 'Pay your fine by phone: $150 a star.', act: () => { const n = ck.police.stars; if (!n) { phSay('Sgt. Reyes', 'You are clean right now.'); return; } if (n >= 3) { phSay('Sgt. Reyes', 'Three stars? No phone deals. Turn yourself in.'); return; } if (SAVE.cash < 150 * n) { toast('Not enough cash'); return; } SAVE.cash -= 150 * n; save(); paintCash(); ck.police.clear(); toast('Fine paid. Wanted level cleared'); } },
@@ -1622,7 +1631,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'network') {
     h = cur + NET.html();
   } else if (PH.app === 'ops') {
@@ -1659,6 +1668,14 @@ function phDraw() {
         '">FLOOR ' + (floor + 1) + (floor === floorAt(pl, liftHome.floors) ? ' · OPEN DOORS' : '') + '</button>').join('');
   } else if (PH.app === 'inventory') {
     h = inventory.html();
+  } else if (PH.app === 'supplies') {
+    const offers = ck.supplyOffers();
+    const supplyCard = (o) => `<div class="pcard"><b>${o.icon} ${o.label}</b><small>${o.detail}</small><div class="prow"><button class="pbtn yes" data-supply="${o.id}" ${o.full ? 'disabled' : ''}>${o.full ? (o.id.startsWith('capacity:') ? 'MAX TIER' : 'FULL') : money(o.price)}</button></div></div>`;
+    h = `<h4>DREAM ARMS SUPPLIES</h4><div class="pfoot">Dream Cash on hand ${money(SAVE.cash)}</div>`
+      + offers.filter((o) => !o.id.startsWith('capacity:')).map(supplyCard).join('')
+      + (offers.length === 3 ? '<div class="pfoot">Buy a weapon at Dream Arms to order its ammo.</div>' : '')
+      + '<h4>CAPACITY UPGRADES</h4><div class="pfoot">Upgrades raise the limit. Purchase a refill to fill it.</div>'
+      + offers.filter((o) => o.id.startsWith('capacity:')).map(supplyCard).join('');
   } else if (PH.app === 'bank') {
     const guns = ck.WEAPONS.filter((w) => SAVE.guns2[w.id]).map((w) => w.name);
     h = `<h4>BANK</h4><div class="pcard"><small>Bank balance</small><div class="ppay">${money(SAVE.bank || 0)}</div><small>Cash on you ${money(SAVE.cash)} · Deposit or withdraw at Dream City Bank or any 🏧 ATM. Banked money is safe from hospital bills.</small></div><div class="pcard"><small>Earned from jobs + challenges</small><b>${money(SAVE.stats.earned)}</b><small>Jobs ${SAVE.stats.jobs} · Challenges ${SAVE.stats.challenges} · Coins ${SAVE.coins}</small></div><div class="pcard"><small>Cars</small><b>${SAVE.cars.map((k) => CAR_MODELS[k].name).join(', ')}</b><small>Guns</small><b>${guns.join(', ') || 'None yet'}</b></div>`;
@@ -1672,6 +1689,11 @@ function phDraw() {
   el.innerHTML = h;
   el.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>{lifeAction(b.dataset.life);phDraw();});
   if (PH.app === 'inventory') inventory.bind(el, phDraw);
+  el.querySelectorAll('[data-supply]').forEach((b) => (b.onclick = () => {
+    if (state !== 'play' || ck.state !== 'play') return;
+    ck.buySupply(b.dataset.supply);
+    phDraw();
+  }));
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
@@ -1766,7 +1788,7 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && ['inventory', 'life', 'lift'].includes(PH.app)) { $('phClock').textContent=nowStr(); } else phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent=nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
@@ -1843,15 +1865,42 @@ $('bSetupBack').onclick = () => { SAVE.name = $('inName').value.trim().slice(0, 
 /* ---------- boot ---------- */
 let last = performance.now();
 // smooth frame loop: light budget before each render, eased frame time, bloom only while there is headroom
-let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, warmed = false;
-let lastDraw = 0;
-function frame(now) { requestAnimationFrame(frame); if (SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return; lastDraw = now; const raw = (now - last) / 1000; last = now; if (state === 'play') Q.tick(raw);
-  dtS += (Math.min(0.05, Math.max(0, raw)) - dtS) * 0.35; const dt = Math.abs(raw - dtS) > 0.03 ? Math.min(0.05, raw) : dtS;
+let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, rendered = false;
+let lastDraw = 0, playFrames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (rendered && SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return;
+  lastDraw = now;
+  const raw = (now - last) / 1000;
+  last = now;
+  if (state === 'play') Q.tick(raw);
+  dtS += (Math.min(.05, Math.max(0, raw)) - dtS) * .35;
+  const dt = Math.abs(raw - dtS) > .03 ? Math.min(.05, raw) : dtS;
   try { update(dt); } catch (e) { console.error(e); }
-  try { LIGHTS.update();
-    if (!warmed) { warmed = true; try { renderer.compile(scene, camera); } catch (e) {} }
-    if (Q.fps < 50 && bloomOn && Q.level < 3) { bloomOn = false; bloomRetry = now + 20000; } else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
-    if (POST && POST.enabled && Q.level >= 2 && bloomOn) { try { POST.render(scene, camera, Math.min(1, LSKY.night)); } catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); } } else renderer.render(scene, camera); } catch (e) { console.error(e); } }
+  try {
+    LIGHTS.update();
+    if (state === 'play' && ++playFrames >= 8 && !safeGraphics) {
+      const night = Math.min(1, LSKY.night);
+      REFL.setLevel(.35 + .65 * (1 - night));
+      REFLX.live = Q.level >= 3;
+      REFLX.tick(dt, camera.position, night, [pl.car ? myCar.root : null, me.root]);
+    }
+    if (Q.fps < 50 && bloomOn && Q.level < 3) { bloomOn = false; bloomRetry = now + 20000; }
+    else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
+    if (state === 'play' && POST?.enabled && Q.level >= 2 && bloomOn) {
+      try { POST.render(scene, camera, Math.min(1, LSKY.night)); }
+      catch (e) { console.warn('bloom off', e); POST.enabled = false; renderer.setRenderTarget(null); renderer.render(scene, camera); }
+    } else renderer.render(scene, camera);
+    if (!rendered && !renderer.getContext().isContextLost()) {
+      rendered = true;
+      const boot = $('boot');
+      if (boot) { boot.style.opacity = '0'; boot.style.pointerEvents = 'none'; setTimeout(() => boot.remove(), 450); }
+    }
+  } catch (e) {
+    console.error(e);
+    if (!rendered) window.dctBootFailure?.('The graphics could not start.');
+  }
+}
 // bloom on MEDIUM/HIGH graphics (phones start on LOW and keep the plain renderer unless they can handle more)
 const LIGHTS = createLightBudget(scene, camera, { points: 2, spots: 1 }); window.__LB = LIGHTS;
 const POST = (() => { try { return renderer.capabilities.isWebGL2 ? createBloom(renderer) : null; } catch (e) { return null; } })();
@@ -1875,8 +1924,13 @@ function spawnPoint(inside) {
   if (ls) return inside ? { x: ls.unit.spawn.x, z: ls.unit.spawn.z, y: levelY(ls.floor), yaw: 0, name: 'your apartment (' + ls.unit.label + ')' } : { x: ls.home.x, z: ls.home.entryZ + 2.5, y: 0, yaw: 0, name: ls.home.name };
   return businessSpawn();
 }
+let firstEntry = true;
 function enterCity() {
   panel(null);
+  if (firstEntry) {
+    firstEntry = false;
+    Q.set(preferredGraphics);
+  }
   const sp = spawnPoint(true); Object.assign(pl, { x: sp.x, z: sp.z, y: sp.y, vx: 0, vz: 0, vy: 0, yaw: sp.yaw, ground: true }); cam.yaw = sp.yaw;
   spawnMyCar(true);
   syncDrops();
@@ -1909,8 +1963,11 @@ function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
 paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
 requestAnimationFrame(frame);
-// boot screen: fade out once the first frames (and their shader compiles) are done
-{ const b = document.getElementById('boot'); if (b) { document.getElementById('bootBar').style.width = '90%'; document.getElementById('bootTxt').textContent = 'Warming up…'; let n = 0; const done = () => { if (++n < 3) return requestAnimationFrame(done); b.style.opacity = '0'; setTimeout(() => b.remove(), 450); }; requestAnimationFrame(done); } }
+// Keep the loading screen visible until the renderer produces a frame.
+if ($('boot')) {
+  $('bootBar').style.width = '90%';
+  $('bootTxt').textContent = 'Opening the city…';
+}
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
