@@ -10,6 +10,7 @@ import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
+import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
 import { installGangs, RIVALS } from './gangs.js?v=26';
 import { installMissions, MISSIONS } from './missions.js?v=9';
@@ -1567,6 +1568,7 @@ function update(dt) {
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
   target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); cornerSales.tick(dt); prisonHustles.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  regenHealth(dt, ck.K, ck.state === 'play' && !HOSP.downed && !ck.stunned());
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1770,6 +1772,7 @@ function invPrisonHustle() {
     && !PH.open && !FIT.active && !ck.K.dead && !ck.stunned() && !ck.JUSTICE.hole && !ck.JUSTICE.tased;
 }
 
+const regenHealth = createHealthRegen();
 const bodyLoot = createBodyLoot({
   THREE, scene, player: () => pl, groundAt: (x, z) => city.groundAt(x, z),
   canCollect: () => !PH.open && invReady(),

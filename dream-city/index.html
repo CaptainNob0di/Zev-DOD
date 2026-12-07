@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=127">
+<link rel="modulepreload" href="game.js?v=128">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -459,6 +459,7 @@ body:has(.scr.on) .lb,body:has(.creator.on) .lb{display:none!important}
 <div class="scr" id="crew"><div class="box"><h2>CREW</h2><input class="field" id="crewName" maxlength="18" placeholder="Crew name"><button class="btn" id="crewSave">SAVE CREW</button><div id="crewList"></div><button class="btn alt" id="crewInvitesOpen">CREW INVITES</button><button class="btn dim back2">BACK</button></div></div>
 <div class="scr" id="keys"><div class="box"><h2>KEYS</h2><p class="sub">Tap a key, then press the new one. Taking a key that is already used swaps the two. Esc cancels.</p><div id="keyRows"></div><button class="btn dim" id="kReset">RESET TO DEFAULTS</button><button class="btn" id="kDone">DONE</button></div></div>
 <div class="scr" id="help"><div class="box"><h2>HOW TO PLAY</h2><div class="help">
+ <b>Health:</b> recover 4 HP per second after 7 seconds without damage. Armor doesn’t regenerate.<br>
  <b>Same controls as Laser Tag.</b> <b>Your keys:</b> <span id="helpKeys"></span> (change them in MENU → KEYS).<br><b>Computer (defaults):</b> WASD move or drive · drag the mouse or ← → to look · <b>Space DASH</b> on foot (handbrake in a car) · C jump · E get in / out of your car (far away? E calls it over) · M or Esc menu · Tab / O phone · T talk to the city · <b>Mouse / FIRE stick shoots</b> · 1-9 pick a gun (0 = fists) · R reload.<br>
  <b>Phone:</b> twin sticks. Left stick MOVE (and steer). Right stick LOOK turns your view. CAR gets in and out. GAS and BRAKE show up while you drive.<br>
  <b>Take over the city:</b> each block is a district with a flag. Start TURF TAKEOVER, stand in the ring on foot for 8 seconds and the district turns your crew color for everyone online.<br>
@@ -594,7 +595,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=127').catch((error) => {
+    import('./game.js?v=128').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';
