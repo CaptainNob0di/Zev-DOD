@@ -35,7 +35,19 @@ const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
 const SK = 'dct_save_v1';
 let previousSave;
 try { previousSave = JSON.parse(localStorage.getItem(SK) || '{}'); } catch { previousSave = {}; }
-const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, cars: ['hatch'], car: 'hatch', carCol: {}, look: Object.assign({}, LOOK0, { top: 'jacket', topCol: '#2a6fd6', cap: true }), turf: {}, best: {}, coins: 0, done: 0 }, previousSave);
+const starterLook = Object.assign({}, LOOK0, { top: 'jacket', topCol: '#2a6fd6', cap: true });
+const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, cars: ['hatch'], car: 'hatch', carCol: {}, look: starterLook, turf: {}, best: {}, coins: 0, done: 0 }, previousSave);
+const record = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+// Fill malformed legacy fields in memory, keeping the original save and unrelated progress intact.
+SAVE.look = Object.assign({}, starterLook, record(SAVE.look));
+SAVE.carCol = record(SAVE.carCol);
+SAVE.turf = Object.fromEntries(Object.entries(record(SAVE.turf)).filter(([, entry]) => entry && typeof entry === 'object'));
+if (typeof SAVE.name !== 'string') SAVE.name = '';
+if (typeof SAVE.crew !== 'string') SAVE.crew = '';
+if (!Number.isFinite(SAVE.cash)) SAVE.cash = 500;
+if (!Array.isArray(SAVE.ward)) SAVE.ward = [];
+if (!Array.isArray(SAVE.cars)) SAVE.cars = ['hatch'];
+if (!Object.prototype.hasOwnProperty.call(CAR_MODELS, SAVE.car)) SAVE.car = 'hatch';
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
 injectCss(CREATOR_CSS);
 
@@ -44,6 +56,7 @@ const touchGraphics = matchMedia('(pointer:coarse)').matches;
 const lightStartup = safeGraphics || touchGraphics;
 const letMenuPaint = () => new Promise((resolve) => setTimeout(resolve, 0));
 await letMenuPaint();
+window.dctBootPhase = 'graphics';
 const RR = makeRenderer($('cv'), {
   environment: false, antialias: !lightStartup, maxPixelRatio: lightStartup ? .6 : .85,
 });
@@ -85,7 +98,8 @@ const chatter = new Chatter({
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
 const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, HOSP_BLOCK = [5, 2], RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', '5,2', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
-const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface, detailedFacades: true, building: archBuilding, special: (i, j, x0, z0, B, c) => {
+window.dctBootPhase = 'world';
+const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface: safeGraphics ? undefined : roadSurface, detailedFacades: !safeGraphics, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   return RESERVED.has(i + ',' + j);
 } });
@@ -330,7 +344,7 @@ function jack(c, cop) { tidyParked();
 }
 /* ---------- traffic + pedestrians ---------- */
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
-streetDetails(city);
+if (!safeGraphics) streetDetails(city);
 const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
 await letMenuPaint();
 const LSKY = initLocalSky({ scene, RR, safe: safeGraphics, toast });
@@ -2023,7 +2037,16 @@ inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
 function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
-paintCash(); paintTurf(); lobbyCast(); lobbyPeek();
+window.dctBootPhase = 'first frame';
+paintCash(); paintTurf();
+try {
+  if (!safeGraphics) lobbyCast();
+  else $('lbWho').textContent = SAVE.name ? `Back in as ${SAVE.name}` : 'Pick a name and a crew';
+} catch (error) {
+  // A failed cosmetic menu preview must not block gameplay.
+  console.warn('Dream City menu preview:', error);
+}
+lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
 window.DCT = { FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };

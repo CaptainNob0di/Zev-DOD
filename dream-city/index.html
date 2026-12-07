@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=120">
+<link rel="modulepreload" href="game.js?v=121">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -500,6 +500,12 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
   const $ = (id) => document.getElementById(id);
   const splash = $('boot'), note = $('startupNote'), status = $('startupStatus'), retry = $('bootRecovery');
   const nameField = $('inName'), crewField = $('inCrew');
+  // Older iPhone WebKit versions can run the engine but don't provide Object.hasOwn.
+  if (!Object.hasOwn) Object.defineProperty(Object, 'hasOwn', {
+    configurable: true, writable: true,
+    value: (object, property) => Object.prototype.hasOwnProperty.call(object, property),
+  });
+  for (const swatch of document.querySelectorAll('.crewCol')) swatch.style.background = swatch.dataset.c;
   const url = new URL(location.href);
   url.searchParams.set('safe', '1');
   retry.href = url.href;
@@ -584,9 +590,11 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=120').catch((error) => {
+    import('./game.js?v=121').catch((error) => {
       console.warn('Dream City startup:', error);
-      window.dctBootFailure('The 3D city could not start.');
+      const phase = window.dctBootPhase;
+      const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';
+      window.dctBootFailure(`The 3D city could not start (${stage}).`);
     });
   }, 0));
 })();
