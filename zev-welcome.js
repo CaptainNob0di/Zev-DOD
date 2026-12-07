@@ -14,7 +14,11 @@
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function auth() { try { return JSON.parse(get('ps_auth') || 'null'); } catch (e) { return null; } }
+  function auth() {
+    var s; try { s = JSON.parse(get('ps_auth') || 'null'); } catch (e) { return null; }
+    if (s && !s.email) try { var c = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); if (c.email && !c.is_anonymous) s.email = c.email; } catch (e) {}   // the sign-in itself knows who this is
+    return s;
+  }
   function save(j, old) {   // same shape the games read
     var s = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || (Date.now() / 1000 + (j.expires_in || 3600)), user: j.user && j.user.id, email: (j.user && j.user.email) || (old && old.email) || '' };
     put('ps_auth', JSON.stringify(s)); return s;

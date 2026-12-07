@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141217">
@@ -68,6 +68,7 @@ a{color:var(--gold)}
     <table id="buys"><tr><td><small>Loading...</small></td></tr></table>
     <a href="../coins/" style="display:block;margin-top:14px"><button type="button">BUY ZEV COINS</button></a>
     <a href="../games/" style="display:block;margin-top:10px"><button type="button" class="alt">PLAY GAMES</button></a>
+    <div id="saves"></div>
     <button id="news" class="alt hide" type="button">WEEKLY LOCAL EVENTS + DEALS</button>
     <button id="shout" class="alt hide" type="button">MY PERCI SHOUT-OUT</button>
     <button id="chg" class="alt" type="button">CHANGE PASSWORD</button>
@@ -82,20 +83,24 @@ a{color:var(--gold)}
   var BACK = 'https://zevsocialconnect.com/perci-game/account.html';   // where email links should return
     var mode = 'sign';
   function msg(t, ok) { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); }
-  function load() { try { return JSON.parse(localStorage.getItem('ps_auth') || 'null'); } catch (e) { return null; } }
+  function load() {
+    var s; try { s = JSON.parse(localStorage.getItem('ps_auth') || 'null'); } catch (e) { return null; }
+    if (s && !s.email) try { var c = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); if (c.email && !c.is_anonymous) s.email = c.email; } catch (e) {}
+    return s;
+  }
   function save(j) {   // same shape the game reads from localStorage 'ps_auth'
     var s = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || (Date.now() / 1000 + (j.expires_in || 3600)), user: j.user && j.user.id, email: j.user && j.user.email };
     localStorage.setItem('ps_auth', JSON.stringify(s)); return s;
   }
   function api(path, method, body, token) {
     return fetch(URL_ + path, { method: method, headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); });
   }
   function session() {
     var s = load(); if (!s) return Promise.resolve(null);
     if (s.expires_at > Date.now() / 1000 + 60) return Promise.resolve(s);
     return api('/auth/v1/token?grant_type=refresh_token', 'POST', { refresh_token: s.refresh_token }).then(function (r) {
-      if (!r.ok) { localStorage.removeItem('ps_auth'); return null; }
+      if (!r.ok) { if (r.status >= 400 && r.status < 500 && r.status !== 429) localStorage.removeItem('ps_auth'); return null; }   // a server hiccup must not sign anyone out
       var n = save(r.j); n.email = n.email || s.email; return n;
     });
   }
@@ -168,6 +173,7 @@ a{color:var(--gold)}
     session().then(function (s) {
       var signed = s && s.access_token;
       $('vOut').className = signed && s.email ? 'card hide' : 'card'; $('vIn').className = signed ? 'card' : 'card hide';
+      if (window.ZevSave) ZevSave.panel($('saves'));
       if (!signed) return;
       $('who').textContent = s.email ? 'Signed in as ' + s.email : 'Guest account on this device: sign up above to keep your coins safe.';
       api('/rest/v1/rpc/zev_wallet', 'POST', {}, s.access_token).then(function (r) { $('bal').textContent = r.ok && typeof r.j.coins === 'number' ? r.j.coins.toLocaleString() : '--'; });
@@ -191,6 +197,6 @@ a{color:var(--gold)}
   } else render();
 })();
 </script>
-<script src="/zev-welcome.js?v=2" data-mode="quiet" defer></script>
+<script src="/zev-welcome.js?v=3" data-mode="quiet" defer></script>
 </body>
 </html>

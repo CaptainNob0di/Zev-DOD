@@ -2525,7 +2525,7 @@ const PAY = {
     const body = this.session ? { refresh_token: this.session.refresh_token } : { data: { game: 'perci' } };
     const r = await fetch(url, { method: 'POST', headers: { apikey: LEADERBOARD.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (!r || !r.ok) { this.session = null; return null; }
-    const j = await r.json(); this.session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || now + (j.expires_in || 3600), user: j.user && j.user.id };
+    const j = await r.json(); this.session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || now + (j.expires_in || 3600), user: j.user && j.user.id, email: (j.user && j.user.email) || (this.session && this.session.email) || '' };
     localStorage.setItem('ps_auth', JSON.stringify(this.session)); return this.session;
   },
   async rpc(fn, args) {

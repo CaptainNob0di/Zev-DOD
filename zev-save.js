@@ -1,0 +1,198 @@
+/* ZEV cloud saves: a signed-in member's game progress follows them to any device.
+   Must be the FIRST script on a page (plain <script>, not defer), so progress loaded from the account is in place before a game reads it.
+   Games keep using localStorage exactly as before. This file copies their save keys to and from the player's account.
+   Rules: never replace progress that isn't already backed up; if two devices both moved on, the player picks; the other copy is kept in their history.
+   New game? Add its save keys to GAMES here and its id to zev_save_check() in perci-game/payments/cloud-saves.sql. */
+(function () {
+  'use strict';
+  if (window.ZevSave) return;
+  var URL_ = 'https://gfxtobocpqagikouxqmp.supabase.co', KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev'; // publishable key (public by design)
+  var GAMES = {   // name, page folder, save keys. Device settings, age checks and half-finished hands are left out on purpose.
+    dreamcity: ['Dream City', 'dream-city', /^(dct_save_v1|zev_store_dreamcity)$/],
+    beam: ['Glitch Beam', 'glitch-beam', /^gb_save_v1$/],
+    bubble: ['Bubble Blast', 'perci-bubble', /^(ps_bub2_.+|zev_store_bubble|ps_lb_bub.*)$/],
+    solitaire: ['Solitaire', 'perci-solitaire', /^(ps_solbest|zev_store_solitaire|ps_lb_sol.*)$/],
+    blackjack: ['Blackjack', 'perci-blackjack', /^(zev_bj_coins|zev_bj_loan|zev_bj_mini|zev_bj_gift_.+|zev_store_blackjack)$/],
+    crutch: ['Crutch Dash', 'perci-crutch', /^(zev_cd_(cash|best|upg|jk|jacket|char|mode|lb|free|name)|zev_store_crutch)$/],
+    lasertag: ['Laser Tag', 'perci-game', /^(ps_prog_v1|ps_story_.+|ps_night_run_v1|ps_night_end_v1|ps_local|ps_mini_v1|ps_name|ps_pick)$/],
+    moto: ['Perci Moto', 'perci-moto', /^moto_save_v1$/]
+  };
+  var here = null, folder = location.pathname.split('/').filter(Boolean)[0] || '', isGame = !/account\.html$/.test(location.pathname);
+  Object.keys(GAMES).forEach(function (g) { if (isGame && GAMES[g][1] === folder) here = g; });
+  var ls; try { ls = window.localStorage; ls.getItem('x'); } catch (e) { return; }
+  function rd(k, d) { try { var v = JSON.parse(ls.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
+  function wr(k, v) { try { ls.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function str(o) { return JSON.stringify(Object.keys(o).sort().map(function (k) { return [k, o[k]]; })); }
+  function hash(o) { var s = str(o), h = 5381, j = 52711; for (var i = 0; i < s.length; i++) { h = (h * 33) ^ s.charCodeAt(i); j = (j * 31 + s.charCodeAt(i)) | 0; } return s.length + '.' + (h >>> 0).toString(36) + (j >>> 0).toString(36); }
+  function take(g) { var o = {}; for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (GAMES[g][2].test(k)) { var v = ls.getItem(k); if (v) o[k] = v; } } return o; }
+  function has(o) { return Object.keys(o).length > 0; }
+  function clean(g, d) { var o = {}; Object.keys(d || {}).forEach(function (k) { if (GAMES[g][2].test(k) && typeof d[k] === 'string') o[k] = d[k]; }); return o; }
+  function lay(g, d) {   // swap in a whole save; if the device is full, put the old one back
+    var old = take(g);
+    try { Object.keys(old).forEach(function (k) { ls.removeItem(k); }); Object.keys(d).forEach(function (k) { ls.setItem(k, d[k]); }); return true; }
+    catch (e) { try { Object.keys(take(g)).forEach(function (k) { ls.removeItem(k); }); Object.keys(old).forEach(function (k) { ls.setItem(k, old[k]); }); } catch (x) {} return false; }
+  }
+  // things bought with money are added together, never dropped
+  function merge(a, b) {
+    Object.keys(b).forEach(function (k) {
+      if (!/^zev_store_/.test(k)) return; var x, y; try { x = JSON.parse(a[k] || '{}'); y = JSON.parse(b[k]); } catch (e) { return; }
+      var o = Object.assign({}, y, x); o.owned = Object.assign({}, y.owned, x.owned); o.stock = Object.assign({}, y.stock); Object.keys(x.stock || {}).forEach(function (i) { o.stock[i] = Math.max(x.stock[i] | 0, o.stock[i] | 0); });
+      o.seen = (x.seen || []).concat((y.seen || []).filter(function (i) { return (x.seen || []).indexOf(i) < 0; })).slice(-200); a[k] = JSON.stringify(o);
+    }); return a;
+  }
+  var META = 'zs_meta';   // { game: { user, rev, hash } } = the last version this device and the account agreed on
+  function meta(g) { return rd(META, {})[g] || null; }
+  function agree(g, user, rev, h) { var m = rd(META, {}); m[g] = { user: user, rev: rev, hash: h }; wr(META, m); }
+
+  /* ---------- 1. put waiting progress in place, before any game script runs ---------- */
+  var wait = rd('zs_wait', null);
+  if (wait) {
+    ls.removeItem('zs_wait');
+    Object.keys(wait).forEach(function (g) { if (!GAMES[g]) return; var w = wait[g]; if (!lay(g, w.data)) return; if ('meta' in w) { var m = rd(META, {}); if (w.meta) m[g] = w.meta; else delete m[g]; wr(META, m); } else agree(g, w.user, w.rev, hash(w.data)); });
+  }
+  var start = {}; Object.keys(GAMES).forEach(function (g) { start[g] = take(g); });
+
+  /* ---------- account ---------- */
+  function auth() { return rd('ps_auth', null); }
+  function claims(s) { try { return JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } }
+  function member(s) { if (!s || !s.access_token) return null; var c = claims(s); return !c.is_anonymous && (c.email || s.email) ? (c.sub || s.user) : null; }
+  function session() {
+    var s = auth(); if (!member(s)) return Promise.resolve(null);
+    if (s.expires_at > Date.now() / 1000 + 60) return Promise.resolve(s);
+    return fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j) return null; var now = auth(); if (!now || member(now) !== member(s)) return null;
+        var n = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Date.now() / 1000 + (j.expires_in || 3600), user: j.user && j.user.id, email: (j.user && j.user.email) || s.email || '' };
+        wr('ps_auth', n); return n;
+      }).catch(function () { return null; });
+  }
+  function rpc(fn, args, bye) {
+    return session().then(function (s) {
+      if (!s) return null; var body = JSON.stringify(args || {});
+      return fetch(URL_ + '/rest/v1/rpc/' + fn, { method: 'POST', keepalive: !!bye && body.length < 60000, headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' }, body: body })
+        .then(function (r) { if (!r.ok) return null; return r.text().then(function (t) { return t ? JSON.parse(t) : {}; }); });
+    }).catch(function () { return null; });
+  }
+  var ua = navigator.userAgent, device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows computer' : /Mac/.test(ua) ? 'Mac' : 'computer';
+
+  /* ---------- 2. compare this device with the account ---------- */
+  var ready = false, stuck = {}, busy = {}, reloading = false;
+  function bring(g, user, c) {   // use the account's copy
+    var d = clean(g, c.data);
+    if (g !== here) { if (lay(g, d)) agree(g, user, c.rev, hash(d)); return; }
+    var w = rd('zs_wait', {}); w[g] = { data: d, rev: c.rev, user: user };   // this game is already running: swap on reload
+    if (wr('zs_wait', w)) { reloading = true; location.reload(); }
+  }
+  function put(g, user, force, bye, again) {
+    var d = take(g); if (!has(d) || busy[g] || reloading) return Promise.resolve();
+    var m = meta(g); if (m && m.user !== user) return Promise.resolve();
+    busy[g] = true; var h = hash(d);
+    return rpc('zev_save_put', { p_game: g, p_data: d, p_rev: m ? m.rev : 0, p_device: device, p_force: !!force }, bye).then(function (r) {
+      busy[g] = false; if (!r || member(auth()) !== user) return;
+      if (!r.conflict) { agree(g, user, r.rev, h); delete stuck[g]; paint(); return; }
+      var now = meta(g); if (now && m && now.rev !== m.rev && !again) return put(g, user, force, bye, true);   // another tab on this device saved first
+      settle(g, user, r);
+    });
+  }
+  function settle(g, user, c) {   // the account has a different version than this device expects
+    var d = take(g), m = meta(g), cd = clean(g, c.data), same = hash(d) === hash(cd);
+    if (m && m.user !== user) m = null;
+    if (same) return agree(g, user, c.rev, hash(d));
+    if (!has(d) || (!ready && !has(start[g]))) return bring(g, user, c);              // nothing was here: just load it
+    if (m && m.hash === hash(d)) return bring(g, user, c);                            // this copy is already backed up: load the newer one
+    stuck[g] = { user: user, c: c }; paint();                                         // both moved on: ask
+  }
+  function other(user) {   // someone else's progress is on this device: set it aside, and bring back this person's if it was set aside before
+    var m = rd(META, {}), aside = rd('zs_aside', {}), reload = false;
+    Object.keys(m).forEach(function (g) {
+      if (!GAMES[g] || m[g].user === user) return;
+      (aside[m[g].user] = aside[m[g].user] || {})[g] = { data: take(g), meta: m[g] };
+      var back = (aside[user] || {})[g] || null; if (!wr('zs_aside', aside)) return;
+      if (g === here) { var w = rd('zs_wait', {}); w[g] = { data: back ? back.data : {}, meta: back ? back.meta : null }; if (!wr('zs_wait', w)) return; reload = true; }   // it's running, so swap on reload
+      else { var all = rd(META, {}); if (back) all[g] = back.meta; else delete all[g]; wr(META, all); lay(g, back ? back.data : {}); start[g] = back ? back.data : {}; }
+      if (back) { delete aside[user][g]; wr('zs_aside', aside); }
+    });
+    return reload;
+  }
+  function sync() {
+    var user = member(auth()); if (!user || reloading) return Promise.resolve(false);
+    return rpc('zev_save_list').then(function (list) {
+      if (!Array.isArray(list) || member(auth()) !== user) return false;
+      if (other(user)) { reloading = true; location.reload(); return true; }
+      var by = {}; list.forEach(function (x) { by[x.game] = x; });
+      Object.keys(GAMES).forEach(function (g) {
+        if (reloading) return; var c = by[g], m = meta(g), d = take(g);
+        if (c && m && m.user === user && m.rev === c.rev) { if (hash(d) !== m.hash && has(d)) put(g, user); else if (!has(d)) bring(g, user, c); return; }
+        if (c) return settle(g, user, c);
+        if (has(d)) { if (m && m.rev) { var a = rd(META, {}); delete a[g]; wr(META, a); } put(g, user); }
+      });
+      ready = true; paint(); return true;
+    });
+  }
+  function choose(g, mine) {
+    var x = stuck[g]; if (!x || member(auth()) !== x.user) return; delete stuck[g]; paint();
+    var d = take(g);
+    if (mine) {
+      var md = merge(Object.assign({}, d), clean(g, x.c.data));
+      rpc('zev_save_put', { p_game: g, p_data: md, p_rev: 0, p_device: device, p_force: true }).then(function (r) {
+        if (!r || !r.rev) { stuck[g] = x; paint("That didn't save. Check your connection and try again."); return; }
+        if (hash(md) === hash(d)) agree(g, x.user, r.rev, hash(d)); else bring(g, x.user, { data: md, rev: r.rev });
+      });
+    } else rpc('zev_save_stash', { p_game: g, p_data: d, p_device: device }).then(function (r) {
+      if (!r) { stuck[g] = x; paint("Couldn't save a copy of this device's progress first. Check your connection and try again."); return; }
+      x.c.data = merge(clean(g, x.c.data), d); bring(g, x.user, x.c);
+    });
+  }
+
+  /* ---------- 3. keep saving while they play ---------- */
+  function tick(bye) {
+    var user = ready && member(auth()); if (!user) return;
+    (here ? [here] : Object.keys(GAMES)).forEach(function (g) { if (stuck[g]) return; var m = meta(g), d = take(g); if (has(d) && (!m || (m.user === user && m.hash !== hash(d)))) put(g, user, false, bye); });
+  }
+  setInterval(function () { if (document.visibilityState === 'visible') tick(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') setTimeout(function () { tick(true); }, 0); else if (ready) sync(); });
+  addEventListener('pagehide', function () { tick(true); });
+
+  /* ---------- 4. the "which one?" bar ---------- */
+  var host = null;
+  function when(t) { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+  function paint(note) {
+    if (!document.body) return;
+    var list = Object.keys(stuck), g = stuck[here] ? here : list[0];
+    if (here && g !== here) g = null;   // inside a game, only ask about that game
+    if (!g) { if (host) host.remove(); host = null; return; }
+    if (!host) { host = document.createElement('div'); host.id = 'zev-save'; document.body.appendChild(host); host.attachShadow({ mode: 'open' }); ['keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown', 'click'].forEach(function (t) { host.addEventListener(t, function (e) { e.stopPropagation(); }); }); }
+    var x = stuck[g].c, r = host.shadowRoot;
+    r.innerHTML = '<style>*{box-sizing:border-box}div.b{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));max-width:460px;margin:0 auto;z-index:2147483000;background:#1f1a29;color:#fff;border:3px solid #ffd21f;border-radius:18px;padding:12px 14px;font:600 15px/1.35 Outfit,system-ui,sans-serif;box-shadow:0 8px 30px #000a}p{margin:0 0 10px}small{display:block;font-weight:500;opacity:.85;margin-top:2px}.r{display:flex;gap:8px}button{flex:1;min-height:52px;border-radius:12px;border:0;font:800 15px/1.2 Outfit,system-ui,sans-serif;background:#ffd21f;color:#141217;cursor:pointer;padding:6px}button+button{background:#fff}button:focus-visible{outline:3px solid #e0219a}</style><div class="b" role="alertdialog" aria-label="Choose your progress"><p><span></span><small></small></p><div class="r"><button type="button">Keep this device</button><button type="button">Use my account</button></div></div>';
+    r.querySelector('span').textContent = GAMES[g][0] + ': you have progress in two places.';
+    r.querySelector('small').textContent = note || ('Your account was saved ' + when(x.at) + (x.device ? ' on ' + x.device : '') + '. The one you skip is kept as an earlier save.');
+    var b = r.querySelectorAll('button'); b[0].onclick = function () { choose(g, true); }; b[1].onclick = function () { choose(g, false); };
+  }
+
+  /* ---------- 5. account page: your saves ---------- */
+  function panel(el) {
+    if (!member(auth())) { el.textContent = ''; return; }
+    sync().then(function () { return rpc('zev_save_versions'); }).then(function (v) {
+      el.textContent = ''; var mk = function (t, x, p) { var e = document.createElement(t); if (x != null) e.textContent = x; if (p) p.appendChild(e); return e; };
+      var h = mk('h3', 'SAVED PROGRESS', el); h.style.cssText = 'font-family:Anton;font-weight:400;color:var(--gold);margin:18px 0 6px';
+      if (!v) { mk('small', "Couldn't load your saves. Refresh to try again.", el); return; }
+      if (!v.now.length) { mk('small', 'Play any game while logged in and your progress saves here, ready on all your devices.', el); return; }
+      v.now.forEach(function (n) {
+        if (!GAMES[n.game]) return; var d = mk('details', null, el), s = mk('summary', GAMES[n.game][0] + ': saved ' + when(n.at) + (n.device ? ', ' + n.device : ''), d); s.style.cssText = 'padding:10px 0;font-size:14px;cursor:pointer';
+        var old = v.old.filter(function (o) { return o.game === n.game; }); if (!old.length) mk('small', 'No earlier saves yet.', d);
+        old.forEach(function (o) {
+          var b = mk('button', 'Go back to ' + when(o.at) + (o.device ? ', ' + o.device : ''), d); b.type = 'button'; b.className = 'alt'; b.style.cssText = 'font:600 14px Poppins,sans-serif;margin-top:6px'; var sure = false;
+          b.onclick = function () {
+            if (!sure) { sure = true; b.textContent = 'Tap again to switch. Your current progress is kept too.'; return; }
+            b.disabled = true; var user = member(auth());
+            Promise.resolve(tickOne(n.game, user)).then(function () { return rpc('zev_save_restore', { p_id: o.id }); }).then(function (x) { if (!x) { b.disabled = false; b.textContent = 'That did not work. Try again.'; return; } delete stuck[n.game]; bring(n.game, user, x); panel(el); });
+          };
+        });
+      });
+    });
+  }
+  function tickOne(g, user) { var m = meta(g), d = take(g); return has(d) && (!m || m.hash !== hash(d)) ? rpc('zev_save_stash', { p_game: g, p_data: d, p_device: device }) : null; }
+  window.ZevSave = { sync: sync, panel: panel, member: function () { return !!member(auth()); } };
+  function go() { sync().then(function (ok) { if (!ok && member(auth())) setTimeout(sync, 8000); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
