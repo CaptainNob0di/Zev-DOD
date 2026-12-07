@@ -1,5 +1,5 @@
-/* ZEV welcome bonus: offers new visitors an account. Email pays 500 ZEV Coins; Facebook or an Instagram name pays 300 and a Perci shout-out.
-   The Facebook button appears by itself once Facebook is switched on in Supabase (Authentication > Sign In / Providers).
+/* ZEV welcome bonus: offers new visitors an account. Email pays 500 ZEV Coins; a Facebook, Instagram or Threads name pays 300 and a Perci shout-out.
+   The Facebook button becomes real Facebook login by itself once Facebook is switched on in Supabase (Authentication > Sign In / Providers).
    The server pays the coins (perci-game/payments/welcome-bonus.sql); nothing here can add any.
    <script src="/zev-welcome.js" defer></script>            full reveal, once, for new visitors
    <script ... data-mode="bar"></script>                    small coin button only; tapping it opens the reveal
@@ -65,6 +65,7 @@ a.go{display:grid;place-items:center}
 .pick{display:flex;align-items:center;gap:12px;width:100%;min-height:70px;margin-top:12px;padding:8px 16px;border-radius:18px;border:4px solid #141217;color:#fff;font:700 15px/1.25 Outfit,sans-serif;text-align:left;cursor:pointer;box-shadow:0 6px 0 #0008;transition:transform .1s,box-shadow .1s}
 .pick:active{transform:translateY(5px);box-shadow:0 1px 0 #0008}.pick strong{display:block;font:400 22px/1.1 "Luckiest Guy",Impact,sans-serif;padding-top:4px}.pick svg{width:36px;height:36px;flex:none}.pick[hidden]{display:none}
 .pick.em{background:#ffd21f;color:#141217;box-shadow:0 6px 0 #e0219a}.pick.fb{background:#1460d2}.pick.ig{background:linear-gradient(100deg,#5b1fa8,#b5127c 55%,#c01f2c)}
+.pick.th{background:#141217;border-color:#fff}.or{font:400 20px/1.1 "Luckiest Guy",Impact,sans-serif;margin:20px 0 0;text-align:center}.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trio .pick{flex-direction:column;justify-content:center;gap:5px;padding:10px 2px 8px;min-height:84px;font-size:15px}
 .say{position:relative;background:#fff;color:#141217;border:4px solid #141217;border-radius:22px;padding:14px 16px;font:400 23px/1.12 "Luckiest Guy",Impact,sans-serif;text-align:center;text-wrap:balance;margin:0 0 20px}.say::after{content:"";position:absolute;left:50%;bottom:-19px;margin-left:-14px;border:14px solid transparent;border-top:18px solid #fff;border-bottom:0}
 .perci{display:block;height:170px;margin:0 auto -6px;filter:drop-shadow(0 0 0 #fff) drop-shadow(0 10px 12px #000b);animation:slam .6s cubic-bezier(.2,1.5,.4,1) both}
 .row{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
@@ -93,19 +94,20 @@ a.go{display:grid;place-items:center}
   var FINE = '<p class="fine">One bonus per person, no cash value. <a href="/terms/" target="_blank">Terms</a> <a href="/privacy.html" target="_blank">Privacy</a></p>';
   var ENV = '<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="7" width="30" height="22" rx="4" fill="#fff" stroke="#141217" stroke-width="3"/><path d="M4 10l14 11L32 10" fill="none" stroke="#141217" stroke-width="3"/></svg>';
   var FB = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#fff"/><path fill="#1460d2" d="M20 33V21h4.4l.7-5H20v-3c0-1.5.7-2.7 2.8-2.7h2.5V6c-.5-.1-2-.2-3.600-.2-3.800 0-6.300 2.200-6.300 6.200v4H11v5h4.400v12z"/></svg>';
-  var AT = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#fff"/><text x="18" y="25" text-anchor="middle" font-family="Outfit,Arial" font-weight="800" font-size="22" fill="#b5127c">@</text></svg>';
+  var IG = '<svg viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3.2"><rect x="4" y="4" width="28" height="28" rx="9"/><circle cx="18" cy="18" r="6.6"/></g><circle cx="25.6" cy="10.4" r="2.2" fill="#fff"/></svg>';
+  var AT = '<svg viewBox="0 0 36 36" aria-hidden="true"><text x="18" y="28" text-anchor="middle" font-family="Outfit,Arial" font-weight="800" font-size="34" fill="#fff">@</text></svg>';
   var PICK = HEAD + '<p class="sub">Make a free account and spend them in the Perci Shorti games.</p><p class="msg" role="alert"></p>' +
     '<button class="pick em" type="button">' + ENV + '<span><strong>500 coins</strong>Sign up with email</span></button>' +
-    '<button class="pick fb" type="button" hidden>' + FB + '<span><strong>300 + Perci shout-out</strong>Continue with Facebook</span></button>' +
-    '<button class="pick ig" type="button">' + AT + '<span><strong>300 + Perci shout-out</strong>Use your Instagram name</span></button>' +
+    '<p class="or" id="zwO">Or 300 coins + a Perci shout-out</p><div class="trio" role="group" aria-labelledby="zwO"><button class="pick fb" type="button">' + FB + 'Facebook</button><button class="pick ig" type="button">' + IG + 'Instagram</button><button class="pick th" type="button">' + AT + 'Threads</button></div>' +
     '<div class="row"><a class="lnk" href="/perci-game/account.html">I have an account</a><button class="lnk" id="later" type="button">Maybe later</button></div>' + FINE;
-  function FORM(ig) {
-    var n = ig ? 300 : 500;
+  var SOCIAL = { instagram: ['Instagram', '@yourname'], threads: ['Threads', '@yourname'], fbname: ['Facebook', 'Your name on Facebook'] };
+  function FORM(kind) {
+    var ig = SOCIAL[kind], n = ig ? 300 : 500;
     return HEAD.replace('>500<', '>' + n + '<').replace('Free Zev Coins', ig ? '+ Perci shout-out' : 'Free Zev Coins') + '<form novalidate style="margin-top:18px"><p class="msg" role="alert"></p>' +
-      (ig ? '<label>Instagram name<input id="ig" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="31" placeholder="@yourname"></label>' : '') +
+      (ig ? '<label>' + ig[0] + ' name<input id="ig" autocomplete="off" ' + (kind === 'fbname' ? '' : 'autocapitalize="none" ') + 'spellcheck="false" maxlength="' + (kind === 'fbname' ? 60 : 31) + '" placeholder="' + ig[1] + '"></label>' : '') +
       '<label>Email<input id="em" type="email" autocomplete="email" inputmode="email" required></label><label>Password, 8 characters or more<input id="pw" type="password" autocomplete="new-password" minlength="8" required></label>' +
       '<label class="age"><input id="age" type="checkbox">I\'m 13 or older</label><label class="age"><input id="nw" type="checkbox"><span>Optional, 18+: email me weekly local events and deals</span></label><label id="nzl" hidden>ZIP code, so we know your area<input id="nz" inputmode="numeric" autocomplete="postal-code" maxlength="5"></label><button class="go" type="submit" style="margin-top:8px">Claim my ' + n + ' coins</button></form>' +
-      '<div class="row"><button class="lnk" id="back" type="button">Back</button><button class="lnk" id="later" type="button">Maybe later</button></div><p class="fine">' + (ig ? "We never ask for your Instagram password. This password is just for your Zev account. " : '') + 'Coins arrive when you confirm your email.</p>' + FINE;
+      '<div class="row"><button class="lnk" id="back" type="button">Back</button><button class="lnk" id="later" type="button">Maybe later</button></div><p class="fine">' + (ig ? "We never ask for your " + ig[0] + " password. This password is just for your Zev account. " : '') + 'Coins arrive when you confirm your email.</p>' + FINE;
   }
 
   var root = null, dlg, box, cv, fab, parts = [], raf = 0;
@@ -162,11 +164,10 @@ a.go{display:grid;place-items:center}
   function close() { dlg.close(); }
   var fbOn = null;
   function facebookOn() { return fbOn || (fbOn = api('/auth/v1/settings', 'GET').then(function (r) { return !!(r.ok && r.j.external && r.j.external.facebook); })); }
-  function offer(preview) {
+  function offer() {
     show(PICK); track('welcome_shown');
-    q('#later').onclick = close; q('.em').onclick = function () { form(false); }; q('.ig').onclick = function () { form(true); };
-    var fb = q('.fb'); if (preview === true) fb.hidden = false; else facebookOn().then(function (on) { fb.hidden = !on; });
-    fb.onclick = function () { facebook(function (t) { if (q('.msg')) q('.msg').textContent = t; }); };
+    q('#later').onclick = close; q('.em').onclick = function () { form(''); }; q('.ig').onclick = function () { form('instagram'); }; q('.th').onclick = function () { form('threads'); };
+    q('.fb').onclick = function () { facebookOn().then(function (on) { if (on) facebook(function (t) { if (q('.msg')) q('.msg').textContent = t; }); else form('fbname'); }); };
   }
   var warned = false;
   function facebook(say) {
@@ -184,8 +185,9 @@ a.go{display:grid;place-items:center}
       });
     });
   }
-  function form(ig) {
-    show(FORM(ig));
+  function form(kind) {
+    var ig = SOCIAL[kind];
+    show(FORM(kind));
     var f = q('form'), m = q('.msg'), b = q('.go'), label = b.textContent;
     q('#nw').onchange = function () { q('#nzl').hidden = !q('#nw').checked; if (q('#nw').checked) q('#nz').focus(); };
     q('#later').onclick = close; q('#back').onclick = function () { offer(); };
@@ -193,13 +195,13 @@ a.go{display:grid;place-items:center}
     f.onsubmit = function (e) {
       e.preventDefault(); m.textContent = '';
       var email = q('#em').value.trim(), pw = q('#pw').value, handle = ig ? q('#ig').value.trim().replace(/^@/, '') : '';
-      if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(handle)) return no('Enter your Instagram name, like @yourname.', q('#ig'));
+      if (ig && (kind === 'fbname' ? handle.length < 2 : !/^[A-Za-z0-9._]{1,30}$/.test(handle))) return no('Enter your ' + ig[0] + ' name' + (kind === 'fbname' ? '.' : ', like @yourname.'), q('#ig'));
       if (!/^\S+@\S+\.\S+$/.test(email)) return no('Enter your email address.', q('#em'));
       if (pw.length < 8) return no('Your password needs 8 characters or more.', q('#pw'));
       if (!q('#age').checked) return no('Tick the box if you are 13 or older.', q('#age'));
       if (q('#nw').checked && !/^\d{5}$/.test(q('#nz').value.trim())) return no('Enter your 5-digit ZIP code, or untick the newsletter.', q('#nz'));
       b.disabled = true; b.textContent = 'One second'; var to = '?redirect_to=' + encodeURIComponent(BACK), body = { email: email, password: pw };
-      var data = {}; if (ig) { data.zev_via = 'instagram'; data.zev_handle = handle; } if (q('#nw').checked) data.zev_news = q('#nz').value.trim();
+      var data = {}; if (ig) { data.zev_via = kind; data.zev_handle = handle; } if (q('#nw').checked) data.zev_news = q('#nz').value.trim();
       if (Object.keys(data).length) body.data = data;
       session().then(function (s) {   // a guest who already plays keeps their coins: upgrade that account
         return s && s.access_token && !s.email ? api('/auth/v1/user' + to, 'PUT', body, s.access_token) : api('/auth/v1/signup' + to, 'POST', body);
@@ -234,7 +236,7 @@ a.go{display:grid;place-items:center}
         '<form novalidate><p class="msg" role="alert"></p><label>Name Perci should say<input id="sn" maxlength="60" autocomplete="nickname"></label><label>Anything he should know? (optional)<input id="st" maxlength="140" placeholder="It\'s my birthday Friday"></label>' +
         '<label class="age"><input id="sa" type="checkbox"><span>I\'m 18 or older, and Perci can post this publicly on his Facebook page</span></label><button class="go" type="submit" style="margin-top:8px">' + (d.status ? 'Save changes' : 'Shout me out') + '</button></form>' +
         '<div class="row" style="justify-content:center"><button class="lnk" id="nah" type="button">' + (d.status ? 'Cancel my shout-out' : 'No thanks') + '</button></div><p class="fine">You can change or cancel it on your account page until it\'s posted.</p>');
-      q('#sn').value = d.name || (d.via === 'instagram' && d.account ? '@' + d.account : d.account || ''); q('#st').value = d.note || ''; q('#sa').checked = !!d.status;
+      q('#sn').value = d.name || (/instagram|threads/.test(d.via) && d.account ? '@' + d.account : d.account || ''); q('#st').value = d.note || ''; q('#sa').checked = !!d.status;
       q('#nah').onclick = function () { if (d.status) rpc('zev_shoutout_cancel').then(close); else close(); };
       q('form').onsubmit = function (e) {
         e.preventDefault(); var m = q('.msg'); m.textContent = '';
@@ -289,7 +291,7 @@ a.go{display:grid;place-items:center}
 
   function start() {
     var w = new URLSearchParams(location.search).get('welcome');
-    if (w === 'preview') return offer(true); if (w === 'party') return party(300, true, true); if (w === 'shout') return shout(true); if (w === 'news') return news(true);
+    if (w === 'preview') return offer(); if (w === 'party') return party(300, true, true); if (w === 'shout') return shout(true); if (w === 'news') return news(true);
     if (!guest()) { check(); return; }
     if (mode === 'quiet' || get('zev_welcome_sent')) return;
     build();

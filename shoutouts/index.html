@@ -59,8 +59,8 @@ addEventListener('load', function () {
     Object.keys(LABEL).forEach(function (k) { var b = btn(LABEL[k] + ' ' + list.filter(function (x) { return x.status === k; }).length, '', function () { tab = k; draw(); }); b.setAttribute('aria-pressed', tab === k); tabs.append(b); });
     var show = list.filter(function (x) { return x.status === tab; }); if (tab !== 'waiting') show.reverse();
     show.forEach(function (x, i) {
-      var c = el('article', x.via === 'instagram' ? 'instagram' : ''), row = el('div', 'row'); c.append(el('h2', '', x.name));
-      c.append(el('p', 'who', (x.via === 'facebook' ? 'Facebook: ' + (x.account || 'name not given') : 'Instagram: @' + x.account + ' (typed, not checked)') + ', asked ' + new Date(x.asked).toLocaleDateString()));
+      var c = el('article', /instagram|threads/.test(x.via) ? 'instagram' : ''), row = el('div', 'row'); c.append(el('h2', '', x.name));
+      c.append(el('p', 'who', (x.via === 'facebook' ? 'Facebook: ' + (x.account || 'name not given') : x.via === 'fbname' ? 'Facebook: ' + x.account + ' (typed, not checked)' : (x.via === 'threads' ? 'Threads: @' : 'Instagram: @') + x.account + ' (typed, not checked)') + ', asked ' + new Date(x.asked).toLocaleDateString()));
       if (x.note) c.append(el('p', 'note', '“' + x.note + '”'));
       if (tab === 'waiting') { var t = el('textarea'); t.rows = 5; t.value = line(x, i); t.setAttribute('aria-label', 'Post for ' + x.name); var cp = btn('Copy post', 'main', function () { copy(cp, t.value); }); c.append(t); row.append(cp, btn('Mark posted', '', function () { mark(x, 'done'); }), btn('Skip', 'plain', function () { mark(x, 'skipped'); })); }
       else row.append(btn('Move back to to-do', 'plain', function () { mark(x, 'waiting'); }));
@@ -73,6 +73,6 @@ addEventListener('load', function () {
   load();
 });
 </script>
-<script src="/zev-welcome.js?v=1" data-mode="quiet" defer></script>
+<script src="/zev-welcome.js?v=2" data-mode="quiet" defer></script>
 </body>
 </html>

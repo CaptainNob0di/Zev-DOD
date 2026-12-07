@@ -1,5 +1,5 @@
 -- Welcome bonus and Perci shout-outs. Run once in Supabase: SQL Editor > New query > paste > Run. Safe to run again.
---   Email sign-up: 500 ZEV Coins.   Facebook, or an Instagram name: 300 ZEV Coins and an optional shout-out.
+--   Email sign-up: 500 ZEV Coins.   Facebook login, or a typed Facebook, Instagram or Threads name: 300 ZEV Coins and an optional shout-out.
 --   One bonus per person, for accounts confirmed after launch.
 -- To pause the coins: revoke execute on function public.zev_welcome() from authenticated;
 
@@ -20,7 +20,7 @@ insert into public.zev_admins select id from auth.users
 create table if not exists public.zev_shoutouts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null unique references auth.users(id) on delete cascade,
-  via text not null check (via in ('facebook', 'instagram')),
+  via text not null,   -- facebook = real login; fbname, instagram, threads = typed and not checked
   name text not null check (char_length(name) between 1 and 60),        -- what they want Perci to call them
   account text not null default '',                                     -- Facebook name (from Facebook) or Instagram name (typed)
   note text not null default '' check (char_length(note) <= 140),
@@ -32,15 +32,19 @@ alter table public.zev_admins enable row level security;
 alter table public.zev_shoutouts enable row level security;
 revoke all on public.zev_welcome_bonus, public.zev_admins, public.zev_shoutouts from anon, authenticated;
 
--- How this person signed up: facebook, instagram or email. Internal.
+alter table public.zev_shoutouts drop constraint if exists zev_shoutouts_via_check;
+alter table public.zev_shoutouts add constraint zev_shoutouts_via_check check (via in ('facebook', 'fbname', 'instagram', 'threads'));
+
+-- How this person signed up. Internal.
 create or replace function public.zev_via(p_user uuid, out via text, out account text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   select 'facebook', left(coalesce(i.identity_data->>'full_name', i.identity_data->>'name', ''), 80) into via, account
     from auth.identities i where i.user_id = p_user and i.provider = 'facebook' limit 1;
   if via is not null then return; end if;
-  select case when u.raw_user_meta_data->>'zev_via' = 'instagram' then 'instagram' else 'email' end,
-         left(regexp_replace(coalesce(u.raw_user_meta_data->>'zev_handle', ''), '[^A-Za-z0-9._]', '', 'g'), 30)
+  select case when u.raw_user_meta_data->>'zev_via' in ('instagram', 'threads', 'fbname') then u.raw_user_meta_data->>'zev_via' else 'email' end,
+         case when u.raw_user_meta_data->>'zev_via' = 'fbname' then left(regexp_replace(coalesce(u.raw_user_meta_data->>'zev_handle', ''), '[[:cntrl:]]', '', 'g'), 60)
+              else left(regexp_replace(coalesce(u.raw_user_meta_data->>'zev_handle', ''), '[^A-Za-z0-9._]', '', 'g'), 30) end
     into via, account from auth.users u where u.id = p_user;
 end $$;
 
@@ -78,7 +82,7 @@ begin
   if uid is null then raise exception 'Not signed in'; end if;
   select * into v from public.zev_via(uid);
   select name, note, status into s from public.zev_shoutouts where user_id = uid;
-  return json_build_object('eligible', v.via in ('facebook', 'instagram'), 'via', v.via, 'account', v.account, 'name', s.name, 'note', s.note, 'status', s.status);
+  return json_build_object('eligible', coalesce(v.via, 'email') <> 'email', 'via', v.via, 'account', v.account, 'name', s.name, 'note', s.note, 'status', s.status);
 end $$;
 create or replace function public.zev_shoutout_ask(p_name text, p_note text, p_agree boolean) returns json
 language plpgsql security definer set search_path = '' as $$
@@ -87,7 +91,7 @@ begin
   if uid is null then raise exception 'Not signed in'; end if;
   select email_confirmed_at, is_anonymous into u from auth.users where id = uid;
   select * into v from public.zev_via(uid);
-  if u.email_confirmed_at is null or coalesce(u.is_anonymous, false) or v.via not in ('facebook', 'instagram') then raise exception 'Shout-outs are for Facebook and Instagram sign-ups'; end if;
+  if u.email_confirmed_at is null or coalesce(u.is_anonymous, false) or coalesce(v.via, 'email') = 'email' then raise exception 'Shout-outs are for Facebook, Instagram and Threads sign-ups'; end if;
   if p_agree is not true then raise exception 'Tick the box so Perci can post your name'; end if;
   if nm = '' then raise exception 'Type the name Perci should say'; end if;
   insert into public.zev_shoutouts (user_id, via, name, account, note)
