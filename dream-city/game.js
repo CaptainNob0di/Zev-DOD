@@ -11,10 +11,11 @@ import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
+import { trafficBudget, trafficSpec, moveStreetTraffic } from './street-traffic.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=27';
+import { installGangs, RIVALS } from './gangs.js?v=28';
 import { installMissions, MISSIONS } from './missions.js?v=10';
 import { installHospital } from './hospital.js?v=4';
 import { installProgress } from './progress.js?v=2';
@@ -346,7 +347,11 @@ function enterExit() {
   }
   const tc = nearTraffic();
   if (tc) {
-    if (driverResistance.attempt(tc)) { TRAFFIC.splice(TRAFFIC.indexOf(tc), 1); jack(tc, false); }
+    if (driverResistance.attempt(tc)) {
+      TRAFFIC.splice(TRAFFIC.indexOf(tc), 1);
+      trafficRestock.set(tc.trafficSlot, trafficClock + 35);
+      jack(tc, false);
+    }
     return;
   }
   const cc = ck.police.cars.find(near);
@@ -380,8 +385,40 @@ Q.apply(Q.level);
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
 const WEATHERS = ['live', 'dynamic', 'clear', 'cloudy', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
 const TRAFFIC = [], PEDS = [];
-const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
-for (let i = 0; i < 16; i++) { const m = STREET_MODELS[i % STREET_MODELS.length], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? 1 : -1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
+const trafficSpare = new Map(), trafficRestock = new Map();
+let trafficClock = 0, trafficRefresh = 0;
+function addTraffic(slot) {
+  const spec = trafficSpec(city, slot, RIVALS);
+  if (TRAFFIC.some(car => Math.hypot(car.x - spec.x, car.z - spec.z) < 5) ||
+      (state === 'play' && Math.hypot(pl.x - spec.x, pl.z - spec.z) < 14)) return;
+  const c = trafficSpare.get(slot) || makeCar(STREET_MODELS[slot % STREET_MODELS.length], spec.color);
+  trafficSpare.delete(slot);
+  Object.assign(c, spec, { trafficSlot: slot, speed: 0 });
+  c.root.position.set(c.x, 0, c.z);
+  c.root.rotation.y = c.yaw;
+  c.root.visible = false;
+  scene.add(c.root);
+  TRAFFIC.push(c);
+}
+function refreshTraffic(dt) {
+  trafficClock += dt;
+  if ((trafficRefresh -= dt) > 0) return;
+  trafficRefresh = .6;
+  const limit = trafficBudget(safeGraphics ? 0 : Q.level);
+  for (let i = TRAFFIC.length - 1; i >= 0; i--) {
+    const c = TRAFFIC[i];
+    if (c.trafficSlot < limit || driverResistance.holds(c) || Math.hypot(pl.x - c.x, pl.z - c.z) < 125) continue;
+    TRAFFIC.splice(i, 1); scene.remove(c.root); trafficSpare.set(c.trafficSlot, c);
+  }
+  if (TRAFFIC.length >= limit) return;
+  for (let slot = 0; slot < limit; slot++) {
+    if (TRAFFIC.some(c => c.trafficSlot === slot) || trafficClock < (trafficRestock.get(slot) || 0)) continue;
+    const before = TRAFFIC.length;
+    addTraffic(slot);
+    if (TRAFFIC.length > before) break;   // don't allocate a whole batch of meshes in one frame
+  }
+}
+for (let slot = 0; slot < 16; slot++) addTraffic(slot);
 const PED_LOOKS = [{ hair: 'long', hairCol: '#b0302a', top: 'tank', topCol: '#9b59ff', topCol2: '#fff', pants: '#e8a0c8', skin: 4, cap: false }, { hair: 'fade', top: 'jacket', topCol: '#2a9d8f', pants: '#222', skin: 0, cap: true, capCol: '#ffb300' }, { hair: 'bun', hairCol: '#2a1a10', top: 'tank', topCol: '#f2d45a', topCol2: '#333', pants: '#1c1c22', skin: 2, cap: false }, { hair: 'long', hairCol: '#e8d070', top: 'tank', topCol: '#ffffff', topCol2: '#e23a5a', pants: '#3a5a9a', skin: 5, cap: false }, { hair: 'twists', hl: '#ff78c8', top: 'jacket', topCol: '#111', pants: '#3a2a20', skin: 1, cap: false }];
 const driverResistance = createDriverResistance({
   player: pl,
@@ -392,11 +429,12 @@ const driverResistance = createDriverResistance({
     const at = [left, right].sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))
       .find(at => !city.collide({ ...at }, .35, 0).hit && !city.blocked(car.x, car.z, at.x, at.z));
     if (!at) return null;
-    const p = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]);
+    const look = PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)];
+    const p = makePerson(car.crew ? { ...look, top: 'hoodie', topCol: car.crew.col, cap: true, capCol: car.crew.col } : look);
     p.root.position.set(at.x, city.groundAt(at.x, at.z), at.z);
     p.root.rotation.y = Math.atan2(pl.x - at.x, pl.z - at.z);
     scene.add(p.root);
-    const q = { p, ...at, tx: pl.x, tz: pl.z, sp: 1.4, hop: 0, fight: 14, atk: .32, brave: true, tag: 'DRIVER', carOwner: true };
+    const q = { p, ...at, tx: pl.x, tz: pl.z, sp: 1.4, hop: 0, fight: 14, atk: .32, brave: true, tag: car.crew?.name || 'DRIVER', carOwner: true };
     pedHome(q);
     PEDS.push(q);
     chatter.bubble(p, 'Hey! That’s my car!', 1.5);
@@ -1187,7 +1225,7 @@ function netSync() {
 function netMsg(m) {
   if (m?.t === 'crew-invite' || m?.t === 'crew-invite-reply') { crewInvites.receive(m); return; }
   if (!m) return;
-  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
+  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.roamSafe = !!m.roamSafe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
   else if (m.t === 'turf') { claim(m.id, m.crew, m.col, false); feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id)?.name || 'a district'}`); }
   else if (m.t === 'hello') netSend({ t: 'turfs', all: TURF });
   else if (m.t === 'turfs') { for (const id in m.all) if (!TURF[id] || TURF[id].t < m.all[id].t) TURF[id] = m.all[id]; paintTurf(); }
@@ -1250,7 +1288,7 @@ function crewView() {
 }
 
 let netT = 0;
-function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp) }); }
+function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, roamSafe: !canConfront() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp) }); }
   for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
     const visible = Math.hypot(o.x - pl.x, o.z - pl.z) < Q.viewDist * 1.35;
     o.p.root.visible = visible && (!o.inCar || !!o.c.open);
@@ -1575,14 +1613,14 @@ function update(dt) {
   if (COINS.length < 10 && !(CH && CH.kind === 'hunt')) scatterCoins(30);
   // traffic: drives its lane, brakes for the player car and the player on foot
   driverResistance.tick(dt, TRAFFIC);
+  refreshTraffic(dt);
   for (const c of TRAFFIC) {
     if (driverResistance.holds(c)) continue;
-    const ahead = (x, z) => { const dx = x - c.x, dz = z - c.z, fwd = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), side = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); return fwd > 0 && fwd < 12 && side < 2.4; };
+    const sx = Math.sin(c.yaw), cz = Math.cos(c.yaw);
+    const ahead = (x, z) => { const dx = x - c.x, dz = z - c.z, fwd = dx * sx + dz * cz; return fwd > 0 && fwd < 12 && Math.abs(dx * cz - dz * sx) < 2.4; };
     let want = Math.min(c.v, SIG.stopCap(c)); if (ahead(pl.x, pl.z)) want = 0; for (const o of TRAFFIC) if (o !== c && ahead(o.x, o.z)) want = Math.min(want, 2);
-    c.speed = lerp(c.speed, want, 1 - Math.exp(-dt * (want < c.speed ? 4 : 1))); c.s += c.dir * c.speed * dt;
-    const lo = city.roadC(0) + 10, hi = city.roadC(city.N) - 10; if (c.s > hi) c.dir = -1, c.s = hi; if (c.s < lo) c.dir = 1, c.s = lo;
-    c.lane = (c.alongX ? city.roadsZ : city.roadsX).reduce((a, b) => (Math.abs(b - c.lane) < Math.abs(a - c.lane) ? b : a)) + (c.alongX ? 1 : -1) * c.dir * 3.5;
-    if (c.alongX) { c.x = c.s; c.z = c.lane; c.yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } else { c.z = c.s; c.x = c.lane; c.yaw = c.dir > 0 ? 0 : Math.PI; }
+    c.speed = lerp(c.speed, want, 1 - Math.exp(-dt * (want < c.speed ? 4 : 1)));
+    moveStreetTraffic(city, c, dt);
     c.spin += c.speed * dt / 0.38; c.root.position.set(c.x, 0, c.z); c.root.rotation.y = c.yaw; c.wheels.forEach((w) => w.children.forEach((m) => (m.rotation.x = c.spin)));
     if (pl.car && Math.hypot(c.x - myCar.x, c.z - myCar.z) < 3.4) {
       const impact = Math.abs(myCar.speed);
@@ -1672,7 +1710,11 @@ function refreshCrewInvites() {
 const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => toast(t, ms), paintCash: () => paintCash(), beep: (f) => beep(f) });
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
-const G = installGangs({ onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+function canConfront() {
+  return state === 'play' && !CH && !pl.car && !carTransition && !ck.K.dead && !ck.custody() &&
+    !FIT.active && !PH.open && !pvpSafe() && !ck.indoors() && !inShop(pl.x, pl.z);
+}
+const G = installGangs({ canConfront, onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
 const MIS = installMissions({ onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
