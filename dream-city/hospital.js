@@ -113,17 +113,54 @@ export function installHospital(C) {
   function hold(c, dt) { if (c.speed > .5) driveCar(c, { gas: 0, brake: 1, steer: 0 }, dt, city); else c.speed = 0; }
   function crewOut(u, on) { u.crew.forEach((m, k) => { m.p.root.visible = on; if (on) { m.x = u.c.x + Math.cos(u.c.yaw) * (k ? -1.4 : 1.4); m.z = u.c.z - Math.sin(u.c.yaw) * (k ? -1.4 : 1.4); m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.x = 0; } }); }
   function walkCrew(u, tx, tz, dt, sp) { let all = true; u.crew.forEach((m, k) => { const ox = k ? .9 : -.9, dx = tx + ox - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); if (d > .5) { all = false; m.x += dx / d * sp * dt; m.z += dz / d * sp * dt; m.p.root.rotation.y = Math.atan2(dx, dz); animPerson(m.p, sp, dt); } else animPerson(m.p, 0, dt); m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); }); return all; }
+  const helpTime = 1.2;
+  function helpProgress(u) {
+    const t = clamp(u.t / helpTime, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function poseCrew(u, patient, dt, lifting) {
+    const rise = lifting ? helpProgress(u) : 0;
+    for (const m of u.crew) {
+      const p = m.p;
+      animPerson(p, 0, dt);
+      p.root.position.y = city.groundAt(m.x, m.z) - .38 * (1 - rise);
+      p.root.rotation.y = Math.atan2(patient.x - m.x, patient.z - m.z);
+      p.hips.rotation.x = .28 * (1 - rise);
+      for (const leg of p.legs) {
+        leg.thigh.rotation.x = -.95 * (1 - rise);
+        leg.shin.rotation.x = 1.4 * (1 - rise);
+      }
+      for (const arm of p.arms) {
+        arm.up.rotation.x = lifting ? -.85 - .3 * rise : -.9 + Math.sin(u.t * 9) * .25;
+        arm.fore.rotation.x = -.55;
+      }
+    }
+  }
 
   function unitTick(u, dt) {
     const c = u.c, J = u.job; u.t += dt;
-    const lit = u.state === 'drive' || u.state === 'treat' || u.state === 'walk', ph = Math.sin(performance.now() / 70) > 0; c.lights.red.emissiveIntensity = lit ? (ph ? 2.5 : .1) : .15; c.lights.wht.emissiveIntensity = lit ? (ph ? .1 : 2.5) : .15;
+    const lit = ['drive', 'walk', 'treat', 'assist'].includes(u.state), ph = Math.sin(performance.now() / 70) > 0; c.lights.red.emissiveIntensity = lit ? (ph ? 2.5 : .1) : .15; c.lights.wht.emissiveIntensity = lit ? (ph ? .1 : 2.5) : .15;
     if (u.state === 'drive') { sirenOn = Math.max(sirenOn, 1 - Math.min(1, Math.hypot(c.x - pl.x, c.z - pl.z) / 120));
       if (!J || (J.kind === 'ped' && !(J.q.down > 0))) { u.state = 'return'; u.job = null; return; }
       const d = driveTo(u, J.x, J.z, dt, true); if (d < 9 || u.t > 70) { u.state = 'walk'; u.t = 0; hold(c, dt); crewOut(u, true); } return; }
     if (u.state === 'walk') { hold(c, dt); if (!J) { u.state = 'back'; return; } if (walkCrew(u, J.x, J.z, dt, 4.2) || u.t > 14) { u.state = 'treat'; u.t = 0; if (J.kind === 'me') toast('🚑 EMTs are working on you…', 2000); else chatter.say(u.crew[0].p, ['Stay with me!', 'Pulse is weak, let\'s go!', 'Sir, can you hear me?'][Math.floor(Math.random() * 3)]); } return; }
-    if (u.state === 'treat') { hold(c, dt); u.crew.forEach((m) => { m.p.root.position.y = city.groundAt(m.x, m.z) - .45; m.p.root.rotation.y = Math.atan2(J.x - m.x, J.z - m.z); m.p.legs.forEach((l) => (l.rotation.x = -1.5)); m.p.arms.forEach((a) => (a.rotation.x = -.9 + Math.sin(u.t * 9) * .25)); });
-      if (u.t > 4.5) { if (J.kind === 'me') revivePlayer(true); else { const q = J.q; q.down = .01; q.patient = false; q.taken = false; chatter.say(q.p, 'Thank you… thank you.'); }
-        u.job = null; u.state = 'back'; u.t = 0; u.crew.forEach((m) => { m.p.legs.forEach((l) => (l.rotation.x = 0)); m.p.arms.forEach((a) => (a.rotation.x = 0)); }); } return; }
+    if (u.state === 'treat' || u.state === 'assist') {
+      hold(c, dt);
+      if (!J) { u.state = 'back'; u.t = 0; return; }
+      poseCrew(u, J, dt, u.state === 'assist');
+      if (u.state === 'assist') {
+        if (u.t >= helpTime) revivePlayer(true);
+      } else if (u.t >= 4.5) {
+        u.t = 0;
+        if (J.kind === 'me') u.state = 'assist';
+        else {
+          J.q.down = .01; J.q.patient = false; J.q.taken = false;
+          u.job = null; u.state = 'back';
+          chatter.say(J.q.p, 'Thank you… thank you.');
+        }
+      }
+      return;
+    }
     if (u.state === 'back') { hold(c, dt); if (walkCrew(u, c.x, c.z, dt, 3) || u.t > 10) { crewOut(u, false); u.state = 'return'; u.t = 0; } return; }
     if (u.state === 'return') { const d = driveTo(u, u.bay.x, u.bay.z, dt, false); if (d < 3) { u.state = 'idle'; hold(c, dt); } return; }
     if (u.state === 'idle') hold(c, dt);
@@ -137,10 +174,17 @@ export function installHospital(C) {
   function onDowned() {
     playerDown.on = true; playerDown.t = 0; playerDown.unit = null; downUI(true); dispT = 0; audio && audio.blip && audio.blip(300, 120, .5, 'sawtooth', .06);
   }
-  function revivePlayer(onScene) {
-    if (!playerDown.on) return; playerDown.on = false; downUI(false); const u = playerDown.unit; if (u && u.job && u.job.kind === 'me') { u.job = null; if (u.state !== 'treat') { u.state = u.state === 'drive' ? 'return' : 'back'; } }
+  function revivePlayer(onScene, assisted = true) {
+    if (!playerDown.on) return; playerDown.on = false; downUI(false);
+    const u = playerDown.unit;
+    playerDown.unit = null;
+    if (u?.job?.kind === 'me') { u.job = null; u.state = u.state === 'drive' ? 'return' : 'back'; u.t = 0; }
     me().root.rotation.x = 0; const K = ck.K;
-    if (onScene) { const bill = Math.min(SAVE.cash, 75); SAVE.cash -= bill; paintCash(); save(); K.hp = 60; K.dead = false; toast(`🚑 Treated on scene. EMT bill $${bill}`, 2600); }
+    if (onScene) {
+      if (assisted) { const bill = Math.min(SAVE.cash, 75); SAVE.cash -= bill; paintCash(); save(); toast(`🚑 Treated on scene. EMT bill $${bill}`, 2600); }
+      else toast('You got back on your feet while waiting for help.', 2600);
+      K.hp = 60; K.dead = false;
+    }
     else { const bill = Math.min(SAVE.cash, 150); SAVE.cash -= bill; paintCash(); save(); const b = BEDS[1]; pl.x = b.x - 1.8; pl.z = b.z; pl.y = 0; K.hp = 100; K.sh = 0; K.dead = false; if (C.moved) C.moved(); toast(`🏥 You woke up in the ER at Dream City General. Bill $${bill}`, 3200); chatter.say(docs[0], 'Easy now. You were lucky.'); }
   }
 
@@ -155,10 +199,15 @@ export function installHospital(C) {
     for (const q of peds()) { if (q.down > 0 && !q.patient && q.down > 8) { q.patient = true; q.down = 75; } else if (!(q.down > 0) && q.patient) { q.patient = false; q.taken = false; } }
     dispT -= dt; if (dispT <= 0) { dispT = 1; dispatch(); }
     sirenOn = 0; for (const u of UNITS) unitTick(u, dt);
-    if (playerDown.on) { const K = ck.K; K.dead = true; me().root.rotation.x = -Math.PI / 2; playerDown.t += dt;
-      const u = playerDown.unit, el = document.getElementById('emsTxt');
-      if (el) el.textContent = u ? (u.state === 'drive' ? `🚑 Ambulance on the way · ${Math.round(Math.hypot(u.c.x - pl.x, u.c.z - pl.z))}m` : u.state === 'walk' ? '🚑 EMTs are running to you' : '🚑 EMTs are working on you') : 'Calling 911…';
-      if (playerDown.t > 75) revivePlayer(false); }
+    if (playerDown.on) {
+      const u = playerDown.unit, el = document.getElementById('emsTxt'), root = me().root;
+      ck.K.dead = true;
+      root.visible = true;
+      root.rotation.x = -Math.PI / 2 * (u?.state === 'assist' ? 1 - helpProgress(u) : 1);
+      playerDown.t += dt;
+      if (el) el.textContent = u ? (u.state === 'drive' ? `🚑 Ambulance on the way · ${Math.round(Math.hypot(u.c.x - pl.x, u.c.z - pl.z))}m` : u.state === 'walk' ? '🚑 EMTs are running to you' : u.state === 'assist' ? '🚑 EMTs are helping you stand' : '🚑 EMTs are working on you') : 'Calling 911…';
+      if (playerDown.t > 95 && u?.state !== 'assist') revivePlayer(true, false);
+    }
     return { siren: sirenOn };
   }
   const dots = () => [{ x: CX, z: Z0 - 2, c: '#e63946', r: 7, icon: '🏥', name: 'Hospital' }, ...UNITS.filter((u) => u.state !== 'idle').map((u) => ({ x: u.c.x, z: u.c.z, c: '#ffffff', r: 4 }))];

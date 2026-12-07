@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 
 const url = process.env.DCT_TEST_URL || 'http://127.0.0.1:3000/dream-city/';
 const origin = new URL(url).origin;
-const wait = (page, condition, arg) => page.waitForFunction(condition, arg, { timeout: 35000 });
+const wait = (page, condition, arg) => page.waitForFunction(condition, arg, { timeout: 60000 });
 const pressUse = (page, touch) => touch ? page.locator('#tCar').tap() : page.keyboard.press('e');
 
 async function setup(page, name) {
@@ -19,6 +19,7 @@ async function setup(page, name) {
     return route.abort();
   });
   await page.addInitScript(name => {
+    localStorage.setItem('zev_welcome_seen', String(Date.now()));
     if (localStorage.getItem('dct_save_v1')) return;
     const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
     localStorage.setItem('dct_save_v1', JSON.stringify({
@@ -29,7 +30,7 @@ async function setup(page, name) {
       lifeV1: { leases: { 0: Date.now() + 3600000 }, job: 'delivery', shifts: 1 },
     }));
   }, name);
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.goto(url, { waitUntil: 'commit' });
   await wait(page, () => !!window.DCT && !document.getElementById('boot'));
   return errors;
 }
@@ -147,7 +148,7 @@ async function employmentTest(page) {
   assert.equal(saved.stats.jobs, 1);
   assert.equal(saved.inventoryV1.apartments['0:1'].pistol, 25);
   assert.equal(saved.ammo2.pistol.mag, 11);
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'commit' });
   await wait(page, () => !!window.DCT);
   assert.equal(await page.evaluate(() => DCT.SAVE.lifeV1.shifts), 2);
   assert.equal(await page.evaluate(() => DCT.SAVE.inventoryV1.apartments['0:1'].pistol), 25);

@@ -194,13 +194,14 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 #boot .bar i{display:block;height:100%;width:8%;background:linear-gradient(90deg,#ffd60a,#ff8a1a,#ff4fd8);box-shadow:0 0 14px #ff4fd8;transition:width .3s;position:relative}
 #boot .bar i:after{content:'';position:absolute;right:-3px;top:-4px;width:6px;height:18px;border-radius:3px;background:#fff;box-shadow:0 0 12px 4px #fff}
 #boot #bootTxt{font:800 13px system-ui,sans-serif;color:#fff;opacity:.85;letter-spacing:1px}
+#bootRecovery{display:none;pointer-events:auto;color:#ffd60a;font:700 14px system-ui;padding:10px 14px;border-radius:8px;border:1px solid currentColor;background:#190d24}
 #boot .tip{font:600 13px system-ui,sans-serif;color:#ffd9f0;max-width:min(420px,86vw);min-height:36px;opacity:.9;transition:opacity .4s}
 </style>
 <div class="bs"></div><div class="moon"></div><div class="beam b1"></div><div class="beam b2"></div>
 <svg class="sky" id="bootSky" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMax slice"></svg>
 <div class="road"></div><div class="car c1"></div><div class="car c2"></div><div class="cop r"></div><div class="cop u"></div><div class="rain"></div>
 <div class="mid"><div class="pre">ZEV DOD PRESENTS</div><h1>DREAM CITY<span>TAKEOVER</span></h1><div class="rate">STREET RATED · MATURE</div>
-<div class="bar"><i id="bootBar"></i></div><small id="bootTxt">Loading the city…</small><div class="tip" id="bootTip"></div></div>
+<div class="bar"><i id="bootBar"></i></div><small id="bootTxt">Loading the city…</small><div class="tip" id="bootTip"></div><a id="bootRecovery">Retry in low graphics</a></div>
 </div><script>(function(){
 var s=document.getElementById('bootSky'),h='',x=0,R=function(a,b){return a+Math.random()*(b-a)};
 [['#120a22',.9,90,190],['#1c0f33',1,130,260]].forEach(function(L,li){x=-20;while(x<1020){var w=R(38,90),bh=R(L[2],L[3]);h+='<rect x="'+x+'" y="'+(300-bh)+'" width="'+w+'" height="'+bh+'" fill="'+L[0]+'"/>';if(li==1){for(var wy=300-bh+10;wy<292;wy+=14)for(var wx=x+6;wx<x+w-8;wx+=12)if(Math.random()<.35)h+='<rect x="'+wx+'" y="'+wy+'" width="6" height="7" fill="'+(Math.random()<.8?'#ffd27a':'#7fd8ff')+'" opacity="'+R(.5,1).toFixed(2)+'"><animate attributeName="opacity" values="1;.2;1" dur="'+R(3,9).toFixed(1)+'s" begin="'+R(0,9).toFixed(1)+'s" repeatCount="indefinite"/></rect>';if(Math.random()<.18)h+='<rect x="'+(x+w/2-1)+'" y="'+(300-bh-26)+'" width="2" height="26" fill="#1c0f33"/><circle cx="'+(x+w/2)+'" cy="'+(300-bh-27)+'" r="3" fill="#ff2d3d"><animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/></circle>'}x+=w+R(2,10)}});
@@ -359,11 +360,25 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 .dcWard summary{padding:5px 0;font-size:12px;cursor:pointer}
 .dcSlots>div{background:#1f2940;padding:5px 7px;border-radius:6px;margin-top:6px}
 .dcLease{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #ffffff28}
-#phScr [data-inv]:disabled,#phScr [data-life]:disabled{opacity:.46;cursor:default}
+#phScr [data-inv]:disabled,#phScr [data-life]:disabled,#phScr [data-supply]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
 <script src="../zev-store/zev-store.js?v=8"></script>
-<script type="module" src="game.js?v=117"></script>
+<script>
+window.dctBootFailure = function (message) {
+  var boot = document.getElementById('boot'), link = document.getElementById('bootRecovery');
+  if (!boot || !link) return;
+  var retry = new URL(location.href);
+  retry.searchParams.set('safe', '1');
+  link.href = retry.href;
+  link.style.display = 'inline-block';
+  document.getElementById('bootTxt').textContent = message;
+};
+setTimeout(function () {
+  window.dctBootFailure('The city is taking longer than usual to open.');
+}, 18000);
+</script>
+<script type="module" src="game.js?v=118" onerror="dctBootFailure('The game files could not start.')"></script>
 <script src="/zev-welcome.js?v=3" data-mode="game" defer></script>
 </body>
 </html>

@@ -39,7 +39,7 @@ export function createInventory(ctx) {
     if (item.kind === 'aid') return data().medkits;
     return SAVE.guns2[item.key] ? stack(ck.AMMO[item.key].res) : 0;
   };
-  const capacity = item => item.kind === 'aid' ? 5 : item.kind === 'ammo' ? item.w.reserve : 1;
+  const capacity = item => item.kind === 'aid' ? 5 : item.kind === 'ammo' ? ck.reserveLimit(item.w) : 1;
   const stashSpace = (box, item) => {
     if (item.kind === 'ammo') return 240 - storeAmmo(box);
     if (item.kind === 'aid') return 12 - stored(box, item);
@@ -71,7 +71,7 @@ export function createInventory(ctx) {
     if (item.kind === 'ward') SAVE.ward.push(item.key);
     if (item.kind === 'weapon') {
       SAVE.guns2[item.key] = true;
-      ck.AMMO[item.key] = { mag: Math.min(stack(packet.mag), item.w.mag), res: Math.min(stack(packet.res), item.w.reserve) };
+      ck.AMMO[item.key] = { mag: Math.min(stack(packet.mag), item.w.mag), res: Math.min(stack(packet.res), ck.reserveLimit(item.w)) };
       ck.pickWeapon(ck.K.w);
     }
   }
