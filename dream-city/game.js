@@ -6,6 +6,7 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=58';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=15';
+import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=1';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
@@ -1116,7 +1117,14 @@ async function netJoin() {
     lobbyUnpeek(); ch = sb.channel(LOBBY, { config: { broadcast: { self: false, ack: false }, presence: { key: meId } } });
     ch.on('presence', { event: 'sync' }, netSync);
     ch.on('broadcast', { event: 'm' }, ({ payload }) => netMsg(payload));
-    ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') { await ch.track(meta()); $('net').textContent = 'LIVE LOBBY'; netSend({ t: 'hello' }); } });
+    ch.subscribe(async (st) => {
+      if (st === 'SUBSCRIBED') {
+        await ch.track(meta());
+        $('net').textContent = 'LIVE LOBBY';
+        netSend({ t: 'hello' });
+      } else if (['CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT'].includes(st)) $('net').textContent = 'OFFLINE';
+      refreshCrewInvites();
+    });
   } catch (e) { $('net').textContent = 'OFFLINE'; }
 }
 const JOINED = Date.now();
@@ -1130,9 +1138,11 @@ function netSync() {
     if (!o || o.key !== key) { if (o) { scene.remove(o.p.root); scene.remove(o.c.root); } o = Object.assign(o || { x: 0, z: 0, yaw: 0, sp: 0, inCar: false }, { key, p: makePerson(m.look), c: makeCar(m.car, m.carCol) }); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(`${m.name} · ${String(m.crew).replace(/^SOLO-/, '')}`, 512, 80, m.col, '#120a1c', '800 36px Poppins, sans-serif'), depthTest: false })); tag.scale.set(2.4, 0.38, 1); tag.position.y = 2.5; o.p.root.add(tag); const tag2 = tag.clone(); tag2.position.y = 3; o.c.root.add(tag2); scene.add(o.p.root); scene.add(o.c.root); o.c.root.visible = false; OTHERS.set(id, o); }
     o.meta = m; }
   for (const [id, o] of OTHERS) if (!keep.has(id)) { scene.remove(o.p.root); scene.remove(o.c.root); OTHERS.delete(id); }
-  $('players').textContent = `${all.length}/${MAX} IN CITY`; crewView();
+  $('players').textContent = `${all.length}/${MAX} IN CITY`; crewView(); refreshCrewInvites();
 }
 function netMsg(m) {
+  if (m?.t === 'crew-invite' || m?.t === 'crew-invite-reply') { crewInvites.receive(m); return; }
+  if (!m) return;
   if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
   else if (m.t === 'turf') { claim(m.id, m.crew, m.col, false); feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id)?.name || 'a district'}`); }
   else if (m.t === 'hello') netSend({ t: 'turfs', all: TURF });
@@ -1179,7 +1189,22 @@ function pvpTick(dt) {
   for (let i = PVP.fx.length - 1; i >= 0; i--) { const f = PVP.fx[i]; f.t -= dt; f.l.material.opacity = Math.max(0, f.t / .12); if (f.t <= 0) { scene.remove(f.l); f.l.geometry.dispose(); f.l.material.dispose(); PVP.fx.splice(i, 1); } }
 }
 
-function crewView() { const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew()); $('crewList').innerHTML = `<div class="crewHead" style="border-color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</div>` + (mates.length ? mates.map((o) => `<div>● ${o.meta.name}</div>`).join('') : '<div class="dim">No crewmates online. Share your crew name so friends can join it.</div>') + `<div class="dim" style="margin-top:8px">Everyone in the city: ${[...OTHERS.values()].map((o) => o.meta.name).join(', ') || 'just you right now'}</div>` + G.html(); G.bind($('crewList'), crewView); }
+function crewView() {
+  const mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew());
+  const el = $('crewList');
+  const head = document.createElement('div');
+  head.className = 'crewHead';
+  head.style.borderColor = SAVE.crewCol;
+  head.textContent = myCrew().replace(/^SOLO-/, 'Solo: ');
+  el.replaceChildren(head);
+  for (const mate of mates) {
+    const row = document.createElement('div');
+    row.textContent = '● ' + String(mate.meta.name || 'Rider');
+    el.append(row);
+  }
+  if (!mates.length) el.append('No crewmates online.');
+}
+
 let netT = 0;
 function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp) }); }
   for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
@@ -1562,6 +1587,32 @@ function update(dt) {
 
 /* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
 const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
+const crewInvites = createCrewInvites({
+  self: meId, roster: () => new Map([...OTHERS].map(([id, other]) => [id, other.meta]).filter(([, meta]) => meta)),
+  currentCrew: () => SAVE.crew, online: () => Boolean(ch) && $('net').textContent === 'LIVE LOBBY',
+  send: (m) => netSend(m),
+  joinCrew: (name, color) => {
+    SAVE.crew = name;
+    if (typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color)) SAVE.crewCol = color;
+    $('crewName').value = name;
+    save();
+    netLook();
+    crewView();
+  },
+  notify: (message) => toast(message, 3200),
+  changed: refreshCrewInvites,
+});
+function paintPhoneBadge() {
+  const badge = PH.offers.length + crewInvites.count();
+  $('phBadge').textContent = badge;
+  $('phBadge').style.display = badge ? 'block' : 'none';
+  $('hPhone').classList.toggle('buzz', badge > 0 && !PH.open);
+}
+function refreshCrewInvites() {
+  paintPhoneBadge();
+  if (PH.open && PH.app === 'crew') crewInvites.mount($('crewInvites'));
+}
+
 const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => toast(t, ms), paintCash: () => paintCash(), beep: (f) => beep(f) });
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
@@ -1739,13 +1790,13 @@ function nearbyDrop() {
 }
 
 function phDraw() {
-  $('phClock').textContent = nowStr(); const badge = PH.offers.length; $('phBadge').style.display = badge ? 'block' : 'none'; $('phBadge').textContent = badge; $('hPhone').classList.toggle('buzz', !!badge && !PH.open);
+  $('phClock').textContent = nowStr(); paintPhoneBadge();
   if (!PH.open) return; const el = $('phScr'); let h = ''; const W = ck.police.stars;
   const app = (id, ic, name, b) => `<button class="pa" data-app="${id}"><span class="pi">${ic}${b ? `<i>${b}</i>` : ''}</span>${name}</button>`;
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('corner', '🌿', 'Corner Sales')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', PH.offers.length)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew', crewInvites.count())}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('corner', '🌿', 'Corner Sales')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'network') {
     h = cur + NET.html();
   } else if (PH.app === 'corner') {
@@ -1764,7 +1815,10 @@ function phDraw() {
     h += `<div class="pfoot">Challenges done: ${SAVE.stats.challenges}</div>`;
   } else if (PH.app === 'crew') {
     const mine = Object.values(TURF).filter((t) => t.crew === myCrew()).length, mates = [...OTHERS.values()].filter((o) => o.meta && o.meta.crew === myCrew());
-    h = `<h4>CREW</h4><div class="pcard"><b style="color:${SAVE.crewCol}">${myCrew().replace(/^SOLO-/, 'Solo: ')}</b><small>Districts held</small><div class="ppay">${mine} / ${DISTRICTS.length}</div></div><div class="plist">` + (mates.length ? mates.map((o) => `<div class="pfr"><span class="pav sm" style="background:${SAVE.crewCol}">${(o.meta.name || '?')[0]}</span><div><b>${o.meta.name}</b><small>online now</small></div></div>`).join('') : '<div class="pcard"><small>No crewmates online. Share your crew name with friends.</small></div>') + '</div>' + G.html();
+    const color = /^#[a-f0-9]{6}$/i.test(SAVE.crewCol) ? SAVE.crewCol : '#ffd60a';
+    h = `<h4>CREW</h4><div class="pcard"><b style="color:${color}">${escapeCrewText(myCrew().replace(/^SOLO-/, 'Solo: '))}</b><small>Districts held</small><div class="ppay">${mine} / ${DISTRICTS.length}</div></div><section id="crewInvites" aria-label="Crew invites"></section><div class="plist">`
+      + (mates.length ? mates.map((o) => `<div class="pfr"><span class="pav sm" style="background:${color}">${escapeCrewText((o.meta.name || '?')[0])}</span><div><b>${escapeCrewText(o.meta.name || 'Rider')}</b><small>online now</small></div></div>`).join('') : '<div class="pcard"><small>No crewmates online.</small></div>')
+      + '</div>' + G.html();
   } else if (PH.app === 'calls') {
     h = '<h4>CALLS</h4><div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
   } else if (PH.app === 'call') {
@@ -1803,6 +1857,7 @@ function phDraw() {
     h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="weather">WEATHER: ${(SAVE.weather || 'live').toUpperCase()}</button><button class="pbtn wide" data-set="view">VIEW DISTANCE: ${(VIEWS.find((v) => v[0] === (SAVE.viewMul || 1)) || VIEWS[1])[1]}</button><button class="pbtn wide" data-set="fps">FPS LIMIT: ${SAVE.fpsCap ? SAVE.fpsCap : 'OFF'}</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
+  if (PH.app === 'crew') crewInvites.mount($('crewInvites'));
   el.querySelectorAll('[data-corner]').forEach((b) => (b.onclick = () => {
     if (!invReady()) return;
     cornerSales.action(b.dataset.corner);
@@ -1913,6 +1968,7 @@ function phoneTick(dt) {
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
+$('crewInvitesOpen').onclick = () => { panel(null); phApp('crew'); };
 
 /* ---------- MAIN MENU LOBBY: your character, crew and car on the street by Dream Lofts ---------- */
 const lobby = new MenuLobby(scene, camera, {
