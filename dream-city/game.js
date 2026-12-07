@@ -11,6 +11,7 @@ import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
+import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
 import { installGangs, RIVALS } from './gangs.js?v=27';
@@ -321,6 +322,14 @@ function animateBoarding(dt) {
 // dirt bikes + ATVs: the rider stays visible, sitting on the seat and leaning with the ride
 function seatRider(p, v, dt) { const S = v.M.seat, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw); p.root.visible = true; p.root.position.set(v.x + sy * S.z, S.y - 0.85, v.z + cy * S.z); p.root.rotation.set(0, v.yaw, v.body.rotation.z); animPerson(p, 0, dt, false, false, true); }
 function nearestRoad(x, z) { let best = null, bd = 1e9; for (const rx of city.roadsX) { const d = Math.abs(x - rx); if (d < bd) { bd = d; best = { x: rx + 3.5, z, yaw: 0 }; } } for (const rz of city.roadsZ) { const d = Math.abs(z - rz); if (d < bd) { bd = d; best = { x, z: rz + 3.5, yaw: Math.PI / 2 }; } } return best; }
+function nearTraffic() {
+  const distance = c => Math.hypot(c.x - pl.x, c.z - pl.z);
+  const active = driverResistance.car;
+  if (active && distance(active) < 4.2) return active;
+  let best = null, closest = 4.2;
+  for (const c of TRAFFIC) { const d = distance(c); if (d < closest) { best = c; closest = d; } }
+  return best;
+}
 function enterExit() {
   if (carTransition) return;
   if (pl.car) { leaveCar(); return; }
@@ -335,8 +344,11 @@ function enterExit() {
     startBoard(myCar);
     return;
   }
-  const tc = TRAFFIC.find(near);
-  if (tc) { TRAFFIC.splice(TRAFFIC.indexOf(tc), 1); jack(tc, false); return; }
+  const tc = nearTraffic();
+  if (tc) {
+    if (driverResistance.attempt(tc)) { TRAFFIC.splice(TRAFFIC.indexOf(tc), 1); jack(tc, false); }
+    return;
+  }
   const cc = ck.police.cars.find(near);
   if (cc) { ck.police.cars.splice(ck.police.cars.indexOf(cc), 1); jack(cc, true); return; }
   spawnMyCar(true);
@@ -346,8 +358,6 @@ function enterExit() {
 const PARKED = [];   // cars you got out of (stolen or your own) stay where you left them and can be taken again
 function tidyParked() { while (PARKED.length > 6) { const c = PARKED.shift(); scene.remove(c.root); } }
 function jack(c, cop) { tidyParked();
-  // the driver bails out and runs; you take the wheel
-  const d = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]); scene.add(d.root); const q = { p: d, x: c.x + Math.cos(c.yaw) * 2, z: c.z - Math.sin(c.yaw) * 2, tx: c.x + Math.cos(c.yaw) * 40, tz: c.z - Math.sin(c.yaw) * 40, sp: 1.4, hop: 0, flee: 6 }; curb(q); if (!cop) { PEDS.push(q); chatter.say(d, ['Hey! My car!', 'Not my ride!', 'Somebody call the cops!'][Math.floor(Math.random() * 3)]); } else scene.remove(d.root);
   c.stolen = true; c.cop = cop; c.speed = 0; if (myCar) PARKED.push(myCar); myCar = c; startBoard(c);
   const copNear = ck.police.officers.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 45) || ck.police.cars.some((o) => Math.hypot(o.x - pl.x, o.z - pl.z) < 60);
   if (cop) ck.crime(2, 'Stole a police car', 'copcar' + Math.random()); else if (copNear) ck.crime(1, 'Carjacking', 'jack' + Math.random());
@@ -373,6 +383,33 @@ const TRAFFIC = [], PEDS = [];
 const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
 for (let i = 0; i < 16; i++) { const m = STREET_MODELS[i % STREET_MODELS.length], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? 1 : -1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
 const PED_LOOKS = [{ hair: 'long', hairCol: '#b0302a', top: 'tank', topCol: '#9b59ff', topCol2: '#fff', pants: '#e8a0c8', skin: 4, cap: false }, { hair: 'fade', top: 'jacket', topCol: '#2a9d8f', pants: '#222', skin: 0, cap: true, capCol: '#ffb300' }, { hair: 'bun', hairCol: '#2a1a10', top: 'tank', topCol: '#f2d45a', topCol2: '#333', pants: '#1c1c22', skin: 2, cap: false }, { hair: 'long', hairCol: '#e8d070', top: 'tank', topCol: '#ffffff', topCol2: '#e23a5a', pants: '#3a5a9a', skin: 5, cap: false }, { hair: 'twists', hl: '#ff78c8', top: 'jacket', topCol: '#111', pants: '#3a2a20', skin: 1, cap: false }];
+const driverResistance = createDriverResistance({
+  player: pl,
+  available: () => !pl.car && !carTransition && !ck.K.dead && !ck.custody() && !ck.stunned() && !homeInside(),
+  spawn(car) {
+    const dist = car.M.wid * .5 + .68;
+    const left = carSide(car, -1, dist), right = carSide(car, 1, dist);
+    const at = [left, right].sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))
+      .find(at => !city.collide({ ...at }, .35, 0).hit && !city.blocked(car.x, car.z, at.x, at.z));
+    if (!at) return null;
+    const p = makePerson(PED_LOOKS[Math.floor(Math.random() * PED_LOOKS.length)]);
+    p.root.position.set(at.x, city.groundAt(at.x, at.z), at.z);
+    p.root.rotation.y = Math.atan2(pl.x - at.x, pl.z - at.z);
+    scene.add(p.root);
+    const q = { p, ...at, tx: pl.x, tz: pl.z, sp: 1.4, hop: 0, fight: 14, atk: .32, brave: true, tag: 'DRIVER', carOwner: true };
+    pedHome(q);
+    PEDS.push(q);
+    chatter.bubble(p, 'Hey! That’s my car!', 1.5);
+    return q;
+  },
+  remove(driver) {
+    const i = PEDS.indexOf(driver);
+    if (i >= 0) PEDS.splice(i, 1);
+    PEOPLE.delete(driver.p.root);
+    scene.remove(driver.p.root);
+  },
+  notify: toast,
+});
 /* pedestrians walk the sidewalk ring around a block, corner to corner, and only step into the street at a crosswalk
    (straight across to the next block's corner, when no car is close). */
 const LOTAT = new Map(city.lots.map((L) => [L.i + ',' + L.j, L])), SW = 1.1;
@@ -1287,7 +1324,7 @@ function onKey(c) {
     }
     if (target) { target.use(); return; }
   }
-  if (c === 'KeyE' || c === 'KeyF') { if (!pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5)) { chatter.say(SELLERS.find((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5).p, "Let's find you a ride!"); garageView(); panel('garage'); } else if (!pl.car && chatter.nearest(PEDS, pl, 2.6) && !(myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5)) { const q = chatter.nearest(PEDS, pl, 2.6); chatter.say(q.p, chatter.pick('talk')); q.tx = q.x; q.tz = q.z; } else enterExit(); }
+  if (c === 'KeyE' || c === 'KeyF') { if (!pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5)) { chatter.say(SELLERS.find((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5).p, "Let's find you a ride!"); garageView(); panel('garage'); } else if (!pl.car && chatter.nearest(PEDS, pl, 2.6) && !nearTraffic() && !(myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5)) { const q = chatter.nearest(PEDS, pl, 2.6); chatter.say(q.p, chatter.pick('talk')); q.tx = q.x; q.tz = q.z; } else enterExit(); }
   if (c === 'KeyT') { const t = prompt('Say something to the city:'); if (t) { const msg = t.slice(0, 80); netSend({ t: 'chat', name: SAVE.name || 'Rider', text: msg }); feed(`${SAVE.name || 'You'}: ${msg}`); } }
 }
 
@@ -1522,10 +1559,11 @@ function update(dt) {
     });
     document.body.classList.toggle('ads', !!ads);
     const drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
-    $('tCar').textContent = cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : 'USE';
+    const trafficCar = nearTraffic(), carLabel = trafficCar && driverResistance.label(trafficCar);
+    $('tCar').textContent = cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : carLabel ? 'CAR' : 'USE';
     $('spd').textContent = cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
       : drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
-      : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : '';
+      : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : carLabel ? (inp.touch ? '' : 'E · ') + carLabel : '';
   }
   if (pl.car) $('tCar').textContent = nearZev() ? 'ZEV SPORTS' : 'EXIT';
   if (pl.car && nearZev() && !$('zevShop').classList.contains('on')) $('spd').textContent = 'E · ZEV SPORTS UPGRADES';
@@ -1536,7 +1574,9 @@ function update(dt) {
   for (let i = COINS.length - 1; i >= 0; i--) { const c = COINS[i]; c.m.rotation.z += dt * 3; if (Math.hypot(c.x - pl.x, c.z - pl.z) < (pl.car ? 2.6 : 1.4)) { coinLayer.remove(c.m); COINS.splice(i, 1); SAVE.cash += 10; SAVE.coins++; paintCash(); beep(1200); if (CH && CH.kind === 'hunt') { CH.got++; if (CH.got >= CH.need) finishCh(true, 'ALL COINS'); } } }
   if (COINS.length < 10 && !(CH && CH.kind === 'hunt')) scatterCoins(30);
   // traffic: drives its lane, brakes for the player car and the player on foot
+  driverResistance.tick(dt, TRAFFIC);
   for (const c of TRAFFIC) {
+    if (driverResistance.holds(c)) continue;
     const ahead = (x, z) => { const dx = x - c.x, dz = z - c.z, fwd = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw), side = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)); return fwd > 0 && fwd < 12 && side < 2.4; };
     let want = Math.min(c.v, SIG.stopCap(c)); if (ahead(pl.x, pl.z)) want = 0; for (const o of TRAFFIC) if (o !== c && ahead(o.x, o.z)) want = Math.min(want, 2);
     c.speed = lerp(c.speed, want, 1 - Math.exp(-dt * (want < c.speed ? 4 : 1))); c.s += c.dir * c.speed * dt;
@@ -1558,7 +1598,7 @@ function update(dt) {
   for (const c of PARKED) c.root.visible = nearby(c.x, c.z, viewLimit * 1.35);
   for (const q of PEDS) { if (q.down > 0) continue; const was = q.flee || 0; q.flee = Math.max(0, was - dt); if ((!q.L && !(q.flee > 0)) || (was > 0 && q.flee <= 0)) pedHome(q); if (q.fight > 0) { q.wait = 0; q.tx = pl.x; q.tz = pl.z; } else if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) pedNext(q); } const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d < 0.8 && !(q.wait > 0) && !(q.fight > 0)) pedNext(q);
     let sp = q.sp; if (pl.car && Math.hypot(myCar.x - q.x, myCar.z - q.z) < 6) { const a = Math.atan2(q.x - myCar.x, q.z - myCar.z); q.x += Math.sin(a) * 6 * dt; q.z += Math.cos(a) * 6 * dt; sp = 5; }
-    if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z; curb(q);
+    if (q.fight > 0) sp = d < 1.2 || q.flinch > 0 || q.wind > 0 ? 0 : 3.2; else if (q.flee > 0) sp = 4.5; else if (q.wait > 0 || d < 0.8) sp = 0; else if (q.cross) sp = q.sp * 1.5; const p = { x: q.x + (dx / (d || 1)) * sp * dt, z: q.z + (dz / (d || 1)) * sp * dt }; city.collide(p, 0.35); q.x = p.x; q.z = p.z; if (!(q.carOwner && q.fight > 0)) curb(q);
     const far = !nearby(q.x, q.z); q.p.root.visible = !far; if (far) continue;
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); if (q.fight > 0 || q.flinch > 0) { q.flinch = Math.max(0, (q.flinch || 0) - (q.fight > 0 ? 0 : dt)); ck.foePose(q); } }
   for (const d of DISTRICTS) if (d.emb.visible) { d.emb.position.y = 4.1 + Math.sin(T * 1.8 + d.x) * .18; d.emb.material.rotation = Math.sin(T * .9 + d.z) * .25; }
