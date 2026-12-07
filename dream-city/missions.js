@@ -13,21 +13,24 @@ export const MISSIONS = {
   deal: { name: 'DEAL GONE WRONG', icon: '💼', pay: 900, desc: 'Meet a buyer in a lot. It is a setup. Survive 3 waves of shooters.' },
   hit: { name: 'HIT CONTRACT', icon: '🎯', pay: 1200, desc: 'Take out the mark before he escapes. He has bodyguards. Bonus if you do it fast.' },
   truck: { name: 'ARMORED TRUCK', icon: '🚚', pay: 2000, desc: 'Drop the guards, grab 3 cash bags, then lose the cops (3 stars).' },
-  defend: { name: 'HOLD THE BLOCK', icon: '🛡️', pay: 1000, desc: 'Attackers come for one of your corners in 4 waves. Do not let them take it.' },
+  defend: { name: 'HOLD THE BLOCK', icon: '🛡️', pay: 1000, desc: 'Attackers come for one of your corners in 4 waves. Your crew helps hold the ring. Call more backup for $300.' },
 };
+
+export const DEFEND_BACKUP_COST = 300;
 
 export function installMissions(C) {
   const { scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed } = C;
   const rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const MEN = [], props = [], tracers = [];
+  const MEN = [], ALLIES = [], props = [], tracers = [];
   let M = null;   // the running mission
   const tmat = new THREE.MeshBasicMaterial({ color: '#ffcf6a' });
+  let crewTracerMat;
   const ME = () => ({ x: pl.car ? C.carPos().x : pl.x, z: pl.car ? C.carPos().z : pl.z });
 
   function freeSpot(cx, cz, r0, r1) { let p = null;
     for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(r0, r1); p = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; const q = { x: p.x, z: p.z }; city.collide(q, 0.5, 0); if (Math.hypot(q.x - p.x, q.z - p.z) < .05 && !inShop(p.x, p.z)) return p; }
     return p; }
-  function tracer(a, b) { const len = Math.hypot(b.x - a.x, b.z - a.z); if (len < .1) return; const m = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, len), tmat); m.position.set((a.x + b.x) / 2, 1.3, (a.z + b.z) / 2); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); scene.add(m); tracers.push({ m, t: .07 }); }
+  function tracer(a, b, friendly = false) { const len = Math.hypot(b.x - a.x, b.z - a.z); if (len < .1) return; const m = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, len), friendly ? (crewTracerMat ||= new THREE.MeshBasicMaterial({ color: '#8eebca' })) : tmat); m.position.set((a.x + b.x) / 2, 1.3, (a.z + b.z) / 2); m.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); scene.add(m); tracers.push({ m, t: .07 }); }
   function prop(obj) { scene.add(obj); props.push(obj); return obj; }
   const box = (w, h, d, col, x, y, z, solid) => { const m = prop(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: col, roughness: .8 }))); m.position.set(x, y, z); m.castShadow = true; if (solid) { const s = city.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h / 2, 'mission'); m.userData.solid = s; } return m; };
   function beacon(x, z, col) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .22, depthWrite: false })); b.position.y = 20; g.add(b);
@@ -47,9 +50,9 @@ export function installMissions(C) {
       gangHit(dmgIn) { if (this.down > 0 || this.dead) return; this.flinch = .25; this.hp -= dmgIn; alertAll(); if (this.hp <= 0) killMan(this); } };
     MEN.push(m); return m;
   }
-  function killMan(m) { m.dead = true; m.down = 1; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; m.p.root.position.y = city.groundAt(m.x, m.z) + .35;
-    ctx.onNpcLoot?.(m, m.boss ? 'officer' : 'street');
-    const bounty = m.boss ? 250 : m.mark ? 0 : 40; if (bounty) { SAVE.cash += bounty; paintCash(); save(); toast(`${m.boss ? 'Lieutenant' : 'Enemy'} down +$${bounty}`, 900); }
+  function killMan(m, byCrew = false) { m.dead = true; m.down = 1; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; m.p.root.position.y = city.groundAt(m.x, m.z) + .35;
+    if (!byCrew) C.onNpcLoot?.(m, m.boss ? 'officer' : 'street');
+    const bounty = m.boss ? 250 : m.mark ? 0 : 40; if (bounty && !byCrew) { SAVE.cash += bounty; paintCash(); save(); toast(`${m.boss ? 'Lieutenant' : 'Enemy'} down +$${bounty}`, 900); }
     setTimeout(() => { scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }, 9000); }
   function alertAll() { if (!M) return; for (const m of MEN) if (!m.alert) { m.alert = true; if (Math.random() < .3) chatter.say(m.p, ['Over there!', 'It\'s a hit!', 'Light him up!', 'Get him!'][Math.floor(Math.random() * 4)]); } }
   const alive = (f) => MEN.filter((m) => !m.dead && (!f || f(m)));
@@ -88,6 +91,107 @@ export function installMissions(C) {
     }
   }
 
+  /* ---------- Hold the Block: verified approaches and friendly NPCs ---------- */
+  function defenseSpot(s, offset, ranges, reserve = []) {
+    for (const radius of ranges) for (let k = 0; k < 12; k++) {
+      const angle = (offset + k * 5) * Math.PI / 6;
+      const p = { x: s.x + Math.cos(angle) * radius, z: s.z + Math.sin(angle) * radius };
+      const q = city.collide({ ...p }, .52, 0);
+      if (dist(p, q) >= .04 || inShop(p.x, p.z) || city.blocked(p.x, p.z, s.x, s.z, 1.25)) continue;
+      if (reserve.some(o => !o.dead && dist(o, p) < 1.15)) continue;
+      return p;
+    }
+    return null;
+  }
+  function reinforce(n, paid) {
+    const pending = [];
+    for (let i = 0; i < n; i++) {
+      const spot = defenseSpot(M.site, ALLIES.length + i * 3, [5, 7, 3.5, 9], ALLIES.concat(pending));
+      if (!spot) return false; // Do not charge for an incomplete squad.
+      pending.push(spot);
+    }
+    const col = SAVE.crewCol || '#79deae';
+    for (const [i, spot] of pending.entries()) {
+      const p = makePerson({ skin: (ALLIES.length + i) % 6, hair: 'fade', top: 'hoodie', topCol: col, pants: '#263648', cap: true, capCol: '#222631' });
+      const g = ck.makeGun('pistol');
+      g.scale.setScalar(2);
+      g.rotation.x = Math.PI / 2;
+      g.position.set(0, -.06, 0);
+      p.arms[0].hand.add(g);
+      g.visible = false;
+      const tag = ck.tagSprite(paid ? 'CREW BACKUP' : 'CREW DEFENDER', '#102a28', '#aceece', 1.85);
+      tag.position.y = 2.3;
+      p.root.add(tag);
+      p.root.position.set(spot.x, city.groundAt(spot.x, spot.z), spot.z);
+      p.root.name = paid ? 'Hold the Block backup' : 'Hold the Block defender';
+      scene.add(p.root);
+      ALLIES.push({ ...spot, p, g, paid, cd: .6 + i * .4, yaw: 0 });
+    }
+    return true;
+  }
+  function backupInfo() {
+    if (M?.kind !== 'defend') return null;
+    const available = M.stage === 'fight' && !M.backup && !ck.K.dead && !ck.custody?.() && dist(ME(), M.site) < 70;
+    return { cost: DEFEND_BACKUP_COST, available, arrived: !!M.backup, affordable: SAVE.cash >= DEFEND_BACKUP_COST };
+  }
+  function callBackup() {
+    const info = backupInfo();
+    if (!info) return false;
+    if (!info.available) { toast(info.arrived ? 'Backup is already on the block.' : 'Get to the block before calling backup.', 1800); return false; }
+    if (!info.affordable) { toast('You need $300 Dream Cash for backup.', 1800); return false; }
+    if (!reinforce(3, true)) { toast('Backup couldn’t get in. No cash was taken.', 2000); return false; }
+    M.backup = true;
+    SAVE.cash -= DEFEND_BACKUP_COST;
+    save(); paintCash();
+    return true;
+  }
+  function crewTick(dt) {
+    const list = alive(m => m.goal);
+    for (const a of ALLIES) {
+      let target = null, best = 27;
+      for (const m of list) {
+        if (m.dead) continue;
+        const d = dist(a, m);
+        if (d < best && !city.blocked(a.x, a.z, m.x, m.z, 1.3)) { best = d; target = m; }
+      }
+      a.cd -= dt;
+      if (target) {
+        a.yaw += wrapA(Math.atan2(target.x - a.x, target.z - a.z) - a.yaw) * Math.min(1, dt * 9);
+        if (a.cd <= 0) {
+          a.cd = a.paid ? rnd(.8, 1.3) : rnd(1.45, 1.95);
+          tracer(a, target, true);
+          target.hp -= a.paid ? 12 : 8;
+          if (target.hp <= 0) killMan(target, true);
+        }
+      }
+      a.g.visible = Boolean(target);
+      a.p.root.rotation.y = a.yaw;
+      animPerson(a.p, 0, dt, Boolean(target));
+    }
+  }
+  function keepAttackerReachable(m, dt) {
+    const s = M.site, d = dist(m, s), hasBody = Boolean(m.p.root.parent) && m.p.root.visible;
+    if (!Number.isFinite(m.bestApproach)) m.bestApproach = d;
+    if (d < m.bestApproach - .7) { m.bestApproach = d; m.approachStall = 0; }
+    else if (!Number.isFinite(d) || d > 6.5 || city.blocked(m.x, m.z, s.x, s.z, 1.3)) m.approachStall = (m.approachStall || 0) + dt;
+    else m.approachStall = 0;
+    if (hasBody && Number.isFinite(d) && m.approachStall < 7) return;
+    const spot = (m.repositions || 0) < 2 ? defenseSpot(s, m.id || 0, [16, 12, 9], MEN) : null;
+    if (spot) {
+      m.repositions = (m.repositions || 0) + 1;
+      m.x = spot.x; m.z = spot.z;
+      m.approachStall = m.stuck = 0;
+      m.bestApproach = dist(m, s);
+      m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z);
+      m.p.root.visible = true;
+      if (!m.p.root.parent) scene.add(m.p.root);
+    } else {
+      // A missing or permanently blocked actor is not a live objective.
+      m.dead = true;
+      scene.remove(m.p.root);
+    }
+  }
+
   /* ---------- picking a place ---------- */
   const rivalOf = (name) => RIVALS.find((r) => r.name === name);
   function nearDistrict(filter) { const me = ME(); const list = DISTRICTS.filter(filter).sort((a, b) => dist(a, me) - dist(b, me)); return list[Math.min(list.length - 1, 1)] || list[0] || DISTRICTS[0]; }
@@ -111,7 +215,7 @@ export function installMissions(C) {
     }
     M.beacon = beacon(M.site.x, M.site.z, '#ff3b5c'); toast(`${S.icon} ${S.name}: ${M.line0} (GPS set)`, 3000); return M;
   }
-  function stop() { for (const m of MEN) scene.remove(m.p.root); MEN.length = 0; for (const o of props) { scene.remove(o); if (o.userData && o.userData.solid) o.userData.solid.h = 0; } props.length = 0; M = null; }
+  function stop() { for (const m of MEN) scene.remove(m.p.root); MEN.length = 0; for (const o of props) { scene.remove(o); if (o.userData && o.userData.solid) o.userData.solid.h = 0; } props.length = 0; for (const a of ALLIES) scene.remove(a.p.root); ALLIES.length = 0; for (const t of tracers) { scene.remove(t.m); t.m.geometry.dispose(); } tracers.length = 0; M = null; }
 
   /* ---------- the site when you arrive ---------- */
   let UID = 1;
@@ -136,7 +240,7 @@ export function installMissions(C) {
       tr.position.set(s.x, .25, s.z); prop(tr); const sol = city.solid(s.x - 1.3, s.z - 2.8, s.x + 1.3, s.z + 4.2, 2.8, 'mission'); tr.userData.solid = sol;
       for (let k = 0; k < 5; k++) { const p = freeSpot(s.x, s.z, 3, 7); enemy(p.x, p.z, { col: '#2c3e50', top: 'jacket', hp: 80, gun: k < 2 ? 'rifle' : 'pistol', dmg: 9 }).id = UID++; }
       M.bagsAt = [0, 1, 2].map((k) => { const a = k * 2.1, x = s.x + Math.cos(a) * 3.4, z = s.z - 3.6 + Math.sin(a) * 1.2; const b = prop(new THREE.Mesh(new THREE.SphereGeometry(.38, 10, 8), new THREE.MeshStandardMaterial({ color: '#2f6b2f', roughness: .9 }))); b.scale.y = .8; b.position.set(x, .6, z); b.visible = false; return { x, z, m: b, got: false }; });
-    } else if (kind === 'defend') { M.wave = 0; M.gap = 4; toast('Get in the ring. Here they come.', 2000); }
+    } else if (kind === 'defend') { M.wave = 0; M.gap = 4; reinforce(2, false); toast(ALLIES.length ? 'Your crew is here. Hold the ring!' : 'Get in the ring. Here they come.', 2000); }
   }
   function nextWave() {
     const s = M.site, rv = M.rv || RIVALS[0]; M.wave++;
@@ -146,18 +250,18 @@ export function installMissions(C) {
     } else if (M.kind === 'deal') {
       const n = 3 + M.wave * 2; for (let k = 0; k < n; k++) { const p = freeSpot(s.x, s.z, 20, 30); enemy(p.x, p.z, { col: '#2b2b2b', top: k % 3 ? 'hoodie' : 'suit', alert: true, hp: 50 + M.wave * 12, gun: M.wave >= 3 && k < 2 ? 'rifle' : undefined }).id = UID++; } toast(`Wave ${M.wave} of ${M.waves}`, 1600);
     } else if (M.kind === 'defend') {
-      const n = 3 + M.wave; for (let k = 0; k < n; k++) { const p = freeSpot(s.x, s.z, 26, 36); const m = enemy(p.x, p.z, { col: rv.col, hair: rv.hair, skin: rv.skin, alert: true, hp: 50 + M.wave * 10 }); m.id = UID++; m.goal = true; m.ox = rnd(-1.5, 1.5); m.oz = rnd(-1.5, 1.5); }
+      const n = 3 + M.wave; for (let k = 0; k < n; k++) { const p = defenseSpot(s, k * 2 + M.wave, [24, 19, 14, 10], MEN); if (!p) continue; const m = enemy(p.x, p.z, { col: rv.col, hair: rv.hair, skin: rv.skin, alert: true, hp: 50 + M.wave * 10 }); m.id = UID++; m.goal = true; m.ox = rnd(-1.5, 1.5); m.oz = rnd(-1.5, 1.5); }
       toast(`${rv.name} wave ${M.wave} of ${M.waves}`, 1800);
     }
   }
 
   /* ---------- per frame: returns { line, target } or { done: true/false, msg } ---------- */
   function tick(dt) {
-    for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].m); tracers.splice(i, 1); } }
+    for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].t -= dt; if (tracers[i].t <= 0) { scene.remove(tracers[i].m); tracers[i].m.geometry.dispose(); tracers.splice(i, 1); } }
     if (!M) return null;
     M.t += dt; const me = ME(), s = M.site, dS = dist(me, s);
     if (M.beacon) { M.beacon.children[1].rotation.z += dt; M.beacon.children[0].material.opacity = .16 + .08 * Math.sin(M.t * 4); }
-    for (const m of MEN) { if (m.dead) continue; think(m, dt); m.g.visible = m.aim; animPerson(m.p, m.sp, dt, m.aim, false, false, 0); m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw; }
+    for (const m of MEN) { if (m.dead) continue; if (M.kind === 'defend' && m.goal) keepAttackerReachable(m, dt); if (m.dead) continue; think(m, dt); m.g.visible = m.aim; animPerson(m.p, m.sp, dt, m.aim, false, false, 0); m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw; }
     if (ck.K.dead) return { done: false, msg: 'YOU GOT DROPPED' };
     if (M.stage === 'go') { if (dS < 70) setUp(); return { line: `${M.line0} · ${Math.round(dS)}m`, target: s }; }
     if (dS > 160 && M.kind !== 'truck' && M.kind !== 'hit') return { done: false, msg: 'YOU LEFT THE JOB' };
@@ -192,8 +296,11 @@ export function installMissions(C) {
       if (M.stage === 'heat') { if (ck.police.stars <= 0) return { done: true, msg: 'CLEAN GETAWAY' }; return { line: `LOSE THE COPS · ${ck.police.stars}★`, target: null }; }
     }
     if (M.kind === 'defend') {
+      M.crewRetry = (M.crewRetry || 0) - dt;
+      if (ALLIES.length < 2 && M.crewRetry <= 0) { M.crewRetry = 1.5; reinforce(2 - ALLIES.length, false); }
+      crewTick(dt);
       const att = alive((m) => m.goal), inRing = att.filter((m) => dist(m, s) < 7).length, plIn = dS < 8 && !pl.car;
-      M.prog = Math.max(0, Math.min(100, M.prog + dt * (inRing ? 6 * inRing - (plIn ? 5 : 0) : -5)));
+      M.prog = Math.max(0, Math.min(100, M.prog + dt * (inRing ? 6 * inRing - (plIn ? 5 : 0) - Math.min(5, ALLIES.length * 1.25) : -5)));
       if (M.prog >= 100) return { done: false, msg: `${M.d.name.toUpperCase()} WAS TAKEN` };
       if (!att.length) { M.gap -= dt; if (M.gap <= 0) { if (M.wave >= M.waves) return { done: true, msg: `${M.d.name.toUpperCase()} HELD` }; nextWave(); M.gap = 5; } }
       const pct = Math.round(M.prog);
@@ -203,5 +310,5 @@ export function installMissions(C) {
   }
   const targets = () => MEN.filter((m) => !m.dead);
   const dots = () => MEN.filter((m) => !m.dead).map((m) => ({ x: m.x, z: m.z, c: m.mark ? '#ffd60a' : m.boss ? '#ff00aa' : '#ff3b30', r: m.boss || m.mark ? 6 : 4 }));
-  return { start, stop, tick, targets, dots, get active() { return M; }, MEN };
+  return { start, stop, tick, targets, dots, backupInfo, callBackup, get active() { return M; }, MEN };
 }

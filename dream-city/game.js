@@ -12,7 +12,7 @@ import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
 import { installGangs, RIVALS } from './gangs.js?v=26';
-import { installMissions, MISSIONS } from './missions.js?v=8';
+import { installMissions, MISSIONS } from './missions.js?v=9';
 import { installHospital } from './hospital.js?v=3';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=15';
@@ -1879,7 +1879,9 @@ function phDraw() {
       + (mates.length ? mates.map((o) => `<div class="pfr"><span class="pav sm" style="background:${color}">${escapeCrewText((o.meta.name || '?')[0])}</span><div><b>${escapeCrewText(o.meta.name || 'Rider')}</b><small>online now</small></div></div>`).join('') : '<div class="pcard"><small>No crewmates online.</small></div>')
       + '</div>' + G.html();
   } else if (PH.app === 'calls') {
-    h = '<h4>CALLS</h4><div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
+    const backup = CH?.kind === 'mission' ? MIS.backupInfo() : null;
+    const crewCall = backup ? `<div class="pcard"><b>🛡 CREW BACKUP</b><small>${backup.arrived ? 'Backup is already on the block.' : 'Three extra defenders. One call per Hold the Block run.'}</small><button class="pbtn yes" data-hold-backup${!backup.available || !backup.affordable ? ' disabled' : ''}>${backup.arrived ? 'ON SITE' : !backup.available ? 'GET TO THE BLOCK' : !backup.affordable ? 'NEED $300' : 'CALL · $' + backup.cost}</button></div>` : '';
+    h = '<h4>CALLS</h4>' + crewCall + '<div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
   } else if (PH.app === 'call') {
     h = `<div class="pcall"><div class="pav">${CALL.who[0]}</div><b>${CALL.who}</b><small>${CALL.text}</small><div class="prow"><button class="pbtn no" data-app="calls">HANG UP</button></div></div>`;
   } else if (PH.app === 'map') {
@@ -1937,6 +1939,11 @@ function phDraw() {
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
   G.bind(el, phDraw); el.querySelectorAll('[data-quit]').forEach((b) => (b.onclick = () => { clearCh(); phDraw(); }));
+  el.querySelectorAll('[data-hold-backup]').forEach(b => b.onclick = () => {
+    if (CH?.kind !== 'mission') return;
+    if (MIS.callBackup()) { beep(700); phSay('Crew Backup', 'Three extra defenders are on the block. Get back to the ring.'); }
+    else phDraw();
+  });
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
   el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
