@@ -42,6 +42,8 @@ const record = (value) => value && typeof value === 'object' && !Array.isArray(v
 SAVE.look = Object.assign({}, starterLook, record(SAVE.look));
 SAVE.carCol = record(SAVE.carCol);
 SAVE.turf = Object.fromEntries(Object.entries(record(SAVE.turf)).filter(([, entry]) => entry && typeof entry === 'object'));
+// Saved operations check territory ownership during world startup.
+const TURF = Object.assign({}, SAVE.turf);   // id -> {crew,col,t}
 if (typeof SAVE.name !== 'string') SAVE.name = '';
 if (typeof SAVE.crew !== 'string') SAVE.crew = '';
 if (!Number.isFinite(SAVE.cash)) SAVE.cash = 500;
@@ -1091,7 +1093,6 @@ function updateCh(dt) {
 let target = null;
 
 /* ---------- turf ---------- */
-const TURF = Object.assign({}, SAVE.turf);   // id -> {crew,col,t}
 function myCrew() { return SAVE.crew || 'SOLO-' + (SAVE.name || 'RIDER'); }
 function turfOwner(id) { return TURF[id] && TURF[id].crew; }
 function claim(id, crew, col, mine) { TURF[id] = { crew, col, t: Date.now() }; if (mine) { SAVE.turf = TURF; save(); netSend({ t: 'turf', id, crew, col }); feed(`${SAVE.name || 'You'} took ${DISTRICTS.find((d) => d.id === id).name}`); } paintTurf(); }

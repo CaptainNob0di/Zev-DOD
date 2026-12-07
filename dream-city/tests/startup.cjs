@@ -22,6 +22,8 @@ const modulePath = new URL('game.js', url).pathname;
     });
     await page.addInitScript(() => localStorage.setItem('dct_save_v1', JSON.stringify({
       name: 'Saved Rider', crew: 'TEST', cash: 5432, made: true, gfx: 'potato',
+      turf: { '1-1': { crew: 'TEST', col: '#ffd60a', t: Date.now() - 600000 } },
+      ops: { last: Date.now() - 120000, list: { kicks: { d: '1-1', stock: 18, sup: 40, heat: 0 } } },
     })));
 
     let releaseModule;
@@ -45,12 +47,17 @@ const modulePath = new URL('game.js', url).pathname;
     console.log('PASS mobile menu, saved profile, and city entry stay usable with the game download held');
 
     releaseModule();
-    await page.waitForFunction(() => window.DCT?.myCar && !document.getElementById('boot'), undefined, { timeout: 70000 });
+    await page.waitForFunction(() => (window.DCT?.myCar && !document.getElementById('boot')) ||
+      /DCT-/.test(document.getElementById('startupStatus')?.textContent), undefined, { timeout: 70000 });
+    assert.equal(await page.locator('#startupStatus').textContent(), '', 'City startup should not show a failure code');
     assert.equal(await page.locator('#startupNote').isHidden(), true);
     assert.equal(await page.evaluate(() => DCT.SAVE.name), 'Ready Rider');
     assert.ok(await page.evaluate(() => DCT.SAVE.cash >= 5432));
+    assert.ok(await page.evaluate(() => DCT.ck.PLACES.some(place => place.id === 'op_kicks')));
+    assert.ok(await page.evaluate(() => DCT.SAVE.ops.list.kicks.stock > 18));
+    assert.equal(await page.evaluate(() => DCT.TURF['1-1'].crew), 'TEST');
     assert.deepEqual(errors, []);
-    console.log('PASS one queued tap enters the city after a real WebGL frame, retaining saved progress');
+    console.log('PASS one queued tap enters the city after a real WebGL frame, retaining saved progress, territory, and a running crew operation');
   } finally {
     await browser.close();
   }
