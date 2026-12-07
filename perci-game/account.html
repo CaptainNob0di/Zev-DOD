@@ -29,6 +29,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border
 small{color:var(--muted)}
 a{color:var(--gold)}
 .hide{display:none}
+#ownerTools{margin-top:18px;padding:12px 0;border-top:1px solid #3a3150}
+#ownerTools summary{cursor:pointer;font-weight:700;color:var(--text)}
+#ownerTools ul{padding-left:22px;margin:8px 0}
+#ownerTools li+li{margin-top:8px}
 </style>
 </head>
 <body>
@@ -71,6 +75,14 @@ a{color:var(--gold)}
     <div id="saves"></div>
     <button id="news" class="alt hide" type="button">WEEKLY LOCAL EVENTS + DEALS</button>
     <button id="shout" class="alt hide" type="button">MY PERCI SHOUT-OUT</button>
+    <details id="ownerTools" hidden>
+      <summary>Owner tools</summary>
+      <ul>
+        <li><a href="/newsletter/">Newsletter signups</a></li>
+        <li><a href="/shoutouts/">Perci shout-out log</a></li>
+      </ul>
+      <small>These lists require the site owner’s account.</small>
+    </details>
     <button id="chg" class="alt" type="button">CHANGE PASSWORD</button>
     <button id="out" class="alt" type="button">LOG OUT</button>
   </section>
@@ -173,6 +185,7 @@ a{color:var(--gold)}
     session().then(function (s) {
       var signed = s && s.access_token;
       $('vOut').className = signed && s.email ? 'card hide' : 'card'; $('vIn').className = signed ? 'card' : 'card hide';
+      $('ownerTools').hidden = !(signed && s.email);
       if (window.ZevSave) ZevSave.panel($('saves'));
       if (!signed) return;
       $('who').textContent = s.email ? 'Signed in as ' + s.email : 'Guest account on this device: sign up above to keep your coins safe.';

@@ -24,6 +24,7 @@ import { installHospital } from './hospital.js?v=4';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=16';
 import { GPS, feet } from '../games/citykit/gps.js?v=18';
+import { createLocationMarkers } from './location-markers.js?v=1';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
@@ -1535,7 +1536,9 @@ function saveCarWear(car) {
   if (wear[car.model] !== previous) save();
 }
 let hudTimer = 0;
+let locationMarkers;
 function update(dt) {
+  if (state !== 'play') locationMarkers?.hide();
   T += dt;
   coinLayer.visible = state === 'play';
   if (state === 'create') {
@@ -1740,7 +1743,14 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z, { indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z)), covered: roofOver }); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); updateRoadFinish(LSKY.wet); archNight(scene, Math.min(1, LSKY.night));
+  const indoors = ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z));
+  if (indoors || ck.custody()) locationMarkers?.hide();
+  else {
+    locationMarkers ||= createLocationMarkers(scene, landmarkLocations());
+    locationMarkers.tick(dt, camera, Q.level);
+  }
+  follow(pl.x, pl.z);
+  LSKY.update(dt, camera.position.x, camera.position.z, { indoor: indoors, covered: roofOver }); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); updateRoadFinish(LSKY.wet); archNight(scene, Math.min(1, LSKY.night));
   // (road wetness is driven by LSKY.wet above: it soaks in during rain and dries slowly after)
   const nav = navTick(dt);
   hudTimer -= dt;
@@ -2123,6 +2133,27 @@ function phDraw() {
 const gps = new GPS(scene, city, { col: '#c86bff', voice: SAVE.gpsVoice !== false });
 let WP = null;   // your own pin (from the Maps app)
 const MAPV = { cx: 0, cz: 0, z: 1.4, follow: true };
+function landmarkLocations() {
+  const landmarks = [];
+  const add = (name, icon, tint, x, z, y = 5.5) => {
+    landmarks.push({ name, icon, color: '#' + new THREE.Color(tint).getHexString(), x, y, z });
+  };
+  for (const place of ck.dots()) {
+    if (!place.name || !place.icon) continue;
+    const venue = ck.PLACES.find((p) => p.x === place.x && p.z === place.z);
+    const z = venue?.room ? venue.room.fz - .65 : venue?.kind === 'arms' ? place.z - 8.5 : place.z;
+    add(place.name, place.icon, place.c, place.x, z, venue?.kind === 'atm' ? 3.9 : 5.5);
+  }
+  const shopIcons = { money: '💳', cafe: '☕', food: '🍴', arcade: '🎮', gym: '🏋️', barber: '✂️' };
+  for (const shop of SHOP_SPOTS) add(shop.name, shopIcons[shop.kind] || '🛍️', '#df8bff', shop.cx, shop.cz - shop.d / 2 - .85);
+  for (const home of HOMES) add(home.name, '🏠', '#a6b9ff', home.x, home.entryZ + .5, 6);
+  for (const lot of parkingLots) add(lot.name, '🅿️', '#66c7ff', lot.x, lot.z, 4.5);
+  add('Dream Motors', '🚗', '#ffd60a', DEALER.x, DEALER.z, 6.4);
+  add('Dream City General Hospital', '✚', '#f57389', HOSP.entrance.x, HOSP.entrance.z, 7.2);
+  if (ZEV) add('ZEV Sports', '🔧', '#f9b075', ZEV.x, ZEV.z, 5.6);
+  add('The beach', '🌴', '#71e3cb', city.roadC(0) - 20, 0, 4.8);
+  return landmarks;
+}
 function DESTS() {
   const P = (k) => ck.PLACES.find((p) => p.kind === k), L = [];
   if (gps.dest && !WP) L.push({ icon: '🎯', name: 'Objective', x: gps.dest.x, z: gps.dest.z });
