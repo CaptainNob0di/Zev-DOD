@@ -119,9 +119,6 @@ export function installMissions(C) {
       g.position.set(0, -.06, 0);
       p.arms[0].hand.add(g);
       g.visible = false;
-      const tag = ck.tagSprite(paid ? 'CREW BACKUP' : 'CREW DEFENDER', '#102a28', '#aceece', 1.85);
-      tag.position.y = 2.3;
-      p.root.add(tag);
       p.root.position.set(spot.x, city.groundAt(spot.x, spot.z), spot.z);
       p.root.name = paid ? 'Hold the Block backup' : 'Hold the Block defender';
       scene.add(p.root);

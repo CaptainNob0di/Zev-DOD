@@ -134,18 +134,26 @@ const modulePath = new URL('game.js', url).pathname;
 
     await openCorner();
     await page.locator('[data-corner="crew"]').tap();
+    await page.locator('[data-corner="crew"]').tap();
+    await page.locator('[data-corner="crew"]').tap();
+    assert.equal(await page.locator('[data-corner="crew"]').isDisabled(), true);
+    await page.locator('[data-corner="recall"]').tap();
+    assert.equal(await page.locator('[data-corner="crew"]').isEnabled(), true);
+    await page.locator('[data-corner="crew"]').tap();
     await page.locator('#phClose').tap();
     const crewResult = await page.evaluate(() => {
-      const crew = !!DCT.scene.getObjectByName('Corner crew seller');
-      for(let i = 0; i < 120 && DCT.SAVE.cornerV1.sold < 2; i++) DCT.update(.12);
+      const crew = DCT.scene.children.filter(o => o.name === 'Corner crew seller');
+      for (let i = 0; i < 130 && DCT.SAVE.cornerV1.sold < 4; i++) DCT.update(.12);
       const stored = JSON.parse(localStorage.getItem('dct_save_v1')).cornerV1;
-      return { crew, sold: stored.sold, stock: stored.stock, earned: stored.earned };
+      return { sellers: crew.length, tagged: crew.some(o => o.children.some(n => n.isSprite)),
+        sold: stored.sold, stock: stored.stock, earned: stored.earned };
     });
-    assert.ok(crewResult.crew && crewResult.sold === 2 && crewResult.stock === 12 && crewResult.earned >= 60);
+    assert.ok(crewResult.sellers === 3 && !crewResult.tagged && crewResult.sold === 4 &&
+      crewResult.stock === 10 && crewResult.earned >= 120, JSON.stringify(crewResult));
     await page.evaluate(() => { DCT.pl.z += 20; DCT.update(.05); });
     assert.equal(await page.evaluate(() => !!DCT.scene.getObjectByName('Corner crew seller')), false);
     assert.deepEqual(errors, []);
-    console.log('PASS mobile Corner Sales app, growing, walk-up sale, crew sale, save persistence, and closing on departure');
+    console.log('PASS mobile Corner Sales, three untagged sellers, recalling and assigning a seller, shared stock, and closing on departure');
 
     const hospitalPin = page.locator('.locationMarker[data-location="Dream City General Hospital"]:visible');
     async function faceHospital(distance) {

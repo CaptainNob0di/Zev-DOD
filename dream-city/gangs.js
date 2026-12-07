@@ -1,5 +1,5 @@
 /* Dream City crews: rival NPC crews that raid territory, defenders that hold yours, and crew upgrades. */
-import { THREE, makePerson, animPerson, wrapA, PEOPLE, textTex } from '../games/citykit/citykit.js?v=46';
+import { THREE, makePerson, animPerson, wrapA, PEOPLE } from '../games/citykit/citykit.js?v=46';
 import { inShop } from './shops.js?v=22';
 import { PATROL_LIMIT_PER_CREW, patrolTerritoryCrew, patrolThreat, patrolRoute, nextPatrolCorner, patrolSpots, choosePatrolSpot, patrolOffscreen } from './rival-patrol.js?v=3';
 
@@ -72,17 +72,8 @@ export function installGangs(C) {
     // The host owns the AI. Keep the existing payout protocol for remote players.
     if (by === N.id && C.onNpcLoot?.(m, 'street', cash)) return;
     reward(by, cash, m.team === 'raid' ? 'Raider down +$60' : 'Rival down +$25'); }
-  function removeLabel(m) {
-    if (!m.label) return;
-    const labelKey = m.label.userData.crewLabel;
-    if (labelKey) {
-      const cached = defenderLabels.get(labelKey);
-      if (--cached.refs === 0) { cached.map.dispose(); defenderLabels.delete(labelKey); }
-    }
-    m.label.material.dispose(); m.p.root.remove(m.label); m.label = null;
-  }
   function removeModel(m) {
-    removeLabel(m); PEOPLE.delete(m.p.root); scene.remove(m.p.root);
+    PEOPLE.delete(m.p.root); scene.remove(m.p.root);
   }
   function remove(m) { m.gone = true; removeModel(m); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }   // gone = out of the fight for good
   // a clear street spot: never inside a shop or pushed into a wall
@@ -103,7 +94,7 @@ export function installGangs(C) {
   const edge = (d, r) => freeSpot(d.x, d.z, Math.max(2, r - 3), r + 3);
 
   /* ---------- defenders (host) ---------- */
-  const spawned = new Map(), postCache = new Map(), defenderLabels = new Map();
+  const spawned = new Map(), postCache = new Map();
   function cornerPosts(d) {
     if (postCache.has(d.id)) return postCache.get(d.id);
     const posts = [];
@@ -120,19 +111,7 @@ export function installGangs(C) {
   function identifyDefender(m, crew, district) {
     m.p.root.name = 'Corner crew defender';
     m.p.root.userData.district = district;
-    if (!crew || m.crew === crew && m.label) return;
-    removeLabel(m);
-    m.crew = crew;
-    const name = crew.replace(/^SOLO-/, '').slice(0, 20) || 'CREW';
-    let cached = defenderLabels.get(name);
-    if (!cached) {
-      cached = { map: textTex(name, 512, 80, '#201426', '#fff', '800 36px Poppins, sans-serif'), refs: 0 };
-      defenderLabels.set(name, cached);
-    }
-    cached.refs++;
-    const label = m.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: cached.map }));
-    label.userData.crewLabel = name;
-    label.position.y = 2.34; label.scale.set(2.7, .42, 1); m.p.root.add(label);
+    if (crew) m.crew = crew;
   }
   function manageDefenders(ps) {
     for (const d of DISTRICTS) {
@@ -165,18 +144,9 @@ export function installGangs(C) {
     }
   }
 
-  // Two named sidewalk walkers per faction, independent of district ownership.
+  // Two sidewalk walkers per faction, independent of district ownership.
   const patrolLots = new Map(city.lots.map(lot => [`${lot.i},${lot.j}`, lot]));
   const allSpots = patrolSpots(city.lots);
-  const patrolLabels = new Map();
-  function addPatrolLabel(p, rv) {
-    let map = patrolLabels.get(rv.name);
-    if (!map) { map = textTex(rv.name, 512, 80, '#15101d', rv.col, '800 36px Poppins, sans-serif'); patrolLabels.set(rv.name, map); }
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map }));
-    label.position.y = 2.29; label.scale.set(2.55, .37, 1); p.root.add(label);
-    p.root.userData.roamingRival = true;
-    return label;
-  }
   let patrolScan = 0;
   function managePatrols(dt, ps) {
     patrolScan -= dt;
@@ -206,7 +176,7 @@ export function installGangs(C) {
       const index = (spot.index + (dir > 0 ? 1 : 0)) % 4;
       const m = spawn('riv', rv.col, spot.at.x, spot.at.z, d, rv.hair, rv.skin, 45, 5, 'pistol', rv.name);
       Object.assign(m, { patrol: true, post: spot.at, routeLot: spot.lot, routeIndex: index, routeDir: dir, hops: k });
-      m.label = addPatrolLabel(m.p, rv);
+      m.p.root.userData.roamingRival = true;
       walkers.push(m);
     }
   }
@@ -445,7 +415,6 @@ export function installGangs(C) {
       reservations.set(m.patrolTarget, m);
     for (let i = MEN.length - 1; i >= 0; i--) {
       const m = MEN[i];
-      if (m.team === 'def') m.label.visible = m.down <= 0;
       if (m.down > 0) { m.down -= dt; if (m.down <= 0) { if (m.team === 'raid') { remove(m); continue; } m.hp = m.maxhp; m.p.root.rotation.x = 0; m.x = m.post.x; m.z = m.post.z; } else { m.p.root.position.set(m.x, city.groundAt(m.x, m.z) + 0.35, m.z); continue; } }
       think(m, dt, ps, reservations); m.g.visible = m.aim; animPerson(m.p, m.sp, dt, m.aim, false, false, 0);
       m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw;
@@ -460,7 +429,7 @@ export function installGangs(C) {
     VIEW = m.raid || null; const now = performance.now(), seen = new Set();
     for (const a of m.men) {
       const [id, tc, col, x, z, yaw, hp, down, aim, sp, crew, did, patrol, counterPlayer] = a; const raid = tc === 1 || tc === 3; seen.add(id); let q = PUP.get(id);
-      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : tc === 2 ? '#222' : '#111', raid ? rv?.skin : tc === 2 ? 1 : undefined, tc === 0 ? 'smg' : 'pistol'); q = { id, p, g, team: ['def', 'raid', 'cop', 'riv'][tc], col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; if (patrol && rv) { q.patrol = true; q.crew = rv.name; q.label = addPatrolLabel(p, rv); } PUP.set(id, q); }
+      if (!q) { const rv = RIVALS.find((r) => r.col === col), { p, g } = build(col, x, z, raid ? rv?.hair : tc === 2 ? '#222' : '#111', raid ? rv?.skin : tc === 2 ? 1 : undefined, tc === 0 ? 'smg' : 'pistol'); q = { id, p, g, team: ['def', 'raid', 'cop', 'riv'][tc], col, x, z, yaw, tx: x, tz: z, tyaw: yaw, hp, down: 0, gang: true, aim: 0, sp: 0, vx: 0, vz: 0, gangHit(dmg) { N.send({ t: 'ghit', id: this.id, dmg }); this.hp -= dmg; if (this.hp <= 0) { this.dwn = 1; this.hitDown = true; } } }; if (patrol && rv) { q.patrol = true; q.crew = rv.name; p.root.userData.roamingRival = true; } PUP.set(id, q); }
       if (tc === 0) identifyDefender(q, crew || owner(did), did);
       q.counterPlayer = counterPlayer;
       const ds = Math.max(0.05, (now - (q.seen || now - 100)) / 1000); q.vx = Math.max(-6, Math.min(6, (x - q.tx) / ds)); q.vz = Math.max(-6, Math.min(6, (z - q.tz) / ds));
@@ -472,7 +441,6 @@ export function installGangs(C) {
     for (const q of PUP.values()) {
       const k = 1 - Math.exp(-dt * 14), ex = Math.min(0.25, (performance.now() - q.seen) / 1000); q.x += (q.tx + q.vx * ex - q.x) * k; q.z += (q.tz + q.vz * ex - q.z) * k; q.yaw += wrapA(q.tyaw - q.yaw) * k;
       const dwn = !!q.dwn; if (dwn && !(q.down > 0)) { q.p.root.rotation.x = -Math.PI / 2; q.g.visible = false; } else if (!dwn && q.down > 0) q.p.root.rotation.x = 0; q.down = dwn ? 1 : 0;
-      if (q.team === 'def' && q.label) q.label.visible = !dwn;
       if (!dwn) { q.g.visible = !!q.aim; animPerson(q.p, q.ssp, dt, !!q.aim, false, false, 0); }
       q.p.root.position.set(q.x, city.groundAt(q.x, q.z) + (dwn ? 0.35 : 0), q.z); q.p.root.rotation.y = q.yaw;
     }

@@ -8,7 +8,7 @@ import { installCrime } from '../games/citykit/crimekit.js?v=60';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
-import { createCornerSales } from './corner-sales.js?v=2';
+import { createCornerSales } from './corner-sales.js?v=3';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
 import { buildParkingLot, createActiveParking } from './active-parking.js?v=1';
@@ -18,8 +18,8 @@ import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=32';
-import { installMissions, MISSIONS } from './missions.js?v=10';
+import { installGangs, RIVALS } from './gangs.js?v=33';
+import { installMissions, MISSIONS } from './missions.js?v=11';
 import { installHospital } from './hospital.js?v=5';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=16';
@@ -1985,7 +1985,6 @@ const cornerSales = createCornerSales({
   canTrade: () => !PH.open && invReady(),
   route: (d) => { setPin(d.x, d.z, 'Corner · ' + d.name); phToggle(false); },
   notify: (text) => toast(text, 2200),
-  tag: (text) => ck.tagSprite(text, '#172a22', '#b7ffac', 1.85),
   onSale: ({ x, z }) => ck.witnessedCrime(2, 'Caught selling weed', 'corner-sale', x, z),
 });
 
