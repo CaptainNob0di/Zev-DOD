@@ -12,6 +12,7 @@ import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
 import { trafficBudget, trafficSpec, moveStreetTraffic } from './street-traffic.js?v=1';
+import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
@@ -36,7 +37,7 @@ import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { installFitness } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=7';
 import { installOps } from './ops.js?v=15';
-import { installNetwork } from './network.js?v=18';
+import { installNetwork } from './network.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
@@ -568,7 +569,7 @@ const OPSYS = installOps({ scene, city, ck, SAVE, save, toast, money: (n) => mon
   route: (p, name) => { setPin(p.x, p.z, name); phApp('map'); },
   startRun: (spec) => startOpRun(spec) });
 // THE NETWORK (network.js): the underground chip empire, the 5th operation
-const NET = installNetwork({ scene, city, ck, SAVE, save, toast, pl, lotAt, chatter, money: (n) => money(n), paintCash: () => paintCash(), beep: (f) => beep(f),
+const NET = installNetwork({ canDispatchCrew: () => !!SAVE.crew && state === 'play' && ck.state === 'play' && !ck.custody() && !ck.K.dead, scene, city, ck, SAVE, save, toast, pl, lotAt, chatter, money: (n) => money(n), paintCash: () => paintCash(), beep: (f) => beep(f),
   openApp: () => phApp('network'), redraw: () => phDraw(), notify: (t) => toast(t, 2800), pin: (x, z, n) => setPin(x, z, n) });
 { const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => { if (CH && CH.kind === 'tacoshift' && CH.started) { const it = !CH.cleaning && (CH.mess || []).find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < (q.kind === 'table' ? 2.0 : 1.9)); return it ? startClean(it) : tacoServe(); } return open0(); }; }
 const BOUTIQUES = [];
@@ -617,6 +618,15 @@ const unitActive = (u) => Number(lifeData().leases[u.key]) > Date.now();
 const leaseActive = (home, floor) => home.units.some((u) => u.floor === floor && unitActive(u));
 const unitAt = (home) => { const fl = floorAt(pl, home.floors); let best = null, bd = 1e9; for (const u of home.units) if (u.floor === fl) { const d = Math.hypot(pl.x - u.door.x, pl.z - u.door.z); if (d < bd) { bd = d; best = u; } } return best; };
 const myUnitHere = (home) => { const fl = floorAt(pl, home.floors), inside = pl.z < home.z + 2.2; if (!inside) return null; return home.units.find((u) => u.floor === fl && (home.units.filter((v) => v.floor === fl).length === 1 || Math.sign(pl.x - home.x) === u.side)) || null; };
+const apartmentCrew = createApartmentCrew({
+  SAVE, save, homes: HOMES, player: pl, leaseEnd: u => Number(lifeData().leases[u.key]) || 0,
+  crew: () => String(SAVE.crew || '').trim(), color: () => SAVE.crewCol,
+  unitHere: home => inResidence(home, pl) ? myUnitHere(home) : null,
+  levelY, groundAt: city.groundAt, clearAt: at => !city.collide({ x: at.x, z: at.z }, .38, at.y).hit,
+  makePerson, attach: root => scene.add(root),
+  remove: root => { PEOPLE.delete(root); scene.remove(root); },
+  pose: (p, dt) => animPerson(p, 0, dt), notify: toast,
+});
 const wage = completed => 50 + Math.min(4, Math.floor(completed / 3)) * 20;
 
 function lifeHTML() {
@@ -629,7 +639,7 @@ function lifeHTML() {
       return '<div class="dcLease"><small>' + u.label + ' · $' + u.rate +
         '/day' + (active ? '<br>Paid through ' + new Date(d.leases[u.key]).toLocaleString() : '') +
         '</small><button class="pbtn" data-life="rent:' + home.index + ':' + u.i + '">' +
-        (active ? 'RENEW' : 'RENT') + '</button></div>';
+        (active ? 'RENEW' : 'RENT') + '</button></div>' + apartmentCrew.html(home, u);
     }).join('') + '</div>').join('');
   return '<h4>HOUSING</h4>' + housing +
     '<h4>EMPLOYMENT</h4><div class="pcard"><b>' + (employer || 'Unemployed') +
@@ -645,6 +655,7 @@ function lifeHTML() {
 
 function lifeAction(code) {
   if (state !== 'play' || ck.state !== 'play' || ck.custody() || ck.K.dead || ck.stunned()) return;
+  if (code.startsWith('aptcrew:')) { apartmentCrew.action(code); return; }
   const d = lifeData(), [op, id, rawFloor] = code.split(':');
   if (op === 'route') {
     const home = HOMES[Number(id)];
@@ -656,7 +667,9 @@ function lifeAction(code) {
     if (SAVE.cash < rate) { toast('Not enough Dream Cash'); return; }
     const key = u.key;
     SAVE.cash -= rate;
-    d.leases[key] = Math.max(Date.now(), Number(d.leases[key]) || 0) + RENT_DAY;
+    const previousExpiry = Number(d.leases[key]) || 0;
+    d.leases[key] = Math.max(Date.now(), previousExpiry) + RENT_DAY;
+    apartmentCrew.onLeasePaid(u, previousExpiry, d.leases[key]);
     save();
     paintCash();
     toast('Rent paid · ' + u.label);
@@ -730,6 +743,7 @@ function sendLift(floor) {
 function updateHousing(dt) {
   for (const home of HOMES) updateResidence(home, pl, dt, !pl.car && !ck.custody() && !ck.K.dead && inResidence(home, pl),
     (u) => unitActive(u), Q.level);
+  apartmentCrew.tick(dt);
   const home = occupiedHome();
   livingRoomLight.intensity = home ? 9 : 0;
   if (home) livingRoomLight.position.set(home.floors > 3 && pl.z < home.z + 2 ? home.x + Math.sign(pl.x - home.x) * 6 : home.x, levelY(floorAt(pl, home.floors)) + 2.5, pl.z < home.z + 2 ? home.z - 3 : home.z + 4.8);

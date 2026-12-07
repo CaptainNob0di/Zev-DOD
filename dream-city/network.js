@@ -2,7 +2,8 @@
    Rise from nothing: flip bags bought from the plug, buy the lab (STORAGE 24), cook batches by hand at the stations,
    meet customers on the street and hand over the product. Rank up from Street Runner to Dream City Overlord.
    Police pressure (1-5) grows with every deal and batch: undercover buyers, lab raids and confiscation. Fictional products only. */
-import { THREE, makePerson, animPerson } from '../games/citykit/citykit.js?v=46';
+import { THREE, makePerson, animPerson, PEOPLE } from '../games/citykit/citykit.js?v=46';
+import { chipSaleQuote, sendChipRunner, recallChipRunner, settleChipRunner } from './crew-chip-delivery.js?v=1';
 
 export const CHIPS = [
   { id: 'red', name: 'Red Rock', rar: 'Common', base: 22, rank: 0, col: '#d7263d', col2: '#ffd1d6' },
@@ -137,15 +138,82 @@ export function installNetwork(ctx) {
   }
   const custs = new Map();   // order id -> NPC at the meet spot
   function accept(id) { const o = N.orders.find((q) => q.id === id); if (!o || o.state !== 'new') return; if (N.orders.filter((q) => q.state === 'active').length >= 2) { toast('Finish an active deal first'); return; } o.state = 'active'; o.ttl = 260; ctx.pin(o.meet.x, o.meet.z, 'Meet ' + o.name); save(); }
-  function decline(id) { N.orders = N.orders.filter((q) => q.id !== id); }
+  function decline(id) { N.orders = N.orders.filter((q) => q.id !== id || q.state !== 'new'); }
+  const canSendCrew = () => Boolean(SAVE.crew && ctx.canDispatchCrew?.() !== false);
+  const onCrewRun = () => N.orders.find(o => o.state === 'crew');
+  let courier = null;
+  function clearCourier() {
+    if (!courier) return;
+    PEOPLE.delete(courier.p.root); scene.remove(courier.p.root); courier = null;
+  }
+  function dispatch(id) {
+    const o = N.orders.find(q => q.id === id);
+    const result = sendChipRunner(N, o, canSendCrew() ? SAVE.crew : null);
+    if (result !== 'sent') {
+      const messages = { noCrew: 'You need an available crew to send a runner.', busy: 'Your runner is already on a delivery.', stock: 'Not enough stock for this order.', unavailable: 'This order is no longer available.' };
+      toast(messages[result]); return;
+    }
+    const cu = custs.get(id);
+    if (cu) { PEOPLE.delete(cu.p.root); scene.remove(cu.p.root); custs.delete(id); }
+    log(`Crew dispatched to ${o.name} with ${o.qty} ${chip(o.prod).name}`);
+    save(); paintStash(); toast(`Crew runner dispatched to ${o.name}.`);
+  }
+  function recall(id, swappedCrews = false) {
+    const o = N.orders.find(q => q.id === id);
+    if (!o?.delivery || (!swappedCrews && o.delivery.due <= Date.now()) || !recallChipRunner(N, o)) return;
+    clearCourier();
+    log(`Recalled the runner for ${o.name}; stock returned`);
+    save(); paintStash(); toast(swappedCrews ? 'Delivery recalled after crew change. Stock returned.' : 'Runner recalled. Stock returned.');
+  }
+  function courierTick(dt, order, seconds) {
+    if (seconds > 5 || Math.hypot(pl.x - order.meet.x, pl.z - order.meet.z) > 38 || Math.abs(pl.y - .25) > 3) { clearCourier(); return; }
+    if (!courier) {
+      const at = [[5,0],[0,5],[-5,0],[0,-5]].map(([x,z]) => ({ x: order.meet.x + x, z: order.meet.z + z }))
+        .find(q => !city.collide({ ...q }, .35, 0).hit && !city.blocked(q.x, q.z, order.meet.x, order.meet.z));
+      if (!at) return;
+      const p = makePerson({ ...LOOKS[0], topCol: SAVE.crewCol || '#9ff5ff', capCol: SAVE.crewCol || '#9ff5ff' });
+      p.root.name = 'Crew Chip Runner'; scene.add(p.root); courier = { p, at };
+    }
+    const { p, at } = courier, k = Math.max(0, Math.min(1, 1 - seconds / 5));
+    const x = at.x + (order.meet.x - at.x) * k, z = at.z + (order.meet.z - at.z) * k;
+    p.root.position.set(x, city.groundAt(x, z), z);
+    p.root.rotation.y = Math.atan2(order.meet.x - at.x, order.meet.z - at.z);
+    animPerson(p, 1.05, dt);
+  }
+  function tickCrew(dt) {
+    const o = onCrewRun();
+    if (!o) { clearCourier(); return; }
+    if (o.delivery.crew !== SAVE.crew) { recall(o.id, true); ctx.redraw(); return; }
+    const now = Date.now(), seconds = (o.delivery.due - now) / 1000;
+    const eta = document.querySelector('[data-ncrew-eta]');
+    if (eta && eta.textContent !== `${Math.max(0, Math.ceil(seconds))}s`) eta.textContent = `${Math.max(0, Math.ceil(seconds))}s`;
+    if (seconds > 0) { courierTick(dt, o, seconds); return; }
+    const c = chip(o.prod), before = rankIdx();
+    const outcome = settleChipRunner(N, o, c, now, ck.immune());
+    if (!outcome) return;
+    clearCourier();
+    if (outcome.status === 'paid') {
+      SAVE.cash += outcome.cash;
+      log(`Crew delivered ${o.qty} ${c.name} to ${o.name} for ${money(outcome.cash)}`);
+      toast(`Crew delivery complete: +${money(outcome.cash)} · +${outcome.rep} rep`, 2600);
+      paintCash(); beep(880);
+    } else {
+      const seized = outcome.status === 'seized';
+      log(`Crew delivery to ${o.name} failed: ${o.qty} ${c.name} ${seized ? 'seized' : 'lost'}`);
+      toast(seized ? 'Crew delivery was a setup. Stock seized; pressure increased.' : 'Buyer ran off with the crew delivery.', 3000);
+    }
+    save(); ctx.redraw();
+    if (rankIdx() > before) { const RR = RANKS[rankIdx()]; toast(`⬆ RANK UP: ${RR.name.toUpperCase()} · ${RR.unlock}`, 4200); beep(1318); }
+  }
   function hand(o) {
     const c = chip(o.prod), I = N.inv[c.id], P = PERSONAS.find((p) => p.id === o.pers), cu = custs.get(o.id);
+    if (o.state !== 'active' || !N.orders.includes(o) || !cu) return;
     if (I.n < o.qty) { toast(`You need ${o.qty} bags of ${c.name} (you have ${I.n})`); return; }
     I.n -= o.qty; paintStash();
     if (o.undercover && !ck.immune()) { log(`${o.name} was undercover. Lost ${o.qty} ${c.name}`); N.stats.lost++; ck.crime(2, 'Selling to an undercover officer', 'net' + o.id); chatter.say(cu.p, "Police! Don't move!"); toast('🚨 It was a setup. Product confiscated', 3000); N.heat = Math.min(100, N.heat + 15); finish(o); return; }
     if (o.pers === 'flaky' && Math.random() < .12) { log(`${o.name} ran off with ${o.qty} ${c.name}`); N.stats.lost++; chatter.say(cu.p, 'Later!'); cu.run = 1; toast(`${o.name} snatched the bags and ran`, 2600); finish(o, true); return; }
-    const pay = Math.round(o.qty * o.each * (.7 + .5 * I.q / 100)); SAVE.cash += pay; N.stats.earned += pay; N.stats.deals++; paintCash();
-    const gain = Math.round(o.qty * (1 + c.rank) * (I.q / 100) * 2 + (o.big ? 25 : 0)); const before = rankIdx(); N.rep += gain; N.heat = Math.min(100, N.heat + 4 + o.qty * .25);
+    const { cash: pay, rep: gain } = chipSaleQuote(o, c, I.q); SAVE.cash += pay; N.stats.earned += pay; N.stats.deals++; paintCash();
+    const before = rankIdx(); N.rep += gain; N.heat = Math.min(100, N.heat + 4 + o.qty * .25);
     chatter.say(cu.p, rnd(P.line)); handoff(cu, c); beep(880); toast(`💵 ${money(pay)} from ${o.name} · +${gain} rep`, 2400); log(`Sold ${o.qty} ${c.name} to ${o.name} for ${money(pay)}`);
     if (rankIdx() > before) { const RR = RANKS[rankIdx()]; toast(`⬆ RANK UP: ${RR.name.toUpperCase()} · ${RR.unlock}`, 4200); beep(1318); }
     finish(o, true);
@@ -165,11 +233,11 @@ export function installNetwork(ctx) {
   /* ---------- the world ticks: orders, customers, market, pressure, events ---------- */
   let orderT = 20, marketT = 240, evT = 120, saveT = 0;
   function tick(dt) {
-    tickBatch(dt);
+    tickBatch(dt); tickCrew(dt);
     for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.t += dt / .6; const k = Math.min(1, f.t); f.o.position.set(f.a.x + (f.b.x - f.a.x) * k, 1.2 + Math.sin(k * Math.PI) * .6, f.a.z + (f.b.z - f.a.z) * k); f.o.rotation.y += dt * 8; if (f.t >= 1.2) { scene.remove(f.o); FLY.splice(i, 1); } }
     orderT -= dt; const r = rankIdx(), open = N.orders.filter((q) => q.state !== 'done').length;
     if (orderT <= 0) { orderT = 45 + Math.random() * 45; if (open < RANKS[r].orders && (N.stats.deals > 0 || CHIPS.some((c) => N.inv[c.id].n > 0) || N.lab)) newOrder(Math.random() < .08 && r >= 2); }
-    for (const o of [...N.orders]) { o.ttl -= dt; if (o.ttl <= 0) { if (o.state === 'active') { log(`${o.name} got tired of waiting`); N.rep = Math.max(0, N.rep - 5); } finish(o); } }
+    for (const o of [...N.orders]) { if (o.state === 'crew') continue; o.ttl -= dt; if (o.ttl <= 0) { if (o.state === 'active') { log(`${o.name} got tired of waiting`); N.rep = Math.max(0, N.rep - 5); } finish(o); } }
     // customers appear at the meet spot when you get close
     for (const o of N.orders) if (o.state === 'active' && !custs.has(o.id) && Math.hypot(pl.x - o.meet.x, pl.z - o.meet.z) < 120) { const p = makePerson(LOOKS[o.look]); p.root.traverse((m) => { if (m.isMesh) m.castShadow = false; }); p.root.position.set(o.meet.x, .31, o.meet.z); scene.add(p.root); custs.set(o.id, { p, x: o.meet.x, z: o.meet.z }); }
     for (const [id, cu] of custs) { const face = Math.atan2(pl.x - cu.x, pl.z - cu.z);
@@ -194,9 +262,17 @@ export function installNetwork(ctx) {
       <div class="ntabs">${['orders', 'stash', 'plug', 'market', 'empire'].map((t) => `<button class="${tab === t ? 'on' : ''}" data-nt="${t}">${t.toUpperCase()}</button>`).join('')}</div>`;
     if (tab === 'orders') { const list = N.orders.filter((o) => o.state !== 'done');
       if (!list.length) h += `<div class="nc"><small>${CHIPS.some((c) => N.inv[c.id].n > 0) || N.lab ? 'No orders right now. Your phone buzzes when someone wants something.' : 'Nobody knows you yet. Pick up a few bags from the plug at STORAGE 24 and orders will start coming in.'}</small></div>`;
+      const busy = Boolean(onCrewRun()), permitted = canSendCrew();
+      h += '<div class="nc"><b>Crew deliveries</b><small>Send one NPC runner at a time. A successful crew delivery pays 85% of the normal sale.</small></div>';
       for (const o of list) { const c = chip(o.prod), P = PERSONAS.find((q) => q.id === o.pers), have = N.inv[c.id].n;
+        if (o.state === 'crew') {
+          const eta = Math.max(0, Math.ceil((o.delivery.due - Date.now()) / 1000));
+          h += `<div class="nc"><b>${o.name} · Crew en route</b><small>${o.qty}× ${c.name} · stock reserved · ETA <span data-ncrew-eta>${eta}s</span></small><button class="nbtn alt" data-ncancel="${o.id}">RECALL RUNNER</button></div>`;
+          continue;
+        }
+        const send = `<button class="nbtn alt" data-ncrew="${o.id}" ${!permitted || busy || have < o.qty ? 'disabled' : ''}>SEND CREW</button>`;
         h += `<div class="nc"><b>${o.name}</b> <small style="display:inline;color:#ffd60a">${P.label}${o.big ? ' · BIG ORDER' : ''}</small><div class="msg">"${o.qty}× ${c.name}. ${rnd(P.line)}"</div><small><span class="chip" style="background:${c.col}"></span>${o.qty} bags · ${money(o.each)} each · ${money(o.qty * o.each)} · you have ${have} · ${Math.ceil(o.ttl)}s</small>
-          ${o.state === 'new' ? `<button class="nbtn" data-na="${o.id}">ACCEPT</button><button class="nbtn alt" data-nd="${o.id}">PASS</button>` : `<button class="nbtn" data-np="${o.id}">ROUTE TO ${o.name.toUpperCase()}</button><small>Meet them and press USE to hand it over.</small>`}</div>`; } }
+          ${o.state === 'new' ? `<button class="nbtn" data-na="${o.id}">ACCEPT</button><button class="nbtn alt" data-nd="${o.id}">PASS</button>${send}` : `<button class="nbtn" data-np="${o.id}">ROUTE TO ${o.name.toUpperCase()}</button>${send}<small>Meet them and press USE to hand it over.</small>`}</div>`; } }
     if (tab === 'stash') { h += `<div class="nc"><b>Stash</b><small>Bags · average quality</small>${CHIPS.map((c) => `<small><span class="chip" style="background:${c.col}"></span>${c.name}: <b>${N.inv[c.id].n}</b> bags · ${N.inv[c.id].q}% ${r < c.rank ? '· 🔒 ' + RANKS[c.rank].name : ''}</small>`).join('')}</div>`;
       if (N.lab) { const pool = CHIPS.filter((c) => c.rank <= r); h += `<div class="nc"><b>Lab · STORAGE 24 · level ${N.lab}</b><small>${lvl().batch} bags per batch · jam chance ${Math.round(lvl().fail * 100)}%</small><small>Cooking next:</small>${pool.map((c) => `<button class="nbtn ${N.cook === c.id ? '' : 'alt'}" data-ncook="${c.id}">${c.name}</button>`).join('')}`;
         const nl = LAB[N.lab]; if (nl) h += `<br><button class="nbtn" data-nup="1" ${r < nl.rank || SAVE.cash < nl.cost ? 'disabled' : ''}>UPGRADE ${money(nl.cost)} · ${RANKS[nl.rank].name}</button>`; h += `<button class="nbtn alt" data-nlab="1">ROUTE TO LAB</button></div>`; }
@@ -210,6 +286,7 @@ export function installNetwork(ctx) {
   }
   function bind(el) { const go = (sel, fn) => el.querySelectorAll(sel).forEach((b) => (b.onclick = () => { fn(b); ctx.redraw(); }));
     go('[data-nt]', (b) => (tab = b.dataset.nt)); go('[data-na]', (b) => accept(b.dataset.na)); go('[data-nd]', (b) => decline(b.dataset.nd));
+    go('[data-ncrew]', (b) => dispatch(b.dataset.ncrew)); go('[data-ncancel]', (b) => recall(b.dataset.ncancel));
     go('[data-np]', (b) => { const o = N.orders.find((q) => q.id === b.dataset.np); if (o) ctx.pin(o.meet.x, o.meet.z, 'Meet ' + o.name); });
     go('[data-ncook]', (b) => { N.cook = b.dataset.ncook; save(); }); go('[data-nlab]', () => ctx.pin(R.cx, R.fz - 2, 'STORAGE 24'));
     go('[data-nbuy]', () => { if (N.lab || rankIdx() < LAB_RANK || SAVE.cash < LAB_COST) return; SAVE.cash -= LAB_COST; N.stats.spent += LAB_COST; N.lab = 1; paintCash(); save(); toast('🕸️ STORAGE 24 is yours. Load supplies at the crates to start a batch', 3200); });
