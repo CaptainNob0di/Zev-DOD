@@ -225,6 +225,13 @@ export function installCrime(ctx) {
       else if (T - lastNoWit > 20) { lastNoWit = T; toast('No cops saw that', 1200); }
       return; }
     police.crime(n, why); addCharge(why, n); }
+  function witnessedCrime(n, why, key, x, z) {
+    if (mode !== 'free' || immune() || crimeCD[key] > T || !copSees(x, z, 26)) return false;
+    crimeCD[key] = T + 8;
+    police.crime(n, why);
+    addCharge(why, n);
+    return true;
+  }
   function reportTick() { if (!report || T < report.t) return; const r = report; report = null; if (mode !== 'free' || police.stars) return; police.crime(1, 'Witness reported: ' + r.why); addCharge(r.why, 1); toast('📞 A witness called the cops on you', 2200); }
   function makeGun(id) {
     const g = new THREE.Group(), black = new THREE.MeshStandardMaterial({ color: '#1b1c20', roughness: 0.4, metalness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8f98', roughness: 0.3, metalness: 0.9 }), wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.7 }), olive = new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 0.6 });
@@ -764,6 +771,8 @@ export function installCrime(ctx) {
   /* ---------- arrest + booking ---------- */
   function arrest() {
     if (ctx.inCar()) ctx.exitCar(); if (ctx.onArrest) ctx.onArrest();
+    const found = ctx.onBookingSearch?.();
+    if (found) addCharge(found.why, found.stars);
     police.clear(); big('BUSTED');
     if (!SAVE.pending.length) addCharge('Resisting arrest', 1);
     setTimeout(() => openPlace({ id: 'booking', name: 'BOOKING · ' + N.pd, kind: 'booking' }), 1200);
@@ -957,10 +966,15 @@ export function installCrime(ctx) {
   }
   function frisk(g) {
     const I = inv(), carry = ['trowel', 'digger', 'spoon', 'scrap', 'tape'].filter((k) => I[k] > 0); police.stun = Math.max(police.stun, 1.8); chatter.say(g.p, pick(GUARD_LINES.frisk));
-    if (!carry.length) { toast('🖐 Shakedown: you were clean', 2000); return; }
-    for (const k of carry) I[k] = 0; save(); const big2 = carry.includes('trowel') || carry.includes('digger');
-    toast(`🖐 Shakedown: they found your ${carry.map((k) => (LOOT_DEF[k] || TOOLS_DIG[k] || { name: k }).name).join(', ')}! Confiscated${big2 ? ' · straight to the hole' : ' · +0:20'}`, 3400);
-    if (big2) setTimeout(() => sendToHole(40, 'contraband'), 1800); else SAVE.custody.left += 20;
+    const extra = ctx.onPrisonSearch?.() || [];
+    if (!carry.length && !extra.length) { toast('🖐 Shakedown: you were clean', 2000); return; }
+    for (const k of carry) I[k] = 0;
+    const big2 = carry.includes('trowel') || carry.includes('digger');
+    if (!big2) SAVE.custody.left += 20;
+    save();
+    const found = carry.map(k => (LOOT_DEF[k] || TOOLS_DIG[k] || { name: k }).name).concat(extra);
+    toast(`🖐 Shakedown: they found your ${found.join(', ')}! Confiscated${big2 ? ' · straight to the hole' : ' · +0:20'}`, 3400);
+    if (big2) setTimeout(() => sendToHole(40, 'contraband'), 1800);
   }
   // an inmate-on-inmate brawl: they square up and trade punches until a guard gets there
   function brawlStep(m, dt) {
@@ -1749,11 +1763,11 @@ export function installCrime(ctx) {
   function nearPlace() { let best = null, bd = 3.2; for (const P of PLACES) { const d = Math.hypot(P.x - pl.x, P.z - pl.z); if (d < bd) { bd = d; best = P; } } return best; }
   function label() {
     if (state !== 'play') return '';
-    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = myJCell(), gate = myGate(); if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) return 'HOLD: PICK CELL LOCK'; if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) return 'HOLD: PICK GATE LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (mode === 'prison' && K.fitLabel) { const fl = K.fitLabel(); if (fl) return fl; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; { const lt = nearLoot(); if (lt) return 'TAKE ' + LOOT_DEF[lt.kind].name; } if (inCell()) return JUSTICE.phase === 'lockdown' ? (digTool() ? `HOLD: DIG TUNNEL (${digTool().name})` : canCraft() ? 'HOLD: CRAFT DIGGER' : 'NEED A TOOL TO DIG') : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
+    if (mode === 'jail' || mode === 'prison') { if (mode === 'jail') { const c = myJCell(), gate = myGate(); if (!c.open && Math.hypot(pl.x - c.cx, pl.z - (c.cz - 2.8)) < 1.8) return 'HOLD: PICK CELL LOCK'; if (!gate.open && Math.hypot(pl.x - gate.x, pl.z - (gate.z + 1.4)) < 1.8) return 'HOLD: PICK GATE LOCK'; if (inCell()) return 'HOLD: SLEEP (SERVE TIME)'; return ''; } if (mode === 'prison') { const hl = ctx.prisonHustleLabel?.(); if (hl) return hl; } if (mode === 'prison' && K.fitLabel) { const fl = K.fitLabel(); if (fl) return fl; } const jl = jobLabel(); if (jl) return jl; if (JUSTICE.phase === 'yard' && Math.hypot(pl.x - JUSTICE.climb.x, pl.z - JUSTICE.climb.z) < 2.2) return 'HOLD: CLIMB THE WALL'; { const lt = nearLoot(); if (lt) return 'TAKE ' + LOOT_DEF[lt.kind].name; } if (inCell()) return JUSTICE.phase === 'lockdown' ? (digTool() ? `HOLD: DIG TUNNEL (${digTool().name})` : canCraft() ? 'HOLD: CRAFT DIGGER' : 'NEED A TOOL TO DIG') : 'HOLD: SLEEP (SERVE TIME)'; if (nearBoard()) return 'WORK DETAIL: PICK A JOB'; return jobLabel(); }
     if (ctx.inCar()) return ''; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp) return 'LOOK: ' + sp.name.toUpperCase(); } const P = nearPlace(); if (P) return P.label ? P.label : P.kind === 'arms' ? 'GUN STORE' : P.kind === 'pd' ? 'POLICE DESK' : (SAVE.pending.length || SAVE.warrant ? 'FACE THE JUDGE' : 'COURTHOUSE');
     return '';
   }
-  function interact() { if (state === 'play' && mode === 'prison' && takeLoot()) return true; if (state === 'play' && mode === 'prison' && K.fitUse && K.fitUse()) return true; if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
+  function interact() { if (state === 'play' && mode === 'prison' && ctx.prisonHustleUse?.()) return true; if (state === 'play' && mode === 'prison' && takeLoot()) return true; if (state === 'play' && mode === 'prison' && K.fitUse && K.fitUse()) return true; if (state === 'play' && nearBoard()) { openPlace({ id: 'jobs', name: 'WORK DETAIL', kind: 'jobs' }); return true; } if (state !== 'play' || mode !== 'free' || ctx.inCar()) return false; if (ARMS && ARMS.inside(pl.x, pl.z)) { const sp = ARMS.near(pl.x, pl.z); if (sp && !nearPlace()) { if (police.stars) { toast('Big Dee: not with cops on you'); return true; } state = 'inspect'; me().root.visible = false; INSP.open(sp); return true; } } const P = nearPlace(); if (!P) return false; if (P.onOpen) { P.onOpen(P); return true; } if (police.stars && P.kind !== 'pd') { toast('Not while the cops are on you'); return true; } openPlace(P); return true; }
   { const b = $('ckAct'); let held = false; const on = (e) => { e.preventDefault(); e.stopPropagation(); held = true; if (!interact()) {} }, off = () => (held = false); b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off); K.heldBtn = () => held; }
   /* ---------- TRAFFIC STOPS + CITATIONS ----------
      Speeding past a patrol car, or a small driving offence a cop sees, gets you pulled over: lights on, the cruiser
@@ -1905,6 +1919,7 @@ export function installCrime(ctx) {
     if (CT.on) { if (c === 'Space' || c === 'Enter' || c === 'KeyE') CT.skip = true; else if (c === 'Escape' && CT.phase === 'wait') leaveCourt(); return true; }
     if (state === 'shop') { if (c === 'Escape' || c === 'KeyE') shopExit(); return true; }
     if (state === 'inspect') { if (c === 'Escape' || c === 'KeyE' || c === 'KeyS' || c === 'ArrowDown') INSP.close(); else if (c === 'KeyA' || c === 'ArrowLeft') INSP.go(-1); else if (c === 'KeyD' || c === 'ArrowRight') INSP.go(1); return true; }
+    if (c === 'KeyE' && mode === 'prison' && state === 'play' && ctx.prisonHustleUse?.()) return true;
     if (c === 'KeyE' && nearBoard()) { interact(); return true; }
     if (c === 'KeyE' && nearLoot()) { interact(); return true; }
     if (mode !== 'free') return ['KeyE', 'KeyF', 'Space', 'KeyG'].includes(c);   // custody: no cars, no dash
@@ -1923,7 +1938,7 @@ export function installCrime(ctx) {
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; refillAmmo(w); AMMO[w.id].res = Math.max(AMMO[w.id].res, w.reserve * 2); save(); buildBar(); return w; }
-  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, supplyOffers, buySupply, refillOwnedAmmo, reserveLimit, armorLimit, storefront, sign, tagSprite, makeGun, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, supplyOffers, buySupply, refillOwnedAmmo, reserveLimit, armorLimit, storefront, sign, tagSprite, makeGun, witnessedCrime, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }

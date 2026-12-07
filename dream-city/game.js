@@ -4,10 +4,11 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=58';
+import { installCrime } from '../games/citykit/crimekit.js?v=59';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=15';
+import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
-import { createCornerSales } from './corner-sales.js?v=1';
+import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
 import { installGangs, RIVALS } from './gangs.js?v=26';
@@ -399,7 +400,22 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
 const OWNER = { on: false };   // set once the server confirms the site owner is signed in (bottom of this file)
-const ck = installCrime({ onNpcLoot: dropNpcLoot, immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({
+  onNpcLoot: dropNpcLoot,
+  onBookingSearch: () => {
+    const units = cornerSales.confiscate();
+    if (!units) return null;
+    toast(`Booking search: ${units} units confiscated. Possession added.`, 3000);
+    return { why: 'Possession of weed stock', stars: 1 };
+  },
+  onPrisonSearch: () => {
+    const found = [], units = cornerSales.confiscate();
+    if (units) found.push(`weed stock (${units})`);
+    if (prisonHustles.confiscate()) found.push('yard parcel');
+    return found;
+  },
+  prisonHustleLabel: () => prisonHustles.label(),
+  prisonHustleUse: () => prisonHustles.use(), immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -1550,7 +1566,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); cornerSales.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); cornerSales.tick(dt); prisonHustles.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1709,7 +1725,50 @@ const cornerSales = createCornerSales({
   route: (d) => { setPin(d.x, d.z, 'Corner · ' + d.name); phToggle(false); },
   notify: (text) => toast(text, 2200),
   tag: (text) => ck.tagSprite(text, '#172a22', '#b7ffac', 1.85),
+  onSale: ({ x, z }) => ck.witnessedCrime(2, 'Caught selling weed', 'corner-sale', x, z),
 });
+
+const prisonHustles = createPrisonHustles({
+  scene, save, player: () => pl,
+  yard: () => ck.JUSTICE.prison,
+  custody: () => ck.mode === 'prison' ? SAVE.custody : null,
+  allowed: () => invPrisonHustle(),
+  position: (x, z) => city.collide({ x, z }, .5, .35),
+  makePerson: (name, color) => {
+    const p = makePerson({ skin: name === 'Yard runner' ? 4 : 2, hair: 'fade', top: 'tee', topCol: color, pants: '#d08644', shoes: '#dbdbda' });
+    const nameplate = ck.tagSprite(name.toUpperCase(), '#292118', '#ffcb79', 2.2);
+    nameplate.position.y = 2.25;
+    p.root.name = name;
+    p.root.add(nameplate);
+    return p.root;
+  },
+  makeMarker: (name) => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(.5, .24, .34), new THREE.MeshBasicMaterial({ color: '#f2bd63' }));
+    const label = ck.tagSprite('YARD PARCEL', '#292118', '#ffdfb0', 1.65);
+    label.position.y = .65;
+    box.add(label);
+    box.name = name;
+    return box;
+  },
+  watched: (at) => ck.JUSTICE.guardsP.some(g => {
+    if (g.tower || !g.p?.root.visible || g.down > 0) return false;
+    const dx = at.x - g.x, dz = at.z - g.z, distance = Math.hypot(dx, dz);
+    return distance < 5.5 && (distance < 2 || Math.abs(wrapA(Math.atan2(dx, dz) - g.p.root.rotation.y)) < 1.05)
+      && !city.blocked(g.x, g.z, at.x, at.z, 1.45);
+  }),
+  credit: (cash) => PROG.credit(cash),
+  notify: (text) => toast(text, 2600),
+  caught: (why, repeat) => {
+    if (repeat) { ck.sendToHole(20, 'yard hustle'); save(); return; }
+    if (SAVE.custody) SAVE.custody.left += 20;
+    save();
+    toast(`${why} · confiscated · +0:20 on your sentence.`, 3200);
+  },
+});
+function invPrisonHustle() {
+  return state === 'play' && ck.state === 'play' && ck.mode === 'prison' && ck.JUSTICE.phase === 'yard'
+    && !PH.open && !FIT.active && !ck.K.dead && !ck.stunned() && !ck.JUSTICE.hole && !ck.JUSTICE.tased;
+}
 
 const bodyLoot = createBodyLoot({
   THREE, scene, player: () => pl, groundAt: (x, z) => city.groundAt(x, z),

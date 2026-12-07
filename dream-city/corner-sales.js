@@ -5,7 +5,7 @@ export const CORNER_RULES = Object.freeze({
 
 export function createCornerSales(ctx) {
   const { SAVE, save, scene, makePerson, animPerson, groundAt, player, nearby, nearest,
-    owns, canTrade, hasCrew, route, notify, paintCash, tag } = ctx;
+    owns, canTrade, hasCrew, route, notify, paintCash, tag, onSale } = ctx;
   const now = ctx.now || Date.now;
   const random = ctx.random || Math.random;
   const rule = CORNER_RULES;
@@ -129,7 +129,8 @@ export function createCornerSales(ctx) {
     SAVE.cash += price;
     save();
     paintCash();
-    notify(`${run.mode === 'crew' ? 'Crew sale' : 'Corner sale'} · +$${price} Dream Cash`);
+    const spotted = onSale?.({ x: actor.x, z: actor.z });
+    notify(`${run.mode === 'crew' ? 'Crew sale' : 'Corner sale'} · +$${price} Dream Cash${spotted ? ' · Police saw the sale!' : ''}`);
     return true;
   }
 
@@ -184,7 +185,7 @@ export function createCornerSales(ctx) {
           <button class="pbtn" data-corner="crew"${off(!atOwned || !stock.stock || !hasCrew())}>ASSIGN CREW SELLER</button>
           ${run ? '<button class="pbtn no" data-corner="stop">CLOSE CORNER</button>' : ''}
           ${close && !atOwned ? '<button class="pbtn" data-corner="route">ROUTE TO MY CORNER</button>' : ''}
-        </div><small>Customers walk up one at a time. Crew sales stop when you leave the corner.</small></div>`;
+        </div><small>Customers walk up one at a time. Crew sales stop when you leave. Police can spot sales and seize carried stock if you’re arrested or searched. A grow in progress is unaffected.</small></div>`;
   }
 
   function action(op) {
@@ -204,5 +205,12 @@ export function createCornerSales(ctx) {
     if (harvestButton) harvestButton.disabled = !canHarvest();
   }
 
-  return { action, offer, sell: () => run?.mode === 'self' && transact(), tick, view, refresh };
+  function confiscate() {
+    const units = stock.stock;
+    stock.stock = 0;
+    stop();
+    return units; // The caller saves this together with the charge or search penalty.
+  }
+
+  return { action, offer, sell: () => run?.mode === 'self' && transact(), tick, view, refresh, confiscate };
 }
