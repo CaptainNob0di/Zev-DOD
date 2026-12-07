@@ -4,11 +4,12 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=57';
+import { installCrime } from '../games/citykit/crimekit.js?v=58';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=15';
+import { createBodyLoot } from './body-loot.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
-import { installGangs, RIVALS } from './gangs.js?v=25';
-import { installMissions, MISSIONS } from './missions.js?v=7';
+import { installGangs, RIVALS } from './gangs.js?v=26';
+import { installMissions, MISSIONS } from './missions.js?v=8';
 import { installHospital } from './hospital.js?v=3';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=15';
@@ -396,7 +397,7 @@ for (let i = 0; i < 20; i++) { const p = makePerson(PED_LOOKS[i % PED_LOOKS.leng
 const lotAt = (i, j) => city.lots.find((l) => l.i === i && l.j === j);
 const streetGround = city.groundAt;
 const OWNER = { on: false };   // set once the server confirms the site owner is signed in (bottom of this file)
-const ck = installCrime({ immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
+const ck = installCrime({ onNpcLoot: dropNpcLoot, immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = makePerson(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
@@ -890,7 +891,7 @@ function mugSpawn() {
   p.root.position.set(q.x, .25, q.z); scene.add(p.root);
   const m = { p, x: q.x, z: q.z, gun, hp: 55, state: 'stalk', t: 0, swingT: 0, down: 0, flinch: 0,
     get maxhp() { return 55; },
-    gangHit(dmg) { if (m.down > 0) return; m.hp -= dmg; m.flinch = .3; if (m.state !== 'fight') { m.state = 'fight'; mugClose(); } if (m.hp <= 0) { m.down = 1; m.state = 'down'; m.p.root.rotation.x = -Math.PI / 2; const loot = 40 + Math.round(Math.random() * 120); PROG.credit(loot); paintCash(); toast(`You dropped him. Took his stash: +$${loot}`, 2600); feed('🥊 You fought off a mugger'); setTimeout(() => mugClear(), 6000); } } };
+    gangHit(dmg) { if (m.down > 0) return; m.hp -= dmg; m.flinch = .3; if (m.state !== 'fight') { m.state = 'fight'; mugClose(); } if (m.hp <= 0) { m.down = 1; m.state = 'down'; m.p.root.rotation.x = -Math.PI / 2; dropNpcLoot(m, 'street', 40 + Math.round(Math.random() * 120)); toast('Mugger down. Pick up the stash.', 2200); feed('🥊 You fought off a mugger'); setTimeout(() => mugClear(), 6000); } } };
   MUG.m = m;
 }
 function mugOpen() { const m = MUG.m; MUG.choiceT = 6; $('mugTxt').textContent = `${m.gun ? 'He flashes a pistol.' : 'He pulls a knife.'} He wants $${mugCash()}.`; $('mugPay').textContent = `PAY $${mugCash()}`; $('mugUI').classList.add('on'); chatter.say(m.p, pickR(['Run your pockets!', 'Wallet. Now.', 'Don\'t make this hard, run it!'])); audio.blip(220, 140, .3, 'sawtooth', .08); }
@@ -1521,7 +1522,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1561,9 +1562,9 @@ const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null
 const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => toast(t, ms), paintCash: () => paintCash(), beep: (f) => beep(f) });
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
-const G = installGangs({ net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+const G = installGangs({ onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
-const MIS = installMissions({ scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
+const MIS = installMissions({ onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
@@ -1632,6 +1633,34 @@ function inventoryStorage() {
   const car = [myCar, ...PARKED].find(c => c?.own && !c.open && Math.abs(c.speed || 0) < 1 &&
     Math.abs(pl.y) < 1 && Math.hypot(pl.x - c.x, pl.z - c.z) < 4.5);
   return car ? { name: car.M.name + ' · TRUNK', box: d.trunks[car.model] ||= {} } : null;
+}
+
+const bodyLoot = createBodyLoot({
+  THREE, scene, player: () => pl, groundAt: (x, z) => city.groundAt(x, z),
+  canCollect: () => !PH.open && invReady(),
+  giveCash: (cash) => PROG.credit(cash),
+  giveAmmo: (wanted) => {
+    const equipped = ck.WEAPONS[ck.K.w];
+    const canFill = (w) => w?.gun && SAVE.guns2[w.id] && ck.AMMO[w.id].res < ck.reserveLimit(w);
+    const w = canFill(equipped) ? equipped : ck.WEAPONS.find(canFill);
+    if (!w) return null;
+    const qty = Math.min(wanted, ck.reserveLimit(w) - ck.AMMO[w.id].res);
+    ck.AMMO[w.id].res += qty;
+    SAVE.ammo2 = ck.AMMO;
+    save();
+    return { qty, name: w.name };
+  },
+  notify: (cash, ammo) => {
+    const parts = cash ? [`+$${cash}`] : [];
+    for (const [name, qty] of ammo) parts.push(`+${qty} ${name} ammo`);
+    toast(`Picked up ${parts.join(' · ')}`, 1800);
+    beep(920);
+  },
+});
+function dropNpcLoot(npc, kind, amount) {
+  return bodyLoot.spawn(npc, kind === 'officer'
+    ? { cash: 22 + Math.floor(Math.random() * 19), ammo: 5 + Math.floor(Math.random() * 4) }
+    : { cash: amount });
 }
 
 const dropMeshes = new Map();

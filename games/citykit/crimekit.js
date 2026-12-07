@@ -195,8 +195,8 @@ export function installCrime(ctx) {
     document.body.classList.add('hitm'); clearTimeout(shootRay._t); shootRay._t = setTimeout(() => document.body.classList.remove('hitm'), 140);
     if (hit.gangHit) { hit.gangHit(dmg); return; }
     hit.hp = (hit.hp ?? (police.officers.includes(hit) ? 60 : 30)) - dmg;
-    if (police.officers.includes(hit)) { if (hit.hp <= 0) { police.knock(hit); hit.hp = 60; crime(2, 'Took down an officer', 'cop' + Math.random()); } else crime(2, 'Shot at an officer', 'shotcop'); }
-    else { if (hit.hp <= 0) { knockPed(hit); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); } else { crime(1, 'Shot at a civilian', 'civ'); hit.flee = 4; } }
+    if (police.officers.includes(hit)) { if (hit.hp <= 0) { police.knock(hit); if (!w.paint) ctx.onNpcLoot?.(hit, 'officer'); hit.hp = 60; crime(2, 'Took down an officer', 'cop' + Math.random()); } else crime(2, 'Shot at an officer', 'shotcop'); }
+    else { if (hit.hp <= 0) { knockPed(hit); if (!w.paint) ctx.onNpcLoot?.(hit, 'street'); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); } else { crime(1, 'Shot at a civilian', 'civ'); hit.flee = 4; } }
   }
   function reload() { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0 || A.mag === w.mag || A.res <= 0) return; K.reload = 1.1; audio.blip(300, 500, 0.2, 'triangle', 0.05); }
   function knockPed(q) { if (q.down > 0) return; q.down = 10; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.45; if (chatter) chatter.bubble(q.p, 'Ow!', 1.2); }
@@ -254,8 +254,8 @@ export function installCrime(ctx) {
     const fl = new THREE.PointLight('#ff9a3a', 60, 18); fl.position.copy(p).add(new THREE.Vector3(0, 1, 0)); scene.add(fl); setTimeout(() => scene.remove(fl), 160);
     const R = w.explosive === 'rocket' ? 7 : 6;
     if (ctx.explodeHits) ctx.explodeHits(p, R, w.dmg);
-    for (const c of ctx.peds()) if (!(c.down > 0) && Math.hypot(c.x - p.x, c.z - p.z) < R) { knockPed(c); crime(2, 'Explosion hurt people', 'boomciv'); }
-    for (const o of police.officers) if (!(o.down > 0) && Math.hypot(o.x - p.x, o.z - p.z) < R) { police.knock(o); crime(2, 'Blew up an officer', 'boomcop' + Math.random()); }
+    for (const c of ctx.peds()) if (!(c.down > 0) && Math.hypot(c.x - p.x, c.z - p.z) < R) { knockPed(c); ctx.onNpcLoot?.(c, 'street'); crime(2, 'Explosion hurt people', 'boomciv'); }
+    for (const o of police.officers) if (!(o.down > 0) && Math.hypot(o.x - p.x, o.z - p.z) < R) { police.knock(o); ctx.onNpcLoot?.(o, 'officer'); crime(2, 'Blew up an officer', 'boomcop' + Math.random()); }
     for (const c of [...ctx.traffic(), ...police.cars]) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < R + 1) { c.speed = 0; c.root.position.y = 0.3; setTimeout(() => (c.root.position.y = 0), 300); if (c.isCop) crime(2, 'Blew up a cop car', 'boomcar'); else crime(1, 'Blew up a car', 'boomcar2'); } }
     const dme = Math.hypot(pl.x - p.x, pl.z - p.z); if (dme < R * 0.7) hurtMe(40 * (1 - dme / (R * 0.7)));
   }
@@ -1879,8 +1879,8 @@ export function installCrime(ctx) {
     for (const q of ctx.peds()) if (q.down > 0) { q.down -= dt; if (q.down <= 0) { q.p.root.rotation.x = 0; q.flee = 3; } }
     // driving crimes
     if (inCar && car) { const sp = Math.abs(car.speed);
-      for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - car.x, q.z - car.z) < 1.9 && sp > 6) { knockPed(q); crime(1, 'Hit a pedestrian', 'hitped'); }
-      const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer') police.knock(h.unit); crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
+      for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - car.x, q.z - car.z) < 1.9 && sp > 6) { knockPed(q); ctx.onNpcLoot?.(q, 'street'); crime(1, 'Hit a pedestrian', 'hitped'); }
+      const h = police.hitTest(car.x, car.z, 1.6); if (h && sp > 5) { if (h.kind === 'officer' && !(h.unit.down > 0)) { police.knock(h.unit); ctx.onNpcLoot?.(h.unit, 'officer'); } crime(h.kind === 'officer' ? 2 : 1, h.kind === 'officer' ? 'Ran down an officer' : 'Rammed a cop car', 'ram'); }
       for (const c of ctx.traffic()) if (Math.hypot(c.x - car.x, c.z - car.z) < 2.6 && sp > 14) crime(1, 'Reckless driving', 'reck'); }
     // police
     stopTick(dt, inCar, car);

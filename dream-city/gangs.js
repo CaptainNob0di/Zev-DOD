@@ -60,7 +60,11 @@ export function installGangs(C) {
     MEN.push(m); return m;
   }
   function reward(id, amt, msg) { if (id === N.id) { SAVE.cash += amt; paintCash(); save(); toast(msg, 1000); } else N.send({ t: 'gev', ev: 'pay', to: id, amt, msg }); }
-  function kill(m, by) { m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (by && m.team === 'raid') reward(by, 60, 'Raider down +$60'); else if (by && m.team === 'riv') reward(by, 25, 'Rival down +$25'); }
+  function kill(m, by) { m.down = m.team === 'def' || m.team === 'riv' ? 25 : 8; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; if (!by || (m.team !== 'raid' && m.team !== 'riv')) return;
+    const cash = m.team === 'raid' ? 60 : 25;
+    // The host owns the AI. Keep the existing payout protocol for remote players.
+    if (by === N.id && ctx.onNpcLoot?.(m, 'street', cash)) return;
+    reward(by, cash, m.team === 'raid' ? 'Raider down +$60' : 'Rival down +$25'); }
   function remove(m) { m.gone = true; scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }   // gone = out of the fight for good
   // a clear street spot: never inside a shop or pushed into a wall
   function freeSpot(cx, cz, r0, r1) { let p = null;

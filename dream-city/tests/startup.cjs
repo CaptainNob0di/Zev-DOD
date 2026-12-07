@@ -22,6 +22,7 @@ const modulePath = new URL('game.js', url).pathname;
     });
     await page.addInitScript(() => localStorage.setItem('dct_save_v1', JSON.stringify({
       name: 'Saved Rider', crew: 'TEST', cash: 5432, made: true, gfx: 'potato',
+      guns2: { pistol: true }, ammo2: { pistol: { mag: 15, res: 10 } },
       turf: { '1-1': { crew: 'TEST', col: '#ffd60a', t: Date.now() - 600000 } },
       ops: { last: Date.now() - 120000, list: { kicks: { d: '1-1', stock: 18, sup: 40, heat: 0 } } },
     })));
@@ -58,6 +59,40 @@ const modulePath = new URL('game.js', url).pathname;
     assert.equal(await page.evaluate(() => DCT.TURF['1-1'].crew), 'TEST');
     assert.deepEqual(errors, []);
     console.log('PASS one queued tap enters the city after a real WebGL frame, retaining saved progress, territory, and a running crew operation');
+
+    const shot = await page.evaluate(() => {
+      const { ck, camera, city, scene, pl, PEDS, SAVE } = DCT;
+      const x = city.roadC(2), z = city.roadC(2);
+      const target = PEDS[0];
+      Object.assign(pl, { x, y: 0, z, vx: 0, vz: 0 });
+      Object.assign(target, { x, z: z + 4, hp: 10, down: 0 });
+      target.p.root.position.set(x, 0, z + 4);
+      camera.position.set(x, 1.2, z);
+      camera.lookAt(x, 1.2, z + 5);
+      camera.updateMatrixWorld(true);
+      ck.pickWeapon(0);
+      const cash = SAVE.cash, reserve = ck.AMMO.pistol.res;
+      ck.K.cd = 0;
+      ck.fire();
+      const loot = scene.getObjectByName('NPC loot');
+      return { down: target.down > 0, loot: !!loot, cash, reserve, noAutoCredit: SAVE.cash === cash && ck.AMMO.pistol.res === reserve };
+    });
+    assert.deepEqual(shot, { down: true, loot: true, cash: 5432, reserve: 10, noAutoCredit: true });
+    await page.evaluate(() => {
+      const loot = DCT.scene.getObjectByName('NPC loot');
+      Object.assign(DCT.pl, { x: loot.position.x, z: loot.position.z, vx: 0, vz: 0 });
+    });
+    await page.waitForFunction(() => !DCT.scene.getObjectByName('NPC loot'));
+    const collected = await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem('dct_save_v1'));
+      return { cash: DCT.SAVE.cash, reserve: DCT.ck.AMMO.pistol.res, sameSave: stored.cash === DCT.SAVE.cash && stored.ammo2.pistol.res === DCT.ck.AMMO.pistol.res };
+    });
+    assert.ok(collected.cash >= shot.cash + 12 && collected.cash <= shot.cash + 30);
+    assert.ok(collected.reserve >= shot.reserve + 3 && collected.reserve <= shot.reserve + 6);
+    assert.equal(collected.sameSave, true);
+    assert.deepEqual(errors, []);
+    console.log('PASS a downed NPC leaves a pickup; walking over it adds and saves cash and reserve ammo');
+
   } finally {
     await browser.close();
   }

@@ -48,6 +48,7 @@ export function installMissions(C) {
     MEN.push(m); return m;
   }
   function killMan(m) { m.dead = true; m.down = 1; m.g.visible = false; m.p.root.rotation.x = -Math.PI / 2; m.p.root.position.y = city.groundAt(m.x, m.z) + .35;
+    ctx.onNpcLoot?.(m, m.boss ? 'officer' : 'street');
     const bounty = m.boss ? 250 : m.mark ? 0 : 40; if (bounty) { SAVE.cash += bounty; paintCash(); save(); toast(`${m.boss ? 'Lieutenant' : 'Enemy'} down +$${bounty}`, 900); }
     setTimeout(() => { scene.remove(m.p.root); const i = MEN.indexOf(m); if (i >= 0) MEN.splice(i, 1); }, 9000); }
   function alertAll() { if (!M) return; for (const m of MEN) if (!m.alert) { m.alert = true; if (Math.random() < .3) chatter.say(m.p, ['Over there!', 'It\'s a hit!', 'Light him up!', 'Get him!'][Math.floor(Math.random() * 4)]); } }
