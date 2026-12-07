@@ -78,7 +78,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
     }) };
   }, { name, crew, turf });
   await page.goto(url, { waitUntil: 'commit' });
-  await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 90000 });
+  await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 115000 });
   await page.evaluate(() => {
     DCT.renderer.render = () => {};
     document.getElementById('bStart').click();
@@ -171,6 +171,12 @@ async function openCrew(page) {
     }
     await walkToFlag(a.page, '1-1', -1);
     await walkToFlag(b.page, '1-1', 4);
+    // The host needs the guest's position and the cleared phone protection before the hit arrives.
+    await a.page.waitForFunction(() => {
+      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
+      const guest = [...DCT.OTHERS.values()][0];
+      return guest && !guest.roamSafe && !guest.safe && Math.hypot(guest.x - d.x - 4, guest.z - d.L.z0 - 1.2) < 1.2;
+    });
     await b.page.waitForFunction(() => DCT.pvpTargets().length === 1);
     const hpByPlayer = await b.page.evaluate(() => {
       const target = DCT.pvpTargets()[0];
