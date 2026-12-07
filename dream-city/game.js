@@ -5,8 +5,8 @@
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=56';
-import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=13';
-import { initLocalSky } from './localsky.js?v=17';
+import { MenuLobby, LOBBY_CSS, lobbyTicker } from '../games/citykit/lobby.js?v=14';
+import { initLocalSky } from './localsky.js?v=18';
 import { installGangs, RIVALS } from './gangs.js?v=24';
 import { installMissions, MISSIONS } from './missions.js?v=6';
 import { installHospital } from './hospital.js?v=2';
@@ -14,12 +14,13 @@ import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=14';
 import { GPS, feet } from '../games/citykit/gps.js?v=16';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=44';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=44';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=44';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=15';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=17';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=18';
+import { addStreetwear, streetwearEditor } from './streetwear.js?v=1';
 import { createInventory } from './inventory.js?v=2';
-import { roadSurface, streetDetails } from './streets.js?v=14';
+import { roadSurface, streetDetails } from './streets.js?v=15';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=20';
 import { createBloom, createLightBudget } from './post.js?v=13';
 import { installPlaces } from './places.js?v=28';
@@ -30,6 +31,7 @@ import { installOps } from './ops.js?v=13';
 import { installNetwork } from './network.js?v=16';
 
 const $ = (id) => document.getElementById(id);
+const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
 const SK = 'dct_save_v1';
 let previousSave;
 try { previousSave = JSON.parse(localStorage.getItem(SK) || '{}'); } catch { previousSave = {}; }
@@ -316,7 +318,7 @@ function jack(c, cop) { tidyParked();
 // smooth play: collapse the static city into a few big meshes, then let the quality manager pick resolution / shadows / view distance
 streetDetails(city);
 const MERGED = mergeStatic(city.group, 150, { bake: true }); archRefresh(); city.refreshLamps();
-const LSKY = initLocalSky({ scene, RR, camera, toast: (t, ms) => toast(t, ms) });
+const LSKY = initLocalSky({ scene, RR, safe: safeGraphics, toast });
 const GRAPHICS = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'];
 const preferredGraphics = safeGraphics ? 'potato' : GRAPHICS.includes(SAVE.gfx) ? SAVE.gfx : 'auto';
 // Start the menu without bloom or shadow compilation. Apply an explicit saved quality once play begins.
@@ -326,7 +328,7 @@ Q.farMul = SAVE.viewMul || 1;
 Q.apply(Q.level);
 // weather: live / dynamic / fixed; thunder follows lightning
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
-const WEATHERS = ['live', 'dynamic', 'clear', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
+const WEATHERS = ['live', 'dynamic', 'clear', 'cloudy', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
 const TRAFFIC = [], PEDS = [];
 const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
 for (let i = 0; i < 16; i++) { const m = STREET_MODELS[i % STREET_MODELS.length], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? 1 : -1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
@@ -422,7 +424,7 @@ function boutDraw() {
   }
   if (B.colors) h += '<h4 class="bh">COLORWAYS (FREE)</h4>' + COLORWAYS.map(([k, n, cs]) => `<div class="srow"><span>${n}</span><div>${cs.map((c) => `<button class="opt ${TRY[k] === c ? 'on' : ''}" data-col="${k}" data-v="${c}" style="background:${c}"></button>`).join('')}</div></div>`).join('');
   $('crRows').innerHTML = h;
-  const tryIt = (look) => { TRY = look; stage.show(TRY, {}, { x: pl.x, z: pl.z }); boutDraw(); };
+  const tryIt = (look) => { TRY = look; previewActor(TRY, pl); boutDraw(); };
   $('crRows').querySelectorAll('[data-try]').forEach((el) => (el.onclick = (e) => { if (e.target.closest('button')) return; const it = B.items.find((x) => x.id === el.dataset.try); tryIt(Object.assign({}, TRY, it.set)); }));
   $('crRows').querySelectorAll('[data-buy]').forEach((b) => (b.onclick = () => { const it = B.items.find((x) => x.id === b.dataset.buy); if (SAVE.cash < it.price) { toast('Not enough cash'); return; } SAVE.cash -= it.price; SAVE.ward.push(it.id); Object.assign(SAVE.look, it.set); save(); paintCash(); beep(990); chatter.say(B.clerk.p, B.thanks[Math.floor(Math.random() * B.thanks.length)]); toast(`${it.name} is yours`); tryIt(Object.assign({}, SAVE.look)); }));
   $('crRows').querySelectorAll('[data-wear]').forEach((b) => (b.onclick = () => { const it = B.items.find((x) => x.id === b.dataset.wear); Object.assign(SAVE.look, it.set); save(); tryIt(Object.assign({}, SAVE.look)); }));
@@ -430,8 +432,9 @@ function boutDraw() {
   $('crRows').querySelectorAll('[data-col]').forEach((b) => (b.onclick = () => { SAVE.look[b.dataset.col] = b.dataset.v; save(); tryIt(Object.assign({}, SAVE.look)); }));
 }
 function openBoutique(B) {
+  $('crWear').hidden = true;
   BOUT = B; TRY = Object.assign({}, SAVE.look); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on'); $('crTitle').textContent = B.name; $('crDone').textContent = 'DONE';
-  stage.show(TRY, {}, { x: pl.x, z: pl.z }); boutDraw(); chatter.say(B.clerk.p, B.hi);
+  previewActor(TRY, pl); boutDraw(); chatter.say(B.clerk.p, B.hi);
 }
 function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); stage.hide(); rebuildMe(); panel(null); }
 // bank, ATMs and Maybe Castle (counter screens pause the world like the shops do)
@@ -621,8 +624,11 @@ function walkingGround() {
 }
 
 /* ---------- Dream Coins ---------- */
+const coinLayer = new THREE.Group();
+coinLayer.visible = false;
+scene.add(coinLayer);
 const COINS = []; const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20), coinMat = new THREE.MeshStandardMaterial({ color: '#ffd60a', metalness: 0.9, roughness: 0.25, emissive: '#7a5a00', emissiveIntensity: 0.4 });
-function scatterCoins(n = 40) { COINS.forEach((c) => scene.remove(c.m)); COINS.length = 0; for (let i = 0; i < n; i++) { const p = i % 3 ? city.randomSidewalk() : city.randomRoadPoint(); const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.x = Math.PI / 2; m.position.set(p.x, 1.1, p.z); scene.add(m); COINS.push({ m, x: p.x, z: p.z }); } }
+function scatterCoins(n = 40) { coinLayer.clear(); COINS.length = 0; for (let i = 0; i < n; i++) { const p = i % 3 ? city.randomSidewalk() : city.randomRoadPoint(); const m = new THREE.Mesh(coinGeo, coinMat); m.rotation.x = Math.PI / 2; m.position.set(p.x, 1.1, p.z); coinLayer.add(m); COINS.push({ m, x: p.x, z: p.z }); } }
 scatterCoins();
 
 /* ---------- challenges ---------- */
@@ -1221,14 +1227,26 @@ function onKey(c) {
 
 /* character creator: live 3D preview + every style option */
 const stage = new PreviewStage(scene, camera); let afterCreate = null;
+const previewProps = stage.g.children.filter((child) => child.isMesh);
+stage.key.color.set('#f3e5d2');
+const previewRim = stage.g.children.find((child) => child.isPointLight && child !== stage.key);
+previewRim.color.set('#a4bad4');
+previewRim.intensity = 11;
+function previewActor(look, at, onFloor = false) {
+  stage.show(look, {}, at);
+  for (const prop of previewProps) prop.visible = !onFloor;
+  if (onFloor) stage.p.root.position.y = .01;
+  addStreetwear(stage.p);
+}
 function showCharacterPreview() {
   const home = HOMES[1];
-  stage.show(SAVE.look, {}, { x: home.x - 2.2, z: home.z - 3.8 });
+  previewActor(SAVE.look, { x: home.x - 2.2, z: home.z - 3.8 }, true);
   stage.g.position.y = .27;
 }
-function updatePresentationLighting(dt) {
+function updatePresentationLighting(dt, indoor = false) {
   follow(camera.position.x, camera.position.z);
-  LSKY.update(dt, camera.position.x, camera.position.z);
+  LSKY.update(dt, camera.position.x, camera.position.z, { presentation: true, indoor });
+  updateRoadFinish(.42);
   const night = Math.min(1, LSKY.night);
   scene.environmentIntensity = .10 + .32 * (1 - night);
   REFL.setLevel(.35 + .65 * (1 - night));
@@ -1239,7 +1257,10 @@ function updatePresentationLighting(dt) {
 function openCreator(then) {
   afterCreate = then || null; document.querySelectorAll('.scr').forEach((x) => x.classList.remove('on')); $('title').classList.remove('on'); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on');
   $('crTitle').textContent = then ? 'CREATE YOUR CHARACTER' : 'STYLE'; $('crDone').textContent = then ? 'ENTER THE CITY' : 'SAVE';
-  styleEditor($('crRows'), SAVE.look, () => { save(); showCharacterPreview(); });
+  const refresh = () => { save(); showCharacterPreview(); };
+  $('crWear').hidden = false;
+  streetwearEditor($('crWear'), SAVE.look, refresh);
+  styleEditor($('crRows'), SAVE.look, refresh);
   showCharacterPreview();
 }
 $('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
@@ -1269,6 +1290,13 @@ function garageView() {
 }
 
 /* ---------- update ---------- */
+function updateRoadFinish(wet) {
+  const road = city.roadMaterial;
+  road.roughness = .92 - .60 * wet;
+  road.metalness = .12 * wet;
+  road.color.setScalar(1 - .24 * wet);
+  road.envMapIntensity = .8 + 1.3 * wet;
+}
 function saveCarWear(car) {
   if (!car.own || !car.cabin) return;
   const wear = SAVE.carWear ||= {};
@@ -1279,6 +1307,7 @@ function saveCarWear(car) {
 let hudTimer = 0;
 function update(dt) {
   T += dt;
+  coinLayer.visible = state === 'play';
   if (state === 'create') {
     lobby.hide();
     stage.update(dt);
@@ -1287,7 +1316,7 @@ function update(dt) {
       camera.position.set(position.x, position.y + 1.25, position.z + 4.6);
       camera.lookAt(position.x, position.y - .75, position.z);
     }
-    updatePresentationLighting(dt);
+    updatePresentationLighting(dt, true);
     return;
   }
   if (state !== 'play') {
@@ -1428,7 +1457,7 @@ function update(dt) {
   $('tView').hidden = pl.car ? !pl.car.cabin : !!carTransition;
   engine(pl.car, throttle, cockpit);
   // coins
-  for (let i = COINS.length - 1; i >= 0; i--) { const c = COINS[i]; c.m.rotation.z += dt * 3; if (Math.hypot(c.x - pl.x, c.z - pl.z) < (pl.car ? 2.6 : 1.4)) { scene.remove(c.m); COINS.splice(i, 1); SAVE.cash += 10; SAVE.coins++; paintCash(); beep(1200); if (CH && CH.kind === 'hunt') { CH.got++; if (CH.got >= CH.need) finishCh(true, 'ALL COINS'); } } }
+  for (let i = COINS.length - 1; i >= 0; i--) { const c = COINS[i]; c.m.rotation.z += dt * 3; if (Math.hypot(c.x - pl.x, c.z - pl.z) < (pl.car ? 2.6 : 1.4)) { coinLayer.remove(c.m); COINS.splice(i, 1); SAVE.cash += 10; SAVE.coins++; paintCash(); beep(1200); if (CH && CH.kind === 'hunt') { CH.got++; if (CH.got >= CH.need) finishCh(true, 'ALL COINS'); } } }
   if (COINS.length < 10 && !(CH && CH.kind === 'hunt')) scatterCoins(30);
   // traffic: drives its lane, brakes for the player car and the player on foot
   for (const c of TRAFFIC) {
@@ -1472,7 +1501,7 @@ function update(dt) {
     for (const c of TRAFFIC) if (c.speed < 0.5 && !c.honked && Math.hypot(c.x - pl.x, c.z - pl.z) < 12) { c.honked = 3; audio.honk(Math.hypot(c.x - pl.x, c.z - pl.z)); } else if (c.honked) c.honked = Math.max(0, c.honked - dt); }
   chatter.update(dt, [...PEDS, ...SELLERS], pl);
   // HUD
-  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z, { indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z)), covered: roofOver }); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); { const w = LSKY.wet, rm = city.roadMaterial; rm.roughness = .95 - .64 * w; rm.metalness = .2 * w; rm.color.setScalar(1 - .3 * w); rm.envMapIntensity = 1 + 1.2 * w; } archNight(scene, Math.min(1, LSKY.night));
+  follow(pl.x, pl.z); LSKY.update(dt, camera.position.x, camera.position.z, { indoor: ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z)), covered: roofOver }); scene.environmentIntensity = 0.1 + 0.32 * (1 - Math.min(1, LSKY.night)); city.lampBulb.emissiveIntensity = 0.3 + 2.6 * Math.min(1, LSKY.night); city.setLampLevel(Math.min(.8, LSKY.night * 1.1)); updateRoadFinish(LSKY.wet); archNight(scene, Math.min(1, LSKY.night));
   // (road wetness is driven by LSKY.wet above: it soaks in during rain and dries slowly after)
   const nav = navTick(dt);
   hudTimer -= dt;
@@ -1793,12 +1822,16 @@ function phoneTick(dt) {
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
 
-/* ---------- MAIN MENU LOBBY: rooftop stage over the east side of the city, your character + crew + your car ---------- */
-const lobby = new MenuLobby(scene, camera, { at: { x: HOMES[1].x, z: HOMES[1].z + 29 }, y: .27, yaw: 0, title: 'DREAM CITY', kicker: 'TAKEOVER', accent: '#ffd60a', accent2: '#ff4fd8' });
+/* ---------- MAIN MENU LOBBY: your character, crew and car on the street by Dream Lofts ---------- */
+const lobby = new MenuLobby(scene, camera, { at: { x: HOMES[1].x, z: HOMES[1].z + 26 }, makeActor: makePerson });
 function lobbyCast() {
-  const cc = SAVE.crewCol, mate = (k) => Object.assign({}, PED_LOOKS[k % PED_LOOKS.length], { top: 'jacket', topCol: cc, topCol2: '#111111', cap: true, capCol: cc });
+  const cc = SAVE.crewCol;
+  const mate = (k) => Object.assign({}, PED_LOOKS[k % PED_LOOKS.length], {
+    top: k % 2 ? 'hoodie' : 'jacket', topCol: k % 2 ? '#222a32' : cc, topCol2: '#9fb4c6',
+    cap: true, capCol: '#202528', capStyle: 'beanie', faceCovering: k % 2 ? 'Slate' : 'None', denimWash: true,
+  });
   const g = ck.WEAPONS.find((w) => SAVE.guns2 && SAVE.guns2[w.id]);
-  lobby.setCast({ look: SAVE.look }, [{ look: mate(1), aim: true, item: g ? ck.makeGun(g.id) : null }, { look: mate(2) }, { look: mate(3) }, { look: mate(0) }], makeCar(SAVE.car, SAVE.carCol[SAVE.car]));
+  lobby.setCast({ look: SAVE.look }, [{ look: mate(1), aim: !!g, item: g ? ck.makeGun(g.id) : null }, { look: mate(2) }, { look: mate(3) }, { look: mate(0) }], makeCar(SAVE.car, SAVE.carCol[SAVE.car]));
   const turfN = Object.values(TURF).filter((t) => t.crew === myCrew()).length, guns = ck.WEAPONS.filter((w) => SAVE.guns2 && SAVE.guns2[w.id]).length;
   $('lbCard').innerHTML = `<div class="nm">${(SAVE.name || 'NEW PLAYER').toUpperCase()}</div><div class="sb" style="color:${SAVE.crewCol}">${SAVE.crew ? 'CREW · ' + SAVE.crew : 'Riding solo'}${SAVE.warrant ? ' · <span style="color:#ff6b6b">WARRANT</span>' : ''}</div>
     <div class="st"><div><b>$${SAVE.cash.toLocaleString()}</b>Dream Cash</div><div><b>${turfN}</b>Districts</div><div><b>${SAVE.cars.length}</b>Cars</div><div><b>${guns}</b>Guns</div></div>`;

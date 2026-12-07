@@ -1,94 +1,70 @@
-/* ZEV main-menu lobby: a rooftop stage floating above the real city (the skyline is the backdrop).
-   Your character stands in a neon ring with the crew around them and a car on the roof, searchlights sweep,
-   sparks drift, and the camera does a slow cinematic orbit. The DOM half (LOBBY_CSS + markup in each game)
-   puts the logo and menu on the left and a player card on the right (stacked on phones).
-   Used by Dream City Takeover. */
-import { THREE, makePerson, animPerson, holdItem, textTex } from './citykit.js?v=44';
+/* Dream City lobby uses an in-world street and the player's saved character and car. */
+import { THREE, makePerson, animPerson, holdItem } from './citykit.js?v=44';
 
 export class MenuLobby {
-  // opts: { at: {x,z}, y, yaw (direction the cast faces), title, kicker, accent, accent2 }
-  constructor(scene, camera, opts = {}) {
-    this.scene = scene; this.camera = camera; this.o = Object.assign({ at: { x: 0, z: 0 }, y: 46, yaw: 0, title: 'GAME', kicker: '', accent: '#ffd60a', accent2: '#ff4fd8' }, opts);
-    const g = (this.g = new THREE.Group()); g.position.set(this.o.at.x, this.o.y, this.o.at.z); g.rotation.y = this.o.yaw; g.visible = false; scene.add(g);
-    this.t = 0; this.cast = []; this.car = null;
-    const A = this.o.accent, A2 = this.o.accent2;
-    // roof deck + parapet
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(34, 1.2, 26), new THREE.MeshStandardMaterial({ color: '#25222e', roughness: 0.85 })); deck.position.set(0, -0.6, -4); deck.receiveShadow = true; g.add(deck);
-    const tiles = new THREE.Mesh(new THREE.PlaneGeometry(33, 25), new THREE.MeshStandardMaterial({ color: '#2f2b3a', roughness: 0.55, metalness: 0.2 })); tiles.rotation.x = -Math.PI / 2; tiles.position.set(0, 0.01, -4); tiles.receiveShadow = true; g.add(tiles);
-    const wallM = new THREE.MeshStandardMaterial({ color: '#3a3646', roughness: 0.7 });
-    for (const [w, d, x, z] of [[34, 0.4, 0, -17], [0.4, 26, -17, -4], [0.4, 26, 17, -4]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), wallM); m.position.set(x, 0.55, z); g.add(m); }
-    // neon trim along the deck edges
-    for (const [w, x, z, ry] of [[34, 0, 9, 0], [26, -17, -4, Math.PI / 2], [26, 17, -4, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: A2 })); m.position.set(x, 0.05, z); m.rotation.y = ry; g.add(m); }
-    // helipad with an H
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(5.5, 48), new THREE.MeshStandardMaterial({ color: '#1d1b25', roughness: 0.6 })); pad.rotation.x = -Math.PI / 2; pad.position.set(-8, 0.02, -8); g.add(pad);
-    const padRing = new THREE.Mesh(new THREE.RingGeometry(5, 5.4, 48), new THREE.MeshBasicMaterial({ color: '#f2f2f2' })); padRing.rotation.x = -Math.PI / 2; padRing.position.set(-8, 0.03, -8); g.add(padRing);
-    const H = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ map: textTex('H', 256, 256, 'rgba(0,0,0,0)', '#f2f2f2', '900 220px Anton, Impact, sans-serif'), transparent: true })); H.rotation.x = -Math.PI / 2; H.position.set(-8, 0.04, -8); g.add(H);
-    // the hero ring: glowing floor ring + soft disc
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.06, 8, 64), new THREE.MeshBasicMaterial({ color: A })); this.ring.rotation.x = Math.PI / 2; this.ring.position.y = 0.06; g.add(this.ring);
-    this.ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.025, 6, 64), new THREE.MeshBasicMaterial({ color: A2, transparent: true, opacity: 0.8 })); this.ring2.rotation.x = Math.PI / 2; this.ring2.position.y = 0.05; g.add(this.ring2);
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshBasicMaterial({ map: radial(A), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
-    // giant neon sign behind the cast: the game title
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.5), new THREE.MeshBasicMaterial({ map: logoTex(this.o.title, this.o.kicker, A, A2), transparent: true, depthWrite: false })); sign.position.set(2, 7.5, -14); g.add(sign); this.sign = sign;
-    for (const sx of [-6, 10]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 6, 0.25), new THREE.MeshStandardMaterial({ color: '#555', metalness: 0.8, roughness: 0.4 })); leg.position.set(sx, 3, -14.3); g.add(leg); }
-    // water tower + AC units so it reads as a real roof
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 3.4, 20), new THREE.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.9 })); tank.position.set(13, 5, -13); g.add(tank);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.4, 20), new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 0.9 })); cone.position.set(13, 7.4, -13); g.add(cone);
-    for (const [x, z] of [[13, -13], [11.5, -11.5], [14.5, -11.5], [11.5, -14.5], [14.5, -14.5]].slice(1)) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.3, 6), new THREE.MeshStandardMaterial({ color: '#333' })); l.position.set(x, 1.65, z); g.add(l); }
-    for (const [x, z] of [[-14, 4], [-14, 1], [14, 5]]) { const ac = new THREE.Mesh(new THREE.BoxGeometry(2, 1.3, 2), new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.5, roughness: 0.5 })); ac.position.set(x, 0.65, z); g.add(ac); const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.05, 20), new THREE.MeshStandardMaterial({ color: '#333' })); fan.position.set(x, 1.33, z); g.add(fan); }
-    // searchlights: two beams sweeping the sky
-    this.beams = [];
-    for (const [x, col] of [[-12, A], [12, A2]]) { const base = new THREE.Group(); base.position.set(x, 0, -12); g.add(base);
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1, 16), new THREE.MeshStandardMaterial({ color: '#222', metalness: 0.7 })); can.position.y = 0.5; base.add(can);
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(4, 90, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.geometry.translate(0, -45, 0); beam.rotation.x = Math.PI; beam.position.y = 1;
-      const piv = new THREE.Group(); piv.position.y = 1; piv.add(beam); beam.position.y = 0; base.add(piv); this.beams.push(piv); }
-    // drifting sparks
-    const N = 160, pos = new Float32Array(N * 3); this.sp = []; for (let i = 0; i < N; i++) { const s = { x: (Math.random() - 0.5) * 24, y: Math.random() * 9, z: (Math.random() - 0.5) * 16 - 3, v: 0.3 + Math.random() * 0.8 }; this.sp.push(s); }
-    this.pg = new THREE.BufferGeometry(); this.pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.pts = new THREE.Points(this.pg, new THREE.PointsMaterial({ color: A, size: 0.16, map: radial('#ffffff'), alphaTest: 0.01, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(this.pts);
-    // stage lights
-    const key = new THREE.PointLight('#fff2dc', 60, 20); key.position.set(3, 5, 5); g.add(key);
-    const rimA = new THREE.PointLight(A2, 45, 16); rimA.position.set(-4, 3, -3); g.add(rimA);
-    const rimB = new THREE.PointLight(A, 40, 16); rimB.position.set(5, 2.5, -3); g.add(rimB); this.rims = [rimA, rimB];
+  constructor(scene, camera, { at, y = 0, makeActor = makePerson }) {
+    this.camera = camera;
+    this.makeActor = makeActor;
+    this.g = new THREE.Group();
+    this.g.name = 'Street lobby';
+    this.g.position.set(at.x, y, at.z);
+    this.g.visible = false;
+    scene.add(this.g);
+    this.t = 0;
+    this.cast = [];
+    this.car = null;
+    this.eye = new THREE.Vector3();
+    this.target = new THREE.Vector3();
+    const key = new THREE.PointLight('#d6e9ff', 21, 11);
+    key.position.set(2, 3.2, 3.9);
+    this.g.add(key);
+    const rim = new THREE.PointLight('#ffd6ae', 14, 10);
+    rim.position.set(-2.2, 2.35, -2.8);
+    this.g.add(rim);
   }
-  // hero: { look, opts, item }, crew: [{ look, opts, item, aim }], car: a makeCar() result or null
+
   setCast(hero, crew = [], car = null) {
-    for (const c of this.cast) this.g.remove(c.p.root); this.cast = [];
-    if (this.car) this.g.remove(this.car.root); this.car = null;
-    const spots = [[0, 0, 0], [-2.6, -1.4, 0.35], [2.6, -1.4, -0.35], [-4.6, -3, 0.5], [4.6, -3, -0.5]];
-    [hero, ...crew].slice(0, 5).forEach((c, k) => { if (!c) return; const p = makePerson(c.look, c.opts || {}); if (c.item) holdItem(p, c.item); const [x, z, ry] = spots[k]; p.root.position.set(x, 0, z); p.root.rotation.y = ry; this.g.add(p.root); this.cast.push({ p, k, ry, aim: !!c.aim, ph: Math.random() * 6 }); });
-    if (car) { this.car = car; car.root.position.set(6.8, 0, -6.5); car.root.rotation.y = -0.7; this.g.add(car.root); }
+    for (const { p } of this.cast) this.g.remove(p.root);
+    this.cast = [];
+    if (this.car) this.g.remove(this.car.root);
+    const spots = [[0, 0, 0], [-1.65, -1.55, .24], [1.55, -1.95, -.29], [-3.3, -4.2, .32], [2.9, -4.6, -.26]];
+    [hero, ...crew].slice(0, spots.length).forEach((actor, i) => {
+      const [x, z, yaw] = spots[i];
+      const p = this.makeActor(actor.look, actor.opts);
+      if (actor.item) holdItem(p, actor.item);
+      p.root.position.set(x, 0, z);
+      p.root.rotation.y = yaw;
+      this.g.add(p.root);
+      this.cast.push({ p, i, yaw, aim: Boolean(actor.aim) });
+    });
+    this.car = car;
+    if (car) {
+      car.root.position.set(3.8, 0, -5.0);
+      car.root.rotation.y = -.78;
+      this.g.add(car.root);
+    }
   }
+
   show() { this.g.visible = true; }
   hide() { this.g.visible = false; }
   get on() { return this.g.visible; }
+
   update(dt) {
-    if (!this.g.visible) return; this.t += dt; const t = this.t;
-    for (const c of this.cast) { animPerson(c.p, 0, dt, c.aim && Math.sin(t * 0.5 + c.ph) > 0.3); c.p.hips.rotation.y = Math.sin(t * 1.1 + c.ph) * 0.12; c.p.root.rotation.y = c.ry + (c.k === 0 ? Math.sin(t * 0.4) * 0.35 : Math.sin(t * 0.3 + c.ph) * 0.12); }
-    this.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.04); this.ring2.rotation.z = t * 0.6; this.ring2.material.opacity = 0.5 + Math.sin(t * 2) * 0.3;
-    this.beams.forEach((b, k) => { b.rotation.z = Math.sin(t * 0.35 + k * 2) * 0.55; b.rotation.x = -0.35 + Math.cos(t * 0.27 + k) * 0.2; });
-    this.rims[0].intensity = 40 + Math.sin(t * 2.2) * 12; this.rims[1].intensity = 36 + Math.cos(t * 1.7) * 10;
-    this.sign.material.opacity = Math.random() < 0.01 ? 0.55 : 1; this.sign.visible = innerWidth / innerHeight > 1.15;
-    const a = this.pg.attributes.position.array; this.sp.forEach((s, i) => { s.y += s.v * dt; if (s.y > 9) s.y = 0; a[i * 3] = s.x + Math.sin(t + i) * 0.3; a[i * 3 + 1] = s.y; a[i * 3 + 2] = s.z; }); this.pg.attributes.position.needsUpdate = true;
-    // cinematic orbit: slow arc in front of the cast, hero framed right of centre on wide screens, centre-top on phones
-    const wide = innerWidth / innerHeight > 1.15, ang = Math.sin(t * 0.12) * 0.42, R = wide ? 7.4 : 9.2, h = wide ? 1.55 : 1.9;
-    const lp = new THREE.Vector3(Math.sin(ang) * R, h, Math.cos(ang) * R), look = new THREE.Vector3(wide ? -2.1 : 0, wide ? 1.75 : 1.2, 0);
-    // shift the look point toward the camera's left so the hero sits on the right third
-    const right = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang)); if (wide) look.copy(new THREE.Vector3(0, 1.75, 0).addScaledVector(right, -2.3));
-    this.g.localToWorld(lp); this.g.localToWorld(look); this.camera.position.copy(lp); this.camera.lookAt(look);
+    if (!this.on) return;
+    this.t += dt;
+    for (const { p, i, yaw, aim } of this.cast) {
+      animPerson(p, 0, dt, aim && Math.sin(this.t * .55 + i) > .5);
+      p.hips.rotation.y = Math.sin(this.t * .9 + i) * .09;
+      p.root.rotation.y = yaw + Math.sin(this.t * .24 + i) * .14;
+    }
+    const wide = innerWidth / innerHeight > 1.15;
+    const orbit = Math.sin(this.t * .27) * .6;
+    this.eye.set((wide ? -.8 : -.1) + orbit, wide ? 1.58 : 1.72, wide ? 4.45 : 4.95);
+    this.target.set(wide ? -1.62 : .12, wide ? 1.2 : .54, 0);
+    this.camera.position.copy(this.g.localToWorld(this.eye));
+    this.camera.lookAt(this.g.localToWorld(this.target));
   }
 }
-function radial(col) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.globalAlpha = 0.55; x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-function logoTex(title, kicker, A, A2) {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 512; const x = c.getContext('2d');
-  x.fillStyle = 'rgba(14,8,26,.82)'; roundRect(x, 20, 20, 2008, 472, 40); x.fill();
-  x.lineWidth = 10; x.strokeStyle = A2; x.shadowColor = A2; x.shadowBlur = 40; roundRect(x, 20, 20, 2008, 472, 40); x.stroke();
-  x.textAlign = 'center'; x.textBaseline = 'middle';
-  if (kicker) { x.shadowColor = A2; x.shadowBlur = 24; x.fillStyle = '#ffffff'; x.font = '900 70px Anton, Impact, sans-serif'; x.fillText(kicker.toUpperCase(), 1024, 110); }
-  x.font = `900 ${kicker ? 250 : 290}px Anton, Impact, sans-serif`; x.shadowColor = A; x.shadowBlur = 50; x.fillStyle = A; x.fillText(title.toUpperCase(), 1024, kicker ? 315 : 265);
-  x.shadowBlur = 0; x.lineWidth = 6; x.strokeStyle = '#ffffff'; x.strokeText(title.toUpperCase(), 1024, kicker ? 315 : 265);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
 
 /* rotating news ticker for the lobby */
 export function lobbyTicker(el, lines) { let i = 0; const go = () => { el.classList.remove('in'); setTimeout(() => { el.innerHTML = lines[i++ % lines.length]; el.classList.add('in'); }, 250); }; go(); return setInterval(go, 4200); }

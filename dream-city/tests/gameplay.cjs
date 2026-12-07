@@ -44,6 +44,7 @@ async function begin(page) {
 
 async function presentationTest(page) {
   await wait(page, () => DCT.camera.position.z > DCT.HOMES[1].z + 25);
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Street lobby').visible), true);
   await page.locator('#lbStyle').click();
   await wait(page, () => document.querySelector('#creator').classList.contains('on') &&
     Math.abs(DCT.camera.position.x - DCT.HOMES[1].x) < 3 && DCT.camera.position.z < DCT.HOMES[1].z);
@@ -51,10 +52,17 @@ async function presentationTest(page) {
   await page.getByRole('button', { name: 'Hair fade', exact: true }).click();
   await wait(page, () => DCT.SAVE.look.hair === 'fade');
   assert.deepEqual(await page.evaluate(() => DCT.camera.position.toArray()), camera);
+  await page.getByRole('button', { name: 'Blue', exact: true }).click();
+  await page.getByRole('button', { name: 'Faded', exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => {
+    const look = JSON.parse(localStorage.getItem('dct_save_v1')).look;
+    return [look.faceCovering, look.denimWash];
+  }), ['Blue', true]);
   await page.locator('#crDone').click();
   await wait(page, () => document.querySelector('#title').classList.contains('on') &&
     DCT.camera.position.z > DCT.HOMES[1].z + 25);
-  console.log('PASS reference stages in menu and character creator, including style redraw');
+  assert.equal(await page.evaluate(() => DCT.scene.getObjectByName('Street lobby').getObjectsByProperty('name', 'Pleated face covering').length >= 3), true);
+  console.log('PASS street menu, character creator, and saved face covering and denim');
 }
 
 async function cabinetTest(page) {

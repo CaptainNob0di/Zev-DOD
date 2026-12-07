@@ -223,11 +223,10 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 <div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span>📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div id="fpDot" aria-hidden="true"></div><button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
 
-<div class="lb on" id="title" style="--a:#ffd60a;--a2:#ff4fd8;--a3:#ff8a1a;--glow:rgba(255,214,10,.45)">
+<div class="lb on" id="title" style="--a:#ffd60a;--a2:#a3bed2;--a3:#efb342;--glow:rgba(255,214,10,.14)">
  <div class="lb-l">
-  <div class="lb-kick lbin">OPEN WORLD · ONLINE · MATURE</div>
+  <div class="lb-kick lbin">ZEV DOD PRESENTS</div>
   <div class="lb-logo lbin" style="animation-delay:.05s"><i>DREAM CITY</i><i>TAKEOVER</i></div>
-  <div class="lb-tag lbin" style="animation-delay:.1s">Make a crew, buy cars, take over districts, and stay one step ahead of Dream City PD.</div>
   <div class="lb-menu">
    <button class="lbb main lbin" style="animation-delay:.15s" id="bStart"><span class="ic">▶</span><span>ENTER THE CITY<small id="lbWho">Pick a name and a crew</small></span></button>
    <button class="lbb lbin" style="animation-delay:.2s" id="lbStyle"><span class="ic">🧍</span><span>CHARACTER<small>Male or female, hair, fits, colors</small></span></button>
@@ -243,66 +242,35 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
  </div>
  <div class="lb-tick"><b>CITY NEWS</b><span id="lbTick"></span></div>
 <style id="dctMenu">
-/* DREAM CITY main menu: neon-noir holo skin (scoped to #title so the other games keep their lobby) */
-#title{--a:#ffd60a;--a2:#ff3df0;--a3:#ff7a1a;--cy:#22e6ff}
-#title:before{background:radial-gradient(ellipse at 18% 50%,rgba(8,2,22,.92),rgba(8,2,22,.55) 45%,rgba(8,2,22,0) 70%),linear-gradient(0deg,rgba(6,2,16,.85),rgba(6,2,16,0) 30%)}
-#title .dx-aur{position:absolute;inset:-30%;pointer-events:none;mix-blend-mode:screen;opacity:.2;filter:blur(70px);background:conic-gradient(from 0deg at 30% 60%,#ff3df0,#22e6ff,#7b2cff,#ffd60a,#ff3df0);animation:dxspin 26s linear infinite}
-@keyframes dxspin{to{transform:rotate(360deg)}}
-#title .dx-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
-#title .dx-grain{position:absolute;inset:-50%;pointer-events:none;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:dxgrain .6s steps(4) infinite}
-@keyframes dxgrain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-1%,3%)}}
-#title .dx-dots{position:absolute;inset:0;pointer-events:none}
-#title .dx-dots i{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px var(--c,#ff3df0);animation:dxrise linear infinite}
-@keyframes dxrise{to{transform:translateY(-110vh);opacity:0}}
-#title .dx-side{position:absolute;right:max(18px,env(safe-area-inset-right));top:96px;writing-mode:vertical-rl;font:900 30px/1 'Noto Sans JP',Anton,sans-serif;letter-spacing:10px;color:transparent;-webkit-text-stroke:1px rgba(255,61,240,.75);text-shadow:0 0 24px rgba(255,61,240,.45);pointer-events:none;opacity:.8}
-#title .dx-side b{display:block;margin-top:14px;font:800 10px Poppins;letter-spacing:6px;color:var(--cy);-webkit-text-stroke:0}
-#title .lb-l{transform:perspective(900px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));transition:transform .25s ease-out}
-#title .lb-kick{display:flex;align-items:center;gap:10px;color:var(--cy);text-shadow:0 0 12px var(--cy)}
-#title .lb-kick:before{content:'';width:34px;height:2px;background:linear-gradient(90deg,var(--cy),transparent)}
-#title .dx-crest{position:relative;width:min(120px,22vw);aspect-ratio:1;margin:0 0 -6px -6px}
-#title .dx-crest svg{position:absolute;inset:0;width:100%;height:100%}
-#title .dx-crest .r1{animation:dxspin 14s linear infinite;transform-origin:50% 50%}#title .dx-crest .r2{animation:dxspin 9s linear infinite reverse;transform-origin:50% 50%}
-@media (min-aspect-ratio:23/20){#title .lb-logo{position:relative}}
-#title .lb-logo{background:linear-gradient(100deg,#fff 0%,#ffe680 18%,var(--a) 34%,#ff9a3d 50%,var(--a2) 66%,var(--cy) 82%,#fff 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;animation:lbin .55s cubic-bezier(.2,1,.3,1) forwards,dxholo 6s ease-in-out infinite alternate;filter:drop-shadow(0 0 18px rgba(255,61,240,.45)) drop-shadow(4px 5px 0 rgba(10,2,24,.9))}
-@keyframes dxholo{to{background-position:100% 0}}
-#title .lb-logo:after{content:'DREAM CITY\ATAKEOVER';white-space:pre;position:absolute;inset:0;color:transparent;-webkit-text-stroke:1px rgba(34,230,255,.55);transform:translate(4px,-3px);mix-blend-mode:screen;animation:dxglitch 5s infinite;pointer-events:none;background:none}
-@keyframes dxglitch{0%,88%,100%{transform:translate(4px,-3px);clip-path:inset(0)}90%{transform:translate(-6px,2px);clip-path:inset(10% 0 55% 0)}93%{transform:translate(8px,-1px);clip-path:inset(60% 0 8% 0)}96%{transform:translate(-3px,3px);clip-path:inset(30% 0 35% 0)}}
-#title .lb-tag{border-left:2px solid var(--a2);padding-left:10px;color:#f3e9ff}
-#title .lb-menu{counter-reset:dx;gap:8px}
-#title .lbb{counter-increment:dx;border:0;border-radius:0;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,14px 100%,0 calc(100% - 14px));background:linear-gradient(100deg,rgba(255,255,255,.14),rgba(120,40,255,.12) 60%,rgba(34,230,255,.08));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding-left:56px;letter-spacing:1.5px;overflow:hidden}
-#title .lbb:before{content:counter(dx,decimal-leading-zero);position:absolute;left:14px;top:50%;transform:translateY(-50%);font:900 18px Anton,Impact,sans-serif;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.7)}
-#title .lbb .ic{display:none}
-#title .lbb:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(34,230,255,.35),transparent);transform:translateX(-120%);transition:transform .5s}
-#title .lbb:hover:after,#title .lbb:focus-visible:after{transform:translateX(120%)}
-#title .lbb:hover,#title .lbb:focus-visible{transform:translateX(10px) skewX(-4deg);box-shadow:0 0 0 1px rgba(34,230,255,.6),0 0 26px rgba(34,230,255,.35)}
-#title .lbb.main{background:linear-gradient(100deg,var(--a),var(--a3) 45%,var(--a2));background-size:200% 100%;animation:lbin .55s cubic-bezier(.2,1,.3,1) forwards,dxholo 3s ease-in-out infinite alternate;color:#14061f;font-size:32px;box-shadow:0 0 40px rgba(255,61,240,.45)}
-#title .lbb.main:before{-webkit-text-stroke:1px rgba(20,6,31,.8)}
-#title .lbb.main:after{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);background-size:250% 100%;transform:none;animation:lbshine 2.6s infinite}
-#title .lb-card{border-radius:4px 22px 4px 22px;background:linear-gradient(160deg,rgba(30,10,60,.78),rgba(8,4,20,.78));border:1px solid rgba(255,61,240,.4);box-shadow:0 0 30px rgba(123,44,255,.35),inset 0 0 22px rgba(34,230,255,.08)}
-#title .dx-pulse{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-#title .dx-pulse span{font:800 10px Poppins;letter-spacing:1.5px;padding:6px 10px;border-radius:999px;background:rgba(8,4,20,.7);border:1px solid rgba(34,230,255,.4);color:#dff9ff}
-#title .dx-pulse span b{color:var(--a)}
-#title .lb-tick{background:linear-gradient(90deg,rgba(255,61,240,.25),rgba(8,2,22,.85) 20%,rgba(8,2,22,.85) 80%,rgba(34,230,255,.25));border-top:1px solid rgba(255,61,240,.45)}
-#title .lb-tick b{background:linear-gradient(90deg,var(--a2),var(--a));color:#fff;text-shadow:0 1px 0 #000;transform:skewX(-10deg)}
-@media (max-aspect-ratio:23/20){#title .lb-kick{display:none}#title .dx-aur{opacity:.14}#title .dx-side{display:none}#title .dx-crest{display:none}#title .lb-logo:after{display:none}#title .lbb{padding-left:46px}#title .lbb:before{left:12px;font-size:15px}#title .dx-pulse{display:none}#title .lb-l{transform:none}}
+#title:before{background:linear-gradient(90deg,#10151df2 0%,#10151dbe 30%,#10151d00 68%),linear-gradient(0deg,#131923dd 0%,#13192300 32%)}
+#title .lb-logo{margin:0 0 14px;background:none;color:#f3f1e9;filter:drop-shadow(0 4px 14px #121922b3);font-size:clamp(46px,6vw,96px);font-weight:900;line-height:.91;letter-spacing:-.025em}
+#title .lb-logo i{white-space:nowrap}
+#title .lb-logo i:last-child{color:var(--a)}
+#title .lb-kick{color:#a9c0d2;text-shadow:none;letter-spacing:4px}
+#title .lb-menu{gap:6px}
+#title .lbb{border:1px solid #aec4d02e;border-radius:4px;background:#161e28d9;backdrop-filter:none;transition:background .15s,border-color .15s;color:#f5f4ef}
+#title .lbb:is(:hover,:focus-visible){transform:none;border-color:#e7c66e;background:#293542}
+#title .lbb.main{color:#1c1c21;background:#ffd60a;border-color:#ffdb39;box-shadow:0 4px 18px #0003}
+#title .lbb.main:is(:hover,:focus-visible){background:#ffe25d}
+#title .lbb.main:after{content:none}
+#title .lb-card,#title .lb-live,#title .lb-top button{background:#151d26e8;border-color:#b6c7d247;backdrop-filter:none}
+#title .lb-tick{background:#121922e8}
+#creator .cpanel{display:flex;flex-direction:column;overflow:hidden;background:#161e28f5;border-left:1px solid #a8bbc34d}
+#creator .crOptions{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 4px 4px}
+#creator .cbtn{flex:none}
+#creator .opt{background:#e1ecf00d;border-color:#a0b6c750}
+#creator .opt[aria-pressed="true"],#creator .opt.on{border-color:#ffd60a;box-shadow:none}
+#creator .opt:focus-visible{outline:2px solid #ffe68c;outline-offset:2px}
+#crWear:not([hidden]){padding:5px 0 3px;margin:0 0 6px;border-bottom:1px solid #d5e4ec36}
+@media(max-aspect-ratio:23/20){
+  #title:before{background:linear-gradient(0deg,#111823f5 0%,#111823bd 32%,#11182300 63%),linear-gradient(180deg,#131923cb 0%,#13192300 35%)}
+  #title .lb-logo{font-size:clamp(40px,12.4vw,76px);top:calc(env(safe-area-inset-top) + 79px)}
+  #title .lb-menu{margin-top:0}
+}
+@media(max-height:540px) and (min-aspect-ratio:23/20){
+  #title .lb-logo{font-size:clamp(37px,8.8vh,55px);margin-bottom:3px}
+}
 </style>
-<div class="dx-aur"></div><div class="dx-scan"></div><div class="dx-grain"></div><div class="dx-dots" id="dxDots"></div>
-<div class="dx-side">夢の街<b>YUME · NO · MACHI</b></div>
-<script>(function(){
-  var T=document.getElementById('title'); if(!T)return;
-  var L=T.querySelector('.lb-l'), logo=T.querySelector('.lb-logo');
-  // crest: a rotating neon seal above the logo
-  var c=document.createElement('div'); c.className='dx-crest lbin'; c.innerHTML='<svg viewBox="0 0 100 100"><defs><linearGradient id="dxg" x1="0" x2="1"><stop offset="0" stop-color="#ff3df0"/><stop offset="1" stop-color="#22e6ff"/></linearGradient></defs><circle class="r1" cx="50" cy="50" r="44" fill="none" stroke="url(#dxg)" stroke-width="2" stroke-dasharray="6 5"/><circle class="r2" cx="50" cy="50" r="36" fill="none" stroke="#ffd60a" stroke-width="1.2" stroke-dasharray="22 8 2 8"/><path d="M30 60 L34 40 L42 50 L50 34 L58 50 L66 40 L70 60 Z" fill="#ffd60a" stroke="#fff" stroke-width="1.2"/><text x="50" y="76" text-anchor="middle" font-family="Anton,Impact" font-size="11" fill="#fff" letter-spacing="2">D·C·T</text></svg>';
-  if(L&&logo)L.insertBefore(c,logo);
-  // live pulse chips above the card
-  var R=T.querySelector('.lb-r'); if(R){var p=document.createElement('div');p.className='dx-pulse';R.insertBefore(p,R.firstChild);
-    var moods=['TENSE','HEATED','ELECTRIC','LOCKED DOWN','WIDE OPEN'];var tick=function(){var d=new Date(),h=d.getHours(),m=('0'+d.getMinutes()).slice(-2);p.innerHTML='<span>🕒 <b>'+((h%12)||12)+':'+m+(h<12?' AM':' PM')+'</b> CITY TIME</span><span>'+(h>=19||h<6?'🌙 NIGHT':'☀️ DAY')+'</span><span>STREETS <b>'+moods[(h+d.getMinutes())%moods.length]+'</b></span>'};tick();setInterval(tick,15000);}
-  // embers drifting up
-  var D=document.getElementById('dxDots'); if(D){var cols=['#ff3df0','#22e6ff','#ffd60a','#7b2cff'];for(var i=0;i<26;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'%';e.style.setProperty('--c',cols[i%4]);e.style.animationDuration=(7+Math.random()*9)+'s';e.style.animationDelay=(-Math.random()*14)+'s';e.style.opacity=.4+Math.random()*.6;D.appendChild(e);}}
-  // parallax tilt from the mouse (or the phone's tilt)
-  var tilt=function(x,y){if(!L)return;L.style.setProperty('--ry',(x*6).toFixed(2)+'deg');L.style.setProperty('--rx',(-y*4).toFixed(2)+'deg')};
-  addEventListener('mousemove',function(e){if(T.classList.contains('on'))tilt(e.clientX/innerWidth-.5,e.clientY/innerHeight-.5)});
-})()</script>
 </div>
 <div class="scr" id="setup"><div class="box"><h2>WHO'S RUNNING THE CITY?</h2>
  <input class="field" id="inName" maxlength="16" placeholder="Your name" autocomplete="off">
@@ -327,7 +295,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
  <button class="btn" id="cDel">DELIVERY RUSH<small>Grab the box, beat the clock.</small></button>
  <button class="btn" id="cHunt">COIN HUNT<small>12 Dream Coins in 2:00.</small></button></div>
  <button class="btn dim" id="cQuit">CANCEL CURRENT CHALLENGE</button><button class="btn dim back2">BACK</button></div></div>
-<div class="creator" id="creator"><div class="cpanel"><h2 id="crTitle">CREATE YOUR CHARACTER</h2><div id="crRows"></div><button class="cbtn" id="crDone">ENTER THE CITY</button></div></div>
+<div class="creator" id="creator"><div class="cpanel"><h2 id="crTitle">CREATE YOUR CHARACTER</h2><div class="crOptions"><div id="crWear" hidden></div><div id="crRows"></div></div><button class="cbtn" id="crDone">ENTER THE CITY</button></div></div>
 <div class="scr" id="garage"><div class="box"><h2>GARAGE</h2><div id="garRows"></div><button class="btn back2">DONE</button></div></div>
 <div class="scr" id="crew"><div class="box"><h2>CREW</h2><input class="field" id="crewName" maxlength="18" placeholder="Crew name"><button class="btn" id="crewSave">SAVE CREW</button><div id="crewList"></div><button class="btn dim back2">BACK</button></div></div>
 <div class="scr" id="keys"><div class="box"><h2>KEYS</h2><p class="sub">Tap a key, then press the new one. Taking a key that is already used swaps the two. Esc cancels.</p><div id="keyRows"></div><button class="btn dim" id="kReset">RESET TO DEFAULTS</button><button class="btn" id="kDone">DONE</button></div></div>
@@ -378,7 +346,7 @@ setTimeout(function () {
   window.dctBootFailure('The city is taking longer than usual to open.');
 }, 18000);
 </script>
-<script type="module" src="game.js?v=118" onerror="dctBootFailure('The game files could not start.')"></script>
+<script type="module" src="game.js?v=119" onerror="dctBootFailure('The game files could not start.')"></script>
 <script src="/zev-welcome.js?v=3" data-mode="game" defer></script>
 </body>
 </html>

@@ -50,6 +50,32 @@ function brickMap() {
   for (let row = 0; row < 16; row++) for (let col = -1; col < 5; col++) { const sh = 200 + r() * 55 | 0; g.fillStyle = `rgb(${sh},${sh * .78 | 0},${sh * .68 | 0})`; g.fillRect(col * 64 + (row % 2 ? 32 : 0) + 2, row * 16 + 2, 60, 12); }
   BRICK = new THREE.CanvasTexture(c); BRICK.colorSpace = THREE.SRGBColorSpace; BRICK.wrapS = BRICK.wrapT = THREE.RepeatWrapping; BRICK.repeat.set(3, 1.5); BRICK.anisotropy = 4; return BRICK;
 }
+let SIDING = null;
+function sidingMap() {
+  if (SIDING) return SIDING;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d'), random = rng(1129);
+  for (let row = 0; row < 8; row++) {
+    const y = row * 32, tone = 205 + Math.floor(random() * 26);
+    const lap = g.createLinearGradient(0, y, 0, y + 32);
+    lap.addColorStop(0, '#55585d');
+    lap.addColorStop(.11, `rgb(${tone - 29},${tone - 27},${tone - 23})`);
+    lap.addColorStop(.89, `rgb(${tone},${tone},${tone})`);
+    lap.addColorStop(1, '#efefed');
+    g.fillStyle = lap; g.fillRect(0, y, 256, 32);
+    for (let i = 0; i < 85; i++) {
+      g.fillStyle = i % 3 ? 'rgba(21,26,32,.09)' : 'rgba(255,255,249,.12)';
+      g.fillRect(random() * 256, y + 4 + random() * 25, 3 + random() * 24, 1);
+    }
+  }
+  SIDING = new THREE.CanvasTexture(canvas);
+  SIDING.colorSpace = THREE.SRGBColorSpace;
+  SIDING.wrapS = SIDING.wrapT = THREE.RepeatWrapping;
+  SIDING.repeat.set(2, 1);
+  SIDING.anisotropy = 4;
+  return SIDING;
+}
 const material = (color, type = '') => {
   const key = color + type;
   if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({
@@ -61,16 +87,47 @@ const material = (color, type = '') => {
     ...(type === 'fabric' ? { roughness: .97 } : {}),
     ...(type === 'gloss' ? { roughness: .22, metalness: .05 } : {}),
     ...(type === 'brick' ? { map: brickMap(), roughness: .92 } : {}),
+    ...(type === 'siding' ? { map: sidingMap(), roughness: .87 } : {}),
   }));
   return materials.get(key);
 };
+
+function courtyardTree(parent, x, z, seed) {
+  const random = rng(seed);
+  const bark = material('#524b43');
+  const branch = new THREE.CylinderGeometry(.37, .5, 1, 6);
+  const up = new THREE.Vector3(0, 1, 0);
+  const twig = (a, b, width) => {
+    const limb = new THREE.Mesh(branch, bark);
+    const v = new THREE.Vector3().subVectors(b, a);
+    limb.position.addVectors(a, b).multiplyScalar(.5);
+    limb.quaternion.setFromUnitVectors(up, v.clone().normalize());
+    limb.scale.set(width, v.length(), width);
+    limb.castShadow = true;
+    parent.add(limb);
+  };
+  const point = (dx, y, dz) => new THREE.Vector3(x + dx, y, z + dz);
+  twig(point(0, .28, 0), point(.20, 3.68, -.14), .34);
+  twig(point(.20, 3.68, -.14), point(.34, 5.88, .03), .18);
+  for (let k = 0; k < 7; k++) {
+    const yaw = k * 2.4, dx = Math.cos(yaw), dz = Math.sin(yaw), y = 2.48 + k * .31;
+    const mid = point(dx * .86, y + .84, dz * .86), tip = point(dx * 1.64, y + 1.51, dz * 1.64);
+    twig(point(.12, y, -.05), mid, .13 - k * .009);
+    twig(mid, tip, .078 - k * .006);
+    for (const side of [-1, 1]) {
+      const spread = .4 + random() * .42;
+      twig(mid, point(dx * 1.29 + side * dz * spread, y + 1.66 + random() * .6, dz * 1.29 - side * dx * spread), .029);
+    }
+  }
+}
 
 export function buildResidence(scene, city, lot, index) {
   const x = lot.x0 + 31, z = lot.z0 + 45, luxury = index === 1;
   const floors = luxury ? 3 : 5, perFloor = luxury ? 1 : 2;
   const name = luxury ? 'Dream Lofts' : 'Dream Towers';
   const structure = new THREE.Group(), furniture = new THREE.Group();
-  const wall = luxury ? '#ac9c87' : '#8d4f3c', frame = luxury ? '#354e55' : '#3a3634';
+  const wall = luxury ? '#8f9b9d' : '#a66b53', frame = luxury ? '#2d3b42' : '#3a3634';
+  const exterior = luxury ? 'siding' : 'brick', trim = luxury ? '#d9dfdc' : '#b9ad9e';
   const drywall = luxury ? '#d5c8b5' : '#cdbfae', oak = luxury ? '#a37750' : '#8e7458';
   const suiteDoors = [], liftDoors = [], units = [];
   function mesh(parent, color, w, h, d, dx, y, dz, type) {
@@ -116,9 +173,9 @@ export function buildResidence(scene, city, lot, index) {
     // shell: floor, ceiling, back wall, side walls (with windows in the tower), front facade
     s(oak, 23.95, .14, 17.9, 0, -.050, 0, false, 'wood');
     s(luxury ? '#373c42' : '#eae4da', 24.36, .20, 18.36, 0, 3.17, 0);
-    s(wall, 24, h, .27, 0, h / 2, -9, true, luxury ? '' : 'brick');
+    s(wall, 24, h, .27, 0, h / 2, -9, true, exterior);
     for (const side of [-1, 1]) {
-      if (luxury) s(wall, .29, h, 18, side * 12, h / 2, 0, true);
+      if (luxury) s(wall, .29, h, 18, side * 12, h / 2, 0, true, exterior);
       else {   // side wall with a window into each apartment
         s(wall, .29, h, 6.6, side * 12, h / 2, -5.7, true, 'brick'); s(wall, .29, h, 7.4, side * 12, h / 2, 5.3, true, 'brick');
         s(wall, .29, .9, 4, side * 12, .45, -.4, true, 'brick'); s(wall, .29, .75, 4, side * 12, h - .375, -.4, true, 'brick');
@@ -127,21 +184,23 @@ export function buildResidence(scene, city, lot, index) {
         s(frame, .2, .08, 4.1, side * 12.06, .9, -.4); s(frame, .2, .08, 4.1, side * 12.06, 2.55, -.4);
         s('#c9c3b8', .26, .07, 4.2, side * 12.14, .86, -.4);   // stone sill
       }
-      for (const dx of [2.25, 7.25, 11.55]) s(wall, dx === 7.25 ? .55 : .75, h, .3, side * dx, h / 2, 9, true, luxury ? '' : 'brick');
+      for (const dx of [2.25, 7.25, 11.55]) s(wall, dx === 7.25 ? .55 : .75, h, .3, side * dx, h / 2, 9, true, exterior);
       for (const [dx, width] of [[4.75, 4.46], [9.35, 3.65]]) {
-        s(wall, width, .83, .29, side * dx, .42, 9, true, luxury ? '' : 'brick');
-        s(wall, width, .65, .29, side * dx, 2.98, 9, true, luxury ? '' : 'brick');
+        s(luxury && !floor ? '#888580' : wall, width, .83, .29, side * dx, .42, 9, true, luxury && !floor ? 'brick' : exterior);
+        s(wall, width, .65, .29, side * dx, 2.98, 9, true, exterior);
         s('#83b0c0', width, 1.84, .07, side * dx, 1.75, 9, true, 'glass');
-        for (const mullion of [-1, 0, 1]) s(frame, .075, 1.87, .11, side * dx + mullion * width * .49, 1.75, 9.09);
-        s(frame, width + .14, .075, .25, side * dx, .84, 9.12);
+        for (const mullion of [-1, 0, 1]) s(mullion ? trim : frame, mullion ? .13 : .075, 1.91, .13, side * dx + mullion * width * .49, 1.75, 9.13);
+        s(trim, width + .16, .11, .27, side * dx, .83, 9.12);
+        s(trim, width + .12, .12, .22, side * dx, 2.67, 9.12);
+        s(frame, width - .05, .054, .085, side * dx, 1.69, 9.13);
         if (!luxury && floor) s('#d8d2c6', width + .3, .1, .32, side * dx, .78, 9.2);   // window sills
       }
     }
     if (floor === 0) {
-      s(wall, 3.75, .86, .30, 0, 2.88, 9, true, luxury ? '' : 'brick');
+      s(wall, 3.75, .86, .30, 0, 2.88, 9, true, exterior);
       s(frame, 5.7, .19, 2.75, 0, 2.74, 9.65, false, 'metal');
     } else {
-      s(wall, 3.85, h, .3, 0, h / 2, 9, true, luxury ? '' : 'brick');
+      s(wall, 3.85, h, .3, 0, h / 2, 9, true, exterior);
       s(frame, 3.05, .15, .2, 0, 1.6, 9.18, false, 'metal');
     }
     if (!luxury) s('#6b6660', 24.5, .22, .42, 0, h - .05, 9.1);   // a concrete band between storeys
@@ -221,10 +280,24 @@ export function buildResidence(scene, city, lot, index) {
   sign(name.toUpperCase(), 0, 3.22, 9.23, 5.55, .51);
 
   const roof = levelY(floors);
+  for (const side of [-1, 1]) {
+    block(structure, trim, .20, roof, .17, side * 11.89, roof / 2, 9.23);
+    block(structure, frame, .092, roof - .32, .11, side * 11.48, (roof - .32) / 2, 9.21, undefined, 'metal');
+    block(structure, frame, .23, .52, .28, side * 2.16, 2.18, 9.27, undefined, 'metal');
+    block(structure, '#ffe4b1', .17, .32, .055, side * 2.16, 2.18, 9.43, undefined, 'lamp');
+    for (let floor = 1; floor < floors; floor++) {
+      const y = levelY(floor);
+      block(structure, frame, 11.6, .15, .26, side * 6.1, y + .11, 9.16, undefined, 'metal');
+      if (luxury) {
+        block(structure, '#7c8588', .94, .34, .39, side * 8.62, y + .66, 9.30, undefined, 'metal');
+        for (let j = 0; j < 3; j++) block(structure, frame, .76, .03, .025, side * 8.62, y + .57 + j * .075, 9.515);
+      }
+    }
+  }
   block(structure, frame, 24.42, .24, 18.45, 0, roof - .19, 0);
   for (const side of [-1, 1]) {
-    block(structure, wall, 24.25, .65, .21, 0, roof + .24, side * 9, undefined, luxury ? '' : 'brick');
-    block(structure, wall, .21, .65, 18, side * 12, roof + .24, 0, undefined, luxury ? '' : 'brick');
+    block(structure, wall, 24.25, .65, .21, 0, roof + .24, side * 9, undefined, exterior);
+    block(structure, wall, .21, .65, 18, side * 12, roof + .24, 0, undefined, exterior);
     block(structure, '#687171', 2.15, 1.14, 3.12, side * 6.2, roof + .5, -3.1, undefined, 'metal');
     for (let i = 0; i < 6; i++) block(structure, frame, 1.88, .035, .05, side * 6.2, roof + .15 + i * .14, -1.52);
   }
@@ -261,6 +334,7 @@ export function buildResidence(scene, city, lot, index) {
       block(structure, wall, .34, .94, .40, dx + end * 3.18, .74, 11.74, .25);
       block(structure, '#746c63', .43, .10, .48, dx + end * 3.18, 1.23, 11.74);
     }
+    courtyardTree(structure, x + dx + side * 1.9, z + 10.92, 310 + index * 4 + side);
   }
   scene.add(structure, furniture);
   mergeStatic(structure);
