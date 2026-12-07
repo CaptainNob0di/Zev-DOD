@@ -63,6 +63,9 @@ const legacy = { chain: 'iced', cuban: true, watch: 'gold', ears: 'hoops', rings
       DCT.onKey('KeyE');
       result.title = el('crTitle').textContent;
       result.oldPurchaseOwned = !!document.querySelector('[data-wear="ch_iced"]');
+      const actorsBefore = DCT.PEOPLE_ALL.size;
+      for (let i = 0; i < 24; i++) click(i % 2 ? '[data-try="ch_gold"]' : '[data-try="w_gold"]');
+      result.previewActorsRetained = DCT.PEOPLE_ALL.size - actorsBefore;
       click('[data-try="ch_gold"]');
       result.previewDidNotEquip = !DCT.SAVE.look.chainV1;
       click('[data-buy="ch_gold"]');
@@ -80,7 +83,7 @@ const legacy = { chain: 'iced', cuban: true, watch: 'gold', ears: 'hoops', rings
     });
     assert.deepEqual(checks, {
       defaultPlayer: [], npc: [], clerk: [], oldPlayer: [], newPlayer: ['w_silver'],
-      title: 'ICE BOX JEWELERS', oldPurchaseOwned: true, previewDidNotEquip: true,
+      title: 'ICE BOX JEWELERS', oldPurchaseOwned: true, previewActorsRetained: 0, previewDidNotEquip: true,
       bought: { cash: 331, owned: true, notEquipped: true },
       equipped: ['ch_gold'], savedEquip: 'ch_gold', removed: [], stillOwned: true,
     });

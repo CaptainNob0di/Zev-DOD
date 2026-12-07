@@ -10,7 +10,7 @@ import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
-import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=1';
+import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
 import { installGangs, RIVALS } from './gangs.js?v=27';
@@ -480,7 +480,7 @@ function openBoutique(B) {
   BOUT = B; TRY = Object.assign({}, SAVE.look); document.body.classList.remove('playing'); state = 'create'; $('creator').classList.add('on'); $('crTitle').textContent = B.name; $('crDone').textContent = 'DONE';
   previewActor(TRY, pl); boutDraw(); chatter.say(B.clerk.p, B.hi);
 }
-function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); stage.hide(); rebuildMe(); panel(null); }
+function closeBoutique() { BOUT = null; TRY = null; $('creator').classList.remove('on'); closePreview(); rebuildMe(); panel(null); }
 // bank, ATMs and Maybe Castle (counter screens pause the world like the shops do)
 const SPOTS = installPlaces({ high: (secs, kind) => getHigh(secs, kind), scene, city, ck, SAVE, save, toast, lotAt, textTex, pl, chatter,
   medkit: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return false; } if ((inv.medkits || 0) >= 5) return false; inv.medkits = (inv.medkits || 0) + 1; return true; },
@@ -1298,7 +1298,15 @@ stage.key.color.set('#f3e5d2');
 const previewRim = stage.g.children.find((child) => child.isPointLight && child !== stage.key);
 previewRim.color.set('#a4bad4');
 previewRim.intensity = 11;
+function releasePreviewActor() {
+  if (!stage.p) return;
+  PEOPLE.delete(stage.p.root);
+  stage.g.remove(stage.p.root);
+  stage.p = null;
+}
+function closePreview() { stage.hide(); releasePreviewActor(); }
 function previewActor(look, at, onFloor = false) {
+  releasePreviewActor();
   stage.show(look, {}, at);
   for (const prop of previewProps) prop.visible = !onFloor;
   if (onFloor) stage.p.root.position.y = .01;
@@ -1330,7 +1338,7 @@ function openCreator(then) {
   styleEditor($('crRows'), SAVE.look, refresh);
   showCharacterPreview();
 }
-$('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').classList.remove('on'); stage.hide(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
+$('crDone').onclick = () => { if (BOUT) return closeBoutique(); $('creator').classList.remove('on'); closePreview(); rebuildMe(); const f = afterCreate; afterCreate = null; if (f) f(); else panel(null); };
 /* garage / dealer */
 function garageView() {
   const near = Math.hypot(DEALER.x - pl.x, DEALER.z - pl.z) < 60;
