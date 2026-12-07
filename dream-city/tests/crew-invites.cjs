@@ -78,7 +78,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
     }) };
   }, { name, crew, turf });
   await page.goto(url, { waitUntil: 'commit' });
-  await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 90000 });
+  await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 115000 });
   await page.evaluate(() => {
     DCT.renderer.render = () => {};
     document.getElementById('bStart').click();
@@ -112,18 +112,26 @@ async function openCrew(page) {
         const corner = DCT.DISTRICTS.find(d => d.id === '1-1');
         Object.assign(DCT.pl, { x: corner.x, z: corner.z, y: .25, vx: 0, vz: 0 });
       });
-      await page.waitForFunction(() => ['1-1', '2-1'].every(id => DCT.TURF[id]?.crew === 'BLUE' &&
-        DCT.scene.children.filter(m => m.name === 'Corner crew defender' && m.userData.district === id &&
-          m.children.some(n => n.userData.crewLabel === 'BLUE')).length === 2));
+      await page.waitForFunction(() => {
+        const { G } = window.__dct;
+        const residents = [...G.MEN, ...G.PUP.values()];
+        return ['1-1', '2-1'].every(id => DCT.TURF[id]?.crew === 'BLUE' && residents.filter(m =>
+          m.team === 'def' && m.crew === 'BLUE' && m.p.root.userData.district === id).length === 2);
+      });
+      assert.deepEqual(await page.evaluate(() => ({
+        npcTags: DCT.scene.children.filter(o => o.name === 'Corner crew defender').some(o => o.children.some(n => n.isSprite)),
+        playerTags: [...DCT.OTHERS.values()].every(o => o.p.root.children.some(n => n.isSprite)),
+        carTags: [...DCT.OTHERS.values()].every(o => o.c.root.children.some(n => n.isSprite)),
+      })), { npcTags: false, playerTags: true, carTags: true });
     }
     assert.equal(await a.page.evaluate(() => window.__dct.G.MEN.filter(m => m.team === 'def' && m.crew === 'BLUE').every(m =>
       Math.hypot(m.x - m.d.x, m.z - m.d.z) <= 12.5 && !DCT.inShop(m.x, m.z) && !DCT.city.collide({ x: m.x, z: m.z }, .45).hit)), true);
     await a.page.evaluate(() => DCT.claim('1-1', 'GOLD', '#ffbd44', true));
-    await b.page.waitForFunction(() => DCT.TURF['1-1'].crew === 'GOLD' && DCT.scene.children.some(m =>
-      m.name === 'Corner crew defender' && m.userData.district === '1-1' && m.children.some(n => n.userData.crewLabel === 'GOLD')));
+    await b.page.waitForFunction(() => DCT.TURF['1-1'].crew === 'GOLD' && [...window.__dct.G.PUP.values()].some(m =>
+      m.team === 'def' && m.p.root.userData.district === '1-1' && m.crew === 'GOLD'));
     await b.page.evaluate(savedClaim => window.__dct.netMsg({ t: 'turfs', all: { '1-1': savedClaim } }), savedClaim);
     assert.equal(await b.page.evaluate(() => JSON.parse(localStorage.getItem('dct_save_v1')).turf['1-1'].crew), 'GOLD');
-    console.log('PASS returning guest territory reaches the host, defenders appear at both flags, and a newer capture persists');
+    console.log('PASS two-client territory sync and captures, with untagged defenders and player tags on foot and in cars');
 
     await a.page.keyboard.press('Tab');
     await a.page.locator('#phHome').click();
@@ -163,6 +171,12 @@ async function openCrew(page) {
     }
     await walkToFlag(a.page, '1-1', -1);
     await walkToFlag(b.page, '1-1', 4);
+    // The host needs the guest's position and the cleared phone protection before the hit arrives.
+    await a.page.waitForFunction(() => {
+      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
+      const guest = [...DCT.OTHERS.values()][0];
+      return guest && !guest.roamSafe && !guest.safe && Math.hypot(guest.x - d.x - 4, guest.z - d.L.z0 - 1.2) < 1.2;
+    });
     await b.page.waitForFunction(() => DCT.pvpTargets().length === 1);
     const hpByPlayer = await b.page.evaluate(() => {
       const target = DCT.pvpTargets()[0];

@@ -34,7 +34,7 @@ const origin = new URL(url).origin;
       const initial = walk().map(m => [m.crew, Math.hypot(pl.x - m.x, pl.z - m.z)]);
       function inView(m) {
         const r = m.p.root;
-        if (!r.visible || !r.userData.roamingRival || !camera.layers.test(m.label.layers) ||
+        if (!r.visible || !r.userData.roamingRival || !camera.layers.test(r.getObjectByProperty('isMesh', true).layers) ||
             city.blocked(camera.position.x, camera.position.z, m.x, m.z, 1.5)) return false;
         const p = r.position.clone().add({ x: 0, y: 1.5, z: 0 }).project(camera);
         return Math.abs(p.x) < .95 && Math.abs(p.y) < .95 && p.z > -1 && p.z < 1;
@@ -84,7 +84,8 @@ const origin = new URL(url).origin;
       pl.z -= 80;
       G.tick(.15);
       const returned = helper && helper.backup === null;
-      return { initial, peak, seen: [...seen].sort(), tier: Q.level, neutral, warned, attacked, backedOff, unseenFight, assisted, returned };
+      const untagged = walk().every(m => !m.p.root.children.some(o => o.isSprite));
+      return { initial, peak, seen: [...seen].sort(), tier: Q.level, neutral, warned, attacked, backedOff, unseenFight, assisted, returned, untagged };
     });
     assert.equal(result.tier, 0, JSON.stringify(result));
     assert.equal(result.initial.length, 6, JSON.stringify(result));
@@ -93,6 +94,7 @@ const origin = new URL(url).origin;
     assert.deepEqual(result.seen, ['IRON KINGS', 'NEON VIPERS', 'NIGHT OWLS'], JSON.stringify(result));
     assert.equal(result.neutral && result.warned && result.attacked && result.backedOff, true, JSON.stringify(result));
     assert.equal(result.unseenFight && result.assisted && result.returned, true, JSON.stringify(result));
+    assert.equal(result.untagged, true, JSON.stringify(result));
     assert.deepEqual(errors, []);
     console.log('PASS: six mobile low-graphics walkers spawn near the player, and all three crews render in the camera sweep');
     console.log('PASS: roaming crew stays calm on neutral ground, escalates on its block and stops at the road centerline');
