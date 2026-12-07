@@ -5,7 +5,7 @@
      drives there with lights and siren, the EMTs get out, run over, kneel and work on the patient, then head back.
    - When YOU go down you stay down until the EMTs reach you (revived on the spot, small bill) or you choose to be
      taken to the hospital (bigger bill, you wake up in an ER bed). */
-import { THREE, makePerson, animPerson, makeCar, driveCar, textTex, wrapA, clamp } from '../games/citykit/citykit.js?v=45';
+import { THREE, makePerson, animPerson, makeCar, driveCar, textTex, wrapA, clamp } from '../games/citykit/citykit.js?v=46';
 
 const SCRUBS = (col, o = {}) => Object.assign({ top: 'tee', topCol: col, pants: col, shoes: '#f2f2f2' }, o);
 export function installHospital(C) {

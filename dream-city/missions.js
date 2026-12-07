@@ -5,8 +5,8 @@
    ARMORED TRUCK       drop the guards, grab the cash bags, then lose the cops
    HOLD THE BLOCK      waves of attackers try to take one of your corners
    Enemies are local to your game. They behave like other shootable NPCs (gangHit) and hurt you through ck.hurtMe. */
-import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=45';
-import { inShop } from './shops.js?v=20';
+import { THREE, makePerson, animPerson, wrapA } from '../games/citykit/citykit.js?v=46';
+import { inShop } from './shops.js?v=22';
 
 export const MISSIONS = {
   optake: { name: 'OPERATION TAKEOVER', icon: '🏴', pay: 1500, desc: "Storm a rival crew's stash spot. Clear 2 waves, drop their lieutenant, hold the spot. The district becomes yours." },

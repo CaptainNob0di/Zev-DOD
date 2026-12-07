@@ -4,36 +4,36 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=59';
-import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=15';
+import { installCrime } from '../games/citykit/crimekit.js?v=60';
+import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales } from './corner-sales.js?v=2';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
-import { initLocalSky } from './localsky.js?v=19';
-import { installGangs, RIVALS } from './gangs.js?v=26';
-import { installMissions, MISSIONS } from './missions.js?v=9';
-import { installHospital } from './hospital.js?v=3';
+import { initLocalSky } from './localsky.js?v=20';
+import { installGangs, RIVALS } from './gangs.js?v=27';
+import { installMissions, MISSIONS } from './missions.js?v=10';
+import { installHospital } from './hospital.js?v=4';
 import { installProgress } from './progress.js?v=2';
-import { installSignals } from './signals.js?v=15';
-import { GPS, feet } from '../games/citykit/gps.js?v=17';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=45';
-import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=45';
+import { installSignals } from './signals.js?v=16';
+import { GPS, feet } from '../games/citykit/gps.js?v=18';
+import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
+import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
-import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=16';
-import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=19';
-import { addStreetwear, streetwearEditor } from './streetwear.js?v=2';
-import { createInventory } from './inventory.js?v=2';
-import { roadSurface, streetDetails } from './streets.js?v=16';
-import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=21';
-import { createBloom, createLightBudget } from './post.js?v=14';
-import { installPlaces } from './places.js?v=29';
-import { inShop, SHOP_SPOTS } from './shops.js?v=20';
-import { installFitness } from '../games/citykit/fitness.js?v=12';
+import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=17';
+import { FLOOR_COUNT, buildResidence, updateResidence, inResidence, floorAt, leaseKey, levelY, rentRate } from './residences.js?v=20';
+import { addStreetwear, streetwearEditor } from './streetwear.js?v=3';
+import { createInventory } from './inventory.js?v=3';
+import { roadSurface, streetDetails } from './streets.js?v=17';
+import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=22';
+import { createBloom, createLightBudget } from './post.js?v=15';
+import { installPlaces } from './places.js?v=30';
+import { inShop, SHOP_SPOTS } from './shops.js?v=22';
+import { installFitness } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=7';
-import { installOps } from './ops.js?v=14';
-import { installNetwork } from './network.js?v=17';
+import { installOps } from './ops.js?v=15';
+import { installNetwork } from './network.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
@@ -44,7 +44,7 @@ const starterLook = Object.assign({}, LOOK0, { top: 'jacket', topCol: '#2a6fd6',
 const SAVE = Object.assign({ name: '', crew: '', crewCol: '#ffd60a', cash: 500, cars: ['hatch'], car: 'hatch', carCol: {}, look: starterLook, turf: {}, best: {}, coins: 0, done: 0 }, previousSave);
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 // Fill malformed legacy fields in memory, keeping the original save and unrelated progress intact.
-SAVE.look = Object.assign({}, starterLook, record(SAVE.look));
+SAVE.look = withoutJewelry(Object.assign({}, starterLook, record(SAVE.look)));
 SAVE.carCol = record(SAVE.carCol);
 SAVE.turf = Object.fromEntries(Object.entries(record(SAVE.turf)).filter(([, entry]) => entry && typeof entry === 'object'));
 // Saved operations check territory ownership during world startup.
@@ -104,7 +104,7 @@ const chatter = new Chatter({
   convo: [['You see that race earlier?', 'Somebody hit every checkpoint!'], ['Which crew runs Bay Row?', 'Not sure. It keeps changing.'], ['Keisha sold me an SUV.', 'Big Mike sold me two!'], ['Beach later?', 'Bet.'], ['My car needs paint.', 'Garage got every color.']],
 });
 // reserved blocks: Dream Motors (3,3), DREAM ARMS gun store (2,2), Dream City PD + jail (4,2), courthouse (2,4), state prison (6,6)
-const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], jewelry: [4, 4] }, HOSP_BLOCK = [5, 2], RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', '5,2', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
+const CRIME_BLOCKS = { arms: [2, 2], pd: [4, 2], court: [2, 4], prison: [6, 6] }, SHOP_BLOCKS = { clothes: [3, 4], outfit: [4, 4] }, HOSP_BLOCK = [5, 2], RESERVED = new Set(['3,3', '3,2', '4,3', '2,3', '5,3', '5,2', ...[...Object.values(CRIME_BLOCKS), ...Object.values(SHOP_BLOCKS)].map((b) => b.join(','))]);
 window.dctBootPhase = 'world';
 const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, seed: 23, roadSurface: safeGraphics ? undefined : roadSurface, detailedFacades: !safeGraphics, building: archBuilding, special: (i, j, x0, z0, B, c) => {
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
@@ -114,8 +114,8 @@ await letMenuPaint();
 // salespeople: Big Mike greets you at the showroom door, Keisha works the lot
 function seller(look, x, z, yaw, name) { const p = makePerson(look); p.root.position.set(x, 0.33, z); p.root.rotation.y = yaw; scene.add(p.root); const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(name, 640, 96, '#120a1c', '#ffd60a', '800 40px Poppins, sans-serif') })); t.scale.set(3, 0.45, 1); t.position.y = 2.3; p.root.add(t); SELLERS.push({ p, x, z }); }
 { const D = DEALER.D, st = D.stalls;
-  seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111', chain: true }, D.door.x - 3.5, D.door.z - 1, Math.PI, 'SALES: BIG MIKE');
-  seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111', chain: false }, st[6].x + 2.2, st[6].z + 5.5, Math.PI, 'SALES: KEISHA'); }
+  seller({ skin: 1, hair: 'fade', top: 'suit', topCol: '#2a2a40', pants: '#2a2a40', shoes: '#111' }, D.door.x - 3.5, D.door.z - 1, Math.PI, 'SALES: BIG MIKE');
+  seller({ skin: 4, hair: 'ponytail', body: 'female', top: 'suit', topCol: '#4a2a6a', pants: '#4a2a6a', shoes: '#111' }, st[6].x + 2.2, st[6].z + 5.5, Math.PI, 'SALES: KEISHA'); }
 
 function buildDealer(x0, z0, B, c) { const c0 = c;
   // a real dealership: glass showroom with display cars, pylon sign, asphalt lot with striped stalls, lights, feather flags
@@ -368,7 +368,7 @@ const WEATHERS = ['live', 'dynamic', 'clear', 'cloudy', 'rain', 'storm', 'fog'],
 const TRAFFIC = [], PEDS = [];
 const NPC_COLS = ['#e23a5a', '#2a6fd6', '#f2f2f2', '#1c1c22', '#ffb300', '#2a9d8f', '#9b59ff', '#c0c4cc'];
 for (let i = 0; i < 16; i++) { const m = STREET_MODELS[i % STREET_MODELS.length], c = makeCar(m, NPC_COLS[i % NPC_COLS.length]); const alongX = i % 2 === 0, lane = (i % 4 < 2 ? 1 : -1); const road = (alongX ? city.roadsZ : city.roadsX)[1 + (i * 3) % (city.N - 1)]; c.alongX = alongX; c.dir = lane; c.lane = road + lane * 3.5 * (alongX ? 1 : -1); c.s = city.roadC(0) + 20 + ((i * 97) % (city.SIZE - 40)); c.v = 9 + (i % 4) * 2; scene.add(c.root); TRAFFIC.push(c); }
-const PED_LOOKS = [{ hair: 'long', hairCol: '#b0302a', top: 'tank', topCol: '#9b59ff', topCol2: '#fff', pants: '#e8a0c8', skin: 4, cap: false, chain: false }, { hair: 'fade', top: 'jacket', topCol: '#2a9d8f', pants: '#222', skin: 0, cap: true, capCol: '#ffb300', chain: false }, { hair: 'bun', hairCol: '#2a1a10', top: 'tank', topCol: '#f2d45a', topCol2: '#333', pants: '#1c1c22', skin: 2, cap: false, chain: true }, { hair: 'long', hairCol: '#e8d070', top: 'tank', topCol: '#ffffff', topCol2: '#e23a5a', pants: '#3a5a9a', skin: 5, cap: false, chain: false }, { hair: 'twists', hl: '#ff78c8', top: 'jacket', topCol: '#111', pants: '#3a2a20', skin: 1, cap: false, chain: true }];
+const PED_LOOKS = [{ hair: 'long', hairCol: '#b0302a', top: 'tank', topCol: '#9b59ff', topCol2: '#fff', pants: '#e8a0c8', skin: 4, cap: false }, { hair: 'fade', top: 'jacket', topCol: '#2a9d8f', pants: '#222', skin: 0, cap: true, capCol: '#ffb300' }, { hair: 'bun', hairCol: '#2a1a10', top: 'tank', topCol: '#f2d45a', topCol2: '#333', pants: '#1c1c22', skin: 2, cap: false }, { hair: 'long', hairCol: '#e8d070', top: 'tank', topCol: '#ffffff', topCol2: '#e23a5a', pants: '#3a5a9a', skin: 5, cap: false }, { hair: 'twists', hl: '#ff78c8', top: 'jacket', topCol: '#111', pants: '#3a2a20', skin: 1, cap: false }];
 /* pedestrians walk the sidewalk ring around a block, corner to corner, and only step into the street at a crosswalk
    (straight across to the next block's corner, when no car is close). */
 const LOTAT = new Map(city.lots.map((L) => [L.i + ',' + L.j, L])), SW = 1.1;
@@ -441,21 +441,11 @@ let gymsAdded = 0;
   $('zevClose').onclick = () => $('zevShop').classList.remove('on'); $('nosBtn').addEventListener('touchstart', (e) => { e.preventDefault(); nitro(); }, { passive: false }); $('nosBtn').onclick = nitro; }
 function addGyms() { if (gymsAdded === SHOP_SPOTS.length) return; for (const S of SHOP_SPOTS.slice(gymsAdded)) for (const g of S.gear || []) FIT.add(Object.assign({ ok: () => !ck.custody() }, g)); gymsAdded = SHOP_SPOTS.length; }
 
-/* ---------- ICE BOX JEWELERS + DRIP CITY THREADS: try things on (turning preview), buy them, wear them ----------
-   Bought items live in SAVE.ward; what you wear is just part of SAVE.look, so other players see it too. */
-SAVE.ward = SAVE.ward || []; if (SAVE.look.chain === true && !SAVE.ward.includes('ch_gold')) SAVE.ward.push('ch_gold');
-const SLOT_OFF = { chain: { chain: false, cuban: false }, watch: { watch: false }, ears: { ears: false }, rings: { rings: false }, grill: { grill: false }, shades: { shades: false }, cap: { cap: false } };
-const JEWELRY = [
-  { id: 'ch_gold', slot: 'chain', name: 'Gold rope chain', price: 400, set: { chain: true, cuban: false } }, { id: 'ch_silver', slot: 'chain', name: 'Silver chain', price: 300, set: { chain: 'silver', cuban: false } },
-  { id: 'ch_rose', slot: 'chain', name: 'Rose gold chain', price: 500, set: { chain: 'rose', cuban: false } }, { id: 'ch_cuban', slot: 'chain', name: 'Cuban link (double)', price: 1800, set: { chain: 'gold', cuban: true } },
-  { id: 'ch_iced', slot: 'chain', name: 'Iced-out chain + diamond', price: 2500, set: { chain: 'iced', cuban: true } },
-  { id: 'w_gold', slot: 'watch', name: 'Gold watch', price: 600, set: { watch: 'gold' } }, { id: 'w_silver', slot: 'watch', name: 'Silver watch', price: 450, set: { watch: 'silver' } }, { id: 'w_iced', slot: 'watch', name: 'Iced-out watch', price: 3000, set: { watch: 'iced' } },
-  { id: 'e_studs', slot: 'ears', name: 'Gold studs', price: 150, set: { ears: 'studs' } }, { id: 'e_hoops', slot: 'ears', name: 'Gold hoops', price: 250, set: { ears: 'hoops' } }, { id: 'e_dia', slot: 'ears', name: 'Diamond studs', price: 1200, set: { ears: 'diamonds' } },
-  { id: 'r_gold', slot: 'rings', name: 'Gold rings', price: 200, set: { rings: 'gold' } }, { id: 'r_iced', slot: 'rings', name: 'Iced rings', price: 900, set: { rings: 'iced' } },
-  { id: 'g_gold', slot: 'grill', name: 'Gold grill', price: 700, set: { grill: 'gold' } }, { id: 'g_iced', slot: 'grill', name: 'Iced grill', price: 2000, set: { grill: 'iced' } },
-  { id: 's_gold', slot: 'shades', name: 'Gold-frame shades', price: 180, set: { shades: 'gold' } },
-];
+/* ---------- clothing boutiques: try things on (turning preview), buy them, wear them ---------- */
+SAVE.ward = Array.isArray(SAVE.ward) ? SAVE.ward : [];
+const SLOT_OFF = { shades: { shades: false }, cap: { cap: false } };
 const CLOTHES = [
+  { id: 's_gold', slot: 'shades', name: 'Sunglasses', price: 180, set: { shades: 'gold' } },
   { id: 't_jacket', slot: 'top', name: 'Track jacket', price: 0, set: { top: 'jacket' } }, { id: 't_tank', slot: 'top', name: 'Tank top', price: 0, set: { top: 'tank' } },
   { id: 't_tee', slot: 'top', name: 'Graphic tee', price: 60, set: { top: 'tee' } }, { id: 't_hoodie', slot: 'top', name: 'Pullover hoodie', price: 120, set: { top: 'hoodie' } }, { id: 't_puffer', slot: 'top', name: 'Puffer jacket', price: 350, set: { top: 'puffer' } },
   { id: 'h_cap', slot: 'cap', name: 'Snapback cap', price: 0, set: { cap: true, capStyle: 'cap' } }, { id: 'h_beanie', slot: 'cap', name: 'Beanie', price: 45, set: { cap: true, capStyle: 'beanie' } },
@@ -468,7 +458,7 @@ function boutDraw() {
   let h = `<p class="sub" style="margin:0 0 6px">${B.hello} · <b style="color:#7dff6a">$${SAVE.cash.toLocaleString()}</b></p>`;
   const groups = {}; for (const it of B.items) (groups[it.slot] = groups[it.slot] || []).push(it);
   for (const [slot, items] of Object.entries(groups)) {
-    h += `<h4 class="bh">${{ chain: 'CHAINS', watch: 'WATCHES', ears: 'EARRINGS', rings: 'RINGS', grill: 'GRILLS', shades: 'SHADES', top: 'TOPS', cap: 'HATS' }[slot]}</h4>`;
+    h += `<h4 class="bh">${{ shades: 'SHADES', top: 'TOPS', cap: 'HATS' }[slot]}</h4>`;
     for (const it of items) { const own = owns(it), on = wearing(TRY, it), saved = wearing(SAVE.look, it);
       h += `<div class="bi ${on ? 'on' : ''}" data-try="${it.id}"><div><b>${it.name}</b><small>${own ? (saved ? 'WEARING' : 'OWNED') : '$' + it.price.toLocaleString()}</small></div>${own ? `<button class="opt" data-wear="${it.id}">${saved ? '✓ ON' : 'WEAR'}</button>` : `<button class="opt buy" data-buy="${it.id}" ${SAVE.cash < it.price ? 'disabled' : ''}>BUY</button>`}</div>`; }
     if (SLOT_OFF[slot]) h += `<button class="opt off" data-off="${slot}">${slot === 'cap' ? 'NO HAT' : 'TAKE OFF ' + slot.toUpperCase()}</button>`;
@@ -503,18 +493,15 @@ const OPSYS = installOps({ scene, city, ck, SAVE, save, toast, money: (n) => mon
 const NET = installNetwork({ scene, city, ck, SAVE, save, toast, pl, lotAt, chatter, money: (n) => money(n), paintCash: () => paintCash(), beep: (f) => beep(f),
   openApp: () => phApp('network'), redraw: () => phDraw(), notify: (t) => toast(t, 2800), pin: (x, z, n) => setPin(x, z, n) });
 { const t = SPOTS.taco, open0 = t.onOpen; t.onOpen = () => { if (CH && CH.kind === 'tacoshift' && CH.started) { const it = !CH.cleaning && (CH.mess || []).find((q) => !q.got && Math.hypot(q.x - pl.x, q.z - pl.z) < (q.kind === 'table' ? 2.0 : 1.9)); return it ? startClean(it) : tacoServe(); } return open0(); }; }
-const BOUTIQUES = [], SPARKLE = [];
+const BOUTIQUES = [];
 { const mk = (blk, name, short, icon, color, col, signCol, clerkLook, clerkName, hello, hi, thanks, items, colors) => { const L = lotAt(...blk), P = ck.storefront(L.x0 + 31, L.z0 + 4, 30, 22, 10, col, name, signCol, clerkLook, clerkName, 'boutique', short.toLowerCase().replace(/\W+/g, ''));
     Object.assign(P, { icon, color, label: short.toUpperCase(), onOpen: () => openBoutique(B) }); const B = { P, name, short, icon, hello, hi, thanks, items, colors, clerk: P.clerk, L }; BOUTIQUES.push(B); return B; };
-  const J = mk(SHOP_BLOCKS.jewelry, 'ICE BOX JEWELERS', 'Ice Box Jewelers', '💎', '#7fe8ff', '#1a1f2e', '#0f6a8a', { body: 'female', skin: 3, hair: 'bun', hairCol: '#1d1410', top: 'jacket', topCol: '#111111', topCol2: '#ffd60a', pants: '#111111', cap: false, chain: 'iced', ears: 'diamonds', watch: 'gold', rings: 'iced' }, 'JEWELER: DIAMOND DANA',
-    'Dana: "Everything in the case shines. Tap a piece to try it on."', 'Let me see you shine.', ['Now THAT catches the light.', 'You wear it well.', 'Ice looks good on you.'], JEWELRY, false);
-  const C = mk(SHOP_BLOCKS.clothes, 'DRIP CITY THREADS', 'Drip City Threads', '👕', '#ff4fd8', '#f2e9e4', '#ff4fd8', { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#ff78c8', top: 'puffer', topCol: '#ff4fd8', topCol2: '#111111', pants: '#111111', shoes: '#ffffff', cap: true, capStyle: 'beanie', capCol: '#111111', chain: 'silver', shades: 'gold' }, 'STYLIST: RICO',
+  mk(SHOP_BLOCKS.outfit, 'NORTHSIDE THREADS', 'Northside Threads', '👕', '#7fe8ff', '#1a1f2e', '#0f6a8a', { body: 'female', skin: 3, hair: 'bun', hairCol: '#1d1410', top: 'jacket', topCol: '#111111', topCol2: '#ffd60a', pants: '#111111', cap: false }, 'STYLIST: DANA',
+    'Dana: "Try on a new look. Colors are free."', 'What are you looking for today?', ['That fits.', 'Nice choice.', 'Looking fresh.'], CLOTHES, true);
+  const C = mk(SHOP_BLOCKS.clothes, 'DRIP CITY THREADS', 'Drip City Threads', '👕', '#ff4fd8', '#f2e9e4', '#ff4fd8', { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#ff78c8', top: 'puffer', topCol: '#ff4fd8', topCol2: '#111111', pants: '#111111', shoes: '#ffffff', cap: true, capStyle: 'beanie', capCol: '#111111', shades: 'gold' }, 'STYLIST: RICO',
     'Rico: "Try anything on. Colors are free."', 'What are we feeling today?', ['Drip confirmed.', 'Fresh. Very fresh.', 'Now you look like Dream City.'], CLOTHES, true);
-  // window displays: sparkling case for the jeweler, mannequins for the clothes shop
-  { const X = J.L.x0 + 31, Z = J.L.z0 + 4; const cs = new THREE.Mesh(new THREE.BoxGeometry(6, 1, 1), new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.4 })); cs.position.set(X - 9, 0.75, Z - 0.6); scene.add(cs);
-    for (let k = 0; k < 6; k++) { const g = new THREE.Mesh(k % 2 ? new THREE.OctahedronGeometry(0.16, 0) : new THREE.TorusGeometry(0.16, 0.04, 8, 18), new THREE.MeshStandardMaterial({ color: k % 3 ? '#ffcc33' : '#e8fbff', metalness: 0.55, roughness: 0.2, emissive: k % 3 ? '#ffcc33' : '#e8fbff', emissiveIntensity: 0.6 })); g.position.set(X - 11.3 + k * 0.9, 1.45, Z - 0.6); g.userData.spin = 1; scene.add(g); SPARKLE.push(g); }
-    ck.sign('DIAMONDS · CHAINS', X, 5.4, Z + 3.65, 12, '#0b0f1a', '#7fe8ff', Math.PI); }
-  { const X = C.L.x0 + 31, Z = C.L.z0 + 4; [{ top: 'hoodie', topCol: '#d22b3a', topCol2: '#111111', cap: true, capStyle: 'beanie', capCol: '#111111', chain: 'gold' }, { top: 'puffer', topCol: '#ffb300', topCol2: '#111111', cap: false, shades: 'gold' }, { body: 'female', hair: 'long', top: 'tee', topCol: '#9b59ff', topCol2: '#ffffff', cap: false, ears: 'hoops' }].forEach((lk, k) => {
+  // window mannequins at Drip City Threads
+  { const X = C.L.x0 + 31, Z = C.L.z0 + 4; [{ top: 'hoodie', topCol: '#d22b3a', topCol2: '#111111', cap: true, capStyle: 'beanie', capCol: '#111111' }, { top: 'puffer', topCol: '#ffb300', topCol2: '#111111', cap: false, shades: 'gold' }, { body: 'female', hair: 'long', top: 'tee', topCol: '#9b59ff', topCol2: '#ffffff', cap: false }].forEach((lk, k) => {
       const m = makePerson(Object.assign({ skin: 5, hair: 'fade', hairCol: '#e8e2d0', pants: '#111111', shoes: '#f4f4f4' }, lk)); m.root.position.set(X - 11 + k * 1.6, 0.25, Z - 0.8); m.root.rotation.y = Math.PI; scene.add(m.root); });
     ck.sign('HOODIES · PUFFERS · HATS', X, 5.4, Z + 3.65, 12, '#ffffff', '#ff4fd8', Math.PI); }
 }
@@ -523,7 +510,7 @@ const BOUTIQUES = [], SPARKLE = [];
 /* ---------- apartments, elevator and employment ---------- */
 const HOMES = [
   buildResidence(scene, city, lotAt(...SHOP_BLOCKS.clothes), 0),
-  buildResidence(scene, city, lotAt(...SHOP_BLOCKS.jewelry), 1),
+  buildResidence(scene, city, lotAt(...SHOP_BLOCKS.outfit), 1),
 ];
 const livingRoomLight = new THREE.PointLight('#ffdfad', 0, 18, 1.65);
 scene.add(livingRoomLight);
@@ -905,7 +892,7 @@ const mugCash = () => Math.min(600, Math.max(20, Math.round(SAVE.cash * .2)));
 function mugSpawn() {
   const night = LSKY.night > .45, a = pl.yaw + Math.PI + (Math.random() - .5) * 1.2, x = pl.x + Math.sin(a) * 22, z = pl.z + Math.cos(a) * 22;
   const q = city.collide({ x, z }, .5, 0); if (q.hit) return;
-  const gun = Math.random() < (night ? .4 : .2), p = makePerson({ skin: Math.floor(Math.random() * 6), hair: 'fade', top: 'hoodie', topCol: ['#1a1a1d', '#2b2f3a', '#3a1e1e'][Math.floor(Math.random() * 3)], topCol2: '#111', pants: '#1c1c22', shoes: '#111', cap: true, capStyle: 'beanie', capCol: '#0d0d10', shades: Math.random() < .5, chain: false });
+  const gun = Math.random() < (night ? .4 : .2), p = makePerson({ skin: Math.floor(Math.random() * 6), hair: 'fade', top: 'hoodie', topCol: ['#1a1a1d', '#2b2f3a', '#3a1e1e'][Math.floor(Math.random() * 3)], topCol2: '#111', pants: '#1c1c22', shoes: '#111', cap: true, capStyle: 'beanie', capCol: '#0d0d10', shades: Math.random() < .5 });
   if (gun) { const g = ck.makeGun ? ck.makeGun('pistol') : null; if (g) holdItem(p, g); } else { const k = new THREE.Group(), bl = new THREE.Mesh(new THREE.BoxGeometry(.02, .02, .22), new THREE.MeshStandardMaterial({ color: '#dfe5ec', metalness: .9, roughness: .2 })); bl.position.z = .14; k.add(bl); const hd = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, .1), new THREE.MeshStandardMaterial({ color: '#111' })); k.add(hd); holdItem(p, k); }
   p.root.position.set(q.x, .25, q.z); scene.add(p.root);
   const m = { p, x: q.x, z: q.z, gun, hp: 55, state: 'stalk', t: 0, swingT: 0, down: 0, flinch: 0,
@@ -954,11 +941,11 @@ let lastHere = null; const HINTED = new Set();
 const TACO_ITEMS = { tacos: { ic: '🌮', name: 'TACOS', at: 'grill', t: 1.6 }, burrito: { ic: '🌯', name: 'BURRITO', at: 'grill', t: 2.2 }, nachos: { ic: '🧀', name: 'NACHOS', at: 'salsa', t: 1.4 }, horchata: { ic: '🥛', name: 'HORCHATA', at: 'drinks', t: 1.0 } };
 const STATION_NAME = { grill: 'GRILL', salsa: 'SALSA BAR', drinks: 'DRINK MACHINE' };
 const TACO_GUESTS = [
-  { skin: 2, hair: 'fade', hairCol: '#111', top: 'hoodie', topCol: '#3a6fd6', topCol2: '#fff', pants: '#222', shoes: '#fff', cap: true, capCol: '#111', chain: false },
-  { body: 'female', skin: 4, hair: 'bun', hairCol: '#3a2214', top: 'tee', topCol: '#2ec4b6', topCol2: '#fff', pants: '#1c1c22', shoes: '#eee', cap: false, chain: 'gold' },
-  { skin: 0, hair: 'twists', hairCol: '#111', hl: '#ffd60a', top: 'jacket', topCol: '#d22b3a', pants: '#2b3445', shoes: '#111', cap: false, chain: true },
-  { body: 'female', skin: 1, hair: 'ponytail', hairCol: '#111', top: 'puffer', topCol: '#9b59ff', topCol2: '#111', pants: '#c9ccd2', shoes: '#fff', cap: false, chain: false },
-  { skin: 5, hair: 'locs', hairCol: '#2a1a10', hl: '#2a1a10', top: 'tee', topCol: '#ffb02e', topCol2: '#111', pants: '#3a2a20', shoes: '#eee', cap: true, capStyle: 'beanie', capCol: '#2a6f4e', chain: false },
+  { skin: 2, hair: 'fade', hairCol: '#111', top: 'hoodie', topCol: '#3a6fd6', topCol2: '#fff', pants: '#222', shoes: '#fff', cap: true, capCol: '#111' },
+  { body: 'female', skin: 4, hair: 'bun', hairCol: '#3a2214', top: 'tee', topCol: '#2ec4b6', topCol2: '#fff', pants: '#1c1c22', shoes: '#eee', cap: false },
+  { skin: 0, hair: 'twists', hairCol: '#111', hl: '#ffd60a', top: 'jacket', topCol: '#d22b3a', pants: '#2b3445', shoes: '#111', cap: false },
+  { body: 'female', skin: 1, hair: 'ponytail', hairCol: '#111', top: 'puffer', topCol: '#9b59ff', topCol2: '#111', pants: '#c9ccd2', shoes: '#fff', cap: false },
+  { skin: 5, hair: 'locs', hairCol: '#2a1a10', hl: '#2a1a10', top: 'tee', topCol: '#ffb02e', topCol2: '#111', pants: '#3a2a20', shoes: '#eee', cap: true, capStyle: 'beanie', capCol: '#2a6f4e' },
 ];
 // supply / sell runs for crew operations: pick up, drop off, beat the clock (sell runs bring police heat)
 function startOpRun(spec) {
@@ -1564,7 +1551,6 @@ function update(dt) {
     q.p.root.position.set(q.x, city.groundAt(q.x, q.z), q.z); q.p.root.rotation.y = Math.atan2(dx, dz); animPerson(q.p, sp, dt); if (q.fight > 0 || q.flinch > 0) { q.flinch = Math.max(0, (q.flinch || 0) - (q.fight > 0 ? 0 : dt)); ck.foePose(q); } }
   for (const d of DISTRICTS) if (d.emb.visible) { d.emb.position.y = 4.1 + Math.sin(T * 1.8 + d.x) * .18; d.emb.material.rotation = Math.sin(T * .9 + d.z) * .25; }
   for (const sc of SHOWCARS) { sc.car.root.rotation.y += dt * 0.35; sc.t.rotation.y += dt * 0.35; }
-  for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
   target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); cornerSales.tick(dt); prisonHustles.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
@@ -1832,7 +1818,7 @@ const inventory = createInventory({
     const arms = ck.PLACES.find(place => place.kind === 'arms');
     return invReady() && arms && Math.hypot(pl.x - arms.x, pl.z - arms.z) < 5;
   },
-  clothes: [...CLOTHES, ...JEWELRY], wearing: item => wearing(SAVE.look, item),
+  clothes: CLOTHES, wearing: item => wearing(SAVE.look, item),
   removable: slot => !!SLOT_OFF[slot],
   equipWard: item => { Object.assign(SAVE.look, item.set); rebuildMe(); },
   unequipWard: slot => {

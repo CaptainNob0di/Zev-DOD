@@ -406,7 +406,7 @@ export function makeCity(scene, opts = {}) {
 
 /* ---------------- people (capsule rig, stylised realistic) ---------------- */
 const SKIN = ['#3b2414', '#5a3620', '#8a5a3a', '#c68a5e', '#e8b894', '#f3d2b4'];
-export const LOOK0 = { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#9b59ff', top: 'tank', topCol: '#1b1b1f', topCol2: '#e23a5a', pants: '#2b3445', shoes: '#f4f4f4', cap: true, capCol: '#121212', chain: true };
+export const LOOK0 = { skin: 1, hair: 'twists', hairCol: '#1d1410', hl: '#9b59ff', top: 'tank', topCol: '#1b1b1f', topCol2: '#e23a5a', pants: '#2b3445', shoes: '#f4f4f4', cap: true, capCol: '#121212' };
 // materials are shared between everyone who wears the same colour (fewer shader switches, less memory)
 const MATS = new Map();
 function smat(c, r = 0.75, m = 0, fab = null) { const k = `${c}|${r}|${m}|${fab}`; let M = MATS.get(k); if (M) return M;
@@ -506,8 +506,13 @@ function dedupeGeo(root) {
     const hit = GEO_POOL.get(k); if (hit) { o.geometry.dispose(); o.geometry = hit; } else { o.geometry.userData.shared = true; GEO_POOL.set(k, o.geometry); } });
 }
 export const PEOPLE = new Set();   // every character root, so the game can cull far-away people cheaply
+// Saves and older multiplayer clients can still supply retired appearance fields.
+export function withoutJewelry(look) {
+  const { chain, cuban, watch, ears, rings, grill, ...outfit } = look || {};
+  return outfit;
+}
 export function makePerson(look = LOOK0, opts = {}) {
-  const L = Object.assign({}, LOOK0, look); const root = new THREE.Group(); const fem = L.body === 'female'; const skinHex = SKIN[L.skin] || L.skin, skin = smat(skinHex, 0.55, 0, 'skin');
+  const L = withoutJewelry(Object.assign({}, LOOK0, look)); const root = new THREE.Group(); const fem = L.body === 'female'; const skinHex = SKIN[L.skin] || L.skin, skin = smat(skinHex, 0.55, 0, 'skin');
   const limb = (r, len, mat) => { const g = new THREE.CapsuleGeometry(r, len, 4, 10); g.translate(0, -len / 2 - r * 0.4, 0); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; };
   const part = (kind, mat, sx = 1) => { const m = new THREE.Mesh(limbGeo(kind), mat); m.scale.set(sx, 1, sx); m.castShadow = true; return m; };
   const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
@@ -538,14 +543,6 @@ export function makePerson(look = LOOK0, opts = {}) {
   if (L.top === 'hoodie') { const gp = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.11), smat(L.topCol2 && L.topCol2 !== '#111' && L.topCol2 !== '#111111' ? L.topCol2 : '#eef2f8', 0.8)); gp.position.set(0, 0.33, 0.176); hips.add(gp); }
   if (L.top === 'tee') { const lg = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), smat(L.topCol2 || '#ffffff', 0.7)); lg.position.set(0, 0.44, 0.158); hips.add(lg); }
   if (L.top === 'puffer') { torso.scale.set(fem ? 1.12 : 1.3, 1.04, 0.95); for (let b = 0; b < 3; b++) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.022, 6, 22), smat(L.topCol2 || '#111111', 0.6)); band.rotation.x = Math.PI / 2; band.scale.set(fem ? 1.05 : 1.2, 0.86, 1); band.position.y = 0.24 + b * 0.14; hips.add(band); } const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.1, 14), topM); col.position.y = 0.64; hips.add(col); }
-  // ---- jewelry (ICE BOX JEWELERS): bright, slightly glowing metal so it reads from the game camera ----
-  const JCOL = { gold: '#ffcc33', silver: '#eef1f6', rose: '#f4a48e', iced: '#e8fbff', true: '#ffcc33' };
-  const jm = (t) => new THREE.MeshStandardMaterial({ color: JCOL[t] || t, metalness: 0.55, roughness: 0.22, emissive: JCOL[t] || t, emissiveIntensity: t === 'iced' ? 0.75 : 0.38 });
-  if (L.chain) { const t = L.chain === true ? 'gold' : L.chain, M = jm(t), cuban = !!L.cuban;
-    const ch = new THREE.Mesh(new THREE.TorusGeometry(0.155, cuban ? 0.032 : 0.022, 8, 30, Math.PI), M); ch.position.set(0, 0.6, 0.08); ch.rotation.x = Math.PI - 0.62; hips.add(ch);
-    const med = t === 'iced' ? new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.022), M) : new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.022, 22), M); if (t !== 'iced') med.rotation.x = Math.PI / 2; else med.rotation.x = -0.12; med.position.set(0, 0.44, 0.2); hips.add(med);
-    if (cuban) { const ch2 = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 26, Math.PI), M); ch2.position.set(0, 0.62, 0.07); ch2.rotation.x = Math.PI - 0.75; hips.add(ch2); } }
-  if (L.grill) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.02), jm(L.grill)); g.position.set(0, 0.79, 0.148); hips.add(g); }
   if (L.bag) { const bm = smat(L.bagCol || '#d9dde4', 0.7, 0, 'knit'), dk = smat('#3a3f48', 0.7); const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.14), bm); pack.position.set(0, 0.38, -0.21); hips.add(pack); const pk2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.05), dk); pk2.position.set(0, 0.28, -0.29); hips.add(pk2);
     for (const s2 of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.46, 0.03), bm); st.position.set(s2 * 0.15, 0.42, 0.17); st.rotation.x = 0.06; hips.add(st); const top2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.03, 0.36), bm); top2.position.set(s2 * 0.15, 0.68, 0); hips.add(top2); for (let q = 0; q < 4; q++) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), dk); ln.position.set(s2 * 0.15, 0.27 + q * 0.1, 0.188); hips.add(ln); } } }
   const armM = L.top === 'tank' ? skin : topM;
@@ -555,8 +552,6 @@ export function makePerson(look = LOOK0, opts = {}) {
     const fore = new THREE.Group(); fore.position.y = -0.36; up.add(fore); const longSl = L.top === 'suit' || L.top === 'hoodie' || L.top === 'jacket' || L.top === 'puffer'; fore.add(part('fore', longSl ? topM : skin, longSl && L.top !== 'suit' ? 1.12 : 1)); { const el = new THREE.Mesh(new THREE.SphereGeometry(longSl ? 0.07 : 0.062, 10, 8), longSl ? topM : skin); fore.add(el); }   // elbow
     if (longSl && L.top !== 'suit') { const cf = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.07, 12), smat(L.top === 'jacket' ? '#ffffff' : shade(L.topCol, 0.82), 0.85, 0, 'knit')); cf.position.y = -0.3; fore.add(cf); }
     const hand = new THREE.Mesh(handGeo(s), skin); hand.scale.setScalar(1.15); hand.position.y = -0.37; hand.castShadow = true; fore.add(hand);
-    if (L.watch && s < 0) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.06, 14), jm(L.watch)); w.position.y = -0.27; fore.add(w); const face = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.03), jm(L.watch === 'iced' ? 'iced' : '#1a1a22')); face.position.set(0, -0.27, 0.07); fore.add(face); }
-    if (L.rings) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 6, 16), jm(L.rings)); r.rotation.x = Math.PI / 2; r.position.y = -0.4; fore.add(r); }
     arms.push({ up, fore, hand });
   }
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.12, 10), skin); neck.position.y = 0.68; hips.add(neck);
@@ -579,8 +574,7 @@ export function makePerson(look = LOOK0, opts = {}) {
     else if (L.hair === 'bun') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hm); h.position.y = 0.02; head.add(h); const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), hm); b.position.set(0, 0.17, -0.06); head.add(b); }
     else if (L.hair === 'ponytail') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.172, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hm); h.position.y = 0.02; head.add(h); const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.26, 4, 8), hm); tail.position.set(0, -0.02, -0.19); tail.rotation.x = 0.5; head.add(tail); }
     else if (L.hair === 'fade') { const h = new THREE.Mesh(new THREE.SphereGeometry(0.166, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), hm); h.position.y = 0.02; head.add(h); }
-    if (L.ears) for (const s2 of [-1, 1]) { const e = L.ears === 'hoops' ? new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), jm('gold')) : new THREE.Mesh(new THREE.OctahedronGeometry(L.ears === 'diamonds' ? 0.025 : 0.018, 0), jm(L.ears === 'diamonds' ? 'iced' : 'gold')); e.position.set(s2 * 0.158, -0.05, 0.0); if (L.ears === 'hoops') e.rotation.y = Math.PI / 2; head.add(e); }
-    if (L.shades) { const sm = new THREE.MeshStandardMaterial({ color: '#0b0b10', metalness: 0.6, roughness: 0.15 }); for (const s2 of [-1, 1]) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.045, 0.02), sm); ln.position.set(s2 * 0.058, 0.025, 0.16); head.add(ln); } const br = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.015), jm(L.shades === true ? 'gold' : L.shades)); br.position.set(0, 0.045, 0.162); head.add(br); }
+    if (L.shades) { const sm = new THREE.MeshStandardMaterial({ color: '#0b0b10', metalness: 0.6, roughness: 0.15 }); for (const s2 of [-1, 1]) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.045, 0.02), sm); ln.position.set(s2 * 0.058, 0.025, 0.16); head.add(ln); } const br = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.015), smat('#23252d', 0.42, 0.15)); br.position.set(0, 0.045, 0.162); head.add(br); }
     if (L.cap && L.capStyle === 'beanie') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), smat(L.capCol, 0.95, 0, 'knit')); b.scale.set(1.04, 1.08, 1.04); b.position.y = 0.035; head.add(b); const badge = new THREE.Mesh(new THREE.CircleGeometry(0.04, 10), new THREE.MeshStandardMaterial({ map: badgeTex(), transparent: true, roughness: 0.7, depthWrite: false })); badge.position.set(0.05, 0.13, 0.155); badge.rotation.set(-0.7, 0.3, 0); head.add(badge); const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.178, 0.06, 18), smat(L.capCol, 0.95)); fold.position.y = 0.05; head.add(fold); }
     else if (L.cap) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.172, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), smat(L.capCol, 0.7)); c.position.y = 0.04; head.add(c); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16, 1, false, 0, Math.PI), smat(L.capCol, 0.7)); br.position.set(0, 0.05, 0.05); br.rotation.y = Math.PI / 2 + (L.capBack ? Math.PI : 0); head.add(br); }
   }
@@ -875,8 +869,8 @@ export function injectCss(css) { const s = document.createElement('style'); s.te
 
 /* ---------------- character creator (used by Dream City) ----------------
    styleEditor(el, look, onChange) draws the option rows; PreviewStage shows the character turning on a lit pad. */
-export const STYLE_OPTS = { body: ['male', 'female'], skin: [0, 1, 2, 3, 4, 5], hair: ['twists', 'locs', 'fade', 'long', 'bun', 'ponytail'], hairCol: ['#1d1410', '#5a3218', '#b0302a', '#e8d070', '#38c6c0', '#e8e2d0'], hl: ['#9b59ff', '#ff78c8', '#22e6ff', '#ffd60a', '#1d1410'], eye: ['#3a2010', '#e0a020', '#2a7ad6', '#2a9a5a', '#7a3ae0'], top: ['hoodie', 'tee', 'jacket', 'tank'], topCol: ['#d22b3a', '#2a6fd6', '#111111', '#ffffff', '#2a9d8f', '#9b59ff', '#ffb300', '#ff78c8'], topCol2: ['#e23a5a', '#ffffff', '#ffd60a', '#22e6ff', '#111111'], pants: ['#25304a', '#111111', '#3a2a20', '#7a7a80', '#e8e2d0', '#2a5a3a'], shoes: ['#f4f4f4', '#111111', '#d22b3a', '#ffd60a'], cap: [true, false], capCol: ['#121212', '#d22b3a', '#2a6fd6', '#ffd60a', '#ffffff'], capStyle: ['cap', 'beanie'], capBack: [false, true], chain: [true, false, 'iced'], bag: [false, true] };
-export const STYLE_NAMES = { body: 'Body', skin: 'Skin', hair: 'Hair', hairCol: 'Hair color', hl: 'Highlights', eye: 'Eyes', top: 'Top', topCol: 'Top color', topCol2: 'Logo color', pants: 'Pants', shoes: 'Shoes', cap: 'Cap', capCol: 'Cap color', capStyle: 'Hat style', capBack: 'Cap backwards', chain: 'Chain', bag: 'Backpack' };
+export const STYLE_OPTS = { body: ['male', 'female'], skin: [0, 1, 2, 3, 4, 5], hair: ['twists', 'locs', 'fade', 'long', 'bun', 'ponytail'], hairCol: ['#1d1410', '#5a3218', '#b0302a', '#e8d070', '#38c6c0', '#e8e2d0'], hl: ['#9b59ff', '#ff78c8', '#22e6ff', '#ffd60a', '#1d1410'], eye: ['#3a2010', '#e0a020', '#2a7ad6', '#2a9a5a', '#7a3ae0'], top: ['hoodie', 'tee', 'jacket', 'tank'], topCol: ['#d22b3a', '#2a6fd6', '#111111', '#ffffff', '#2a9d8f', '#9b59ff', '#ffb300', '#ff78c8'], topCol2: ['#e23a5a', '#ffffff', '#ffd60a', '#22e6ff', '#111111'], pants: ['#25304a', '#111111', '#3a2a20', '#7a7a80', '#e8e2d0', '#2a5a3a'], shoes: ['#f4f4f4', '#111111', '#d22b3a', '#ffd60a'], cap: [true, false], capCol: ['#121212', '#d22b3a', '#2a6fd6', '#ffd60a', '#ffffff'], capStyle: ['cap', 'beanie'], capBack: [false, true], bag: [false, true] };
+export const STYLE_NAMES = { body: 'Body', skin: 'Skin', hair: 'Hair', hairCol: 'Hair color', hl: 'Highlights', eye: 'Eyes', top: 'Top', topCol: 'Top color', topCol2: 'Logo color', pants: 'Pants', shoes: 'Shoes', cap: 'Cap', capCol: 'Cap color', capStyle: 'Hat style', capBack: 'Cap backwards', bag: 'Backpack' };
 const SKIN_SW = ['#3b2414', '#5a3620', '#8a5a3a', '#c68a5e', '#e8b894', '#f3d2b4'];
 export function randomLook() { const o = {}; for (const [k, v] of Object.entries(STYLE_OPTS)) o[k] = v[Math.floor(Math.random() * v.length)]; return o; }
 export function styleEditor(el, look, onChange) {

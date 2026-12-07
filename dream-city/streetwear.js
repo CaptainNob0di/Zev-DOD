@@ -1,4 +1,4 @@
-import { THREE, rng } from '../games/citykit/citykit.js?v=45';
+import { THREE, rng } from '../games/citykit/citykit.js?v=46';
 
 const FACE_COVERINGS = { Slate: '#292f38', Blue: '#467ba6', Sand: '#b0a18a' };
 const apparel = new Map();

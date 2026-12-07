@@ -1,5 +1,5 @@
 /* Dream City lobby uses an in-world street and the player's saved character and car. */
-import { THREE, makePerson, animPerson, holdItem } from './citykit.js?v=45';
+import { THREE, makePerson, animPerson, holdItem } from './citykit.js?v=46';
 
 export class MenuLobby {
   constructor(scene, camera, { at, y = 0, makeActor = makePerson, effects = true }) {

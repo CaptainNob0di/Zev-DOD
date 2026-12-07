@@ -44,7 +44,7 @@ export function createInventory(ctx) {
     if (item.kind === 'ammo') return 240 - storeAmmo(box);
     if (item.kind === 'aid') return 12 - stored(box, item);
     if (item.kind === 'weapon' && Object.keys(box.guns || {}).length >= 5) return 0;
-    if (item.kind === 'ward' && Object.keys(box.ward || {}).length >= 12) return 0;
+    if (item.kind === 'ward' && wardrobe.filter(entry => stored(box, entry)).length >= 12) return 0;
     return 1 - stored(box, item);
   };
 

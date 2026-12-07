@@ -1,7 +1,7 @@
 /* ZEV gun inspect: the close-up view for a walk-in gun store. The camera moves in on the gun under a showcase light,
    the gun lifts off the rack and turns, and a card shows stats with BUY / EQUIP / AMMO and ◀ ▶ to walk the shelf.
    The store passes { spots: [{ i, name, price, long, wall, mesh, home, rot, at, view }] }. Used by Dream City (DREAM ARMS). */
-import { THREE } from './citykit.js?v=45';
+import { THREE } from './citykit.js?v=46';
 
 
 /* ---------- close-up inspect ----------
