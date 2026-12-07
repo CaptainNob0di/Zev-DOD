@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#141217">
+<title>Perci's shout-out list</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:16px/1.45 Outfit,system-ui,sans-serif;background:radial-gradient(70% 320px at 90% 0,#e0219a88,transparent),radial-gradient(80% 380px at 0 0,#5b1fa8,transparent),#141217}
+main{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px}header img{height:92px}h1{font:400 36px/1 "Luckiest Guy",Impact,sans-serif;margin:8px 0 2px;color:#ffd21f;-webkit-text-stroke:6px #141217;paint-order:stroke fill}header p{margin:0}
+.tabs{display:flex;gap:8px;margin:18px 0}.tabs button{flex:1}
+button,.b{min-height:46px;padding:4px 16px;border-radius:14px;border:3px solid #141217;font:800 15px Outfit,sans-serif;cursor:pointer;background:#fff;color:#141217;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.tabs button{background:#2c2540;color:#fff}.tabs [aria-pressed=true],.main{background:#ffd21f!important;color:#141217!important}.plain{background:none;color:#fff;border-color:#ffffff55}
+article{background:#1f1a29;border-radius:20px;padding:16px;margin-bottom:14px;border-bottom:5px solid #e0219a}article.instagram{border-color:#ffd21f}
+h2{font:400 25px/1.1 "Luckiest Guy",Impact,sans-serif;margin:0 0 2px;overflow-wrap:anywhere}.who{color:#cfc5dc;font-size:14px;margin:0 0 10px;overflow-wrap:anywhere}.note{margin:0 0 10px;overflow-wrap:anywhere}
+textarea{width:100%;border:0;border-radius:12px;padding:12px;background:#141217;color:#fff;font:16px/1.45 Outfit,sans-serif;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header><img src="/perci-crutch/perci_head.png" alt=""><div><h1>Shout-outs</h1><p id="sub">Loading</p></div></header>
+<p><a href="/newsletter/" style="color:#ffd21f;font-weight:700">Newsletter list</a></p>
+<div id="app"></div>
+</main>
+<script>
+/* Private. The server only answers for accounts listed in zev_admins; this page holds no names of its own. */
+addEventListener('load', function () {
+  var app = document.getElementById('app'), sub = document.getElementById('sub'), list = [], tab = 'waiting', LABEL = { waiting: 'To do', done: 'Posted', skipped: 'Skipped' };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  var LINES = [
+    function (n) { return 'Yooo, big shout-out to ' + n + ' for pulling up to the crew! You already know what it is. 👑'; },
+    function (n) { return 'Perci here. ' + n + ' just joined the Zev crew and I had to say something. Welcome to the fam! 🔥'; },
+    function (n) { return 'Hold up, hold up... is that ' + n + '? Officially one of us now. Much love! 💜'; }];
+  function line(x, i) { return LINES[i % LINES.length](x.name) + (x.note ? '\n\n(' + x.note + ')' : '') + '\n\nGet your own shout-out: zevsocialconnect.com'; }
+  function load() {
+    return ZevWelcome.rpc('zev_shoutout_log').then(function (r) {
+      if (r.ok && Array.isArray(r.j)) { list = r.j; return draw(); }
+      app.replaceChildren();
+      if (r.status === 401) { sub.textContent = 'Log in with your owner account to see the list.'; }
+      else if (/owner only/i.test(r.j.message || '')) sub.textContent = "This list is only for the site's owner.";
+      else { sub.textContent = r.status === 404 ? "The shout-out list isn't switched on yet." : "Couldn't load the list."; var w = el('div', 'row'); w.append(btn('Try again', 'main', load)); app.append(w); return; }
+      var a = el('a', 'b main', 'Go to log in'); a.href = '/perci-game/account.html'; a.style.marginTop = '16px'; app.append(a);
+    });
+  }
+  function mark(x, st) { ZevWelcome.rpc('zev_shoutout_mark', { p_id: x.id, p_status: st }).then(function (r) { if (r.ok) load(); else sub.textContent = "That didn't save. Try again."; }); }
+  function copy(b, t) { navigator.clipboard.writeText(t).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy post'; }, 1500); }, function () { b.textContent = 'Select the text to copy'; }); }
+  function csv() {
+    var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var rows = [['Name', 'From', 'Account', 'Note', 'Status', 'Asked', 'Posted']].concat(list.map(function (x) { return [x.name, x.via, x.account, x.note, LABEL[x.status], x.asked, x.done]; }));
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = 'perci-shoutouts.csv'; a.click();
+  }
+  function draw() {
+    var n = list.filter(function (x) { return x.status === 'waiting'; }).length;
+    sub.textContent = n ? n + (n === 1 ? ' person is' : ' people are') + ' waiting on Perci.' : 'Nobody is waiting. All caught up.';
+    var tabs = el('div', 'tabs'), out = [tabs];
+    Object.keys(LABEL).forEach(function (k) { var b = btn(LABEL[k] + ' ' + list.filter(function (x) { return x.status === k; }).length, '', function () { tab = k; draw(); }); b.setAttribute('aria-pressed', tab === k); tabs.append(b); });
+    var show = list.filter(function (x) { return x.status === tab; }); if (tab !== 'waiting') show.reverse();
+    show.forEach(function (x, i) {
+      var c = el('article', x.via === 'instagram' ? 'instagram' : ''), row = el('div', 'row'); c.append(el('h2', '', x.name));
+      c.append(el('p', 'who', (x.via === 'facebook' ? 'Facebook: ' + (x.account || 'name not given') : 'Instagram: @' + x.account + ' (typed, not checked)') + ', asked ' + new Date(x.asked).toLocaleDateString()));
+      if (x.note) c.append(el('p', 'note', '“' + x.note + '”'));
+      if (tab === 'waiting') { var t = el('textarea'); t.rows = 5; t.value = line(x, i); t.setAttribute('aria-label', 'Post for ' + x.name); var cp = btn('Copy post', 'main', function () { copy(cp, t.value); }); c.append(t); row.append(cp, btn('Mark posted', '', function () { mark(x, 'done'); }), btn('Skip', 'plain', function () { mark(x, 'skipped'); })); }
+      else row.append(btn('Move back to to-do', 'plain', function () { mark(x, 'waiting'); }));
+      c.append(row); out.push(c);
+    });
+    if (!show.length) out.push(el('p', '', tab === 'waiting' ? 'New requests show up here.' : 'Nothing here yet.'));
+    if (list.length) { var d = el('div', 'row'); d.append(btn('Download the full log', 'plain', csv), btn('Refresh', 'plain', load)); out.push(d); }
+    app.replaceChildren.apply(app, out);
+  }
+  load();
+});
+</script>
+<script src="/zev-welcome.js?v=1" data-mode="quiet" defer></script>
+</body>
+</html>

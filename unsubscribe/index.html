@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#141217">
+<title>Unsubscribe</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:16px/1.45 Outfit,system-ui,sans-serif;background:radial-gradient(70% 320px at 90% 0,#e0219a88,transparent),radial-gradient(80% 380px at 0 0,#5b1fa8,transparent),#141217}
+main{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px}header img{height:92px}h1{font:400 36px/1 "Luckiest Guy",Impact,sans-serif;margin:8px 0 2px;color:#ffd21f;-webkit-text-stroke:6px #141217;paint-order:stroke fill}header p{margin:0}
+.tabs{display:flex;gap:8px;margin:18px 0}.tabs button{flex:1}
+button,.b{min-height:46px;padding:4px 16px;border-radius:14px;border:3px solid #141217;font:800 15px Outfit,sans-serif;cursor:pointer;background:#fff;color:#141217;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.tabs button{background:#2c2540;color:#fff}.tabs [aria-pressed=true],.main{background:#ffd21f!important;color:#141217!important}.plain{background:none;color:#fff;border-color:#ffffff55}
+article{background:#1f1a29;border-radius:20px;padding:16px;margin-bottom:14px;border-bottom:5px solid #e0219a}article.instagram{border-color:#ffd21f}
+h2{font:400 25px/1.1 "Luckiest Guy",Impact,sans-serif;margin:0 0 2px;overflow-wrap:anywhere}.who{color:#cfc5dc;font-size:14px;margin:0 0 10px;overflow-wrap:anywhere}.note{margin:0 0 10px;overflow-wrap:anywhere}
+textarea{width:100%;border:0;border-radius:12px;padding:12px;background:#141217;color:#fff;font:16px/1.45 Outfit,sans-serif;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Unsubscribe</h1><p id="sub">Stop getting the Zev weekly newsletter?</p></div></header>
+<div class="row"><button class="main" id="go" type="button">Unsubscribe me</button></div>
+</main>
+<script>
+(function () {
+  var b = document.getElementById('go'), sub = document.getElementById('sub'), t = location.hash.slice(1), KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev';
+  if (!/^[0-9a-f-]{36}$/.test(t)) { b.hidden = true; b.style.display = 'none'; sub.textContent = 'That link is incomplete. Open it again from the email, or email zevdod.design@gmail.com.'; return; }
+  b.onclick = function () {
+    b.disabled = true;
+    fetch('https://gfxtobocpqagikouxqmp.supabase.co/rest/v1/rpc/zev_news_stop', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: t }) })
+      .then(function (r) { if (!r.ok) throw 0; b.style.display = 'none'; sub.textContent = "You're unsubscribed. You won't get the newsletter any more."; })
+      .catch(function () { b.disabled = false; sub.textContent = 'That did not work. Try again, or email zevdod.design@gmail.com.'; });
+  };
+})();
+</script>
+</body>
+</html>

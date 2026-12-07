@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#141217">
+<title>Newsletter list</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:16px/1.45 Outfit,system-ui,sans-serif;background:radial-gradient(70% 320px at 90% 0,#e0219a88,transparent),radial-gradient(80% 380px at 0 0,#5b1fa8,transparent),#141217}
+main{max-width:620px;margin:0 auto;padding:18px 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px}header img{height:92px}h1{font:400 36px/1 "Luckiest Guy",Impact,sans-serif;margin:8px 0 2px;color:#ffd21f;-webkit-text-stroke:6px #141217;paint-order:stroke fill}header p{margin:0}
+.tabs{display:flex;gap:8px;margin:18px 0}.tabs button{flex:1}
+button,.b{min-height:46px;padding:4px 16px;border-radius:14px;border:3px solid #141217;font:800 15px Outfit,sans-serif;cursor:pointer;background:#fff;color:#141217;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.tabs button{background:#2c2540;color:#fff}.tabs [aria-pressed=true],.main{background:#ffd21f!important;color:#141217!important}.plain{background:none;color:#fff;border-color:#ffffff55}
+article{background:#1f1a29;border-radius:20px;padding:16px;margin-bottom:14px;border-bottom:5px solid #e0219a}article.instagram{border-color:#ffd21f}
+h2{font:400 25px/1.1 "Luckiest Guy",Impact,sans-serif;margin:0 0 2px;overflow-wrap:anywhere}.who{color:#cfc5dc;font-size:14px;margin:0 0 10px;overflow-wrap:anywhere}.note{margin:0 0 10px;overflow-wrap:anywhere}
+textarea{width:100%;border:0;border-radius:12px;padding:12px;background:#141217;color:#fff;font:16px/1.45 Outfit,sans-serif;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Newsletter</h1><p id="sub">Loading</p></div></header>
+<p><a href="/shoutouts/" style="color:#ffd21f;font-weight:700">Shout-out list</a></p>
+<div id="app"></div>
+</main>
+<script>
+/* Private. The server only answers for accounts listed in zev_admins. */
+addEventListener('load', function () {
+  var app = document.getElementById('app'), sub = document.getElementById('sub');
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function csv(list, name) {
+    var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var rows = [['Email', 'ZIP', 'Events', 'Deals', 'Joined', 'Unsubscribe link']].concat(list.map(function (x) { return [x.email, x.zip, x.events ? 'yes' : 'no', x.promos ? 'yes' : 'no', x.joined, 'https://zevsocialconnect.com/unsubscribe/#' + x.token]; }));
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = name + '.csv'; a.click();
+  }
+  function dl(t, main, list, name) { var b = el('button', main ? 'main' : 'plain', t); b.type = 'button'; b.onclick = function () { csv(list, name); }; return b; }
+  ZevWelcome.rpc('zev_news_list').then(function (r) {
+    if (!r.ok || !Array.isArray(r.j)) {
+      sub.textContent = r.status === 401 ? 'Log in with your owner account to see the list.' : /owner only/i.test(r.j.message || '') ? "This list is only for the site's owner." : r.status === 404 ? "The newsletter list isn't switched on yet." : "Couldn't load the list. Refresh to try again.";
+      if (r.status === 401) { var a = el('a', 'b main', 'Go to log in'); a.href = '/perci-game/account.html'; app.append(a); } return;
+    }
+    var all = r.j, by = {}; sub.textContent = all.length + (all.length === 1 ? ' person' : ' people') + ' subscribed.';
+    if (!all.length) return app.append(el('p', '', 'People who opt in show up here.'));
+    app.append(dl('Download everyone', true, all, 'zev-newsletter'));
+    app.append(el('p', 'who', 'Download a fresh list before every send, so nobody who unsubscribed gets emailed.'));
+    all.forEach(function (x) { (by[x.zip] = by[x.zip] || []).push(x); });
+    Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; }).forEach(function (z) {
+      var l = by[z], c = el('article'), row = el('div', 'row'), n = function (k) { return l.filter(function (x) { return x[k]; }).length; };
+      c.append(el('h2', '', z), el('p', 'who', l.length + (l.length === 1 ? ' person, ' : ' people, ') + n('events') + ' want events, ' + n('promos') + ' want deals')); row.append(dl('Download ' + z, false, l, 'zev-newsletter-' + z)); c.append(row); app.append(c);
+    });
+  });
+});
+</script>
+<script src="/zev-welcome.js?v=1" data-mode="quiet" defer></script>
+</body>
+</html>

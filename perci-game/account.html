@@ -38,6 +38,7 @@ a{color:var(--gold)}
   <p>Your login keeps your <b>ZEV Coins</b>, purchases and upgrades safe, so you can play on your phone, computer or handheld without losing them.</p>
 
   <section id="vOut" class="card">
+    <p style="margin:0 0 14px;background:var(--gold);color:var(--ink);border-radius:12px;padding:12px 14px;font-weight:700">New here? Sign up, confirm your email and get <b>500 free ZEV Coins</b>.</p>
     <div class="tabs"><button id="tSign" class="on" type="button">SIGN UP</button><button id="tLog" type="button">LOG IN</button></div>
     <form id="f" autocomplete="on">
       <label for="em">Email</label>
@@ -47,6 +48,7 @@ a{color:var(--gold)}
       <button id="go" type="submit">CREATE ACCOUNT</button>
       <button id="forgot" class="alt hide" type="button">FORGOT PASSWORD</button>
     </form>
+    <button id="fb" class="alt hide" type="button" style="background:#1460d2">CONTINUE WITH FACEBOOK</button>
     <div id="msg" class="msg"></div>
     <p><small>Passwords are handled by our secure login provider and are never visible to us. Never share your password with anyone, including in chat.</small></p>
   </section>
@@ -66,6 +68,8 @@ a{color:var(--gold)}
     <table id="buys"><tr><td><small>Loading...</small></td></tr></table>
     <a href="../coins/" style="display:block;margin-top:14px"><button type="button">BUY ZEV COINS</button></a>
     <a href="../games/" style="display:block;margin-top:10px"><button type="button" class="alt">PLAY GAMES</button></a>
+    <button id="news" class="alt hide" type="button">WEEKLY LOCAL EVENTS + DEALS</button>
+    <button id="shout" class="alt hide" type="button">MY PERCI SHOUT-OUT</button>
     <button id="chg" class="alt" type="button">CHANGE PASSWORD</button>
     <button id="out" class="alt" type="button">LOG OUT</button>
   </section>
@@ -112,7 +116,7 @@ a{color:var(--gold)}
     if (mode === 'log') {
       api('/auth/v1/token?grant_type=password', 'POST', { email: email, password: pw }).then(function (r) {
         done(); if (!r.ok) return msg('Email or password is not right.');
-        save(r.j); render();
+        save(r.j); render(); bonus();
       }); return;
     }
     // sign up: if this device already has a quiet game account, upgrade it so its coins stay yours
@@ -126,7 +130,7 @@ a{color:var(--gold)}
       return api('/auth/v1/signup?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email, password: pw }).then(function (r) {
         done(); if (!r.ok) return msg(friendly(r.j));
         if (r.j && Array.isArray(r.j.identities) && r.j.identities.length === 0) return msg("This email already has an account. Tap LOG IN and use your password (or Forgot password).");
-        if (r.j.access_token) { save(r.j); render(); } else msg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true);
+        if (r.j.access_token) { save(r.j); render(); bonus(); } else msg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true);
       });
     });
   };
@@ -135,6 +139,17 @@ a{color:var(--gold)}
     api('/auth/v1/recover?redirect_to=' + encodeURIComponent(BACK), 'POST', { email: email }).then(function () { msg('If that email has an account, a reset link is on its way.', true); });
   };
   $('out').onclick = function () { localStorage.removeItem('ps_auth'); render(); };
+  addEventListener('load', function () {
+    if (!window.ZevWelcome) return;
+    ZevWelcome.facebookOn().then(function (on) { if (on) $('fb').classList.remove('hide'); });
+    $('fb').onclick = function () { ZevWelcome.facebook(function (t) { msg(t); }); };
+    $('news').onclick = function () { ZevWelcome.news(); };
+    $('shout').onclick = function () { ZevWelcome.shout(); };
+    shoutBtn();
+  });
+  function shoutBtn() { var s = load(); if (window.ZevWelcome && s && s.email) ZevWelcome.rpc('zev_shoutout').then(function (r) { $('shout').classList.toggle('hide', !(r.ok && r.j.eligible)); }); $('news').classList.toggle('hide', !(s && s.email)); }
+  function bonus() { shoutBtn(); if (window.ZevWelcome) ZevWelcome.check(); }   // pays the 500 coin welcome bonus if it's due
+  addEventListener('zev-coins', function () { render(); });
   function showPw(on) { $('vPw').className = on ? 'card' : 'card hide'; if (on) { $('vIn').className = 'card hide'; $('vOut').className = 'card hide'; $('pw2').focus(); } }
   $('chg').onclick = function () { showPw(true); };
   $('fPw').onsubmit = function (e) {
@@ -152,7 +167,7 @@ a{color:var(--gold)}
   function render() {
     session().then(function (s) {
       var signed = s && s.access_token;
-      $('vOut').className = signed ? 'card hide' : 'card'; $('vIn').className = signed ? 'card' : 'card hide';
+      $('vOut').className = signed && s.email ? 'card hide' : 'card'; $('vIn').className = signed ? 'card' : 'card hide';
       if (!signed) return;
       $('who').textContent = s.email ? 'Signed in as ' + s.email : 'Guest account on this device: sign up above to keep your coins safe.';
       api('/rest/v1/rpc/zev_wallet', 'POST', {}, s.access_token).then(function (r) { $('bal').textContent = r.ok && typeof r.j.coins === 'number' ? r.j.coins.toLocaleString() : '--'; });
@@ -169,12 +184,13 @@ a{color:var(--gold)}
     var q = new URLSearchParams(location.hash.slice(1));
     var tok = { access_token: q.get('access_token'), refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in') || 3600 };
     var recovery = q.get('type') === 'recovery';
-    api('/auth/v1/user', 'GET', null, tok.access_token).then(function (r) { if (r.ok) { tok.user = r.j; save(tok); } history.replaceState(null, '', location.pathname); if (recovery && r.ok) showPw(true); else render(); });
+    api('/auth/v1/user', 'GET', null, tok.access_token).then(function (r) { if (r.ok) { tok.user = r.j; save(tok); } history.replaceState(null, '', location.pathname); if (recovery && r.ok) showPw(true); else { render(); bonus(); } });
   } else if (location.hash.indexOf('error') > -1) {
     var qe = new URLSearchParams(location.hash.slice(1)); history.replaceState(null, '', location.pathname); render();
-    msg(/expired/i.test(qe.get('error_description') || '') ? 'That email link expired. Request a new one below.' : 'That email link did not work. Request a new one below.');
+    msg(/expired/i.test(qe.get('error_description') || '') ? 'That email link expired. Request a new one below.' : (qe.get('error') === 'access_denied' ? 'Sign-in was cancelled.' : 'That sign-in did not work. Try again, or use your email.'));
   } else render();
 })();
 </script>
+<script src="/zev-welcome.js?v=1" data-mode="quiet" defer></script>
 </body>
 </html>
