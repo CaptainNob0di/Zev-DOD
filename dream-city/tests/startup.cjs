@@ -20,12 +20,17 @@ const modulePath = new URL('game.js', url).pathname;
     page.on('console', (message) => {
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text());
     });
-    await page.addInitScript(() => localStorage.setItem('dct_save_v1', JSON.stringify({
-      name: 'Saved Rider', crew: 'TEST', cash: 5432, made: true, gfx: 'potato',
-      guns2: { pistol: true }, ammo2: { pistol: { mag: 15, res: 10 } },
-      turf: { '1-1': { crew: 'TEST', col: '#ffd60a', t: Date.now() - 600000 } },
-      ops: { last: Date.now() - 120000, list: { kicks: { d: '1-1', stock: 18, sup: 40, heat: 0 } } },
-    })));
+    await page.addInitScript(() => {
+      const d = new Date();
+      const today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+      localStorage.setItem('dct_save_v1', JSON.stringify({
+        daily: { last: today, day: today, goals: [] },
+        name: 'Saved Rider', crew: 'TEST', cash: 5432, made: true, gfx: 'potato',
+        guns2: { pistol: true }, ammo2: { pistol: { mag: 15, res: 10 } },
+        turf: { '1-1': { crew: 'TEST', col: '#ffd60a', t: Date.now() - 600000 } },
+        ops: { last: Date.now() - 120000, list: { kicks: { d: '1-1', stock: 18, sup: 40, heat: 0 } } },
+      }));
+    });
 
     let releaseModule;
     const blocked = new Promise((resolve) => { releaseModule = resolve; });
@@ -92,6 +97,56 @@ const modulePath = new URL('game.js', url).pathname;
     assert.equal(collected.sameSave, true);
     assert.deepEqual(errors, []);
     console.log('PASS a downed NPC leaves a pickup; walking over it adds and saves cash and reserve ammo');
+
+    // The first real frame has already rendered. Speed up the simulation for the corner loop.
+    await page.evaluate(() => {
+      const { city, pl, ck, renderer } = DCT;
+      renderer.render = () => {};
+      ck.police.stars = 0;
+      ck.police.clear();
+      const l = city.lots.find(l => l.i === 1 && l.j === 1);
+      const x = l.x0 + 4, z = l.z0 + 4;
+      Object.assign(pl, { x, z, y: city.groundAt(x, z), vx: 0, vz: 0, vy: 0 });
+    });
+    const cashBeforeCorner = await page.evaluate(() => DCT.SAVE.cash);
+    const openCorner = async () => {
+      await page.locator('#hPhone').tap();
+      await page.locator('#phHome').tap();
+      await page.locator('[data-app="corner"]').tap();
+    };
+    await openCorner();
+    await page.locator('[data-corner="buy"]').tap();
+    await page.locator('[data-corner="grow"]').tap();
+    await page.evaluate(() => { DCT.SAVE.cornerV1.readyAt = Date.now() - 1; });
+    await page.locator('[data-corner="harvest"]').tap();
+    const prep = await page.evaluate(() => ({ stock: DCT.SAVE.cornerV1.stock, cash: DCT.SAVE.cash }));
+    assert.deepEqual(prep, { stock: 14, cash: cashBeforeCorner - 165 });
+
+    await page.locator('[data-corner="self"]').tap();
+    await page.locator('#phClose').tap();
+    await page.evaluate(() => {
+      for(let i = 0; i < 100 && !document.getElementById('spd').textContent.includes('SELL STOCK'); i++) DCT.update(.12);
+    });
+    assert.ok(await page.evaluate(() => DCT.scene.getObjectByName('Corner customer')));
+    assert.equal(await page.locator('#tCar').textContent(), 'SELL');
+    await page.locator('#tCar').tap();
+    assert.equal(await page.evaluate(() => DCT.SAVE.cornerV1.sold), 1);
+
+    await openCorner();
+    await page.locator('[data-corner="crew"]').tap();
+    await page.locator('#phClose').tap();
+    const crewResult = await page.evaluate(() => {
+      const crew = !!DCT.scene.getObjectByName('Corner crew seller');
+      for(let i = 0; i < 120 && DCT.SAVE.cornerV1.sold < 2; i++) DCT.update(.12);
+      const stored = JSON.parse(localStorage.getItem('dct_save_v1')).cornerV1;
+      return { crew, sold: stored.sold, stock: stored.stock, earned: stored.earned };
+    });
+    assert.ok(crewResult.crew && crewResult.sold === 2 && crewResult.stock === 12 && crewResult.earned >= 60);
+    await page.evaluate(() => { DCT.pl.z += 20; DCT.update(.05); });
+    assert.equal(await page.evaluate(() => !!DCT.scene.getObjectByName('Corner crew seller')), false);
+    assert.deepEqual(errors, []);
+    console.log('PASS mobile Corner Sales app, growing, walk-up sale, crew sale, save persistence, and closing on departure');
+
 
   } finally {
     await browser.close();

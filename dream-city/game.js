@@ -6,6 +6,7 @@
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
 import { installCrime } from '../games/citykit/crimekit.js?v=58';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=15';
+import { createCornerSales } from './corner-sales.js?v=1';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { initLocalSky } from './localsky.js?v=19';
 import { installGangs, RIVALS } from './gangs.js?v=26';
@@ -1235,6 +1236,7 @@ function onKey(c) {
     if (['Escape', 'Tab', 'KeyO'].includes(c)) phToggle(false);
     return;
   }
+  if ((c === 'KeyE' || c === 'KeyF') && state === 'play' && cornerSales.offer() && cornerSales.sell()) return;
   if (state === 'play' && pl.car && c === 'KeyR') { nextStation(); return; }
   if (state === 'play' && !carTransition && ck.onKey(c)) return;
   if (state === 'play' && (c === 'Tab' || c === 'KeyO')) { phToggle(); return; }
@@ -1478,9 +1480,10 @@ function update(dt) {
       h: ads ? 1.55 : 1.6,
     });
     document.body.classList.toggle('ads', !!ads);
-    const drop = nearbyDrop(), use = homeTarget();
-    $('tCar').textContent = drop ? 'PICK UP' : use ? use.name : 'USE';
-    $('spd').textContent = drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
+    const drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
+    $('tCar').textContent = cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : 'USE';
+    $('spd').textContent = cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
+      : drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
       : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : '';
   }
   if (pl.car) $('tCar').textContent = nearZev() ? 'ZEV SPORTS' : 'EXIT';
@@ -1522,7 +1525,7 @@ function update(dt) {
   for (const g of SPARKLE) { g.rotation.y += dt * 1.5; g.material.emissiveIntensity = 0.45 + Math.max(0, Math.sin(T * 3 + g.position.x * 7)) * 0.6; }
   for (const q of SELLERS) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < 16) q.p.root.rotation.y += wrapA(Math.atan2(pl.x - q.x, pl.z - q.z) - q.p.root.rotation.y) * Math.min(1, dt * 4); animPerson(q.p, 0, dt); }
   const nearSeller = !pl.car && SELLERS.some((q) => Math.hypot(pl.x - q.x, pl.z - q.z) < 3.5); if (nearSeller && !$('spd').textContent) $('spd').textContent = 'E / CAR: TALK TO SALES';
-  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
+  target = null; updateCh(dt); netTick(dt); addGyms(); cullPeople(dt); HOSP.tick(dt); FIT.update(dt); pvpTick(dt); nitroTick(dt); raceInviteTick(); highTick(dt); mugTick(dt); ck.tick(dt, true); G.tick(dt); bodyLoot.tick(dt); cornerSales.tick(dt); PROG.tick(dt); SIG.tick(dt, pl.car ? myCar : null); phoneTick(dt);
   // city sound + talking people
   { let cd = 1e9, cs = 0; for (const c of TRAFFIC) { const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < cd) { cd = d; cs = c.speed; } }
     const beach = 0, crowd = PEDS.filter((q) => Math.hypot(q.x - pl.x, q.z - pl.z) < 18).length, mvm = inp.move();
@@ -1635,6 +1638,28 @@ function inventoryStorage() {
   return car ? { name: car.M.name + ' · TRUNK', box: d.trunks[car.model] ||= {} } : null;
 }
 
+const ownedCorner = (radius) => {
+  let best = null, distance = radius;
+  for (const d of DISTRICTS) {
+    if (turfOwner(d.id) !== myCrew()) continue;
+    const n = Math.hypot(d.x - pl.x, d.z - pl.z);
+    if (n < distance) { best = d; distance = n; }
+  }
+  return best;
+};
+const cornerSales = createCornerSales({
+  SAVE, save, scene, makePerson, animPerson, paintCash,
+  player: () => pl, groundAt: (x, z) => city.groundAt(x, z),
+  nearby: () => !pl.car && !carTransition && Math.abs(pl.y - city.groundAt(pl.x, pl.z)) < 1.15 ? ownedCorner(4.75) : null,
+  nearest: () => ownedCorner(Infinity),
+  owns: (id) => turfOwner(id) === myCrew(),
+  hasCrew: () => Boolean(SAVE.crew),
+  canTrade: () => !PH.open && invReady(),
+  route: (d) => { setPin(d.x, d.z, 'Corner · ' + d.name); phToggle(false); },
+  notify: (text) => toast(text, 2200),
+  tag: (text) => ck.tagSprite(text, '#172a22', '#b7ffac', 1.85),
+});
+
 const bodyLoot = createBodyLoot({
   THREE, scene, player: () => pl, groundAt: (x, z) => city.groundAt(x, z),
   canCollect: () => !PH.open && invReady(),
@@ -1720,9 +1745,11 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', badge)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('corner', '🌿', 'Corner Sales')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'network') {
     h = cur + NET.html();
+  } else if (PH.app === 'corner') {
+    h = cornerSales.view();
   } else if (PH.app === 'ops') {
     h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html() + '<div class="pcard"><b>🕸️ The Network · Underground Chip Empire</b><small>Flip bags from the plug, cook your own at STORAGE 24, meet buyers on the street and rise from Street Runner to Dream City Overlord.</small><div class="prow"><button class="pbtn yes" data-netopen="1">OPEN THE NETWORK</button></div></div>';
   } else if (PH.app === 'jobs') {
@@ -1776,6 +1803,11 @@ function phDraw() {
     h = `<h4>SETTINGS</h4><button class="pbtn wide" data-set="sound">CITY SOUND: ${audio.on ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="voices">NPC VOICES: ${chatter.voices ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="gfx">GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS</button><button class="pbtn wide" data-set="weather">WEATHER: ${(SAVE.weather || 'live').toUpperCase()}</button><button class="pbtn wide" data-set="view">VIEW DISTANCE: ${(VIEWS.find((v) => v[0] === (SAVE.viewMul || 1)) || VIEWS[1])[1]}</button><button class="pbtn wide" data-set="fps">FPS LIMIT: ${SAVE.fpsCap ? SAVE.fpsCap : 'OFF'}</button><button class="pbtn wide" data-set="gpsv">GPS VOICE: ${SAVE.gpsVoice !== false ? 'ON' : 'OFF'}</button><button class="pbtn wide" data-set="menu">OPEN MENU</button>`;
   }
   el.innerHTML = h;
+  el.querySelectorAll('[data-corner]').forEach((b) => (b.onclick = () => {
+    if (!invReady()) return;
+    cornerSales.action(b.dataset.corner);
+    if (PH.open) phDraw();
+  }));
   el.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>{lifeAction(b.dataset.life);phDraw();});
   if (PH.app === 'inventory') inventory.bind(el, phDraw);
   el.querySelectorAll('[data-supply]').forEach((b) => (b.onclick = () => {
@@ -1877,7 +1909,7 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if(PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent=nowStr(); } else phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if (PH.open && PH.app === 'corner') { $('phClock').textContent = nowStr(); cornerSales.refresh($('phScr')); } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent = nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);

@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=123">
+<link rel="modulepreload" href="game.js?v=124">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -466,6 +466,7 @@ body:has(.scr.on) .lb,body:has(.creator.on) .lb{display:none!important}
  <b>Fists:</b> pick ✋ and PUNCH (left click), hold BLOCK (Q). Quick 3-hit combos end in a knockout hook. Some people fight back, and inmates pick fights.<br>
  <b>Mature: crime + justice.</b> Buy guns at <b>DREAM ARMS</b>. Crimes (shooting people, running people over, ramming cops) give stars. 1-2 ★ cops chase and tase, 3+ ★ they shoot. Lose them out of sight, pay it off at the PD, or get BUSTED: booking, bail or court with Judge Harmon, county jail in the PD basement (men's + women's pods, pick the gate, take the stairs) or the state prison (pods, yard, 5 jobs that cut your time, tunnel or wall breakouts). Running, skipping court or escaping = a <b>warrant</b>.<br>
  <b>Loot:</b> Walk over dropped cash and ammo on foot. Ammo fills reserve space in guns you own.<br>
+ <b>Corner Sales:</b> buy or grow stock in the phone app. On a corner you control, sell to walk-up customers or assign a crew seller while you stay nearby.<br>
  <b>Make money:</b> races, deliveries, coin hunts and Dream Coins on the streets. Buy cars at <b>DREAM MOTORS</b> (gold star on the map) and paint them in the garage.</div>
  <button class="btn back2">GOT IT</button></div></div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch')</script>
@@ -488,7 +489,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 .dcWard summary{padding:5px 0;font-size:12px;cursor:pointer}
 .dcSlots>div{background:#1f2940;padding:5px 7px;border-radius:6px;margin-top:6px}
 .dcLease{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #ffffff28}
-#phScr [data-inv]:disabled,#phScr [data-life]:disabled,#phScr [data-supply]:disabled{opacity:.46;cursor:default}
+#phScr [data-inv]:disabled,#phScr [data-life]:disabled,#phScr [data-supply]:disabled,#phScr [data-corner]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
 <div id="startupNote" hidden>
@@ -591,7 +592,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=123').catch((error) => {
+    import('./game.js?v=124').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';
