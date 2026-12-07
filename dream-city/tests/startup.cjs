@@ -150,10 +150,28 @@ const modulePath = new URL('game.js', url).pathname;
     });
     assert.ok(crewResult.sellers === 3 && !crewResult.tagged && crewResult.sold === 4 &&
       crewResult.stock === 10 && crewResult.earned >= 120, JSON.stringify(crewResult));
-    await page.evaluate(() => { DCT.pl.z += 20; DCT.update(.05); });
+    const remote = await page.evaluate(() => {
+      const { NET, pl, SAVE } = DCT;
+      NET.N.inv.red.n = 2;
+      const deals = NET.N.stats.deals;
+      pl.z += 68;
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      for (let i = 0; i < 160; i++) DCT.update(.12);
+      const paused = NET.N.inv.red.n === 2 && SAVE.cornerV1.sold === 4;
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+      for (let i = 0; i < 230 && (NET.N.inv.red.n === 2 || SAVE.cornerV1.sold === 4); i++) DCT.update(.12);
+      delete navigator.onLine;
+      const stored = JSON.parse(localStorage.getItem('dct_save_v1'));
+      return { paused, stash: stored.net.inv.red.n, deals: stored.net.stats.deals - deals,
+        sold: stored.cornerV1.sold, remainsOpen: !!DCT.scene.getObjectByName('Corner crew seller') };
+    });
+    assert.ok(remote.paused && remote.stash < 2 && remote.deals >= 1 && remote.sold > 4 && remote.remainsOpen, JSON.stringify(remote));
+    await openCorner();
+    await page.locator('[data-corner="stop"]').tap();
+    await page.locator('#phClose').tap();
     assert.equal(await page.evaluate(() => !!DCT.scene.getObjectByName('Corner crew seller')), false);
     assert.deepEqual(errors, []);
-    console.log('PASS mobile Corner Sales, three untagged sellers, recalling and assigning a seller, shared stock, and closing on departure');
+    console.log('PASS mobile Corner Sales: three untagged sellers, remote weed and chip sales, offline pause, saved inventory, and remote close');
 
     const hospitalPin = page.locator('.locationMarker[data-location="Dream City General Hospital"]:visible');
     async function faceHospital(distance) {

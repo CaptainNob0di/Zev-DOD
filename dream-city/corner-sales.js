@@ -21,6 +21,13 @@ export function createCornerSales(ctx) {
     sold: integer(prior?.sold), earned: integer(prior?.earned),
   };
   let run = null;
+  const chipCount = () => ctx.chipStock?.() || 0;
+  const hasStock = (mode) => stock.stock > 0 || (mode === 'crew' && chipCount() > 0);
+  const crewReady = () => hasCrew() && (ctx.canCrewTrade || canTrade)();
+  const cornerReady = () => run && owns(run.corner.id) && (run.mode === 'crew'
+    ? hasCrew() && run.crew === ctx.crewKey?.()
+    : nearby()?.id === run.corner.id);
+  const inView = () => distance(run.corner, player()) < 65;
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const growText = () => !stock.readyAt ? 'No grow in progress' : now() >= stock.readyAt
     ? 'Ready to harvest' : `Grow ready in ${Math.ceil((stock.readyAt - now()) / 1000)}s`;
@@ -68,7 +75,8 @@ export function createCornerSales(ctx) {
   function pose(p, x, z, yaw, speed, dt) {
     p.root.position.set(x, groundAt(x, z), z);
     p.root.rotation.y = yaw;
-    animPerson(p, speed, dt);
+    p.root.visible = inView();
+    if (p.root.visible) animPerson(p, speed, dt);
   }
   function clearLane(lane) {
     if (lane.buyer) scene.remove(lane.buyer.root);
@@ -84,11 +92,11 @@ export function createCornerSales(ctx) {
   function start(mode) {
     const corner = nearby();
     if (!corner || !owns(corner.id)) return say('Stand on a corner you control first.');
-    if (!stock.stock) return say('Buy or harvest stock first.');
+    if (!hasStock(mode)) return say(mode === 'crew' ? 'Stock weed or chips first.' : 'Buy or harvest stock first.');
     if (mode === 'crew' && !hasCrew()) return say('Start or join a crew before assigning a seller.');
     if (!run || run.corner.id !== corner.id || run.mode !== mode) {
       stop();
-      run = { mode, corner, lanes: [] };
+      run = { mode, corner, lanes: [], crew: ctx.crewKey?.(), nextProduct: 'weed' };
     }
     const slot = run.lanes.length;
     if (mode === 'self' && slot) return true;
@@ -136,20 +144,30 @@ export function createCornerSales(ctx) {
 
   function transact(lane) {
     const { customer, seller } = lane;
-    if (!atCorner() || !canTrade() || !stock.stock || customer?.stage !== 'ready') return false;
+    if (!cornerReady() || !(seller ? crewReady() : canTrade()) || !hasStock(run.mode) ||
+      customer?.stage !== 'ready') return false;
     const actor = seller ? seller.root.position : player();
     if (distance(customer, actor) > 2.1) return false;
-    const price = customer.price;
+    // Decide at handoff so all sellers and deliveries share live inventory without overselling.
+    let product = 'weed', price = customer.price;
+    if (seller && (!stock.stock || run.nextProduct === 'chips') && chipCount() > 0) {
+      const sale = ctx.sellChip?.();
+      if (sale) { product = 'chips'; price = sale.cash; }
+    }
+    if (product === 'weed') {
+      if (!stock.stock) return false;
+      stock.stock--;
+      stock.sold++;
+      stock.earned += price;
+    }
+    run.nextProduct = product === 'weed' ? 'chips' : 'weed';
     customer.stage = 'leave';
     customer.t = 0;
-    stock.stock--;
-    stock.sold++;
-    stock.earned += price;
     SAVE.cash += price;
     save();
     paintCash();
-    const spotted = onSale?.({ x: actor.x, z: actor.z });
-    notify(`${seller ? 'Crew sale' : 'Corner sale'} · +$${price} Dream Cash${spotted ? ' · Police saw the sale!' : ''}`);
+    const spotted = onSale?.({ x: actor.x, z: actor.z, product });
+    if (atCorner() || spotted) notify(`${seller ? 'Crew sale' : 'Corner sale'} · +$${price} Dream Cash${spotted ? ' · Police saw the sale!' : ''}`);
     return true;
   }
 
@@ -163,7 +181,7 @@ export function createCornerSales(ctx) {
     const { customer: c, seller } = lane;
     if (!c) {
       lane.delay -= dt;
-      if (stock.stock > 0 && lane.delay <= 0) callBuyer(lane);
+      if (hasStock(run.mode) && lane.delay <= 0) callBuyer(lane);
       return;
     }
     const to = seller ? seller.root.position : player();
@@ -177,7 +195,7 @@ export function createCornerSales(ctx) {
       }
       return;
     }
-    if (!stock.stock || c.t > 22) { c.stage = 'leave'; c.t = 0; return; }
+    if (!hasStock(run.mode) || c.t > 22) { c.stage = 'leave'; c.t = 0; return; }
     const arrived = walk(lane, to, 1.45, dt);
     if (arrived && c.stage === 'walk') {
       c.stage = 'ready';
@@ -187,33 +205,36 @@ export function createCornerSales(ctx) {
   }
   function tick(dt) {
     if (!run) return;
-    if (!atCorner() || (run.mode === 'crew' && !hasCrew())) { stop('Corner closed.'); return; }
-    if (!canTrade()) return;
+    if (!cornerReady()) { stop('Corner closed.'); return; }
+    if (!(run.mode === 'crew' ? crewReady() : canTrade())) return;
     for (const lane of run.lanes) tickLane(lane, dt);
-    if (run && !stock.stock && run.lanes.every(lane => !lane.customer)) stop('Corner sold out.');
+    if (run && !hasStock(run.mode) && run.lanes.every(lane => !lane.customer)) stop('Corner sold out.');
   }
 
+  const status = () => run?.mode === 'crew'
+    ? `${run.lanes.length} / ${SELLER_POSTS.length} CREW SELLERS · ${crewReady() ? 'OPEN' : 'PAUSED'}`
+    : run ? 'SELLING YOURSELF' : 'CLOSED';
+  const revision = () => [status(), stock.stock, chipCount(), nearby()?.id, !!hasCrew()].join('|');
   function view() {
     const here = nearby(), close = nearest();
     const sellerCount = run?.mode === 'crew' ? run.lanes.length : 0;
-    const chip = sellerCount ? `${sellerCount} / ${SELLER_POSTS.length} CREW SELLERS` : run ? 'SELLING YOURSELF' : 'CLOSED';
     const atOwned = !!here && owns(here.id);
     const off = (disabled) => disabled ? ' disabled' : '';
     return `<h4>🌿 CORNER SALES</h4>
-      <div class="pcard"><b>WEED STOCK: ${stock.stock}/${rule.capacity}</b><br><small>Sold ${stock.sold} · Earned $${stock.earned.toLocaleString()}</small></div>
+      <div class="pcard" id="cornerStock"><b>WEED STOCK: ${stock.stock}/${rule.capacity} · CHIPS: ${chipCount()}</b><br><small>Weed sold ${stock.sold} · Earned $${stock.earned.toLocaleString()}</small></div>
       <div class="pcard"><b>RESTOCK</b><div class="prow">
         <button class="pbtn yes" data-corner="buy"${off(stock.stock + rule.buyStock > rule.capacity)}>BUY ${rule.buyStock} · $${rule.buyCost}</button>
         <button class="pbtn" data-corner="grow"${off(!!stock.readyAt)}>START GROW · $${rule.growCost}</button>
         <button class="pbtn" data-corner="harvest"${off(!canHarvest())}>HARVEST ${rule.harvestStock}</button>
       </div><small id="cornerGrowClock" aria-live="off">${growText()}</small></div>
-      <div class="pcard"><b>${chip}</b><br><small>${atOwned ? 'You’re on a corner you control.' : 'Claim a district, then stand at its flag corner on foot.'}</small>
+      <div class="pcard"><b>${status()}</b><br><small>${run ? `Active corner: ${run.corner.name}.` : atOwned ? 'You’re on a corner you control.' : 'Claim a district, then stand at its flag corner on foot.'}</small>
         <div class="prow">
           <button class="pbtn yes" data-corner="self"${off(!atOwned || !stock.stock)}>SELL MYSELF</button>
-          <button class="pbtn" data-corner="crew"${off(!atOwned || !stock.stock || !hasCrew() || sellerCount >= SELLER_POSTS.length)}>${sellerCount ? 'ADD CREW SELLER' : 'ASSIGN CREW SELLER'}</button>
+          <button class="pbtn" data-corner="crew"${off(!atOwned || !hasStock('crew') || !hasCrew() || (here?.id === run?.corner.id && sellerCount >= SELLER_POSTS.length))}>${sellerCount ? (here?.id === run.corner.id ? 'ADD CREW SELLER' : 'MOVE CREW HERE') : 'ASSIGN CREW SELLER'}</button>
           ${sellerCount > 1 ? '<button class="pbtn" data-corner="recall">RECALL A SELLER</button>' : ''}
           ${run ? '<button class="pbtn no" data-corner="stop">CLOSE CORNER</button>' : ''}
           ${close && !atOwned ? '<button class="pbtn" data-corner="route">ROUTE TO MY CORNER</button>' : ''}
-        </div><small>Assign up to ${SELLER_POSTS.length} crew sellers here. Each serves a customer from your shared stock. Crew sales stop when you leave.</small></div>`;
+        </div><small>Assign up to ${SELLER_POSTS.length} crew sellers here. Each serves a customer from your shared stock. One staffed corner sells weed and chips while you’re online, even when you leave the block. No sales while the game is closed or paused.</small></div>`;
   }
 
   function action(op) {
@@ -223,7 +244,7 @@ export function createCornerSales(ctx) {
     if (op === 'self' || op === 'crew') return start(op);
     if (op === 'recall') return recallSeller();
     if (op === 'stop') return stop('Corner closed.');
-    if (op === 'route') { const d = nearest(); if (!d) return false; route(d); return true; }
+    if (op === 'route') { const d = run?.corner || nearest(); if (!d) return false; route(d); return true; }
     return false;
   }
 
@@ -241,5 +262,5 @@ export function createCornerSales(ctx) {
     return units; // The caller saves this together with the charge or search penalty.
   }
 
-  return { action, offer, sell: () => run?.mode === 'self' && transact(run.lanes[0]), tick, view, refresh, confiscate };
+  return { action, offer, revision, sell: () => run?.mode === 'self' && transact(run.lanes[0]), tick, view, refresh, confiscate };
 }

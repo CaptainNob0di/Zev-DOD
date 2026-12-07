@@ -8,7 +8,7 @@ import { installCrime } from '../games/citykit/crimekit.js?v=60';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
-import { createCornerSales } from './corner-sales.js?v=3';
+import { createCornerSales } from './corner-sales.js?v=4';
 import { createBodyLoot } from './body-loot.js?v=1';
 import { JEWELRY, JEWELRY_OFF, addPlayerJewelry, sanitizePlayerJewelry } from './player-jewelry.js?v=2';
 import { buildParkingLot, createActiveParking } from './active-parking.js?v=1';
@@ -41,7 +41,7 @@ import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { installFitness } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=7';
 import { installOps } from './ops.js?v=16';
-import { installNetwork } from './network.js?v=19';
+import { installNetwork } from './network.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
@@ -1983,9 +1983,14 @@ const cornerSales = createCornerSales({
   owns: (id) => turfOwner(id) === myCrew(),
   hasCrew: () => Boolean(SAVE.crew),
   canTrade: () => !PH.open && invReady(),
+  crewKey: () => SAVE.crew,
+  canCrewTrade: () => navigator.onLine && !document.hidden && state === 'play' &&
+    ck.state === 'play' && !ck.custody() && !ck.K.dead,
+  chipStock: NET.cornerChipStock,
+  sellChip: NET.sellCornerChip,
   route: (d) => { setPin(d.x, d.z, 'Corner · ' + d.name); phToggle(false); },
   notify: (text) => toast(text, 2200),
-  onSale: ({ x, z }) => ck.witnessedCrime(2, 'Caught selling weed', 'corner-sale', x, z),
+  onSale: ({ x, z, product }) => ck.witnessedCrime(2, `Caught selling ${product}`, 'corner-sale', x, z),
 });
 
 const prisonHustles = createPrisonHustles({
@@ -2121,6 +2126,7 @@ function phDraw() {
     h = cur + NET.html();
   } else if (PH.app === 'corner') {
     h = cornerSales.view();
+    PH.cornerRevision = cornerSales.revision();
   } else if (PH.app === 'ops') {
     h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html() + '<div class="pcard"><b>🕸️ The Network · Underground Chip Empire</b><small>Flip bags from the plug, cook your own at STORAGE 24, meet buyers on the street and rise from Street Runner to Dream City Overlord.</small><div class="prow"><button class="pbtn yes" data-netopen="1">OPEN THE NETWORK</button></div></div>';
   } else if (PH.app === 'jobs') {
@@ -2181,7 +2187,7 @@ function phDraw() {
   el.innerHTML = h;
   if (PH.app === 'crew') crewInvites.mount($('crewInvites'));
   el.querySelectorAll('[data-corner]').forEach((b) => (b.onclick = () => {
-    if (!invReady()) return;
+    if (!invReady() && !['recall', 'stop', 'route'].includes(b.dataset.corner)) return;
     cornerSales.action(b.dataset.corner);
     if (PH.open) phDraw();
   }));
@@ -2316,7 +2322,7 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if (PH.open && PH.app === 'corner') { $('phClock').textContent = nowStr(); cornerSales.refresh($('phScr')); } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent = nowStr(); } else phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if (PH.open && PH.app === 'corner') { $('phClock').textContent = nowStr(); if (PH.cornerRevision !== cornerSales.revision()) phDraw(); else cornerSales.refresh($('phScr')); } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent = nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('lobbyCallNotice').onclick = () => { if (state === 'play') phApp('calls'); };

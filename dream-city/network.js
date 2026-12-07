@@ -205,6 +205,28 @@ export function installNetwork(ctx) {
     save(); ctx.redraw();
     if (rankIdx() > before) { const RR = RANKS[rankIdx()]; toast(`⬆ RANK UP: ${RR.name.toUpperCase()} · ${RR.unlock}`, 4200); beep(1318); }
   }
+  const cornerChipStock = () => CHIPS.reduce((total, c) => {
+    const n = N.inv[c.id]?.n;
+    return total + (Number.isSafeInteger(n) && n > 0 ? n : 0);
+  }, 0);
+  function sellCornerChip() {
+    // Runner inventory is already reserved out of the shared stash.
+    const c = CHIPS.find(({ id }) => Number.isSafeInteger(N.inv[id]?.n) && N.inv[id].n > 0);
+    if (!c) return null;
+    const I = N.inv[c.id];
+    const each = price(c);
+    const quality = Number.isFinite(I.q) ? Math.max(0, Math.min(100, I.q)) : 70;
+    const result = chipSaleQuote({ qty: 1, each: Number.isFinite(each) && each > 0 ? each : c.base }, c, quality, .85);
+    I.n--;
+    N.stats.earned += result.cash;
+    N.stats.deals++;
+    N.rep += result.rep;
+    N.heat = Math.min(100, N.heat + 1);
+    log(`Corner crew sold 1 ${c.name} for ${money(result.cash)}`);
+    paintStash();
+    // Corner Sales credits cash and saves the complete transaction once.
+    return result;
+  }
   function hand(o) {
     const c = chip(o.prod), I = N.inv[c.id], P = PERSONAS.find((p) => p.id === o.pers), cu = custs.get(o.id);
     if (o.state !== 'active' || !N.orders.includes(o) || !cu) return;
@@ -296,5 +318,5 @@ export function installNetwork(ctx) {
     go('[data-nlow]', () => { const cst = Math.round(300 + N.heat * 12); if (SAVE.cash < cst) { toast(`Need ${money(cst)}`); return; } SAVE.cash -= cst; N.heat = Math.max(0, N.heat - 50); paintCash(); save(); toast('Laying low. Police pressure down'); }); }
 
   paintStash();
-  return { forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
+  return { cornerChipStock, sellCornerChip, forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
 }
