@@ -2,7 +2,7 @@
    painted on the street (chevrons for the next stretch), a light beam at the destination, and helpers to draw
    the route on the minimap and the phone map. Optional voice ("Turn right in 300 feet").
    Used by Dream City Takeover. */
-import { THREE } from './citykit.js?v=44';
+import { THREE } from './citykit.js?v=45';
 
 const AVES = ['Ocean Dr', 'Palm Ave', 'Coral Ave', 'Sunset Blvd', 'Neon Ave', 'Harbor Ave', 'Bayview Ave', 'Dream Pkwy', 'Skyline Ave', 'Vista Ave'];
 const STS = ['Marina St', 'Mango St', 'Vine St', 'Main St', 'Lotus St', 'Pearl St', 'Bay St', 'Gulf St', 'Shell St', 'Reef St'];

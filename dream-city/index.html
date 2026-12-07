@@ -3,6 +3,9 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="modulepreload" href="game.js?v=120">
+<link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
+<link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
 <meta name="description" content="Dream City Takeover: an open-world multiplayer city game in your browser. Make a crew, customize your character, buy cars and take over districts in citywide challenges. Free on desktop and phone browsers.">
 <meta property="og:title" content="Dream City Takeover | Zev DOD Games">
@@ -198,7 +201,11 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 #boot .bar i{display:block;height:100%;width:8%;background:linear-gradient(90deg,#ffd60a,#ff8a1a,#ff4fd8);box-shadow:0 0 14px #ff4fd8;transition:width .3s;position:relative}
 #boot .bar i:after{content:'';position:absolute;right:-3px;top:-4px;width:6px;height:18px;border-radius:3px;background:#fff;box-shadow:0 0 12px 4px #fff}
 #boot #bootTxt{font:800 13px system-ui,sans-serif;color:#fff;opacity:.85;letter-spacing:1px}
-#bootRecovery{display:none;pointer-events:auto;color:#ffd60a;font:700 14px system-ui;padding:10px 14px;border-radius:8px;border:1px solid currentColor;background:#190d24}
+#boot.behind-menu{z-index:0;pointer-events:none}
+#boot.behind-menu .mid{display:none}
+#startupNote{position:fixed;z-index:70;bottom:calc(42px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 26px);box-sizing:border-box;padding:8px 12px;border:1px solid #b4bed04d;border-radius:10px;background:#13101ff2;color:#fff;font:700 13px/1.35 system-ui,sans-serif;text-align:center}
+#startupNote[hidden],#bootRecovery[hidden]{display:none}
+#bootRecovery{display:inline-block;color:#ffd60a;margin:3px 4px 0;padding:3px 4px}
 #boot .tip{font:600 13px system-ui,sans-serif;color:#ffd9f0;max-width:min(420px,86vw);min-height:36px;opacity:.9;transition:opacity .4s}
 @media(max-aspect-ratio:11/20){#boot svg.sky text{font-size:13px}}
 @media(max-height:490px){
@@ -226,7 +233,7 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 </svg>
 <div class="car c1"></div><div class="car c2"></div><div class="cop r"></div><div class="cop u"></div><div class="rain"></div>
 <div class="mid"><div class="pre">ZEV DOD PRESENTS</div><h1>DREAM CITY<span>TAKEOVER</span></h1><div class="rate">STREET RATED · MATURE</div>
-<div class="bar" aria-hidden="true"><i id="bootBar"></i></div><small id="bootTxt" role="status">Loading the city…</small><div class="tip" id="bootTip"></div><a id="bootRecovery">Retry in low graphics</a></div>
+<div class="bar" aria-hidden="true"><i id="bootBar"></i></div><small id="bootTxt" role="status">Loading the city…</small><div class="tip" id="bootTip"></div></div>
 </div><script>(function(){
 var s=document.getElementById('bootSky'),h='',R=function(a,b){return a+Math.random()*(b-a)};
 [['#34465d',.69,104,228],['#1a2639',1,77,209]].forEach(function(layer,depth){
@@ -285,6 +292,50 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
  </div>
  <div class="lb-tick"><b>CITY NEWS</b><span id="lbTick"></span></div>
 <style id="dctMenu">
+.lb{position:fixed;inset:0;z-index:40;display:none;pointer-events:none;font-family:Poppins,sans-serif;color:#fff}
+.lb.on{display:block}
+body:has(.scr.on) .lb,body:has(.creator.on) .lb{display:none!important}
+.lb:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,4,20,.86) 0%,rgba(10,4,20,.55) 34%,rgba(10,4,20,0) 58%),linear-gradient(0deg,rgba(10,4,20,.75) 0%,rgba(10,4,20,0) 26%);pointer-events:none}
+.lb-l{position:absolute;left:max(28px,env(safe-area-inset-left));top:0;bottom:0;width:min(440px,44vw);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:52px 0 46px;pointer-events:auto}
+.lb-kick{font:800 13px Poppins;letter-spacing:5px;color:var(--a2);text-shadow:0 0 12px var(--a2)}
+.lb-logo{font:clamp(54px,7.4vw,104px)/.86 Anton,Impact,sans-serif;letter-spacing:1px;margin:2px 0 4px;background:linear-gradient(180deg,#fff 0%,var(--a) 55%,var(--a3) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 #000) drop-shadow(0 0 22px rgba(0,0,0,.4));position:relative}
+.lb-logo i{display:block;font-style:normal}
+.lb-tag{font:600 13px Poppins;opacity:.88;max-width:380px;margin-bottom:6px}
+.lb-menu{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.lbb{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border:0;border-left:4px solid transparent;border-radius:6px 14px 14px 6px;background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.02));color:#fff;font:22px Anton,Impact,sans-serif;letter-spacing:1.5px;text-align:left;cursor:pointer;transition:transform .15s,background .15s,border-color .15s;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.lbb small{display:block;font:600 11px Poppins;letter-spacing:.3px;opacity:.72}
+.lbb .ic{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:rgba(0,0,0,.35)}
+.lbb:hover,.lbb:focus-visible{transform:translateX(8px);border-left-color:var(--a);background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.03));outline:none}
+.lbb.main{background:linear-gradient(90deg,var(--a),var(--a3));color:#120a1c;border-left-color:#fff;font-size:30px;padding:14px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 30px var(--glow)}
+.lbb.main small{color:#120a1c;opacity:.75}.lbb.main .ic{background:rgba(0,0,0,.18)}
+.lbb.main:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:250% 100%;animation:lbshine 3.2s infinite;pointer-events:none}
+@keyframes lbshine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+.lb-r{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:auto}
+.lb-live{display:inline-flex;align-items:center;gap:8px;font:800 12px Poppins;letter-spacing:1px;padding:7px 12px;border-radius:999px;background:rgba(14,8,26,.7);border:1px solid rgba(255,255,255,.18)}
+.lb-live i{width:9px;height:9px;border-radius:50%;background:#7dff6a;box-shadow:0 0 10px #7dff6a;animation:lbpulse 1.4s infinite}.lb-live.off i{background:#888;box-shadow:none;animation:none}
+@keyframes lbpulse{50%{opacity:.35}}
+.lb-card{min-width:250px;max-width:300px;padding:14px 16px;border-radius:16px;background:rgba(14,8,26,.72);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.lb-card .nm{font:30px/1 Anton,Impact,sans-serif;letter-spacing:1px}.lb-card .sb{font:700 12px Poppins;opacity:.8;margin:3px 0 8px}
+.lb-card .st{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lb-card .st div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 8px;font:600 10px Poppins;opacity:.95}.lb-card .st b{display:block;font:20px Anton,Impact,sans-serif;letter-spacing:.5px;color:var(--a)}
+.lb-tick{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;align-items:center;gap:12px;padding:0 max(20px,env(safe-area-inset-left));background:rgba(0,0,0,.55);border-top:1px solid rgba(255,255,255,.12);font:600 12px Poppins;pointer-events:none}
+.lb-tick b{white-space:nowrap;font:14px Anton,Impact,sans-serif;letter-spacing:1px;color:#120a1c;background:var(--a);padding:2px 8px;border-radius:4px}
+.lb-tick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;opacity:0;transform:translateY(6px);transition:.25s}.lb-tick span.in{opacity:1;transform:none}
+.lb-top{position:absolute;right:max(20px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+.lb-top button,.lb-top a{border:1px solid rgba(255,255,255,.22);background:rgba(14,8,26,.6);color:#fff;border-radius:12px;padding:8px 12px;font:800 12px Poppins;cursor:pointer;text-decoration:none}
+.lb input{width:100%;padding:11px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font:700 15px Poppins;user-select:text;-webkit-user-select:text}
+.lb .lbin{opacity:0;transform:translateX(-24px);animation:lbin .55s cubic-bezier(.2,1,.3,1) forwards}
+@keyframes lbin{to{opacity:1;transform:none}}
+@media (max-aspect-ratio:23/20){
+  .lb:before{background:linear-gradient(0deg,rgba(10,4,20,.92) 0%,rgba(10,4,20,.6) 46%,rgba(10,4,20,0) 66%),linear-gradient(180deg,rgba(10,4,20,.6) 0%,rgba(10,4,20,0) 20%)}
+  .lb-l{left:16px;right:16px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 44px);justify-content:flex-end;gap:6px}
+  .lb-logo{font-size:clamp(44px,13vw,70px);position:fixed;top:calc(env(safe-area-inset-top) + 84px);left:16px;right:16px;text-align:center}
+  .lb-kick{display:none}
+  .lb-tag{display:none}.lbb{padding:9px 12px;font-size:18px}.lbb.main{font-size:24px;padding:11px 14px}.lbb small{display:none}.lbb .ic{width:28px;height:28px;flex-basis:28px;font-size:15px}
+  .lb-r{left:0;right:0;top:calc(env(safe-area-inset-top) + 48px);bottom:auto;align-items:center;flex-direction:row;justify-content:center}.lb-card{display:none}
+  .lb-top{top:calc(env(safe-area-inset-top) + 12px)}
+}
+@media (max-height:460px) and (min-aspect-ratio:23/20){.lb-l{gap:5px;padding:40px 0 34px}.lb-kick{display:none}.lb input{padding:6px 12px;font-size:13px}.lb-logo{font-size:46px}.lb-tag{display:none}.lbb{padding:6px 12px;font-size:17px}.lbb small{display:none}.lbb.main{font-size:21px;padding:8px 14px}.lbb .ic{width:26px;height:26px;flex-basis:26px}.lb-card{display:none}.lb-tick{height:28px}}
+@media (max-height:780px) and (min-height:461px) and (min-aspect-ratio:23/20){.lb-logo{font-size:clamp(50px,6.4vw,86px)}.lbb{padding:9px 14px}.lbb.main{padding:11px 16px}.lb-l{gap:8px}}
 /* DREAM CITY main menu: neon-noir holo skin (scoped to #title so the other games keep their lobby) */
 #title{--a:#ffd60a;--a2:#ff3df0;--a3:#ff7a1a;--cy:#22e6ff}
 #title:before{background:radial-gradient(ellipse at 18% 50%,rgba(8,2,22,.92),rgba(8,2,22,.55) 45%,rgba(8,2,22,0) 70%),linear-gradient(0deg,rgba(6,2,16,.85),rgba(6,2,16,0) 30%)}
@@ -439,22 +490,108 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 #phScr [data-inv]:disabled,#phScr [data-life]:disabled,#phScr [data-supply]:disabled{opacity:.46;cursor:default}
 #phScr button:focus-visible,#tView:focus-visible,#tCar:focus-visible{outline:2px solid #ffd60a;outline-offset:2px}
 </style>
-<script src="../zev-store/zev-store.js?v=8"></script>
+<div id="startupNote" hidden>
+  <span id="startupStatus" role="status"></span>
+  <a id="bootRecovery" hidden>Retry in low graphics</a>
+</div>
 <script>
-window.dctBootFailure = function (message) {
-  var boot = document.getElementById('boot'), link = document.getElementById('bootRecovery');
-  if (!boot || !link) return;
-  var retry = new URL(location.href);
-  retry.searchParams.set('safe', '1');
-  link.href = retry.href;
-  link.style.display = 'inline-block';
-  document.getElementById('bootTxt').textContent = message;
-};
-setTimeout(function () {
-  window.dctBootFailure('The city is taking longer than usual to open.');
-}, 18000);
+/* Keep the menu responsive while the city modules and WebGL load. */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const splash = $('boot'), note = $('startupNote'), status = $('startupStatus'), retry = $('bootRecovery');
+  const nameField = $('inName'), crewField = $('inCrew');
+  const url = new URL(location.href);
+  url.searchParams.set('safe', '1');
+  retry.href = url.href;
+  $('title').classList.toggle('lowFx', new URLSearchParams(location.search).get('safe') === '1');
+
+  let ready = false, failed = false, pending = null, profile = null, color = null, slowTimer;
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('dct_save_v1') || '{}'); } catch {}
+  if (saved?.name) $('lbWho').textContent = `Back in as ${saved.name}`;
+
+  const showMenu = () => splash.classList.add('behind-menu');
+  const splashTimer = setTimeout(showMenu, 650);
+  function message(text, offerRetry = false) {
+    status.textContent = text;
+    retry.hidden = !offerRetry;
+    note.hidden = !text;
+  }
+  function showSetup(open) {
+    $('title').classList.toggle('on', !open);
+    $('setup').classList.toggle('on', open);
+  }
+  function queue(button) {
+    if (failed) return;
+    pending = button;
+    message('Getting Dream City ready…');
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => message('The city is still loading. You can try lighter graphics.', true), 12000);
+  }
+  window.dctBootFailure = (text) => {
+    showMenu();
+    failed = true;
+    clearTimeout(slowTimer);
+    message(text, true);
+  };
+  window.dctFinishStartup = (commitProfile) => {
+    ready = true;
+    clearTimeout(splashTimer);
+    clearTimeout(slowTimer);
+    document.removeEventListener('click', handleEarlyClick, true);
+    splash.style.opacity = '0';
+    splash.style.pointerEvents = 'none';
+    setTimeout(() => splash.remove(), 450);
+    message('');
+    if (color) color.click();
+    if (profile) commitProfile(profile.name, profile.crew);
+    if (pending) pending.click();
+  };
+
+  const waitForCity = new Set(['bGo', 'lbStyle', 'lbSound', 'lbHelp', 'lbKeys', 'lbPacks']);
+  function handleEarlyClick(event) {
+    if (ready) return;
+    const button = event.target.closest?.('button');
+    if (!button) return;
+    const { id } = button;
+    const choice = button.matches('.crewCol');
+    if (!choice && !waitForCity.has(id) && !['bStart', 'lbCrew', 'bSetupBack'].includes(id)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if (choice) {
+      color = button;
+      for (const option of document.querySelectorAll('.crewCol')) option.classList.toggle('on', option === color);
+    } else if (id === 'bStart' || id === 'lbCrew') {
+      pending = null;
+      clearTimeout(slowTimer);
+      nameField.value = profile?.name ?? saved?.name ?? '';
+      crewField.value = profile?.crew ?? saved?.crew ?? '';
+      showSetup(true);
+      if (!failed) message('');
+    } else if (id === 'bSetupBack') {
+      pending = null;
+      clearTimeout(slowTimer);
+      profile = { name: nameField.value, crew: crewField.value };
+      showSetup(false);
+      if (!failed) message('');
+    } else if (id === 'bGo' && !nameField.value.trim()) {
+      nameField.focus();
+      if (!failed) message('Pick a name to enter the city.');
+    } else queue(button);
+  }
+  document.addEventListener('click', handleEarlyClick, true);
+
+  // Start after the browser has a chance to display the splash and bind menu controls.
+  requestAnimationFrame(() => setTimeout(() => {
+    import('./game.js?v=120').catch((error) => {
+      console.warn('Dream City startup:', error);
+      window.dctBootFailure('The 3D city could not start.');
+    });
+  }, 0));
+})();
 </script>
-<script type="module" src="game.js?v=119" onerror="dctBootFailure('The game files could not start.')"></script>
+<script id="dctStoreScript" src="../zev-store/zev-store.js?v=8" defer></script>
 <script src="/zev-welcome.js?v=3" data-mode="game" defer></script>
 </body>
 </html>

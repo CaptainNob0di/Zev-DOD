@@ -62,10 +62,10 @@ export function makeReflections(renderer, scene) {
 }
 
 /* ---------------- renderer / scene ---------------- */
-export function makeRenderer(canvas) {
+export function makeRenderer(canvas, { environment = true, antialias, maxPixelRatio } = {}) {
   const lowEnd = /iPhone|Android/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 500;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.5 : 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: antialias ?? !lowEnd, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, maxPixelRatio ?? (lowEnd ? 1.5 : 2)));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = !lowEnd; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe3f5'); scene.fog = new THREE.Fog('#cfe6f2', 120, 520);
@@ -81,7 +81,7 @@ export function makeRenderer(canvas) {
     fragmentShader: 'uniform vec3 top, hor, sunDir; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, top, pow(h,0.55)); float s = max(dot(vP, sunDir),0.0); c += vec3(1.0,0.9,0.7)*pow(s,180.0)*1.2 + vec3(1.0,0.85,0.6)*pow(s,8.0)*0.18; gl_FragColor = vec4(c,1.0); }' }));
   scene.add(sky);
   // image-based lighting: a small procedural sky/ground environment so glass, paint and skin pick up real-looking reflections and soft ambient fill
-  try {
+  if (environment) try {
     const es = new THREE.Scene(); es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: 'varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(vec3(0.82,0.9,0.95), vec3(0.28,0.5,0.85), pow(vP.y,0.5)) : mix(vec3(0.5,0.47,0.42), vec3(0.18,0.17,0.16), clamp(-vP.y*2.0,0.0,1.0)); c += vec3(2.2,1.9,1.4) * pow(max(dot(vP, normalize(vec3(0.5,0.75,0.25))),0.0), 60.0); gl_FragColor = vec4(c,1.0); }' })));
