@@ -12,8 +12,9 @@ function updatePresence() {
   return Promise.all(clients.filter(p => !p.isClosed()).map(p => p.evaluate(snapshot => window.testLocalPresence?.(snapshot), snapshot)));
 }
 
-async function client(browser, name, crew) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
+  const page = await browser.newPage(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+    : { viewport: { width: 980, height: 620 } });
   clients.push(page);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -28,15 +29,20 @@ async function client(browser, name, crew) {
     } else if (op === 'untrack') {
       entries.delete(key);
       dispatch(updatePresence);
-    } else if (op === 'send' && payload.t?.startsWith('crew-invite')) {
-      packets.push(payload);
+    } else if (op === 'send' && (payload.t?.startsWith('crew-invite') ||
+        ['lobby-call', 'turf', 'turfs', 'hello', 'pos', 'gsnap'].includes(payload.t))) {
+      if (!['pos', 'gsnap'].includes(payload.t)) packets.push(payload);
       for (const p of clients) if (p !== page && !p.isClosed()) dispatch(() => p.evaluate(payload => window.testLocalReceive?.(payload), payload));
     }
     return 'ok';
   });
-  await page.addInitScript(({ name, crew }) => {
+  await page.addInitScript(({ name, crew, turf }) => {
     const d = new Date(), today = [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
-    localStorage.setItem('dct_save_v1', JSON.stringify({ name, crew, cash: 5432, made: true, gfx: 'potato', daily: { last: today, day: today } }));
+    localStorage.setItem('dct_save_v1', JSON.stringify({ name, crew, turf, cash: 5432, made: true, gfx: 'potato', daily: { last: today, day: today } }));
+    const connections = window.qaConnections = [];
+    window.RTCPeerConnection = class extends RTCPeerConnection {
+      constructor(config) { super(config); connections.push(this); }
+    };
     const channels = [];
     let presence = {};
     window.testLocalPresence = next => {
@@ -67,13 +73,14 @@ async function client(browser, name, crew) {
         return c;
       },
     }) };
-  }, { name, crew });
+  }, { name, crew, turf });
   await page.goto(url, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 90000 });
   await page.evaluate(() => {
     DCT.renderer.render = () => {};
     document.getElementById('bStart').click();
     document.getElementById('bGo').click();
+    DCT.PH.offerT = 3600;
   });
   await page.waitForFunction(() => DCT.myCar && document.getElementById('net').textContent === 'LIVE LOBBY');
   return { page, errors };
@@ -88,14 +95,64 @@ async function openCrew(page) {
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.DCT_CHROMIUM || undefined,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+      '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
   try {
-    const a = await client(browser, 'Invite Sender', 'GOLD');
-    const b = await client(browser, 'Invite Target', 'BLUE');
+    const a = await client(browser, 'Invite Sender', 'GOLD', { mobile: false });
+    const savedClaim = { crew: 'BLUE', col: '#2277ee', t: Date.now() - 60000 };
+    const b = await client(browser, 'Invite Target', 'BLUE', { turf: { '1-1': savedClaim, '2-1': savedClaim } });
     await a.page.waitForFunction(() => DCT.OTHERS.size === 1);
     await b.page.waitForFunction(() => DCT.OTHERS.size === 1);
+    for (const { page } of [a, b]) {
+      await page.evaluate(() => {
+        const corner = DCT.DISTRICTS.find(d => d.id === '1-1');
+        Object.assign(DCT.pl, { x: corner.x, z: corner.z, y: .25, vx: 0, vz: 0 });
+      });
+      await page.waitForFunction(() => ['1-1', '2-1'].every(id => DCT.TURF[id]?.crew === 'BLUE' &&
+        DCT.scene.children.filter(m => m.name === 'Corner crew defender' && m.userData.district === id &&
+          m.children.some(n => n.userData.crewLabel === 'BLUE')).length === 2));
+    }
+    assert.equal(await a.page.evaluate(() => window.__dct.G.MEN.filter(m => m.team === 'def' && m.crew === 'BLUE').every(m =>
+      Math.hypot(m.x - m.d.x, m.z - m.d.z) <= 12.5 && !DCT.inShop(m.x, m.z) && !DCT.city.collide({ x: m.x, z: m.z }, .45).hit)), true);
+    await a.page.evaluate(() => DCT.claim('1-1', 'GOLD', '#ffbd44', true));
+    await b.page.waitForFunction(() => DCT.TURF['1-1'].crew === 'GOLD' && DCT.scene.children.some(m =>
+      m.name === 'Corner crew defender' && m.userData.district === '1-1' && m.children.some(n => n.userData.crewLabel === 'GOLD')));
+    await b.page.evaluate(savedClaim => window.__dct.netMsg({ t: 'turfs', all: { '1-1': savedClaim } }), savedClaim);
+    assert.equal(await b.page.evaluate(() => JSON.parse(localStorage.getItem('dct_save_v1')).turf['1-1'].crew), 'GOLD');
+    console.log('PASS returning guest territory reaches the host, defenders appear at both flags, and a newer capture persists');
+
+    await a.page.keyboard.press('Tab');
+    await a.page.locator('#phHome').click();
+    await a.page.locator('[data-app="calls"]').click();
+    await a.page.locator('[data-voice-peer]').click();
+    await b.page.locator('#lobbyCallNotice').tap();
+    assert.match(await b.page.locator('.pcall').textContent(), /Incoming voice call/);
+    await b.page.locator('[data-voice-action="answer"]').tap();
+    await Promise.all([a, b].map(async ({ page }) => {
+      await page.waitForFunction(() => window.qaConnections[0]?.connectionState === 'connected' &&
+        !!document.querySelector('audio')?.srcObject, undefined, { timeout: 18000 });
+      const heard = await page.evaluate(async () => {
+        for (let tries = 0; tries < 20; tries++) {
+          const stats = [...(await window.qaConnections[0].getStats()).values()];
+          if (stats.some(v => v.type === 'inbound-rtp' && v.bytesReceived > 0) &&
+              stats.some(v => v.type === 'outbound-rtp' && v.bytesSent > 0)) return true;
+          await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        return false;
+      });
+      assert.equal(heard, true);
+    }));
+    await b.page.locator('[data-voice-action="mute"]').tap();
+    assert.equal(await b.page.evaluate(() => window.qaConnections[0].getSenders()[0].track.enabled), false);
+    await b.page.locator('[data-voice-action="hang"]').tap();
+    await a.page.waitForFunction(() => window.qaConnections[0]?.connectionState === 'closed' && !document.querySelector('audio'));
+    assert.equal(packets.filter(p => p.t === 'lobby-call' && p.action === 'ring').length, 1);
+    await Promise.all([a, b].map(({ page }) => page.locator('#phClose').evaluate(button => button.click())));
+    console.log('PASS desktop-to-mobile voice rings, connects bidirectional audio, mutes the mic and hangs up on both clients');
+
     await openCrew(a.page);
+    const savedCash = await b.page.evaluate(() => DCT.SAVE.cash);
     await a.page.locator('[data-crew-invite]').evaluate(n => n.click());
     assert.equal(await a.page.locator('[data-crew-invite]').textContent(), 'INVITED');
     await b.page.waitForFunction(() => document.getElementById('phBadge').textContent === '1');
@@ -107,10 +164,10 @@ async function openCrew(page) {
     assert.deepEqual(await b.page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('dct_save_v1'));
       return { crew: s.crew, cash: s.cash, invites: document.getElementById('phBadge').textContent };
-    }), { crew: 'GOLD', cash: 5432, invites: '0' });
+    }), { crew: 'GOLD', cash: savedCash, invites: '0' });
     assert.equal(packets.filter(m => m.t === 'crew-invite').length, 1);
     assert.equal(packets.filter(m => m.t === 'crew-invite-reply' && m.accepted).length, 1);
     assert.deepEqual([...a.errors, ...b.errors], []);
-    console.log('PASS two mobile game clients: invite, badge, explicit acceptance, saved crew, and updated roster');
+    console.log('PASS desktop and mobile clients: invite, badge, explicit acceptance, saved crew, and updated roster');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -18,13 +18,14 @@ import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=29';
+import { installGangs, RIVALS } from './gangs.js?v=31';
 import { installMissions, MISSIONS } from './missions.js?v=10';
-import { installHospital } from './hospital.js?v=4';
+import { installHospital } from './hospital.js?v=5';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=16';
 import { GPS, feet } from '../games/citykit/gps.js?v=18';
-import { createLocationMarkers } from './location-markers.js?v=1';
+import { createLocationMarkers } from './location-markers.js?v=2';
+import { createLobbyCalls } from './lobby-calls.js?v=1';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
@@ -1261,13 +1262,31 @@ let target = null;
 /* ---------- turf ---------- */
 function myCrew() { return SAVE.crew || 'SOLO-' + (SAVE.name || 'RIDER'); }
 function turfOwner(id) { return TURF[id] && TURF[id].crew; }
-function claim(id, crew, col, mine) { TURF[id] = { crew, col, t: Date.now() }; if (mine) { SAVE.turf = TURF; save(); netSend({ t: 'turf', id, crew, col }); feed(`${SAVE.name || 'You'} took ${DISTRICTS.find((d) => d.id === id).name}`); } paintTurf(); }
+function claim(id, crew, col, mine) {
+  const entry = TURF[id] = { crew, col, t: Math.max(Date.now(), (TURF[id]?.t ?? 0) + 1) };
+  if (mine) { SAVE.turf = TURF; save(); netSend({ t: 'turf', id, crew, col, turfAt: entry.t }); feed(`${SAVE.name || 'You'} took ${DISTRICTS.find((d) => d.id === id).name}`); }
+  paintTurf();
+}
+function mergeTurf(entries) {
+  let changed = false;
+  for (const d of DISTRICTS) {
+    if (!Object.hasOwn(entries, d.id)) continue;
+    const incoming = entries[d.id];
+    if (typeof incoming?.crew !== 'string' || !/^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(incoming.col)) continue;
+    const t = Number.isFinite(incoming.t) ? incoming.t : 0;
+    if (TURF[d.id] && (TURF[d.id].t ?? 0) >= t) continue;
+    TURF[d.id] = { crew: incoming.crew, col: incoming.col, t };
+    changed = true;
+  }
+  if (changed) { SAVE.turf = TURF; save(); paintTurf(); }
+  return changed;
+}
 function paintTurf() { for (const d of DISTRICTS) { const o = TURF[d.id], col = o ? o.col : '#8a8a8a';
   d.ring.material.color.set(o ? o.col : '#ffffff'); d.band.color.set(col); d.band.emissive.set(col); d.band.emissiveIntensity = o ? .9 : .2;
   d.emb.material.map = emblemTex(o ? o.crew : '', col); d.emb.material.needsUpdate = true; d.emb.visible = !!o;
   d.tag.map = tagTex(o ? o.crew : null, col); d.tag.needsUpdate = true;
   d.curb.color.set(o ? col : '#9a9a9a'); d.curb.emissive.set(col); d.curb.emissiveIntensity = o ? .45 : 0; } boardView(); }
-function boardView() { const n = {}; for (const id in TURF) { const c = TURF[id].crew; n[c] = n[c] || { n: 0, col: TURF[id].col }; n[c].n++; } const rows = Object.entries(n).sort((a, b) => b[1].n - a[1].n).slice(0, 5); $('board').innerHTML = rows.length ? rows.map(([c, v]) => `<div><i style="background:${v.col}"></i>${c.replace(/^SOLO-/, '')}<b>${v.n}</b></div>`).join('') : '<div>No turf taken yet</div>'; }
+function boardView() { const n = Object.create(null); for (const id in TURF) { const c = TURF[id].crew; n[c] = n[c] || { n: 0, col: TURF[id].col }; n[c].n++; } const rows = Object.entries(n).sort((a, b) => b[1].n - a[1].n).slice(0, 5); $('board').innerHTML = rows.length ? rows.map(([c, v]) => `<div><i style="background:${escapeCrewText(v.col)}"></i>${escapeCrewText(c.replace(/^SOLO-/, ''))}<b>${v.n}</b></div>`).join('') : '<div>No turf taken yet</div>'; }
 
 /* ---------- multiplayer lobby (Supabase Realtime) ---------- */
 const SB_URL = 'https://gfxtobocpqagikouxqmp.supabase.co', SB_KEY = 'sb_publishable_8PIP4hO1s-ghNSu-AhMRUQ_uLxPNFev', LOBBY = 'dream-city-1', MAX = 20;
@@ -1285,14 +1304,17 @@ async function netJoin() {
         await ch.track(meta());
         $('net').textContent = 'LIVE LOBBY';
         netSend({ t: 'hello' });
+        // The host also needs the claims a returning guest loaded from their save.
+        netSend({ t: 'turfs', all: TURF });
       } else if (['CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT'].includes(st)) $('net').textContent = 'OFFLINE';
       refreshCrewInvites();
+      lobbyCalls.sync();
     });
   } catch (e) { $('net').textContent = 'OFFLINE'; }
 }
 const JOINED = Date.now();
 function isHost() { if (window.__client) return false; if (!ch) return true; try { let best = [JOINED, meId]; for (const [k, v] of Object.entries(ch.presenceState())) { const j = v[0].joined ?? v[0].at; if (j < best[0] || (j === best[0] && k < best[1])) best = [j, k]; } return best[1] === meId; } catch (e) { return true; } }
-function meta() { return { joined: JOINED, up: SAVE.crewUp, name: SAVE.name || 'Rider', crew: myCrew(), col: SAVE.crewCol, look: SAVE.look, car: SAVE.car, carCol: SAVE.carCol[SAVE.car] || null, at: Date.now() }; }
+function meta() { return { joined: JOINED, up: SAVE.crewUp, name: SAVE.name || 'Rider', crew: myCrew(), col: SAVE.crewCol, look: SAVE.look, car: SAVE.car, carCol: SAVE.carCol[SAVE.car] || null, at: Date.now(), voiceCall: lobbyCalls.supported }; }
 function netLook() { if (ch) try { Promise.resolve(ch.track(meta())).catch(() => {}); } catch (e) {} }
 function netSend(m) { if (window.__tap) window.__tap(Object.assign({ from: meId }, m)); if (ch) try { Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: meId }, m) })).catch(() => {}); } catch (e) {} }
 function netSync() {
@@ -1301,15 +1323,20 @@ function netSync() {
     if (!o || o.key !== key) { if (o) { scene.remove(o.p.root); scene.remove(o.c.root); } o = Object.assign(o || { x: 0, z: 0, yaw: 0, sp: 0, inCar: false }, { key, p: makePlayer(m.look), c: makeCar(m.car, m.carCol) }); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(`${m.name} · ${String(m.crew).replace(/^SOLO-/, '')}`, 512, 80, m.col, '#120a1c', '800 36px Poppins, sans-serif'), depthTest: false })); tag.scale.set(2.4, 0.38, 1); tag.position.y = 2.5; o.p.root.add(tag); const tag2 = tag.clone(); tag2.position.y = 3; o.c.root.add(tag2); scene.add(o.p.root); scene.add(o.c.root); o.c.root.visible = false; OTHERS.set(id, o); }
     o.meta = m; }
   for (const [id, o] of OTHERS) if (!keep.has(id)) { scene.remove(o.p.root); scene.remove(o.c.root); OTHERS.delete(id); }
-  $('players').textContent = `${all.length}/${MAX} IN CITY`; crewView(); refreshCrewInvites();
+  $('players').textContent = `${all.length}/${MAX} IN CITY`; crewView(); refreshCrewInvites(); lobbyCalls.sync();
 }
 function netMsg(m) {
   if (m?.t === 'crew-invite' || m?.t === 'crew-invite-reply') { crewInvites.receive(m); return; }
+  if (m?.t === 'lobby-call') { lobbyCalls.receive(m); return; }
   if (!m) return;
   if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.roamSafe = !!m.roamSafe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
-  else if (m.t === 'turf') { claim(m.id, m.crew, m.col, false); feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id)?.name || 'a district'}`); }
+  else if (m.t === 'turf') {
+    if (mergeTurf({ [m.id]: { crew: m.crew, col: m.col, t: m.turfAt ?? Date.now() } })) {
+      feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id).name}`);
+    }
+  }
   else if (m.t === 'hello') netSend({ t: 'turfs', all: TURF });
-  else if (m.t === 'turfs') { for (const id in m.all) if (!TURF[id] || TURF[id].t < m.all[id].t) TURF[id] = m.all[id]; paintTurf(); }
+  else if (m.t === 'turfs' && m.all && typeof m.all === 'object') mergeTurf(m.all);
   else if (m.t === 'gsnap' || m.t === 'ghit' || m.t === 'gev') G.onMsg(m);
   else if (m.t === 'chat') feed(`${m.name}: ${m.text}`);
   else if (m.t === 'pvp' && m.to === meId) pvpHit(m);
@@ -1746,7 +1773,7 @@ function update(dt) {
   const indoors = ck.indoors() || homeInside() || inShop(pl.x, pl.z) || (ck.custody() && ck.JUSTICE.cellHouse?.inside(pl.x, pl.z));
   if (indoors || ck.custody()) locationMarkers?.hide();
   else {
-    locationMarkers ||= createLocationMarkers(scene, landmarkLocations());
+    locationMarkers ||= createLocationMarkers(landmarkLocations());
     locationMarkers.tick(dt, camera, Q.level);
   }
   follow(pl.x, pl.z);
@@ -1776,9 +1803,11 @@ function update(dt) {
 
 /* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
 const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
+const lobbyRoster = () => new Map([...OTHERS].map(([id, other]) => [id, other.meta]).filter(([, meta]) => meta));
+const lobbyOnline = () => Boolean(ch) && $('net').textContent === 'LIVE LOBBY';
 const crewInvites = createCrewInvites({
-  self: meId, roster: () => new Map([...OTHERS].map(([id, other]) => [id, other.meta]).filter(([, meta]) => meta)),
-  currentCrew: () => SAVE.crew, online: () => Boolean(ch) && $('net').textContent === 'LIVE LOBBY',
+  self: meId, roster: lobbyRoster,
+  currentCrew: () => SAVE.crew, online: lobbyOnline,
   send: (m) => netSend(m),
   joinCrew: (name, color) => {
     SAVE.crew = name;
@@ -1791,11 +1820,35 @@ const crewInvites = createCrewInvites({
   notify: (message) => toast(message, 3200),
   changed: refreshCrewInvites,
 });
+const lobbyCalls = createLobbyCalls({
+  self: meId, roster: lobbyRoster, online: lobbyOnline, send: netSend,
+  changed: () => { paintPhoneBadge(); if (PH.open && PH.app === 'calls') phDraw(); },
+  notify: (text) => toast(text, 2800), ring: () => audio.blip(880, 1050, .3, 'sine', .16),
+});
+function lobbyCallPanel() {
+  const call = lobbyCalls.active;
+  if (call) {
+    const status = { incoming: 'Incoming voice call', mic: 'Waiting for microphone permission', ringing: 'Ringing…', connecting: 'Connecting voice…', connected: 'Voice connected' };
+    const control = (action, label, variant = 'yes') => `<button class="pbtn ${variant}" data-voice-action="${action}">${label}</button>`;
+    return `<div class="pcall" role="group" aria-label="Lobby voice call"><b>${escapeCrewText(call.name)}</b><small>${status[call.phase]}</small><div class="prow">${
+      call.phase === 'incoming' ? control('answer', 'ANSWER') : call.phase === 'connected' ? control('mute', call.muted ? 'UNMUTE' : 'MUTE') : ''
+    }${control('hang', call.phase === 'incoming' ? 'DECLINE' : 'HANG UP', 'no')}</div>${call.audioBlocked ? control('audio', 'ENABLE AUDIO') : ''}</div>`;
+  }
+  const players = [...lobbyRoster()];
+  const message = !lobbyCalls.supported ? 'Voice calling is unavailable in this browser.' : !lobbyOnline() ? 'Join the live lobby to call other players.' : !players.length ? 'No other players online.' : '';
+  const rows = message ? `<div class="pcard"><small>${message}</small></div>` : players.map(([id, player]) =>
+    `<div class="pfr"><span class="pav sm">📞</span><div><b>${escapeCrewText(player.name || 'Rider')}</b><small>${player.voiceCall ? 'Online' : 'Voice unavailable'}</small></div><button class="pbtn yes" data-voice-peer="${escapeCrewText(id)}"${player.voiceCall ? '' : ' disabled'}>CALL</button></div>`).join('');
+  return `<h4>LOBBY PLAYERS</h4><div class="plist">${rows}</div>`;
+}
 function paintPhoneBadge() {
-  const badge = PH.offers.length + crewInvites.count();
+  const call = lobbyCalls.active;
+  const badge = PH.offers.length + crewInvites.count() + Number(call?.phase === 'incoming');
   $('phBadge').textContent = badge;
   $('phBadge').style.display = badge ? 'block' : 'none';
   $('hPhone').classList.toggle('buzz', badge > 0 && !PH.open);
+  const notice = $('lobbyCallNotice');
+  notice.hidden = !call || PH.open && PH.app === 'calls';
+  if (!notice.hidden) notice.textContent = call.phase === 'incoming' ? '📞 Incoming call · ' + call.name : '📞 Voice call · ' + call.name;
 }
 function refreshCrewInvites() {
   paintPhoneBadge();
@@ -2059,7 +2112,7 @@ function phDraw() {
   } else if (PH.app === 'calls') {
     const backup = CH?.kind === 'mission' ? MIS.backupInfo() : null;
     const crewCall = backup ? `<div class="pcard"><b>🛡 CREW BACKUP</b><small>${backup.arrived ? 'Backup is already on the block.' : 'Three extra defenders. One call per Hold the Block run.'}</small><button class="pbtn yes" data-hold-backup${!backup.available || !backup.affordable ? ' disabled' : ''}>${backup.arrived ? 'ON SITE' : !backup.available ? 'GET TO THE BLOCK' : !backup.affordable ? 'NEED $300' : 'CALL · $' + backup.cost}</button></div>` : '';
-    h = '<h4>CALLS</h4>' + crewCall + '<div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
+    h = lobbyCallPanel() + '<h4>CITY CONTACTS</h4>' + crewCall + '<div class="plist">' + CONTACTS.map((c) => `<div class="pfr"><span class="pav sm" style="background:${c.col}">${c.av}</span><div><b>${c.name}</b><small>${c.line}</small></div><button class="pbtn yes" data-call="${c.id}">CALL</button></div>`).join('') + '</div>';
   } else if (PH.app === 'call') {
     h = `<div class="pcall"><div class="pav">${CALL.who[0]}</div><b>${CALL.who}</b><small>${CALL.text}</small><div class="prow"><button class="pbtn no" data-app="calls">HANG UP</button></div></div>`;
   } else if (PH.app === 'map') {
@@ -2123,6 +2176,9 @@ function phDraw() {
     else phDraw();
   });
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
+  el.querySelectorAll('[data-voice-peer]').forEach(b => { b.onclick = () => lobbyCalls.dial(b.dataset.voicePeer); });
+  const voiceActions = { answer: lobbyCalls.answer, hang: lobbyCalls.hangUp, mute: lobbyCalls.toggleMute, audio: lobbyCalls.playAudio };
+  el.querySelectorAll('[data-voice-action]').forEach(b => { b.onclick = voiceActions[b.dataset.voiceAction]; });
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
   el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
   el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
@@ -2136,20 +2192,20 @@ const MAPV = { cx: 0, cz: 0, z: 1.4, follow: true };
 function landmarkLocations() {
   const landmarks = [];
   const add = (name, icon, tint, x, z, y = 5.5) => {
-    landmarks.push({ name, icon, color: '#' + new THREE.Color(tint).getHexString(), x, y, z });
+    landmarks.push({ name, icon, color: '#' + new THREE.Color(tint).getHexString(), x, y: y + 4.5, z });
   };
   for (const place of ck.dots()) {
     if (!place.name || !place.icon) continue;
     const venue = ck.PLACES.find((p) => p.x === place.x && p.z === place.z);
     const z = venue?.room ? venue.room.fz - .65 : venue?.kind === 'arms' ? place.z - 8.5 : place.z;
-    add(place.name, place.icon, place.c, place.x, z, venue?.kind === 'atm' ? 3.9 : 5.5);
+    add(place.name, place.icon, place.c, place.x, z, venue?.room?.h ?? (venue?.kind === 'atm' ? 3.9 : 5.5));
   }
   const shopIcons = { money: '💳', cafe: '☕', food: '🍴', arcade: '🎮', gym: '🏋️', barber: '✂️' };
   for (const shop of SHOP_SPOTS) add(shop.name, shopIcons[shop.kind] || '🛍️', '#df8bff', shop.cx, shop.cz - shop.d / 2 - .85);
-  for (const home of HOMES) add(home.name, '🏠', '#a6b9ff', home.x, home.entryZ + .5, 6);
+  for (const home of HOMES) add(home.name, '🏠', '#a6b9ff', home.x, home.entryZ + .5, levelY(home.floors));
   for (const lot of parkingLots) add(lot.name, '🅿️', '#66c7ff', lot.x, lot.z, 4.5);
   add('Dream Motors', '🚗', '#ffd60a', DEALER.x, DEALER.z, 6.4);
-  add('Dream City General Hospital', '✚', '#f57389', HOSP.entrance.x, HOSP.entrance.z, 7.2);
+  add('Dream City General Hospital', '✚', '#f57389', HOSP.entrance.x, HOSP.entrance.z, HOSP.roofHeight);
   if (ZEV) add('ZEV Sports', '🔧', '#f9b075', ZEV.x, ZEV.z, 5.6);
   add('The beach', '🌴', '#71e3cb', city.roadC(0) - 20, 0, 4.8);
   return landmarks;
@@ -2233,6 +2289,7 @@ function phoneTick(dt) {
   PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if (PH.open && PH.app === 'corner') { $('phClock').textContent = nowStr(); cornerSales.refresh($('phScr')); } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent = nowStr(); } else phDraw(); }
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
+$('lobbyCallNotice').onclick = () => { if (state === 'play') phApp('calls'); };
 $('phHome').onclick = () => phApp('home'); $('phClose').onclick = () => phToggle(false);
 $('crewInvitesOpen').onclick = () => { panel(null); phApp('crew'); };
 

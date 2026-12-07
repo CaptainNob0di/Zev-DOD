@@ -147,6 +147,30 @@ const modulePath = new URL('game.js', url).pathname;
     assert.deepEqual(errors, []);
     console.log('PASS mobile Corner Sales app, growing, walk-up sale, crew sale, save persistence, and closing on departure');
 
+    const hospitalPin = page.locator('.locationMarker[data-location="Dream City General Hospital"]:visible');
+    async function faceHospital(distance) {
+      await page.evaluate(distance => {
+        const { HOSP, pl, cam, city, update } = DCT;
+        const { x, z } = HOSP.entrance;
+        Object.assign(pl, { x, z: z - distance, y: city.groundAt(x, z - distance), yaw: 0, vx: 0, vz: 0 });
+        Object.assign(cam, { yaw: 0, pitch: .08, init: false });
+        update(.15);
+      }, distance);
+      await hospitalPin.waitFor({ state: 'visible', timeout: 5000 });
+      return hospitalPin.boundingBox();
+    }
+    const nearPin = await faceHospital(22);
+    const farPin = await faceHospital(105);
+    for (const pin of [nearPin, farPin]) {
+      assert.equal(pin.width, 40);
+      assert.ok(pin.y > 0 && pin.y < 844 * .6, JSON.stringify(pin));
+    }
+    assert.ok(await page.locator('.locationMarker:visible').count() <= 4);
+    assert.equal(await hospitalPin.evaluate(el => getComputedStyle(el).filter), 'none');
+    await page.locator('#hMenu').tap();
+    await page.locator('#locationMarkers').waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, []);
+    console.log('PASS sharp full-resolution mobile location icons near and at 105 m, with no markers over the menu');
 
   } finally {
     await browser.close();

@@ -50,14 +50,34 @@ const origin = new URL(url).origin;
         onScreen.forEach(m => seen.add(m.crew));
         if (onScreen.length > peak) { draw(scene, camera); peak = onScreen.length; }
       }
-      return { initial, peak, seen: [...seen].sort(), tier: Q.level };
+      const rival = walk()[0];
+      const boundary = city.roadC(1), z = boundary + 12;
+      const approach = () => {
+        Object.assign(pl, { x: boundary + 2, z, y: 0, vx: 0, vz: 0 });
+        Object.assign(rival, { x: boundary + 4, z: z + 2, cd: .1, patrolTarget: null, patrolHot: false });
+      };
+      approach();
+      G.tick(.1);
+      const neutral = !rival.patrolTarget && !rival.aim;
+      TURF['1-1'] = { crew: rival.crew, col: rival.col, t: Date.now() };
+      approach();
+      G.tick(.1);
+      const warned = rival.patrolTarget === DCT.meId && !rival.aim;
+      G.tick(2.7);
+      const attacked = rival.aim;
+      pl.x = boundary - 2;
+      G.tick(.1);
+      const backedOff = !rival.patrolTarget && !rival.aim;
+      return { initial, peak, seen: [...seen].sort(), tier: Q.level, neutral, warned, attacked, backedOff };
     });
     assert.equal(result.tier, 0, JSON.stringify(result));
     assert.equal(result.initial.length, 6, JSON.stringify(result));
     assert.ok(result.initial.every(([, d]) => d > 10 && d < 34), JSON.stringify(result));
     assert.ok(result.peak >= 2, JSON.stringify(result));
     assert.deepEqual(result.seen, ['IRON KINGS', 'NEON VIPERS', 'NIGHT OWLS'], JSON.stringify(result));
+    assert.equal(result.neutral && result.warned && result.attacked && result.backedOff, true, JSON.stringify(result));
     assert.deepEqual(errors, []);
     console.log('PASS: six mobile low-graphics walkers spawn near the player, and all three crews render in the camera sweep');
+    console.log('PASS: roaming crew stays calm on neutral ground, escalates on its block and stops at the road centerline');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
