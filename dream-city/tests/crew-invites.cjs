@@ -6,7 +6,10 @@ const origin = new URL(url).origin;
 const entries = new Map();
 const packets = [];
 const clients = [];
-const dispatch = (fn) => setTimeout(() => { Promise.resolve(fn()).catch(error => console.error(error.message)); }, 0);
+let closing = false;
+const dispatch = (fn) => setTimeout(() => {
+  if (!closing) Promise.resolve(fn()).catch(error => { if (!closing) console.error(error.message); });
+}, 0);
 function updatePresence() {
   const snapshot = Object.fromEntries([...entries].map(([id, val]) => [id, [val.meta]]));
   return Promise.all(clients.filter(p => !p.isClosed()).map(p => p.evaluate(snapshot => window.testLocalPresence?.(snapshot), snapshot)));
@@ -30,7 +33,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
       entries.delete(key);
       dispatch(updatePresence);
     } else if (op === 'send' && (payload.t?.startsWith('crew-invite') ||
-        ['lobby-call', 'turf', 'turfs', 'hello', 'pos', 'gsnap'].includes(payload.t))) {
+        ['lobby-call', 'turf', 'turfs', 'hello', 'pos', 'gsnap', 'pvp', 'ghit', 'gev'].includes(payload.t))) {
       if (!['pos', 'gsnap'].includes(payload.t)) packets.push(payload);
       for (const p of clients) if (p !== page && !p.isClosed()) dispatch(() => p.evaluate(payload => window.testLocalReceive?.(payload), payload));
     }
@@ -151,6 +154,36 @@ async function openCrew(page) {
     await Promise.all([a, b].map(({ page }) => page.locator('#phClose').evaluate(button => button.click())));
     console.log('PASS desktop-to-mobile voice rings, connects bidirectional audio, mutes the mic and hangs up on both clients');
 
+    async function walkToFlag(page, district, offset) {
+      await page.evaluate(({ district, offset }) => {
+        const d = DCT.DISTRICTS.find(d => d.id === district);
+        Object.assign(DCT.pl, { x: d.x + offset, z: d.L.z0 + 1.2, y: .25, vx: 0, vz: 0 });
+        DCT.PVP.protectT = 0;
+      }, { district, offset });
+    }
+    await walkToFlag(a.page, '1-1', -1);
+    await walkToFlag(b.page, '1-1', 4);
+    await b.page.waitForFunction(() => DCT.pvpTargets().length === 1);
+    const hpByPlayer = await b.page.evaluate(() => {
+      const target = DCT.pvpTargets()[0];
+      target.gangHit(8);
+      return DCT.ck.K.hp;
+    });
+    await a.page.waitForFunction(() => window.__dct.G.MEN.some(m => m.team === 'def' && m.crew === 'GOLD' && m.backup?.enemy.kind === 'player'));
+    await b.page.waitForFunction(hp => DCT.ck.K.hp < hp && window.__dct.G.targets().some(m => m.team === 'def'), hpByPlayer);
+    assert.ok(packets.some(m => m.t === 'gev' && m.ev === 'backup-shot' && m.kind === 'player'));
+    await walkToFlag(b.page, '2-1', 1);
+    await a.page.waitForFunction(() => !window.__dct.G.MEN.some(m => m.team === 'def' && m.backup?.enemy.kind === 'player'));
+    await b.page.evaluate(() => {
+      const { PEDS, pl } = DCT;
+      Object.assign(PEDS[0], { x: pl.x + 4, z: pl.z, fight: 14, flinch: 3, down: 0, hp: 28 });
+    });
+    await b.page.waitForFunction(() => DCT.PEDS[0].hp < 28);
+    assert.ok(packets.some(m => m.t === 'gev' && m.ev === 'backup-shot' && m.kind === 'street'));
+    await b.page.evaluate(() => { DCT.PEDS[0].fight = 0; });
+    await a.page.waitForFunction(() => !window.__dct.G.MEN.some(m => m.team === 'def' && m.backup));
+    console.log('PASS lobby PvP protection, counter-targeting the defending crew, disengagement after retreat, and a guest’s local street fight');
+
     await openCrew(a.page);
     const savedCash = await b.page.evaluate(() => DCT.SAVE.cash);
     await a.page.locator('[data-crew-invite]').evaluate(n => n.click());
@@ -169,5 +202,5 @@ async function openCrew(page) {
     assert.equal(packets.filter(m => m.t === 'crew-invite-reply' && m.accepted).length, 1);
     assert.deepEqual([...a.errors, ...b.errors], []);
     console.log('PASS desktop and mobile clients: invite, badge, explicit acceptance, saved crew, and updated roster');
-  } finally { await browser.close(); }
+  } finally { closing = true; await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

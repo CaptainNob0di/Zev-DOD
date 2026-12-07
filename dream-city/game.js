@@ -18,7 +18,7 @@ import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=31';
+import { installGangs, RIVALS } from './gangs.js?v=32';
 import { installMissions, MISSIONS } from './missions.js?v=10';
 import { installHospital } from './hospital.js?v=5';
 import { installProgress } from './progress.js?v=2';
@@ -1313,7 +1313,18 @@ async function netJoin() {
   } catch (e) { $('net').textContent = 'OFFLINE'; }
 }
 const JOINED = Date.now();
-function isHost() { if (window.__client) return false; if (!ch) return true; try { let best = [JOINED, meId]; for (const [k, v] of Object.entries(ch.presenceState())) { const j = v[0].joined ?? v[0].at; if (j < best[0] || (j === best[0] && k < best[1])) best = [j, k]; } return best[1] === meId; } catch (e) { return true; } }
+function gangHostId() {
+  if (!ch) return meId;
+  try {
+    let best = [JOINED, meId];
+    for (const [id, entries] of Object.entries(ch.presenceState())) {
+      const joined = entries[0]?.joined ?? entries[0]?.at;
+      if (joined < best[0] || joined === best[0] && id < best[1]) best = [joined, id];
+    }
+    return best[1];
+  } catch { return meId; }
+}
+function isHost() { return !window.__client && gangHostId() === meId; }
 function meta() { return { joined: JOINED, up: SAVE.crewUp, name: SAVE.name || 'Rider', crew: myCrew(), col: SAVE.crewCol, look: SAVE.look, car: SAVE.car, carCol: SAVE.carCol[SAVE.car] || null, at: Date.now(), voiceCall: lobbyCalls.supported }; }
 function netLook() { if (ch) try { Promise.resolve(ch.track(meta())).catch(() => {}); } catch (e) {} }
 function netSend(m) { if (window.__tap) window.__tap(Object.assign({ from: meId }, m)); if (ch) try { Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ from: meId }, m) })).catch(() => {}); } catch (e) {} }
@@ -1339,7 +1350,7 @@ function netMsg(m) {
   else if (m.t === 'turfs' && m.all && typeof m.all === 'object') mergeTurf(m.all);
   else if (m.t === 'gsnap' || m.t === 'ghit' || m.t === 'gev') G.onMsg(m);
   else if (m.t === 'chat') feed(`${m.name}: ${m.text}`);
-  else if (m.t === 'pvp' && m.to === meId) pvpHit(m);
+  else if (m.t === 'pvp') { G.notePvp(m.from, m.to, m.dmg); if (m.to === meId) pvpHit(m); }
   else if (m.t === 'pvpko' && m.to === meId) { feed(`💀 You knocked out ${String(m.name || 'a rider').slice(0, 20)} · +$75 street rep`); PROG.credit(75); }
   else if (m.t === 'shot') pvpTracer(m);
   else if (m.t === 'raceinv' || m.t === 'racejoin' || m.t === 'raceslot' || m.t === 'raceprog') raceMsg(m);
@@ -1355,7 +1366,7 @@ function pvpTargets() {
   for (const [id, o] of OTHERS) {
     if (o.tx === undefined || o.inCar || o.ko || o.safe || !o.p.root.visible || sameCrew(o) || o.cu !== ck.custody()) continue;
     if (!o.foe) o.foe = { id, pvp: true, p: o.p, get x() { return o.x; }, get z() { return o.z; }, get down() { return o.ko ? 1 : 0; },
-      gangHit(dmg) { if (o.ko || o.safe) return; netSend({ t: 'pvp', to: id, dmg: Math.round(Math.min(80, dmg)), by: SAVE.name || 'Rider' });
+      gangHit(dmg) { if (o.ko || o.safe) return; const damage = Math.round(Math.min(80, dmg)); G.notePvp(meId, id, damage); netSend({ t: 'pvp', to: id, dmg: damage, by: SAVE.name || 'Rider' });
         if (PVP.assaultT <= 0 && !ck.custody() && ck.police.officers.some((c) => !(c.down > 0) && Math.hypot(c.x - pl.x, c.z - pl.z) < 40 && !city.blocked(c.x, c.z, pl.x, pl.z))) { PVP.assaultT = 25; ck.crime(1, 'Assault', 'pvp'); } } };
     out.push(o.foe);
   }
@@ -1862,7 +1873,27 @@ function canConfront() {
   return state === 'play' && !CH && !pl.car && !carTransition && !ck.K.dead && !ck.custody() &&
     !FIT.active && !PH.open && !pvpSafe() && !ck.indoors() && !inShop(pl.x, pl.z);
 }
-const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.position.z, yaw: cam.yaw, range: [34, 42, 54, 68, 83][Q.level] }), canConfront, onNpcLoot: dropNpcLoot, net: { id: meId, send: (m) => netSend(m), host: isHost, look: () => netLook(), peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) }, scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash: () => paintCash() });
+function isStreetFoe(foe) {
+  return foe && !(foe.down > 0) && (foe === MUG.m ? foe.state === 'fight' : foe.fight > 0 && PEDS.includes(foe));
+}
+function streetFoe() {
+  let nearest = null, distance = 18;
+  for (const foe of [...PEDS, MUG.m]) {
+    if (!isStreetFoe(foe)) continue;
+    const range = Math.hypot(foe.x - pl.x, foe.z - pl.z);
+    if (range < distance) { nearest = foe; distance = range; }
+  }
+  return nearest;
+}
+function hitStreetFoe(foe, damage) {
+  if (foe.gangHit) { foe.gangHit(damage); return; }
+  foe.hp = (foe.hp ?? foe.maxhp ?? 30) - damage;
+  foe.flinch = .25;
+  if (foe.hp <= 0) { foe.hp = foe.maxhp ?? 30; foe.fight = 0; foe.wind = 0; ck.knockPed(foe); }
+}
+const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.position.z, yaw: cam.yaw, range: [34, 42, 54, 68, 83][Q.level] }), canConfront, isStreetFoe, streetFoe, hitStreetFoe, onNpcLoot: dropNpcLoot,
+  net: { id: meId, send: netSend, host: isHost, fromHost: id => id === gangHostId(), look: netLook, peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) },
+  scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
 const MIS = installMissions({ onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
