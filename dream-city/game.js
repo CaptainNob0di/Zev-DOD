@@ -1472,6 +1472,7 @@ const rides = createSharedRides({
   canBoard: canBoardPassenger, nearDriver: nearPassengerDoor, notice: toast,
   onBoard(peer) {
     passengerCar = peer.c;
+    document.body.classList.add('passenger');
     cam.yaw = peer.yaw;
     inp.fire = false;
     setCockpit(fp);
@@ -1484,6 +1485,7 @@ const rides = createSharedRides({
     city.collide(exit, .43, 0);
     Object.assign(pl, { ...exit, y: streetGround(exit.x, exit.z), vx: 0, vz: 0, vy: 0 });
     passengerCar = null;
+    document.body.classList.remove('passenger');
     setCockpit(false);
     document.body.classList.toggle('fp', fp);
     toast('On foot');
