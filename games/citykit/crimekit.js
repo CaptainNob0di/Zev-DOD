@@ -656,6 +656,7 @@ export function installCrime(ctx) {
         for (const dx of [x0 + 46, x0 + 48.8, x0 + 51.6, x0 + 54.4]) { bx(0.08, 1.7, VZ1 - (GZ - 1.9), sm('#4a5a6a', 0.6), dx, 1.15, (GZ - 1.9 + VZ1) / 2, false); city.solid(dx - 0.06, GZ - 1.9, dx + 0.06, VZ1, 1.7, 'wall'); }
         bx(1.2, 2.4, 0.05, sm('#5a4a3a', 0.7), x0 + 50.2, 1.5, VZ1 - 0.23, false); sign('VISITORS', x0 + 50.2, 3.0, VZ1 - 0.26, 2, '#1b3a5a', '#ffffff', Math.PI);
         const yardOK = () => mode === 'prison' && JUSTICE.phase === 'yard' && state === 'play';
+        JUSTICE.visitationBooths = Array.from({ length: 4 }, (_, i) => ({ x: x0 + 47.4 + i * 2.8, inmateZ: GZ - .9, visitorZ: GZ + .9 }));
         const VISITORS = [
           { name: 'AUNTIE RAE', look: { body: 'female', hair: 'bun', skin: 3, top: 'jacket', topCol: '#b03a6a', pants: '#2a2a3a' }, lines: ['Baby, are you eating in here?', 'I put something on your books. Stay out the way.'], give: () => { if (ctx.creditBooks) ctx.creditBooks(150); else SAVE.cash += 150; return '💵 Auntie Rae put $150 on your books'; } },
           { name: 'ATTY. GOLDMAN', look: { skin: 0, hair: 'fade', top: 'suit', topCol: '#1d2433', pants: '#1d2433', shoes: '#111' }, lines: ['I filed a motion this morning.', 'Keep your record clean and I can get time knocked off.'], give: () => { const C = SAVE.custody, cut = Math.min(90, C.left * 0.25); C.left -= cut; return `⚖ Your lawyer's motion went through · -${fmtT(cut)}`; } },
@@ -667,7 +668,7 @@ export function installCrime(ctx) {
           cyl(0.22, 0.45, trim, bx2, 0.6, GZ - 0.9); cyl(0.22, 0.45, trim, bx2, 0.6, GZ + 0.9);
           for (const s of [-1, 1]) { bx(0.1, 0.24, 0.08, sm('#111', 0.4), bx2 - 0.95, 1.65, GZ + s * 0.18, false); bx(0.04, 0.5, 0.04, sm('#111', 0.4), bx2 - 0.95, 1.3, GZ + s * 0.2, false); }
           sign(String(i + 1), bx2, 2.85, GZ - 0.14, 0.7, '#1b3a5a', '#ffffff', Math.PI);
-          JUSTICE.fit.push({ kind: 'visit', label: 'VISITATION · SIT DOWN', x: bx2, z: GZ - 0.9, yaw: 0, r: 1.1, y0: 0.3, seat: 0.84, ok: yardOK, run: {
+          JUSTICE.fit.push({ kind: 'visit', label: 'VISITATION · SIT DOWN', x: bx2, z: GZ - 0.9, yaw: 0, r: 1.1, y0: 0.3, seat: 0.84, ok: () => yardOK() && !ctx.visitBoothBusy?.(i), run: {
             start(A) { A.pose = 'sit'; if ((JUSTICE.visitCd || 0) > 0) { A.msg = `No visitors on the list right now · next visit in ${fmtT(JUSTICE.visitCd)}`; A.none = true; return; }
               const V = VISITORS[Math.floor(Math.random() * VISITORS.length)], p = makePerson(Object.assign({}, V.look)); scene.add(p.root); const tg = tagSprite(V.name, '#1b3a5a', '#ffffff', 1.6); tg.position.y = 2.2; p.root.add(tg);
               A.vis = { V, p, said: 0 }; p.root.position.set(x0 + 50.2, 0.3, VZ1 - 0.6); },

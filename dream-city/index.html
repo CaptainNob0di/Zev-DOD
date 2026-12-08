@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=142">
+<link rel="modulepreload" href="game.js?v=143">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -122,6 +122,9 @@ body:not(.playing) #lobbyCallNotice{display:none}
 .pcall{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:30px;gap:4px}.pcall b{font:600 20px Poppins}.pcall .prow{width:100%;margin-top:40px}
 .pfoot{font-size:10px;opacity:.6;text-align:center;margin:10px 0 0}
 #hPhone{position:relative;background:none;border:0;font-size:18px;cursor:pointer;padding:0 6px 0 0}#hPhone i{position:absolute;top:-6px;right:0;min-width:16px;height:16px;border-radius:8px;background:#ff3b3b;color:#fff;font:700 10px/16px Poppins;font-style:normal}
+#visitPanel{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:47;width:min(370px,90vw);max-height:57vh;overflow:auto;padding:13px 15px;border-radius:13px;border:1px solid #617e92;background:#122635f5;color:#f4f8fc;box-shadow:0 7px 18px #0008;font:13px Poppins,sans-serif}
+#visitPanel[hidden]{display:none!important}#visitPanel h4{color:#ffd583;margin:0 0 6px}#visitPanel p{margin:0 0 8px}#visitPanel .pbtn{margin:4px 4px 0 0}#visitPanel form{display:flex;align-items:center;gap:5px;margin:7px 0}#visitPanel input{min-width:0;flex:1;padding:7px;color:white;background:#0d1722;border:1px solid #526e84;border-radius:5px;font-size:16px}
+#visitLines{max-height:105px;overflow:auto;overflow-wrap:anywhere}.visitRoster>div{display:flex;align-items:center;justify-content:space-between}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 #hPhone[hidden],#phHome[hidden]{display:none!important}#hPhone.buzz{animation:buzz 1s infinite}@keyframes buzz{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(0)}}
 body:not(.playing) #phone,body:not(.playing) #phNote,body:not(.playing) #hPhone{display:none}#phNote .pk{opacity:.7;margin-left:6px;font-size:11px}body.touch #phNote .pk{display:none}#phone{z-index:44}
 #hPhone{background:rgba(14,10,24,.45);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:5px 9px;font-size:18px}
@@ -277,6 +280,7 @@ var w=8,t=setInterval(function(){var b=document.getElementById('bootBar');if(!b)
 <div class="hud" id="spd"></div><div id="radio"></div><div class="hud" id="toast"></div>
 <div id="feed"></div>
 <div id="phNote"></div>
+<aside id="visitPanel" aria-label="Prison visitation" hidden></aside>
 <button id="lobbyCallNotice" type="button" hidden></button>
 <div id="phone" aria-label="Phone" inert><div class="pframe"><div class="pstat"><span id="phClock">12:00</span><span id="phService">📶 🔋</span></div><div id="phScr"></div><div class="pnav"><button id="phHome" aria-label="Home">⌂</button><button id="phClose" aria-label="Put the phone away">✕</button></div></div></div>
 <div id="fpDot" aria-hidden="true"></div><button class="tbtn" id="tCar">USE</button><button id="tView" aria-label="Toggle driving camera" aria-pressed="false" hidden>COCKPIT</button><div class="tbtn" id="tGas">GAS</div><div class="tbtn" id="tBrake">BRAKE</div>
@@ -604,7 +608,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=142').catch((error) => {
+    import('./game.js?v=143').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';

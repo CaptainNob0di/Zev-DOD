@@ -4,7 +4,7 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=61';
+import { installCrime } from '../games/citykit/crimekit.js?v=62';
 import { createFacilityBooks, facilityPhoneStations, BOOKS_DEPOSIT } from './facility-phone.js?v=1';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
@@ -30,6 +30,7 @@ import { installSignals } from './signals.js?v=16';
 import { GPS, feet } from '../games/citykit/gps.js?v=18';
 import { createLocationMarkers } from './location-markers.js?v=2';
 import { createLobbyCalls } from './lobby-calls.js?v=2';
+import { createPrisonVisits } from './prison-visits.js?v=1';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
@@ -42,7 +43,7 @@ import { building as archBuilding, archNight, archRefresh } from './architecture
 import { createBloom, createLightBudget } from './post.js?v=15';
 import { installPlaces } from './places.js?v=30';
 import { inShop, SHOP_SPOTS } from './shops.js?v=22';
-import { installFitness } from '../games/citykit/fitness.js?v=13';
+import { installFitness, posePerson } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=7';
 import { installOps } from './ops.js?v=16';
 import { installNetwork } from './network.js?v=20';
@@ -597,13 +598,14 @@ const ck = installCrime({
     return found;
   },
   creditBooks: facilityBooks.credit,
+  visitBoothBusy: i => visitBoothBusy(i),
   prisonHustleLabel: () => prisonHustles.label(),
   prisonHustleUse: () => prisonHustles.use(), immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = (suit ? makePerson : makePlayer)(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
-  spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); lobbyCalls.hangUp(); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
+  spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { closePrisonVisit(); clearCh(); phToggle(false); lobbyCalls.hangUp(); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !visitBlocksControls() && !carTransition && !occupiedHome()?.moving });
 
 /* ---------- FITNESS: gym machines in the city, yard gym + hoops + visiting booths in prison. STR = harder punches, CARDIO = faster sprint ---------- */
 const FIT = installFitness({ scene, SAVE, save, toast, audio, pl, me: () => me,
@@ -1373,8 +1375,9 @@ function netSync() {
 function netMsg(m) {
   if (m?.t === 'crew-invite' || m?.t === 'crew-invite-reply') { crewInvites.receive(m); return; }
   if (m?.t === 'lobby-call') { lobbyCalls.receive(m); return; }
+  if (m?.t === 'prison-visit') { prisonVisits.receive(m); return; }
   if (!m) return;
-  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.roamSafe = !!m.roamSafe; o.hp = m.hp; if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
+  if (m.t === 'pos') { const o = OTHERS.get(m.from); if (!o) return; o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.roamSafe = !!m.roamSafe; o.hp = m.hp; o.visitAvailable = m.visitAvailable === true && o.cu; o.visitBooth = Number.isInteger(m.visitBooth) && m.visitBooth >= 0 && m.visitBooth < 4 ? m.visitBooth : null; o.visitPacketAt = Date.now(); if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
   else if (m.t === 'turf') {
     if (mergeTurf({ [m.id]: { crew: m.crew, col: m.col, t: m.turfAt ?? Date.now() } })) {
       feed(`${m.crew.replace(/^SOLO-/, '')} took ${DISTRICTS.find((d) => d.id === m.id).name}`);
@@ -1393,7 +1396,7 @@ function netMsg(m) {
    No friendly fire inside a crew, no hits inside your apartment, 8 s of protection after a knockout, and cops
    who see you jump a player give you a star. Players in custody can only fight other players in custody. ---------- */
 const PVP = { protectT: 3, warnT: 0, assaultT: 0, fx: [] };
-function pvpSafe() { return PVP.protectT > 0 || (typeof homeInside === 'function' && homeInside()); }
+function pvpSafe() { return PVP.protectT > 0 || !!prisonVisits.active || (typeof homeInside === 'function' && homeInside()); }
 function sameCrew(o) { const c = myCrew(); return !c.startsWith('SOLO-') && o.meta && o.meta.crew === c; }
 function pvpTargets() {
   const out = []; if (ck.K.dead) return out;
@@ -1441,15 +1444,15 @@ function crewView() {
 }
 
 let netT = 0;
-function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, roamSafe: !canConfront() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp) }); }
-  for (const o of OTHERS.values()) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
+function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, roamSafe: !canConfront() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp), visitAvailable: inmateReady() && !prisonVisits.active, visitBooth: prisonVisits.active?.booth ?? null }); }
+  for (const [peer,o] of OTHERS) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
     const visible = Math.hypot(o.x - pl.x, o.z - pl.z) < Q.viewDist * 1.35;
     o.p.root.visible = visible && (!o.inCar || !!o.c.open);
     if (!o.hpBar || o.hpBar.parent !== o.p.root) { o.hpBar = new THREE.Mesh(new THREE.PlaneGeometry(.8, .07), new THREE.MeshBasicMaterial({ color: '#3ddc84', depthTest: false })); o.hpBar.renderOrder = 9; o.hpBar.position.y = 2.55; o.p.root.add(o.hpBar); }
     { const hp = Number.isFinite(o.hp) ? clamp(o.hp, 0, 100) : 100; o.hpBar.visible = hp < 100 && !o.ko && !sameCrew(o); o.hpBar.scale.x = Math.max(.02, hp / 100); o.hpBar.position.x = -.4 * (1 - hp / 100); o.hpBar.material.color.set(hp > 50 ? '#3ddc84' : hp > 25 ? '#ffd60a' : '#ff4d4d'); o.hpBar.quaternion.copy(camera.quaternion).premultiply(o.p.root.quaternion.clone().invert()); }
     o.c.root.visible = visible && o.inCar;
     if (!visible) continue;
-    if (o.inCar) { o.c.x = o.x; o.c.z = o.z; o.c.yaw = o.yaw; o.c.root.position.set(o.x, 0, o.z); o.c.root.rotation.y = o.yaw; if (o.c.open) seatRider(o.p, o.c, dt); } else { o.p.root.position.set(o.x, o.ty ?? city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = o.yaw; animPerson(o.p, Math.abs(o.sp), dt); } } }
+    if (o.inCar) { o.c.x = o.x; o.c.z = o.z; o.c.yaw = o.yaw; o.c.root.position.set(o.x, 0, o.z); o.c.root.rotation.y = o.yaw; if (o.c.open) seatRider(o.p, o.c, dt); } else if (prisonVisits.active?.peer === peer) { const v = prisonVisits.active; posePerson(o.p,'phone',0,visitSeat(v,v.role === 'inmate' ? 'visitor' : 'inmate'),.3); } else { o.p.root.position.set(o.x, o.ty ?? city.groundAt(o.x, o.z), o.z); o.p.root.rotation.y = o.yaw; animPerson(o.p, Math.abs(o.sp), dt); } } }
 
 /* ---------- UI ---------- */
 function toast(t, ms = 1800) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
@@ -1492,11 +1495,13 @@ let AC; function beep(f) { try { AC = AC || new AudioContext(); const o = AC.cre
 function panel(id) { if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup', 'keys']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
 function onKey(c) {
   if (state === 'title') return;
+  if (visitBlocksControls()) { if (c === 'Escape' || c === 'KeyM') closePrisonVisit(); return; }
   if (PH.open) {
     if (['Escape', 'Tab', 'KeyO'].includes(c)) phToggle(false);
     return;
   }
   if (c === 'KeyE' || c === 'KeyF') {
+    if (visitorReady()) { visitDeskOpen = true; resetVisitControls(); drawVisitPanel(); return; }
     const station = nearFacilityPhone();
     if (station) { openFacilityPhone(station); return; }
   }
@@ -1638,13 +1643,14 @@ function update(dt) {
     return;
   }
   if (lobby.on) lobby.hide();
+  tickPrisonVisit(dt);
   SPOTS.tick(dt); OPSYS.tick(dt); NET.tick(dt);
   if (pl.car && myCar && !carTransition && OPSYS.tryChop(myCar.x, myCar.z, myCar.speed, !myCar.own)) { const car = myCar; leaveCar(true); scene.remove(car.root); for (const L of [PARKED, TRAFFIC]) { const i = L.indexOf(car); if (i >= 0) L.splice(i, 1); } spawnMyCar(true); }
   const look = inp.takeLook(), mv = inp.move();
   // Laser Tag sticks: the LOOK stick turns the view (|x|^1.3 curve); arrow keys turn on a keyboard
   const st = inp.stickTurn(), turn = st.yaw + inp.keyYaw() + ck.aimTurn();
   const disabled = ck.state !== 'play' || ck.stunned() || ck.K.dead;
-  const frozen = disabled || PH.open || FIT.active || !!(CH && CH.cleaning) || !!occupiedHome()?.moving;
+  const frozen = disabled || PH.open || visitBlocksControls() || FIT.active || !!(CH && CH.cleaning) || !!occupiedHome()?.moving;
   look.dx += turn * dt / .0032;
   look.dy += st.pitch * dt / .0032;
   pl.dcd = Math.max(0, (pl.dcd || 0) - dt);
@@ -1737,13 +1743,14 @@ function update(dt) {
     const zm = ads && ck.WEAPONS[ck.K.w].zoom;
     animPerson(me, FIT.active ? FIT.animSp() : pl.sp, dt, armed && !FIT.active, !pl.ground && !FIT.active, false, cam.pitch - .13);
     FIT.pose(me);
+    if (prisonVisits.active) posePerson(me,'phone',0,visitSeat(prisonVisits.active),.3);
     const baseFov = innerWidth < innerHeight ? 74 : 62, wantFov = baseFov * (ads ? (zm ? .4 : .76) : 1);
     if (Math.abs(camera.fov - wantFov) > .1) {
       camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 10);
       camera.updateProjectionMatrix();
     }
     const indoor = ck.indoors() || homeInside() || inShop(pl.x, pl.z);
-    const fpNow = fp && !FIT.active && ck.state !== 'inspect' && !ck.K.dead;
+    const fpNow = fp && !prisonVisits.active && !FIT.active && ck.state !== 'inspect' && !ck.K.dead;
     const ov = ck.camOverride(dt), fpCamOn = fpNow && !ov;
     me.head.visible = !fpCamOn;
     if (fpCamOn && camera.near !== .05) { camera.near = .05; camera.updateProjectionMatrix(); } else if (!fpCamOn && camera.near === .05) { camera.near = .1; camera.updateProjectionMatrix(); }
@@ -1755,10 +1762,10 @@ function update(dt) {
       h: ads ? 1.55 : 1.6,
     });
     document.body.classList.toggle('ads', !!ads);
-    const station = nearFacilityPhone(), drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
+    const checkin = visitorReady(), station = nearFacilityPhone(), drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
     const trafficCar = nearTraffic(), carLabel = trafficCar && driverResistance.label(trafficCar);
-    $('tCar').textContent = station ? 'PHONE' : cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : carLabel ? 'CAR' : 'USE';
-    $('spd').textContent = station ? (inp.touch ? '' : 'E · ') + 'USE ' + station.name.toUpperCase() : cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
+    $('tCar').textContent = checkin ? 'VISIT' : station ? 'PHONE' : cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : carLabel ? 'CAR' : 'USE';
+    $('spd').textContent = checkin ? 'VISITOR CHECK-IN' : station ? (inp.touch ? '' : 'E · ') + 'USE ' + station.name.toUpperCase() : cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
       : drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
       : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : carLabel ? (inp.touch ? '' : 'E · ') + carLabel : '';
   }
@@ -1949,6 +1956,135 @@ const lobbyCalls = createLobbyCalls({
   },
   notify: (text) => toast(text, 2800), ring: () => audio.blip(880, 1050, .3, 'sine', .16),
 });
+/* ---------- in-person multiplayer visitation ---------- */
+const VISIT_CHECKIN = {
+  x: ck.JUSTICE.prison.gx + 5.4, z: ck.JUSTICE.prison.z0 - 5.6, name: 'Prison Visitor Check-in',
+};
+{
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(2.3,.9,.14), new THREE.MeshStandardMaterial({color:'#253a50'}));
+  plate.position.set(VISIT_CHECKIN.x,1.8,VISIT_CHECKIN.z+.68);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2,.68),new THREE.MeshBasicMaterial({
+    map:textTex('VISITOR CHECK-IN',512,112,'#1c3b53','#ffd583','bold 46px sans-serif'),side:THREE.DoubleSide,
+  }));
+  sign.position.set(0,0,-.078); plate.add(sign);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(.15,1.45,.15), new THREE.MeshStandardMaterial({color:'#566672'}));
+  base.position.set(VISIT_CHECKIN.x,.8,VISIT_CHECKIN.z+.68);
+  scene.add(plate,base);
+}
+const inVisitCheckin = (x,z) => Math.hypot(x - VISIT_CHECKIN.x, z - VISIT_CHECKIN.z) < 3.3;
+const visitCanMove = () => state === 'play' && ck.state === 'play' && !ck.K.dead && !ck.stunned() && !pl.car && !carTransition && !PH.open && !FIT.active && !HOSP.downed;
+const visitorReady = () => visitCanMove() && !ck.custody() && !SAVE.custody && !ck.police.stars && !CH && Math.abs(pl.y) < 1.25 && inVisitCheckin(pl.x,pl.z);
+const inmateReady = () => visitCanMove() && ck.mode === 'prison' && ck.JUSTICE.phase === 'yard' &&
+  !ck.JUSTICE.lockGrace && !ck.prisonState.hole && !ck.prisonState.tased && !ck.job;
+const visitingPeer = id => OTHERS.get(id);
+const nearFreshPeer = id => { const o = visitingPeer(id); return o && o.meta && Date.now() - o.visitPacketAt < 5500 ? o : null; };
+function visitBoothBusy(i) { return prisonVisits.active?.booth === i || [...OTHERS.values()].some(o => o.visitBooth === i && Date.now() - o.visitPacketAt < 5500); }
+function visitSeat(s, role = s.role) {
+  const p = ck.JUSTICE.visitationBooths[s.booth];
+  return {x:p.x,z:role === 'inmate' ? p.inmateZ : p.visitorZ,yaw:role === 'inmate' ? 0 : Math.PI,seat:.84};
+}
+let visitDeskOpen = false, visitReturn = null, visitUiTick = 0, visitRosterKey = '';
+function resetVisitControls() { inp.k.clear(); inp.fire = false; inp.btn.aim = false; document.exitPointerLock?.(); }
+const prisonVisits = createPrisonVisits({
+  self: meId, boothCount: ck.JUSTICE.visitationBooths.length, online: lobbyOnline, send: netSend,
+  peer: id => !!visitingPeer(id)?.meta,
+  visitorReady, inmateReady,
+  canVisit: id => !!nearFreshPeer(id)?.visitAvailable,
+  visitorAtDesk: id => {
+    const o=nearFreshPeer(id);
+    return !!o && !o.cu && !o.ko && !o.inCar && inVisitCheckin(o.tx,o.tz);
+  },
+  chooseBooth: () => ck.JUSTICE.visitationBooths.findIndex((_b,i) => !visitBoothBusy(i)),
+  enter(s) {
+    if (!(s.role === 'visitor' ? visitorReady() : inmateReady())) return false;
+    resetVisitControls();
+    visitDeskOpen = false;
+    visitReturn = {x:pl.x,y:pl.y,z:pl.z,yaw:pl.yaw};
+    const p = visitSeat(s);
+    Object.assign(pl,{x:p.x,y:.3,z:p.z,yaw:p.yaw,vx:0,vz:0,vy:0});
+    cam.yaw = p.yaw; cam.init = false;
+    return true;
+  },
+  exit(s) {
+    const mayReturn = s.role === 'visitor' ? !ck.custody() && !ck.K.dead && !HOSP.downed
+      : ck.mode === 'prison' && !ck.prisonState.hole && !ck.prisonState.tased && !ck.K.dead;
+    if (visitReturn && mayReturn) {
+      Object.assign(pl,visitReturn,{vx:0,vz:0,vy:0});
+      cam.yaw = pl.yaw; cam.init = false;
+    }
+    visitReturn = null;
+    resetVisitControls();
+  },
+  activeReady(s) {
+    return s.role === 'inmate' ? inmateReady() : visitCanMove() && !ck.custody() && !SAVE.custody && !ck.police.stars;
+  },
+  changed(message) {
+    if (message) toast(message,2400);
+    drawVisitPanel();
+  },
+});
+function visitCandidates() { return [...OTHERS].filter(([id]) => nearFreshPeer(id)?.visitAvailable); }
+function drawVisitPanel() {
+  const box = $('visitPanel'), s = prisonVisits.active, q = prisonVisits.pending;
+  box.hidden = !(s || q || visitDeskOpen);
+  if (box.hidden) { box.innerHTML=''; return; }
+  const input = box.querySelector('input');
+  const draft = input?.value || '', focused = document.activeElement === input;
+  const who = x => escapeCrewText(visitingPeer(x.peer)?.meta?.name || 'Player');
+  const button = (action,label,yes=false) => `<button type="button" class="pbtn${yes?' yes':''}" data-visit-action="${action}">${label}</button>`;
+  if (s) {
+    box.innerHTML = `<h4>BOOTH ${s.booth+1} · ${who(s)}</h4><div id="visitLines" role="log">${s.lines.map(m=>`<div><b>${m.own?'You':who(s)}:</b> ${escapeCrewText(m.line)}</div>`).join('') || '<small>You’re together at the booth. Say hello.</small>'}</div>
+      <form><label class="visually-hidden" for="visitMessage">Message</label><input id="visitMessage" maxlength="180" autocomplete="off" placeholder="Say something…"><button class="pbtn yes" type="submit">SEND</button></form>${button('leave','END VISIT')}`;
+    const field = box.querySelector('input');
+    field.value = draft;
+    if (focused) { field.focus(); field.setSelectionRange(draft.length,draft.length); }
+    $('visitLines').scrollTop = $('visitLines').scrollHeight;
+    box.querySelector('form').onsubmit = e => { e.preventDefault(); const value=field.value; field.value=''; if (!prisonVisits.say(value)) field.value=value; };
+  } else if (q) {
+    box.innerHTML = q.phase === 'incoming'
+      ? `<h4>VISIT REQUEST</h4><p>${who(q)} is at visitor check-in.</p>${button('accept','ACCEPT VISIT',true)} ${button('decline','DECLINE')}`
+      : `<h4>PRISON VISITATION</h4><p>${q.phase === 'waiting' ? 'Waiting for ' + who(q) + ' to accept…' : 'Getting your booth ready…'}</p>${button('leave','CANCEL')}`;
+  } else {
+    const rows=visitCandidates();
+    box.innerHTML=`<h4>PRISON VISITOR CHECK-IN</h4><p>Request a visit with someone in this lobby during yard time.</p><div class="visitRoster">${rows.map(([id,o])=>`<div><b>${escapeCrewText(o.meta.name || 'Player')}</b>${button('request:'+escapeCrewText(id),'REQUEST VISIT',true)}</div>`).join('') || '<small>No players are available for a visit right now.</small>'}</div>${button('leave','CLOSE')}`;
+  }
+  box.querySelectorAll('[data-visit-action]').forEach(b => { b.onclick = () => {
+    const action = b.dataset.visitAction;
+    if (action === 'accept' || action === 'decline') prisonVisits.answer(action === 'accept');
+    else if (action === 'leave') closePrisonVisit();
+    else if (action.startsWith('request:')) prisonVisits.request(action.slice(8));
+  }; });
+}
+function closePrisonVisit() {
+  visitDeskOpen = false;
+  if (!prisonVisits.leave()) drawVisitPanel();
+}
+function visitBlocksControls() { return visitDeskOpen || !!prisonVisits.active; }
+function tickPrisonVisit(dt) {
+  if (prisonVisits.active) {
+    const v = prisonVisits.active;
+    if (!(v.role === 'inmate' ? inmateReady() : visitCanMove() && !ck.custody() && !SAVE.custody && !ck.police.stars)) {
+      prisonVisits.tick();
+      return;
+    }
+    const p = visitSeat(v);
+    Object.assign(pl,{x:p.x,y:.3,z:p.z,yaw:p.yaw,vx:0,vz:0,vy:0});
+  }
+  visitUiTick -= dt;
+  if (visitUiTick > 0) return;
+  visitUiTick = .25;
+  prisonVisits.tick();
+  if (visitDeskOpen && !visitorReady()) { closePrisonVisit(); return; }
+  if (visitDeskOpen && !prisonVisits.pending) {
+    const list = visitCandidates().map(([id])=>id).join(',');
+    if (list !== visitRosterKey) { visitRosterKey = list; drawVisitPanel(); }
+  }
+}
+document.getElementById('visitPanel').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closePrisonVisit(); }
+});
+window.addEventListener('pagehide', () => prisonVisits.leave());
+
 function attachVoiceControls(el, facility = false) {
   el.querySelectorAll('[data-voice-peer]').forEach(b => { b.onclick = () => {
     if (facility ? facilityCallReady() && hasCallFunds() : !personalPhoneLocked()) {
@@ -2052,6 +2188,7 @@ const nowStr = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute
 const WX = ['☀️ 84°F · Sunny', '🌤️ 79°F · Clear', '🌅 76°F · Golden hour', '⛅ 81°F · Ocean breeze'][new Date().getDate() % 4];
 function phToggle(force) {
   const next = force ?? !PH.open;
+  if (next && visitBlocksControls()) return false;
   if (next && personalPhoneLocked() && !facilityCallReady()) {
     toast('No cell phones in custody. Use a facility phone.');
     return false;
@@ -2079,7 +2216,7 @@ function phToggle(force) {
   phone.classList.toggle('on', PH.open);
   phDraw();
 }
-function phApp(a) { if (personalPhoneLocked()) return; if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
+function phApp(a) { if (personalPhoneLocked() || visitBlocksControls()) return; if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
 function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs');
   clearTimeout(n._t); if (innerWidth <= 600) n._t = setTimeout(() => n.classList.remove('on'), 6000); }   // phones: the alert slides away; the offer stays in the phone
 function invReady() {
@@ -2389,6 +2526,7 @@ function landmarkLocations() {
   add('Dream Motors', '🚗', '#ffd60a', DEALER.x, DEALER.z, 6.4);
   add('Dream City General Hospital', '✚', '#f57389', HOSP.entrance.x, HOSP.entrance.z, HOSP.roofHeight);
   if (ZEV) add('ZEV Sports', '🔧', '#f9b075', ZEV.x, ZEV.z, 5.6);
+  add(VISIT_CHECKIN.name, '👥', '#ffd583', VISIT_CHECKIN.x, VISIT_CHECKIN.z, 3.6);
   add('The beach', '🌴', '#71e3cb', city.roadC(0) - 20, 0, 4.8);
   return landmarks;
 }
@@ -2402,6 +2540,7 @@ function DESTS() {
   if (myCar && !pl.car) L.push({ icon: '🚘', name: 'Your car', x: myCar.x, z: myCar.z, car: true });
   const open = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()).sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; if (open) L.push({ icon: '🏴', name: 'Nearest turf', x: open.x, z: open.z });
   if (COINS.length) { const c = COINS.slice().sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0]; L.push({ icon: '🪙', name: 'Nearest coin', x: c.x, z: c.z }); }
+  L.push({icon:'👥', ...VISIT_CHECKIN});
   L.push({ icon: '🌴', name: 'The beach', x: city.roadC(0) - 20, z: 0 });
   return L;
 }
@@ -2662,7 +2801,7 @@ function enterCity() {
 $('bStart').onclick = () => { if (SAVE.name) { $('inName').value = SAVE.name; $('inCrew').value = SAVE.crew; } panel('setup'); };
 $('bGo').onclick = begin;
 document.querySelectorAll('.crewCol').forEach((b) => { b.style.background = b.dataset.c; b.onclick = () => { SAVE.crewCol = b.dataset.c; save(); document.querySelectorAll('.crewCol').forEach((x) => x.classList.toggle('on', x === b)); }; if (b.dataset.c === SAVE.crewCol) b.classList.add('on'); });
-$('hMenu').onclick = () => panel('menu');
+$('hMenu').onclick = () => { if (visitBlocksControls() || prisonVisits.pending) closePrisonVisit(); else panel('menu'); };
 $('mResume').onclick = () => panel(null);
 $('mStyle').onclick = () => openCreator(); $('mGarage').onclick = () => { garageView(); panel('garage'); }; $('mCrew').onclick = () => { crewView(); $('crewName').value = SAVE.crew; panel('crew'); };
 $('mCh').onclick = () => panel('challenges'); $('mHelp').onclick = () => panel('help');
@@ -2680,7 +2819,7 @@ for (const id of ['tGas', 'tBrake']) { const b = $(id), up = () => b.classList.r
   for (const t of ['touchend', 'touchcancel', 'mouseup', 'mouseleave']) b.addEventListener(t, up); addEventListener('blur', up); }
 inp.hold($('tGas'), 'gas'); inp.hold($('tBrake'), 'brake');
 // DASH: the Laser Tag LOG OUT teleport-dash, on foot (Space / DASH button), 6 s cooldown
-function dash() { if (pl.dcd > 0 || PH.open || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
+function dash() { if (pl.dcd > 0 || PH.open || visitBlocksControls() || carTransition || occupiedHome()?.moving || ck.custody() || ck.K.dead || ck.stunned()) return; pl.dcd = 6; const mv = inp.move(), f = cam.forward(), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let dx = f.x * -mv.y + rx * -mv.x, dz = f.z * -mv.y + rz * -mv.x; const m = Math.hypot(dx, dz); if (m < 0.2) { dx = Math.sin(pl.yaw); dz = Math.cos(pl.yaw); } else { dx /= m; dz /= m; }
   for (let k = 0; k < 16; k++) { const q = { x: pl.x + dx * 0.5, z: pl.z + dz * 0.5 }; city.collide(q, 0.4, pl.y); pl.x = q.x; pl.z = q.z; } beep(1400); toast('DASH', 500); }
 useLocalCitySolids(city);
 window.dctBootPhase = 'first frame';
@@ -2695,7 +2834,7 @@ try {
 lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { facilityStations, get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { prisonVisits, VISIT_CHECKIN, facilityStations, get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- the site owner: the law only comes after them for killing a cop, plus one-time cash gifts.
