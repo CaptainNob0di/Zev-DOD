@@ -318,5 +318,5 @@ export function installNetwork(ctx) {
     go('[data-nlow]', () => { const cst = Math.round(300 + N.heat * 12); if (SAVE.cash < cst) { toast(`Need ${money(cst)}`); return; } SAVE.cash -= cst; N.heat = Math.max(0, N.heat - 50); paintCash(); save(); toast('Laying low. Police pressure down'); }); }
 
   paintStash();
-  return { cornerChipStock, sellCornerChip, forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
+  return { paintStash, cornerChipStock, sellCornerChip, forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
 }

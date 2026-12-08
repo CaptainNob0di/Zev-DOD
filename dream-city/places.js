@@ -18,7 +18,7 @@ const CSS = `#ctrUI{position:fixed;inset:0;z-index:60;display:none;align-items:c
 #ctrUI .item i{font-size:24px;font-style:normal}#ctrUI .item span{flex:1}#ctrUI .item em{font-style:normal;font:400 18px Anton,Impact,sans-serif;color:#ffd23f}#ctrUI .item:disabled{opacity:.4}
 #ctrUI .close{width:100%;margin-top:10px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px;font:800 12px Poppins,sans-serif;cursor:pointer}`;
 
-export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle, pl, chatter }) {
+export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintCash, money, lotAt, textTex, pause, resume, hp, medkit, restyle, pl, chatter, addFurnitureSeat }) {
   SAVE.bank = SAVE.bank || 0; const pre = new Set(scene.children);
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'ctrUI'; ui.innerHTML = '<div class="card"></div>'; document.body.appendChild(ui);
@@ -162,7 +162,24 @@ export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintC
       const tb = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .08, 16), sm('#f4efe4')); tb.position.set(px, 1.05, R.fz + 3); scene.add(tb);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.6, 6), sm('#333')); pole.position.set(px, 1.55, R.fz + 3); scene.add(pole);
       const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, .7, 10), sm(px % 2 > 1 ? '#e8436b' : '#ffb02e', .7)); um.position.set(px, 2.9, R.fz + 3); scene.add(um);
-      city.solid(px - .7, R.fz + 2.3, px + .7, R.fz + 3.7, 1.2, 'prop'); }
+      city.solid(px - .7, R.fz + 2.3, px + .7, R.fz + 3.7, 1.2, 'prop');
+      for (const side of [-1, 1]) {
+        const z = R.fz + 3 + side * 1.05, yaw = side > 0 ? Math.PI : 0;
+        const chair = (w, h, d, y, offset = 0) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), sm('#3e595a', .65));
+          m.position.set(px, y, z + side * offset);
+          scene.add(m);
+        };
+        chair(.5, .09, .52, .76);
+        chair(.47, .52, .07, 1.03, .22);
+        for (const dx of [-.18, .18]) for (const dz of [-.18, .18]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(.054, .50, .054), sm('#393b3b'));
+          leg.position.set(px + dx, .50, z + dz);
+          scene.add(leg);
+        }
+        addFurnitureSeat?.({ x: px, z, h: .805, yaw, kind: 'chair', area: 'free', floor: .25 });
+      }
+    }
     // kitchen stations for restaurant shifts: grill (left) and drink machine (right) by the salsa bar
     const grill = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 1), sm('#3a3a40', .5, .5)); grill.position.set(R.cx - 5, .8, R.bz - 1.3); scene.add(grill);
     const hot = new THREE.Mesh(new THREE.BoxGeometry(2, .04, .8), sm('#ff6a1a', .4, 0, '#ff4a00')); hot.material.emissiveIntensity = .9; hot.position.set(R.cx - 5, 1.32, R.bz - 1.3); scene.add(hot);
@@ -174,7 +191,7 @@ export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintC
     // two regulars: one waiting at the counter, one eating at a table
     const L1 = { skin: 3, hair: 'fade', hairCol: '#111', top: 'hoodie', topCol: '#2ec4b6', topCol2: '#fff', pants: '#2b3445', shoes: '#fff', cap: true, capCol: '#111', chain: false };
     const L2 = { body: 'female', skin: 1, hair: 'long', hairCol: '#3a2214', top: 'tee', topCol: '#ffb02e', topCol2: '#fff', pants: '#1c1c22', shoes: '#eee', cap: false, chain: 'gold' };
-    const c1 = makePerson(L1), c2 = makePerson(L2); c1.root.position.set(R.cx + .9, .31, taco.z - .3); c1.root.rotation.y = 0; c2.root.position.set(R.x0 + 2.2, .95 - .85 + .31, R.fz + 3.2 - .8); c2.root.rotation.y = 0;
+    const c1 = makePerson(L1), c2 = makePerson(L2); c1.root.position.set(R.cx + .9, .31, taco.z - .3); c1.root.rotation.y = 0; c2.root.position.set(R.x0 + 2.2, .99 - .85, R.fz + 3.2 - .8); c2.root.rotation.y = 0;
     for (const c of [c1, c2]) { c.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); scene.add(c.root); } tacoCrew.push({ p: c1, sit: false }, { p: c2, sit: true }); }
 
   // fold the new buildings' static pieces into a few merged meshes (keeps draw calls low)
@@ -244,6 +261,10 @@ export function installPlaces({ high, scene, city, ck, SAVE, save, toast, paintC
   let T = 0;
   return {
     get open() { return !!open; }, ATMS, bank, maybe, taco,
+    seatTaken(seat) {
+      for (const st of STAFF.values()) if (st.custs.some(c => c.sit === seat)) return true;
+      return tacoCrew.some(c => c.sit && Math.hypot(c.p.root.position.x - seat.x, c.p.root.position.z - seat.z) < .45);
+    },
     get staffed() { return STAFF.size; }, get crewDebug() { return [...STAFF].map(([S, st]) => ({ shop: S.name, sx: S.cx, sz: S.cz, clerk: st.clerk.root.position.toArray().map((v) => +v.toFixed(1)), vis: st.clerk.root.visible, inScene: !!st.clerk.root.parent, kids: st.clerk.root.children.length })); },
     tick(dt) { T += dt; people(dt); for (const c of tacoCrew) animPerson(c.p, 0, dt, false, false, c.sit); if (maybe.flags) maybe.flags.forEach((f, k) => (f.rotation.y = Math.sin(T * 2.2 + k) * 0.35)); },
   };

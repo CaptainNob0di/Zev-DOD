@@ -33,7 +33,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
       entries.delete(key);
       dispatch(updatePresence);
     } else if (op === 'send' && (payload.t?.startsWith('crew-invite') ||
-        ['prison-visit', 'lobby-call', 'turf', 'turfs', 'hello', 'pos', 'gsnap', 'pvp', 'ghit', 'gev'].includes(payload.t))) {
+        ['prison-visit', 'shared-ride', 'lobby-call', 'turf', 'turfs', 'hello', 'pos', 'gsnap', 'pvp', 'ghit', 'gev'].includes(payload.t))) {
       if (!['pos', 'gsnap'].includes(payload.t)) packets.push(payload);
       for (const p of clients) if (p !== page && !p.isClosed()) dispatch(() => p.evaluate(payload => window.testLocalReceive?.(payload), payload));
     }
@@ -77,6 +77,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
   await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 115000 });
   await page.evaluate(() => {
     DCT.renderer.render = () => {};
+    DCT.REFLX.tick = () => {};
     document.getElementById('bStart').click();
     document.getElementById('bGo').click();
     DCT.PH.offerT = 3600;
@@ -85,6 +86,53 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
   return { page, errors };
 }
 
+async function sharedRide(driver, passenger) {
+  await driver.page.evaluate(() => {
+    const x = DCT.city.roadC(3), z = DCT.city.roadC(3);
+    Object.assign(DCT.myCar, { x, z, yaw: 0, speed: 0 });
+    Object.assign(DCT.pl, { x: x + 1.8, z, y: 0, vx: 0, vz: 0, ground: true });
+    DCT.myCar.root.position.set(x, 0, z);
+    DCT.cam.yaw = 0;
+    document.activeElement.blur();
+  });
+  await driver.page.keyboard.press('e');
+  await driver.page.waitForFunction(() => !!DCT.pl.car && !DCT.carTransition);
+  assert.ok(await driver.page.evaluate(() => DCT.myCar.root.scale.x > 1 && DCT.myCar.M.wid > 1.85));
+  const id = await driver.page.evaluate(() => DCT.meId);
+  await passenger.page.waitForFunction(id => !!DCT.OTHERS.get(id)?.rideTrip, id);
+  await passenger.page.evaluate(id => {
+    const peer = DCT.OTHERS.get(id);
+    Object.assign(DCT.pl, { x: peer.tx - 1.8, z: peer.tz, y: 0, vx: 0, vz: 0, ground: true });
+  }, id);
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent === 'RIDE');
+  await passenger.page.locator('#tCar').tap();
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent === 'EXIT RIDE');
+  assert.equal(await passenger.page.evaluate(() => !!DCT.pl.car), false);
+
+  const start = await passenger.page.evaluate(() => DCT.pl.z);
+  await driver.page.keyboard.down('w');
+  await passenger.page.waitForFunction(start => DCT.pl.z > start + 5, start);
+  await passenger.page.locator('#tView').tap();
+  await passenger.page.waitForFunction(() => DCT.cockpit);
+  assert.ok(await passenger.page.locator('#tGas').isHidden());
+  await passenger.page.locator('#tCar').tap();
+  assert.equal(await passenger.page.locator('#tCar').textContent(), 'EXIT RIDE');
+  await driver.page.keyboard.up('w');
+  await driver.page.evaluate(() => { DCT.myCar.speed = 0; });
+  await passenger.page.waitForFunction(id => Math.abs(DCT.OTHERS.get(id).sp) < .5, id);
+  await passenger.page.locator('#tCar').tap();
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent !== 'EXIT RIDE');
+  assert.ok(await driver.page.evaluate(() => !!DCT.pl.car));
+  assert.equal(await passenger.page.evaluate(() => DCT.cockpit), false);
+
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent === 'RIDE');
+  await passenger.page.locator('#tCar').tap();
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent === 'EXIT RIDE');
+  await driver.page.keyboard.press('e');
+  await passenger.page.waitForFunction(() => document.querySelector('#tCar').textContent !== 'EXIT RIDE');
+  await driver.page.waitForFunction(() => !DCT.pl.car && !DCT.carTransition);
+  console.log('PASS larger car, two-player ride, passenger cockpit, safe exit, and driver exit cleanup');
+}
 
 (async () => {
   const browser = await chromium.launch({
@@ -94,6 +142,7 @@ async function client(browser, name, crew, { mobile = true, turf = {} } = {}) {
   try {
     const a = await client(browser,'Visitor QA','GOLD',{mobile:false});
     const b = await client(browser,'Inmate QA','BLUE');
+    await sharedRide(a, b);
     const visit = selector => '#visitPanel ' + selector;
     const panel = '#visitPanel';
     const click = (page, sel) => page.locator(sel).evaluate(n=>n.click());

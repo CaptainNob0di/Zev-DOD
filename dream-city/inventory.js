@@ -15,13 +15,17 @@ export function createInventory(ctx) {
   const wardrobe = ctx.clothes.map(it => ({
     ...it, id: 'ward-' + it.id, key: it.id, icon: it.slot === 'top' ? '👕' : it.slot === 'cap' ? '🧢' : '◇', kind: 'ward',
   }));
-  const items = [medkit, ...weapons, ...wardrobe];
+  const products = (ctx.products || []).map(product => ({ ...product, id: 'product-' + product.id, kind: 'product' }));
+  const items = [medkit, ...weapons, ...wardrobe, ...products];
+  const accepts = (store, item) => store.kind === 'safe'
+    ? ['product', 'weapon', 'ammo'].includes(item.kind) : item.kind !== 'product';
   const catalog = new Map(items.map(item => [item.id, item]));
 
   const data = () => {
     const inv = SAVE.inventoryV1 ||= {};
     inv.trunks ||= {};
     inv.apartments ||= {};
+    inv.safes ||= {};
     inv.drops ||= [];
     inv.medkits = Math.min(5, stack(inv.medkits));
     return inv;
@@ -30,6 +34,7 @@ export function createInventory(ctx) {
     if (item.kind === 'weapon') return box.guns?.[item.key] ? 1 : 0;
     if (item.kind === 'ward') return box.ward?.[item.key] ? 1 : 0;
     if (item.kind === 'aid') return stack(box.medkits);
+    if (item.kind === 'product') return stack(box.products?.[item.id]?.qty);
     return stack(box[item.key]);
   };
   const storeAmmo = box => weapons.reduce((sum, item) => sum + (item.kind === 'ammo' ? stored(box, item) : 0), 0);
@@ -37,10 +42,12 @@ export function createInventory(ctx) {
     if (item.kind === 'weapon') return SAVE.guns2[item.key] ? 1 : 0;
     if (item.kind === 'ward') return item.price > 0 && SAVE.ward.includes(item.key) ? 1 : 0;
     if (item.kind === 'aid') return data().medkits;
+    if (item.kind === 'product') return stack(item.count());
     return SAVE.guns2[item.key] ? stack(ck.AMMO[item.key].res) : 0;
   };
-  const capacity = item => item.kind === 'aid' ? 5 : item.kind === 'ammo' ? ck.reserveLimit(item.w) : 1;
+  const capacity = item => item.kind === 'product' ? item.limit : item.kind === 'aid' ? 5 : item.kind === 'ammo' ? ck.reserveLimit(item.w) : 1;
   const stashSpace = (box, item) => {
+    if (item.kind === 'product') return 240 - stored(box, item);
     if (item.kind === 'ammo') return 240 - storeAmmo(box);
     if (item.kind === 'aid') return 12 - stored(box, item);
     if (item.kind === 'weapon' && Object.keys(box.guns || {}).length >= 5) return 0;
@@ -49,6 +56,7 @@ export function createInventory(ctx) {
   };
 
   function remove(item, qty) {
+    if (item.kind === 'product') return item.remove(qty);
     if (item.kind === 'aid') data().medkits -= qty;
     if (item.kind === 'ammo') ck.AMMO[item.key].res -= qty;
     if (item.kind === 'ward') {
@@ -66,6 +74,7 @@ export function createInventory(ctx) {
   }
 
   function receive(item, packet) {
+    if (item.kind === 'product') item.receive(packet);
     if (item.kind === 'aid') data().medkits += packet.qty;
     if (item.kind === 'ammo') ck.AMMO[item.key].res += packet.qty;
     if (item.kind === 'ward') SAVE.ward.push(item.key);
@@ -81,9 +90,22 @@ export function createInventory(ctx) {
     if (item.kind === 'ammo') box[item.key] = stored(box, item) + qty;
     if (item.kind === 'ward') (box.ward ||= {})[item.key] = true;
     if (item.kind === 'weapon') (box.guns ||= {})[item.key] = packet;
+    if (item.kind === 'product') {
+      const products = box.products ||= {}, previous = products[item.id];
+      const total = stored(box, item) + qty;
+      const quality = packet.quality === undefined ? undefined :
+        ((previous?.quality ?? packet.quality) * (total - qty) + packet.quality * qty) / total;
+      products[item.id] = { qty: total, quality };
+    }
   }
 
   function from(box, item, qty) {
+    if (item.kind === 'product') {
+      const entry = box.products[item.id];
+      entry.qty -= qty;
+      if (!entry.qty) delete box.products[item.id];
+      return { qty, quality: entry.quality };
+    }
     if (item.kind === 'aid') box.medkits -= qty;
     if (item.kind === 'ammo') box[item.key] -= qty;
     if (item.kind === 'ward') delete box.ward[item.key];
@@ -96,7 +118,7 @@ export function createInventory(ctx) {
   }
 
   const ready = () => ctx.ready() && ck.K.reload <= 0;
-  const stackBatch = item => item.kind === 'ammo' ? 30 : item.kind === 'aid' ? 5 : 1;
+  const stackBatch = item => item.kind === 'ammo' ? 30 : item.kind === 'product' ? 10 : item.kind === 'aid' ? 5 : 1;
   function persist() {
     SAVE.ammo2 = ck.AMMO;
     save();
@@ -132,8 +154,9 @@ export function createInventory(ctx) {
       else if (item.kind === 'aid') return action('heal');
       else return;
     } else if (op === 'take' || op === 'store') {
-      const box = ctx.storage()?.box;
-      if (!box || !item || (item.kind === 'ammo' && !SAVE.guns2[item.key])) return;
+      const store = ctx.storage();
+      if (!store || !item || !accepts(store, item) || (item.kind === 'ammo' && !SAVE.guns2[item.key])) return;
+      const { box } = store;
       const take = op === 'take';
       const qty = take
         ? transferCount(stored(box, item), carried(item), capacity(item), stackBatch(item))
@@ -143,7 +166,7 @@ export function createInventory(ctx) {
       else into(box, item, qty, remove(item, qty));
       toast(item.name + (take ? ' retrieved' : ' stored'));
     } else if (op === 'drop') {
-      if (!item || !carried(item) || inv.drops.length >= 32) return;
+      if (!item || item.kind === 'product' || !carried(item) || inv.drops.length >= 32) return;
       const qty = Math.min(carried(item), stackBatch(item));
       const at = ctx.dropPoint();
       const packet = remove(item, qty);
@@ -156,7 +179,7 @@ export function createInventory(ctx) {
 
   function pickup(drop) {
     const inv = data(), index = inv.drops.indexOf(drop), item = catalog.get(drop?.item);
-    if (!ready() || index < 0 || !item || (item.kind === 'ammo' && !SAVE.guns2[item.key])) return false;
+    if (!ready() || index < 0 || !item || item.kind === 'product' || (item.kind === 'ammo' && !SAVE.guns2[item.key])) return false;
     const qty = transferCount(stack(drop.qty), carried(item), capacity(item));
     if (!qty) return false;
     receive(item, item.kind === 'weapon' ? drop.packet : { qty });
@@ -185,13 +208,14 @@ export function createInventory(ctx) {
         '</b><small>×' + qty + '</small></button>' +
         (bag && item.kind === 'weapon' ? '<small>Loaded ' + ck.AMMO[item.key].mag + '/' + item.w.mag + '</small>' : '') +
         '<div class="prow">' + (bag
-          ? (item.kind !== 'ammo' ? button('equip:' + item.id, item.kind === 'aid' ? 'USE' : 'EQUIP', item.kind === 'aid' && ck.K.hp >= 100) : '') +
-            (store ? button('store:' + item.id, 'STORE', stashSpace(store.box, item) <= 0) : '') + button('drop:' + item.id, 'DROP', inv.drops.length >= 32)
+          ? (['weapon', 'aid', 'ward'].includes(item.kind) ? button('equip:' + item.id, item.kind === 'aid' ? 'USE' : 'EQUIP', item.kind === 'aid' && ck.K.hp >= 100) : '') +
+            (store && accepts(store, item) ? button('store:' + item.id, 'STORE', stashSpace(store.box, item) <= 0) : '') +
+            (item.kind !== 'product' ? button('drop:' + item.id, 'DROP', inv.drops.length >= 32) : '')
           : button('take:' + item.id, 'TAKE', !canTake)) + '</div></section>';
     };
     const grid = (zone, contents) => '<div class="dcInvGrid" data-zone="' + zone + '">' + (contents || '<small>Empty</small>') + '</div>';
     const pack = items.filter(item => carried(item)).map(item => card(item, carried(item), 'pack')).join('');
-    const contents = store ? items.filter(item => stored(store.box, item)).map(item => card(item, stored(store.box, item), 'stash')).join('') : '';
+    const contents = store ? items.filter(item => accepts(store, item) && stored(store.box, item)).map(item => card(item, stored(store.box, item), 'stash')).join('') : '';
     return '<h4>INVENTORY</h4><div class="pcard" data-zone="equipment"><small>Equipment</small><b>' + equip + '</b><small>' +
       Math.ceil(ck.K.hp) + ' health · ' + Math.ceil(ck.K.sh) + ' armor</small><div class="prow">' + button('unequip', 'FISTS') +
       button('heal', 'USE FIRST AID', !inv.medkits || ck.K.hp >= 100) + '</div>' +
@@ -199,8 +223,9 @@ export function createInventory(ctx) {
       '</div><h4>BACKPACK</h4>' + grid('pack', pack) +
       '<div class="pcard dcDrop" data-zone="ground"><small>Drag here to drop a stack</small></div>' +
       '<h4>' + (store?.name || 'STORAGE') + '</h4>' +
-      (store ? '<small>' + storeAmmo(store.box) + '/240 reserve rounds stored</small>' + grid('stash', contents) :
-        '<div class="pcard"><small>Stand at your rented suite cabinet or beside your parked vehicle.</small></div>') +
+      (store ? '<small>' + storeAmmo(store.box) + '/240 reserve rounds stored</small>' +
+        (store.kind === 'safe' ? '<div class="pcard"><small>Private storage for weapons, ammunition, and product. Up to 240 units of each product.</small></div>' : '') +
+        grid('stash', contents) : '<div class="pcard"><small>Open your apartment safe, stand at your storage cabinet, or stand beside your parked vehicle.</small></div>') +
       '<div class="pcard"><small>First aid restores up to 35 health. Buy at the Dream Arms counter.</small>' +
       button('buy', 'BUY FIRST AID · $30', !ctx.nearArms() || inv.medkits >= 5 || SAVE.cash < 30) + '</div>';
   }

@@ -330,7 +330,15 @@ export function installCrime(ctx) {
   // furniture per kind
   const posterTex = (lines, bg, fg) => { const c = document.createElement('canvas'); c.width = 256; c.height = 320; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 320); g.fillStyle = fg; g.textAlign = 'center'; lines.forEach(([t, f, y]) => { g.font = f; g.fillText(t, 128, y); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   function plane(w, h, tex, x, y, z, ry) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; }
-  function bench(x, z, ry, len = 3) { bx(len, 0.12, 0.6, '#6a4424', x, 0.75, z, false, ry); bx(len, 0.7, 0.1, '#6a4424', x - Math.sin(ry) * 0.3, 1.1, z - Math.cos(ry) * 0.3, false, ry); for (const s of [-1, 1]) bx(0.1, 0.45, 0.5, '#2a2a2a', x + Math.cos(ry) * s * (len / 2 - 0.2), 0.5, z - Math.sin(ry) * s * (len / 2 - 0.2), false, ry); city.solid(x - (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z - (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, x + (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z + (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, 1.2, 'wall'); }
+  const furnitureSeat = (x, z, h, yaw, kind, area, floor, space) =>
+    ctx.addFurnitureSeat?.({ x, z, h, yaw, kind, area, floor, space });
+  function bench(x, z, ry, len = 3) {
+    const count = Math.floor(len / 1.05);
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * .94;
+      furnitureSeat(x + Math.cos(ry) * offset, z - Math.sin(ry) * offset, .81, ry, 'bench', 'free', .3, .84);
+    }
+    bx(len, 0.12, 0.6, '#6a4424', x, 0.75, z, false, ry); bx(len, 0.7, 0.1, '#6a4424', x - Math.sin(ry) * 0.3, 1.1, z - Math.cos(ry) * 0.3, false, ry); for (const s of [-1, 1]) bx(0.1, 0.45, 0.5, '#2a2a2a', x + Math.cos(ry) * s * (len / 2 - 0.2), 0.5, z - Math.sin(ry) * s * (len / 2 - 0.2), false, ry); city.solid(x - (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z - (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, x + (Math.abs(Math.cos(ry)) * len + Math.abs(Math.sin(ry)) * 0.7) / 2, z + (Math.abs(Math.sin(ry)) * len + Math.abs(Math.cos(ry)) * 0.7) / 2, 1.2, 'wall'); }
   function plant(x, z) { cyl(0.35, 0.6, '#c8b090', x, 0.6, z); const l = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), sm('#3a7a3a', 0.9)); l.position.set(x, 1.4, z); l.scale.y = 1.3; scene.add(l); city.solid(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 1, 'wall'); }
   const FURNISH = {
     lab(R) { const { cx, fz, bz, x0, x1 } = R, H = R.h || 7;   // a gritty storage unit: pallets, racks, buzzing tube lights
@@ -341,7 +349,10 @@ export function installCrime(ctx) {
     taco(R) { const { cx, fz, bz, x0, x1 } = R, H = R.h || 7;
       const COLS = ['#ff4f6d', '#ffb02e', '#2ec4b6', '#7b5cff', '#ff7a3d', '#3ddc84'];
       for (let row = 0; row < 3; row++) { const z = fz + 3 + row * 4.2; for (let x = x0 + 1; x < x1 - 1; x += 1.1) { const flag = new THREE.Mesh(new THREE.PlaneGeometry(.8, .7), new THREE.MeshStandardMaterial({ color: COLS[(Math.round(x) + row) % COLS.length], side: THREE.DoubleSide, emissive: COLS[(Math.round(x) + row) % COLS.length], emissiveIntensity: .65 })); flag.position.set(x, H - 1.3 - Math.sin((x - x0) / (x1 - x0) * Math.PI) * .45, z); flag.rotation.y = .1; scene.add(flag); } }   // papel picado
-      R.tables = R.tables || []; for (const [px, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3.2, fz + 7.4]) { R.tables.push({ x: px, z, top: 1.236, round: 0.25, side: sgn }); bx(1.1, .07, 1.1, '#2a7f62', px, 1.2, z, false); bx(.12, 1.1, .12, '#222', px, .65, z, false); for (const dz of [-.8, .8]) bx(.45, .08, .45, '#f2c230', px, .95, z + dz, false); city.solid(px - .6, z - 1.2, px + .6, z + 1.2, 1.3, 'prop'); }
+      R.tables = R.tables || []; for (const [px, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3.2, fz + 7.4]) { R.tables.push({ x: px, z, top: 1.236, round: 0.25, side: sgn }); bx(1.1, .07, 1.1, '#2a7f62', px, 1.2, z, false); bx(.12, 1.1, .12, '#222', px, .65, z, false); for (const dz of [-.8, .8]) {
+          bx(.45, .08, .45, '#f2c230', px, .95, z + dz, false);
+          furnitureSeat(px, z + dz, .99, dz > 0 ? Math.PI : 0, 'stool', 'free', .3, 1);
+        } city.solid(px - .6, z - 1.2, px + .6, z + 1.2, 1.3, 'prop'); }
       bx(5, 1, 1, '#e8552b', cx, .8, bz - 1.4, 1.2); for (let k = 0; k < 6; k++) bx(.55, .14, .45, ['#c0392b', '#27ae60', '#f39c12', '#ecf0f1', '#8e44ad', '#d35400'][k], cx - 2 + k * .8, 1.37, bz - 1.4, false);   // salsa bar
       plane(6.4, 1.8, posterTex([["SUNSET TACO'S", '900 46px Anton, Impact, sans-serif', 58], ['TACOS $9 · BURRITO $12', '700 22px Poppins, sans-serif', 105], ['NACHOS $8 · HORCHATA $4', '700 22px Poppins, sans-serif', 140]], '#3a1250', '#ffd23f'), cx, 4.4, bz - .3, Math.PI);
       for (const px of [x0 + .9, x1 - .9]) { bx(.7, .5, .7, '#b5651d', px, .5, bz - .9, false); bx(.35, 1.4, .35, '#2f8f4e', px, 1.45, bz - .9, false); bx(.5, .25, .25, '#2f8f4e', px + .3, 1.6, bz - .9, false); } },
@@ -349,7 +360,9 @@ export function installCrime(ctx) {
       R.tables = R.tables || []; for (const [bxp, sgn] of [[x0 + 2.2, 1], [x1 - 2.2, -1]]) for (const z of [fz + 3, fz + 7]) {   // booths: table between two benches
         R.tables.push({ x: bxp, z, top: 1.04, round: 0.3, side: sgn });
         bx(1.4, 0.08, 1.1, '#f2c230', bxp, 1.0, z, false); bx(0.16, 0.95, 0.16, '#333', bxp, 0.5, z, false);
-        for (const dz of [-1.05, 1.05]) { bx(1.5, 0.5, 0.6, '#7a2fb5', bxp, 0.5, z + dz, false); bx(1.5, 0.8, 0.14, '#7a2fb5', bxp, 1.1, z + dz * 1.32, false); } city.solid(bxp - 0.8, z - 1.5, bxp + 0.8, z + 1.5, 1.2, 'prop'); }
+        for (const dz of [-1.05, 1.05]) { bx(1.5, 0.5, 0.6, '#7a2fb5', bxp, 0.5, z + dz, false); bx(1.5, 0.8, 0.14, '#7a2fb5', bxp, 1.1, z + dz * 1.32, false);
+          furnitureSeat(bxp, z + dz, .75, dz > 0 ? Math.PI : 0, 'booth', 'free', .3, 1.18);
+        } city.solid(bxp - 0.8, z - 1.5, bxp + 0.8, z + 1.5, 1.2, 'prop'); }
       plane(6, 1.6, posterTex([['MAYBE MENU', '900 46px Anton, Impact, sans-serif', 60], ['SLIDER $5 · SACK $30', '700 22px Poppins, sans-serif', 110], ['FRIES $4 · SHAKE $6', '700 22px Poppins, sans-serif', 145]], '#2a0f45', '#ffd23f'), cx, 4.6, bz - 0.3, Math.PI);
       bx(1.2, 2.1, 0.8, '#d63a3a', x1 - 1.2, 1.05, bz - 1.2, 1.4); bx(0.9, 0.9, 0.05, sm('#ffd23f', 0.4, 0, '#ffd23f'), x1 - 1.2, 1.5, bz - 1.62, false); },
     bank(R) { const { cx, fz, bz, x0, x1 } = R, cz = fz + R.D * 0.55;
@@ -440,7 +453,7 @@ export function installCrime(ctx) {
   
   /* ---------- buildings ---------- */
   const barMat = new THREE.MeshStandardMaterial({ color: '#6a6e76', metalness: 0.8, roughness: 0.35 });
-  function cellRow(x0, z0, n, w, d, faceZ = -1) {   // n cells side by side, doors face -z (faceZ -1)
+  function cellRow(x0, z0, n, w, d, area, faceZ = -1) {   // n cells side by side, doors face -z (faceZ -1)
     const cells = [], H = 3, wallM = new THREE.MeshStandardMaterial({ color: '#c9c4b8', roughness: 0.9 });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(n * w, 0.2, d), new THREE.MeshStandardMaterial({ color: '#8a8a86' })); slab.position.set(x0 + n * w / 2, 0.35, z0 + d / 2); scene.add(slab);
     const back = new THREE.Mesh(new THREE.BoxGeometry(n * w, H, 0.3), wallM); back.position.set(x0 + n * w / 2, H / 2 + 0.3, z0 + d); back.castShadow = true; scene.add(back); city.solid(x0, z0 + d - 0.15, x0 + n * w, z0 + d + 0.15, H, 'bldg');
@@ -452,6 +465,7 @@ export function installCrime(ctx) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), barMat); rail.position.set(cx, H * 0.55 + 0.3, z0); door.add(rail); scene.add(door);
       const solid = city.solid(x0 + k * w, z0 - 0.15, x0 + (k + 1) * w, z0 + 0.15, H, 'cell');
       const bunk = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.4, 0.9), new THREE.MeshStandardMaterial({ color: '#4a5a6a' })); bunk.position.set(cx, 0.65, z0 + d - 0.7); scene.add(bunk); city.solid(cx - w * 0.35, z0 + d - 1.15, cx + w * 0.35, z0 + d - 0.25, 0.9, 'wall');
+      furnitureSeat(cx, z0 + d - .7, .85, Math.PI, 'bunk', area, .33, 1.02);
       const toilet = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.45, 10), new THREE.MeshStandardMaterial({ color: '#e8e8e8' })); toilet.position.set(cx + w * 0.32, 0.6, z0 + 0.9); scene.add(toilet);
       cells.push({ cx, cz: z0 + d / 2, door, solid, open: false });
     }
@@ -496,16 +510,19 @@ export function installCrime(ctx) {
         sign(pod === 'm' ? 'POD A · MEN' : 'POD B · WOMEN', gx, H - 0.35, BZ + 7.7, 6, pod === 'm' ? '#1b2a4a' : '#5a1a4a', '#ffffff', Math.PI);
         box(W / 2 - 1, 0.02, 19.5, paintM(pod === 'm' ? '#59708f' : '#8a6a8f'), px0 + W / 4, 0.33, BZ + 18);   // pod floor colour
         // dayroom: steel tables with stools, a wall phone
-        for (const tz of [BZ + 14, BZ + 21]) { box(2.6, 0.1, 1.2, barMat, gx, 1.0, tz); box(0.25, 0.7, 0.25, barMat, gx, 0.65, tz); city.solid(gx - 1.3, tz - 0.6, gx + 1.3, tz + 0.6, 1.1, 'wall'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), barMat); st.position.set(gx + sx * 0.8, 0.55, tz + sz * 1.0); scene.add(st); } }
+        for (const tz of [BZ + 14, BZ + 21]) { box(2.6, 0.1, 1.2, barMat, gx, 1.0, tz); box(0.25, 0.7, 0.25, barMat, gx, 0.65, tz); city.solid(gx - 1.3, tz - 0.6, gx + 1.3, tz + 0.6, 1.1, 'wall'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), barMat); st.position.set(gx + sx * 0.8, 0.55, tz + sz * 1.0); scene.add(st);
+          furnitureSeat(st.position.x, st.position.z, .8, sz > 0 ? Math.PI : 0, 'stool', 'jail', .33);
+         } }
         box(0.4, 0.6, 0.15, paintM('#222'), pod === 'm' ? px0 + 0.4 : px0 + W / 2 - 0.4, 1.6, BZ + 12);
       }
       // TV on the divider (both pods can see it)
       for (const sx of [-1, 1]) { box(0.08, 1.1, 1.9, paintM('#111'), BX + W / 2 + sx * 0.25, 2.6, BZ + 16); box(0.02, 0.9, 1.7, new THREE.MeshBasicMaterial({ color: '#3a7aff' }), BX + W / 2 + sx * 0.3, 2.6, BZ + 16); }
       // cells along the back wall of each pod: 3 each, yours is the first in your pod
-      JUSTICE.jailCells = [...cellRow(BX + 2, BZ + D - 6, 3, 6, 5.6), ...cellRow(BX + W / 2 + 2, BZ + D - 6, 3, 6, 5.6)];
+      JUSTICE.jailCells = [...cellRow(BX + 2, BZ + D - 6, 3, 6, 5.6, 'jail'), ...cellRow(BX + W / 2 + 2, BZ + D - 6, 3, 6, 5.6, 'jail')];
       // booking corridor: desk, bench, the stairs up to the lobby
       box(5, 1.1, 1.1, paintM('#2a3a5a'), BX + 8, 0.85, BZ + 3.2, true); box(5.3, 0.08, 1.3, paintM('#d8dde6'), BX + 8, 1.44, BZ + 3.2);
       box(4, 0.45, 0.8, paintM('#4a4a50'), BX + W - 8, 0.55, BZ + 1.2, true);
+      for (const offset of [-1.2, 0, 1.2]) furnitureSeat(BX + W - 8 + offset, BZ + 1.2, .775, 0, 'bench', 'jail', .3, .87);
       const stairs = { x: BX + W / 2, z: BZ + 2.2 };
       for (let k = 0; k < 6; k++) box(3.2, 0.22 + k * 0.22, 0.45, paintM('#9a9a9e'), stairs.x, 0.3 + (0.22 + k * 0.22) / 2, BZ + 0.25 + (5 - k) * 0.45);
       sign('↑ STAIRS · LOBBY', stairs.x, H - 0.4, BZ + 0.3, 5, '#ffd60a', '#120a1c', 0);
@@ -535,7 +552,7 @@ export function installCrime(ctx) {
       for (const [tx, tz] of [[x0, z0], [x0 + S, z0], [x0, z0 + S], [x0 + S, z0 + S]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 10, 2.4), wallM); leg.position.set(tx, 5.3, tz); scene.add(leg); const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.4), new THREE.MeshStandardMaterial({ color: '#6a6a5a' })); cab.position.set(tx, 11.4, tz); scene.add(cab); const g = makePerson(GUARD_LOOK); g.root.position.set(tx, 10.3, tz); scene.add(g.root); JUSTICE.guardsP.push({ p: g, x: tx, z: tz, tower: true }); }
       // cell block along the back wall (6 cells, yours is the first)
       // housing: POD A (men) on the left, POD B (women) on the right, a fence between them, 3 cells each
-      JUSTICE.prisonCells = [...cellRow(x0 + 6, z0 + S - 9, 3, 6, 5), ...cellRow(x0 + 32, z0 + S - 9, 3, 6, 5)];
+      JUSTICE.prisonCells = [...cellRow(x0 + 6, z0 + S - 9, 3, 6, 5, 'prison'), ...cellRow(x0 + 32, z0 + S - 9, 3, 6, 5, 'prison')];
       for (const [px, col] of [[x0 + 15, '#59708f'], [x0 + 41, '#8a6a8f']]) { const f = new THREE.Mesh(new THREE.BoxGeometry(19, 0.02, 5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 })); f.position.set(px, 0.36, z0 + S - 11.5); scene.add(f); }
       /* ===== CELL HOUSE: a roofed, three-storey building over both pods. Ground floor = cells + dayroom; floors 2 and 3 are
          walkable tiers (catwalks with railings in front of the upper cells), reached by switchback stair towers at each end.
@@ -579,7 +596,10 @@ export function installCrime(ctx) {
           const co = makePerson(GUARD_LOOK); scene.add(co.root); posePerson(co, 'sit', 0, { x: x0 + 28.5, z: cz + 0.4, yaw: Math.PI, seat: 0.82 }, 0.3); const t = tagSprite('C.O. REYES', '#3a3a30', '#ffffff', 2); t.position.y = 2.25; co.root.add(t); }
         bx(1.6, 2.5, 0.06, sm('#d7dde3', 0.5), x0 + 28.5, 1.6, BZ - 0.25, false); sign('INFIRMARY', x0 + 28.5, 3.2, BZ - 0.3, 3, '#ffffff', '#c1121f', Math.PI);
         // dayroom: steel tables with stools, a TV on each pod's hallway wall
-        for (const tx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; cyl(0.2, 0.5, trim, tx + Math.sin(a) * 1.15, 0.6, HZ + 4 + Math.cos(a) * 1.15); } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); JUSTICE.wipeTables.push({ x: tx, z: HZ + 4, top: 1.085, round: 0.4 }); }
+        for (const tx of [x0 + 10, x0 + 21, x0 + 36, x0 + 47]) { cyl(0.75, 0.06, trim, tx, 1.05, HZ + 4); cyl(0.12, 0.7, trim, tx, 0.7, HZ + 4); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; const sx = tx + Math.sin(a) * 1.15, sz = HZ + 4 + Math.cos(a) * 1.15;
+          cyl(0.2, 0.5, trim, sx, 0.6, sz);
+          furnitureSeat(sx, sz, .85, a + Math.PI, 'stool', 'prison', .37);
+         } city.solid(tx - 0.8, HZ + 3.2, tx + 0.8, HZ + 4.8, 1.1, 'prop'); JUSTICE.wipeTables.push({ x: tx, z: HZ + 4, top: 1.085, round: 0.4 }); }
         for (const [tx, s] of [[x0 + 25.75, -1], [x0 + 31.25, 1]]) { bx(0.08, 0.9, 1.6, sm('#0b0b10', 0.3), tx, 2.6, HZ + 2.5, false); bx(0.02, 0.78, 1.45, sm('#113', 0.3, 0, '#4fa3ff'), tx + s * 0.05, 2.6, HZ + 2.5, false); }
         // each pod: cells on floors 2 + 3, catwalks with railings, and a switchback stair tower against the outer wall
         const zf = z0 + S - 9, CZ0 = zf - 1.6;   // cell fronts; catwalks run zf-1.6 .. zf
@@ -589,7 +609,9 @@ export function installCrime(ctx) {
             if (ty === T2) bx(n * w, 0.15, 5, sm('#8a8a86', 0.8), cx0 + n * w / 2, ty - 0.075, zf + 2.5, false);
             for (let k = 0; k <= n; k++) bx(0.3, 3.45, 5, conc, cx0 + k * w, ty + 1.72, zf + 2.5, false);
             for (let k = 0; k < n; k++) { for (let b = 0; b < 18; b++) cyl(0.03, 3.2, barMat, cx0 + k * w + 0.2 + b * 0.32, ty + 1.6, zf); bx(w, 0.08, 0.08, barMat, cx0 + k * w + w / 2, ty + 1.75, zf, false);
-              bx(0.9, 0.15, 2, sm('#6f7a86', 0.6), cx0 + k * w + 1.2, ty + 0.5, zf + 3.6, false); bx(0.5, 0.45, 0.45, sm('#e8e8e8', 0.4), cx0 + k * w + w - 0.8, ty + 0.25, zf + 4.4, false);
+              bx(0.9, 0.15, 2, sm('#6f7a86', 0.6), cx0 + k * w + 1.2, ty + 0.5, zf + 3.6, false);
+              furnitureSeat(cx0 + k * w + 1.2, zf + 3.55, ty + .575, Math.PI / 2, 'bunk', 'prison', ty);
+              bx(0.5, 0.45, 0.45, sm('#e8e8e8', 0.4), cx0 + k * w + w - 0.8, ty + 0.25, zf + 4.4, false);
               const pl2 = sign('C-' + (ty === T1 ? 2 : 3) + (s > 0 ? 'A' : 'B') + (k + 1), cx0 + k * w + w / 2, ty + 3.05, zf - 0.05, 1.2, '#1b2a4a', '#ffffff', Math.PI); }
             wallS(cx0, zf - 0.12, cx0 + n * w, zf + 0.12, ty + 3.4, ty - 0.3);   // locked cell fronts
             // catwalk slab + railing (posts, mid + top rail) + a lamp strip underneath
@@ -734,7 +756,9 @@ export function installCrime(ctx) {
       { const win = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: '#2a2a2a' })); win.position.set(x0 + 8, 1.9, z0 + 14.05); scene.add(win); const sill = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.8), barMat); sill.position.set(x0 + 8, 1.3, z0 + 14.4); scene.add(sill); }
       JUSTICE.kitchenWin = { x: x0 + 8, z: z0 + 15.4 };
       JUSTICE.messTables = [];
-      for (let k = 0; k < 3; k++) { const tx = x0 + 18 + k * 8, tz = z0 + 38; const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), barMat); top.position.set(tx, 1.05, tz); scene.add(top); for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.1, 0.45), barMat); b.position.set(tx, 0.62, tz + sz * 1.2); scene.add(b); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), barMat); leg.position.set(tx, 0.65, tz); scene.add(leg); JUSTICE.messTables.push({ x: tx, z: tz - 1.9 }); JUSTICE.wipeTables.push({ x: tx, z: tz, top: 1.115, long: 2.0, deep: 0.5 }); }
+      for (let k = 0; k < 3; k++) { const tx = x0 + 18 + k * 8, tz = z0 + 38; const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 1.6), barMat); top.position.set(tx, 1.05, tz); scene.add(top); for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.1, 0.45), barMat); b.position.set(tx, 0.62, tz + sz * 1.2); scene.add(b);
+          for (const dx of [-1.38, 0, 1.38]) furnitureSeat(tx + dx, b.position.z, .67, sz > 0 ? Math.PI : 0, 'bench', 'prison', .3);
+         } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), barMat); leg.position.set(tx, 0.65, tz); scene.add(leg); JUSTICE.messTables.push({ x: tx, z: tz - 1.9 }); JUSTICE.wipeTables.push({ x: tx, z: tz, top: 1.115, long: 2.0, deep: 0.5 }); }
       sign('MESS HALL', x0 + 26, 2.6, z0 + 35.4, 5, '#3a3a30', '#ffffff', Math.PI);
       hut(x0 + 51, z0 + 34, 8, 8, '#a8a294', 'WORKSHOP', -1);
       { const press = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 1.2), new THREE.MeshStandardMaterial({ color: '#3a5a7a', metalness: 0.5, roughness: 0.5 })); press.position.set(x0 + 45.6, 1.1, z0 + 34); scene.add(press); const pl2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.45), new THREE.MeshStandardMaterial({ color: '#f2d45a' })); pl2.position.set(x0 + 45.6, 1.95, z0 + 34); scene.add(pl2); }
@@ -1939,7 +1963,7 @@ export function installCrime(ctx) {
   buildBar(); holdGun();
   function start() { buildBar(); holdGun(); if (SAVE.custody) setTimeout(() => startCustody(SAVE.custody.kind, SAVE.custody.left), 200); }
   function giveGun(id) { const i = WEAPONS.findIndex((w) => w.id === id); if (i < 0) return false; const w = WEAPONS[i]; SAVE.guns2[w.id] = true; refillAmmo(w); AMMO[w.id].res = Math.max(AMMO[w.id].res, w.reserve * 2); save(); buildBar(); return w; }
-  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, supplyOffers, buySupply, refillOwnedAmmo, reserveLimit, armorLimit, storefront, sign, tagSprite, makeGun, witnessedCrime, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
+  return { get stop() { return STOP; }, startStop: (w, n) => { stopCD = 0; startStop(w || 'Speeding', n || 1); }, giveGun, supplyOffers, buySupply, label, refillOwnedAmmo, reserveLimit, armorLimit, storefront, sign, tagSprite, makeGun, witnessedCrime, tick, onKey, dots, start, fire, police, PLACES, JUSTICE, WEAPONS, AMMO, K, crime, immune, forgive, arrest, startCustody, trial, act, openPlace, closeShop, pickWeapon, severity, knockPed, hurtMe,
     floorAt, PFLOORS, indoors: () => INTERIORS.some((R) => R.inside(pl.x, pl.z)) || !!(ARMS && ARMS.inside(pl.x, pl.z)), INTERIORS,
     camOverride: (dt) => { if (INSP && INSP.on) { INSP.update(dt); return true; }
       if (SHOP && SHOP.kind === 'court' && SHOP.room && state === 'shop') { const R = SHOP.room, gal = CT.on && CT.phase === 'wait', tp = gal ? new THREE.Vector3(R.cx + 1.0, 3.0, R.bz - 20.5) : new THREE.Vector3(R.cx + 2.4, 2.3, R.bz - 8.2), lk = gal ? new THREE.Vector3(R.cx, 1.8, R.bz - 6) : new THREE.Vector3(R.cx - 0.1, 1.75, R.bz - 3.2); COURTCAM.p = COURTCAM.p || tp.clone(); COURTCAM.l = COURTCAM.l || lk.clone(); COURTCAM.p.lerp(tp, Math.min(1, dt * 2.5)); COURTCAM.l.lerp(lk, Math.min(1, dt * 3)); camera.position.copy(COURTCAM.p); camera.lookAt(COURTCAM.l); return true; }

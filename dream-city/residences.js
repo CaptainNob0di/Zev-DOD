@@ -129,7 +129,7 @@ export function buildResidence(scene, city, lot, index) {
   const wall = luxury ? '#8f9b9d' : '#a66b53', frame = luxury ? '#2d3b42' : '#3a3634';
   const exterior = luxury ? 'siding' : 'brick', trim = luxury ? '#d9dfdc' : '#b9ad9e';
   const drywall = luxury ? '#d5c8b5' : '#cdbfae', oak = luxury ? '#a37750' : '#8e7458';
-  const suiteDoors = [], liftDoors = [], units = [];
+  const suiteDoors = [], liftDoors = [], units = [], seats = [];
   function mesh(parent, color, w, h, d, dx, y, dz, type) {
     const m = new THREE.Mesh(boxGeometry, material(color, type));
     m.scale.set(w, h, d);
@@ -161,6 +161,62 @@ export function buildResidence(scene, city, lot, index) {
     const solid = city.solid(x + dx - width / 2, z + dz - .10, x + dx + width / 2, z + dz + .10, y + 2.4, 'bldg');
     solid.minY = y - .15;
     return { x: x + dx, z: z + dz, y, panels, solid, amount: 0, open: false, width };
+  }
+
+  function furnishing(unit, f, y) {
+    const side = unit.side, loft = !side;
+    const sx = loft ? 4.34 : side * 5.6, sz = loft ? -7.25 : -8.25;
+    f('#2a3439', .92, .84, .12, sx, .43, sz - .245, false, 'metal');
+    for (const edge of [-1, 1]) {
+      f('#2a3439', .08, .84, .61, sx + edge * .42, .43, sz, false, 'metal');
+      f('#2a3439', .82, .08, .61, sx, .43 + edge * .38, sz, false, 'metal');
+    }
+    f('#435058', .78, .035, .52, sx, .42, sz, false, 'metal');
+    const safeSolid = city.solid(x + sx - .46, z + sz - .31, x + sx + .46, z + sz + .31, y + .85, 'bldg');
+    safeSolid.minY = y;
+    const hinge = new THREE.Group();
+    const panel = (color, w, h, d, px, py, pz) => mesh(hinge, color, w, h, d, px, py, pz, 'metal');
+    panel('#495960', .82, .72, .09, .41, 0, 0);
+    panel('#171e23', .22, .34, .045, .60, .09, .064);
+    for (const dx of [.55, .60, .65]) for (const dy of [.012, .079, .146]) {
+      panel('#a6b3b7', .024, .023, .01, dx, dy, .09);
+    }
+    panel('#abb9bf', .18, .055, .095, .39, -.07, .068);
+    mergeStatic(hinge, 90, { bake: true });
+    hinge.traverse(part => { if (part.isMesh) part.userData.dynamic = true; });
+    hinge.position.set(x + sx - .41, y + .45, z + sz + .33);
+    furniture.add(hinge);
+    unit.safe = { x: x + sx, z: z + sz + .75, y, hinge };
+
+    const tx = loft ? -8.2 : side * 8, tz = loft ? -3.714 : -3.164;
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(loft ? 2.08 : 1.29, loft ? 1.08 : .69),
+      new THREE.MeshBasicMaterial({ color: '#101922', toneMapped: false }));
+    screen.position.set(x + tx, y + (loft ? 1.21 : .95), z + tz);
+    screen.userData.dynamic = true;
+    furniture.add(screen);
+    unit.tv = { x: x + tx, z: z + tz + .85, screen, channel: 0, on: false };
+
+    const rx = loft ? -.3 : side * .48, rz = loft ? -8.47 : -3.34;
+    const ry = loft ? 1.13 : 1.08;
+    f('#252b2f', .57, .25, .23, rx, ry, rz, false, 'metal');
+    f('#53656c', .2, .11, .015, rx - .115, ry, rz + .122, false, 'metal');
+    f('#a3b0b3', .071, .071, .025, rx + .19, ry, rz + .13, false, 'metal');
+    f('#7a8b92', .025, .33, .025, rx + .225, ry + .20, rz - .07, false, 'metal');
+    const lamp = mesh(furniture, '#11191b', .118, .038, .017, x + rx + .055, y + ry + .045, z + rz + .122, 'light');
+    lamp.material = lamp.material.clone();
+    lamp.userData.dynamic = true;
+    unit.radio = { x: x + rx + (loft ? 0 : side * .83), z: z + rz + (loft ? .95 : 0), lamp, station: 0, on: false };
+
+    const seat = (dx, dz, height, yaw, kind, space = .82) =>
+      seats.push({ x: x + dx, z: z + dz, h: y + height, floor: y, yaw, kind, unit, space });
+    if (loft) {
+      for (const dx of [-9.08, -8.21, -7.34]) seat(dx, .74, .51, Math.PI, 'couch', .76);
+      seat(-9.1, -5.28, .91, 0, 'bed', 1.24);
+    } else {
+      for (const dx of [7.49, 8.51]) seat(side * dx, .48, .48, Math.PI, 'couch', .70);
+      for (const dx of [1.7, 2.9]) seat(side * dx, -2.2, .455, Math.PI / 2 * side * (dx < 2 ? 1 : -1), 'stool', .73);
+      seat(side * 2, -6.23, .67, 0, 'bed', .93);
+    }
   }
 
   for (let floor = 0; floor < floors; floor++) {
@@ -260,6 +316,7 @@ export function buildResidence(scene, city, lot, index) {
       for (let i = -1; i <= 1; i++) f('#aab8bc', .28, .053, .05, 8.68 + i * .79, 1.02, .30, false, 'metal');
       for (const dz of [-1.7, -6.7]) f('#fff1d0', 1.5, .07, .34, 0, 3.02, dz, false, 'light');
       decorateLuxury(f, s);
+      furnishing(units.at(-1), f, y);
     } else {
       // corridor wall with two apartment doors, and a party wall between the units
       s(drywall, 5.1, h, .22, -9.35, h / 2, 2.2, true); s(drywall, 10.4, h, .22, 0, h / 2, 2.2, true); s(drywall, 5.1, h, .22, 9.35, h / 2, 2.2, true);
@@ -273,6 +330,7 @@ export function buildResidence(scene, city, lot, index) {
         units.push({ i: units.length, floor, side, key: leaseKey(index, floor) + (side > 0 ? 'b' : ''), label: 'Apt ' + no, rate: rentRate(index, floor) - (side > 0 ? 10 : 0), door,
           cabinet: { x: x + side * 10.9, z: z + .9 }, spawn: { x: x + side * 6, z: z - 1.2 } });
         smallUnit(f, s, side);
+        furnishing(units.at(-1), f, y);
       }
     }
   }
@@ -346,7 +404,7 @@ export function buildResidence(scene, city, lot, index) {
   mesh(elevator, '#fff2cd', 2.2, .07, .53, 0, 2.44, 0, 'light');
   elevator.position.set(x + 10.1, levelY(0), z + 7.4);
   scene.add(elevator);
-  return { index, name, x, z, floors, units, entryZ: z + 10.4, entry, suiteDoors, liftDoors, elevator, furniture,
+  return { index, name, x, z, floors, units, seats, entryZ: z + 10.4, entry, suiteDoors, liftDoors, elevator, furniture,
     cabinet: units[0].cabinet, lift: { x: x + 10.1, z: z + 6 }, moving: null,
   };
 
@@ -382,7 +440,7 @@ export function buildResidence(scene, city, lot, index) {
     f(side < 0 ? '#3f4a5a' : '#5a4a3f', 2.6, .45, .95, X(8.0), .24, .55, true, 'fabric'); f(side < 0 ? '#36404e' : '#4e4036', 2.6, .6, .25, X(8.0), .65, .98, false, 'fabric');
     for (const o of [-1.1, 1.1]) f(side < 0 ? '#36404e' : '#4e4036', .25, .55, .95, X(8.0 + o), .45, .55, false, 'fabric');
     f('#6a4c34', 1.2, .35, .6, X(8.0), .18, -.7, true);
-    f('#2a2a2c', 1.6, .5, .4, X(8.0), .25, -3.2, true); f('#0e0f12', 1.4, .8, .06, X(8.0), .95, -3.2); f('#1b3a5c', 1.3, .7, .02, X(8.0), .95, -3.16, false, 'light');
+    f('#2a2a2c', 1.6, .5, .4, X(8.0), .25, -3.2, true); f('#0e0f12', 1.4, .8, .06, X(8.0), .95, -3.2);
     f('#7a5a3a', .4, .4, .4, X(11.4), .2, -2.4, true); f('#3f6b34', .6, .9, .6, X(11.4), .85, -2.4, false, 'fabric');   // plant
     for (const cz of [-2.75, 1.95]) f(side < 0 ? '#c9b48a' : '#8ab0c9', .1, 2.3, .7, X(11.78), 1.85, cz, false, 'fabric');   // curtains
     // storage cabinet + ceiling lights + baseboards
@@ -394,7 +452,7 @@ export function buildResidence(scene, city, lot, index) {
   function decorateLuxury(f, s) {
     f('#3e3328', 23.6, .12, .05, 0, .08, -8.84); f('#3e3328', .05, .12, 10, -11.82, .08, -4);
     f('#7a2e3a', 4.2, .03, 3, -7.2, .065, -.9, false, 'fabric');
-    f('#c79a5a', 1.6, 1.0, .04, -8.2, 1.9, -3.7); f('#2b5d73', 1.5, .9, .02, -8.2, 1.9, -3.68, false, 'light');
+    f('#c79a5a', 1.6, 1.0, .04, -10.45, 1.9, -3.7); f('#2b5d73', 1.5, .9, .02, -10.45, 1.9, -3.676, false, 'light');
     for (const dx of [-11.2, 11.2]) { f('#5a4434', .5, .45, .5, dx, .22, 1.6, true); f('#3f6b34', .7, 1.2, .7, dx, 1.05, 1.6, false, 'fabric'); }
     for (const dx of [-9.75, -8.45]) { f('#5a4434', .5, .5, .45, dx - .75 * Math.sign(dx + 9.1), .25, -8.5, true); }
     f('#ffd9a0', .2, .32, .2, -10.6, .66, -8.5, false, 'lamp'); f('#ffd9a0', .2, .32, .2, -7.6, .66, -8.5, false, 'lamp');
