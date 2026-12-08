@@ -123,8 +123,8 @@ export function createSoundscape() {
     }
   }
   function jingle(t) { [0, 4, 7, 12].forEach((n, k) => tone(t + k * .11, mtof(72 + n), .3, 'sine', .07, 4000)); }
-  function scheduleRadio(chatty) {
-    const st = STATIONS[S.station]; if (!st) return;
+  function scheduleRadio(station, chatty) {
+    const st = STATIONS[station]; if (!st) return;
     if (!R.song || R.song.style !== st.style) { R.song = newSong(st.style); R.step = 0; R.bar = 0; R.nextT = ac.currentTime + .08; }
     if (R.nextT < ac.currentTime - .05) R.nextT = ac.currentTime + .05;   // fell behind (tab hidden, slow frame): skip ahead, never pile notes up
     while (R.nextT < ac.currentTime + .6) {
@@ -173,11 +173,13 @@ export function createSoundscape() {
       if ((S.nextSiren -= dt) <= 0) { S.nextSiren = rnd(70, 160); if (!o.inCar || S.station < 0) siren(); }
       if (day > .5 && !o.indoor && (S.nextBird -= dt) <= 0) { S.nextBird = rnd(1.5, 5); bird(); }
       if (day < .5 && !o.indoor && (S.nextCricket -= dt) <= 0) { S.nextCricket = rnd(.5, 1.4); cricket(); }
-      // radio: only inside a car with a station on
-      const live = o.inCar && S.station >= 0;
-      music.gain.setTargetAtTime(live ? .55 * R.duck : 0, now, .3); musicF.frequency.setTargetAtTime(live ? 7500 : 300, now, .3);
-      R.live = live; R.chatty = o.chatty;
-      if (!R.timer) R.timer = setInterval(() => { if (R.live && S.ok) scheduleRadio(R.chatty); }, 25);   // keeps time on its own clock, not the frame rate
+      const station = o.inCar ? S.station : o.roomStation;
+      const live = Boolean(STATIONS[station]) && o.on;
+      const volume = o.inCar ? .55 : (o.roomRadioVolume ?? .40);
+      music.gain.setTargetAtTime(live ? volume * R.duck : 0, now, .18);
+      musicF.frequency.setTargetAtTime(live ? 7500 : 300, now, .18);
+      R.live = live; R.station = station; R.chatty = o.chatty && o.inCar;
+      if (!R.timer) R.timer = setInterval(() => { if (R.live && S.ok) scheduleRadio(R.station, R.chatty); }, 25);
     },
   };
 }

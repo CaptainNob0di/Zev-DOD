@@ -6,6 +6,7 @@ export const CAR_MODELS = {
   pickup: { name: 'Prairie 4×4', price: 5600, len: 5.55, wid: 2.11, hgt: 1.94, speed: 32, accel: 12, grip: 2.6, col: '#7c3b29' },
   ...Object.fromEntries(Object.entries(BASE_MODELS).filter(([, model]) => model.kind)),
 };
+const VEHICLE_SCALE = 1.08;
 export const STREET_MODELS = Object.keys(CAR_MODELS).filter(id => !CAR_MODELS[id].kind);
 const SHAPES = {
   // Belt, front/rear roof edge, rear glass foot, hood height, tail height, wheel radius.
@@ -254,7 +255,11 @@ export function fitCabin(c) {
     w.position.set((i % 2 ? 1 : -1) * (half - .11), radius, i < 2 ? frontAxle : rearAxle);
     w.scale.setScalar(radius / wheelY);
   });
+  c.root.scale.setScalar(VEHICLE_SCALE);
+  c.M = { ...M, wid: M.wid * VEHICLE_SCALE, len: M.len * VEHICLE_SCALE, hgt: M.hgt * VEHICLE_SCALE };
   c.cabin = {
+    passengerEye: new THREE.Vector3(-half * .42, roof - .16, eyeZ),
+    passengerSeat: new THREE.Vector3(-half * .43, sill + .235, eyeZ - .05),
     doors, interior, steering, brake, bumper, damage, radius, frontAxle, rearAxle,
     eye: new THREE.Vector3(half * .42, roof - .16, eyeZ),
     compression: 0, velocity: 0, pitch: 0, wear: 0,
