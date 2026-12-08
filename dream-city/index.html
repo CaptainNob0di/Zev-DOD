@@ -21,6 +21,12 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#120a1c;font-family:Poppins,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
 input{user-select:text;-webkit-user-select:text}
 #cv{position:fixed;inset:0;width:100%;height:100%}
+#graphicsRecovery{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:22px;background:#100c18e8;text-align:center}
+#graphicsRecovery[hidden]{display:none}
+#graphicsRecovery .recoveryCard{width:min(100%,380px);padding:20px;border:1px solid #a49ab1;border-radius:14px;background:#1e172a;box-shadow:0 8px 30px #080510}
+#graphicsRecovery h2{margin:0 0 8px;font:800 22px system-ui,sans-serif}
+#graphicsRecovery p{margin:0 0 16px;color:#ece4f4;font:500 15px/1.4 system-ui,sans-serif}
+#graphicsResume{min-height:46px;padding:9px 15px;border:0;border-radius:9px;background:#ffd420;color:#241b07;font:800 15px system-ui,sans-serif;cursor:pointer}
 #locationMarkers{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .locationMarker{position:absolute;left:-20px;top:-20px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--marker-tint);background:#131022;color:#fff;box-shadow:0 0 11px var(--marker-tint),0 2px 5px #050309;font:700 22px/1 system-ui,sans-serif}
 .locationMarker::after{content:"";position:absolute;left:calc(50% - 4px);bottom:-5px;width:8px;height:8px;transform:rotate(45deg);background:#131022;border-right:2px solid var(--marker-tint);border-bottom:2px solid var(--marker-tint)}
@@ -216,12 +222,6 @@ body.flash:after{content:"";position:fixed;inset:0;background:#fff;opacity:.85;z
 #boot.behind-menu .mid{display:none}
 #startupNote{position:fixed;z-index:70;bottom:calc(42px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 26px);box-sizing:border-box;padding:8px 12px;border:1px solid #b4bed04d;border-radius:10px;background:#13101ff2;color:#fff;font:700 13px/1.35 system-ui,sans-serif;text-align:center}
 #startupNote[hidden],#bootRecovery[hidden]{display:none}
-#graphicsRecovery{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:22px;background:#100c18e8;text-align:center}
-#graphicsRecovery[hidden]{display:none}
-#graphicsRecovery .recoveryCard{width:min(100%,380px);padding:20px;border:1px solid #a49ab1;border-radius:14px;background:#1e172a;box-shadow:0 8px 30px #080510}
-#graphicsRecovery h2{margin:0 0 8px;font:800 22px system-ui,sans-serif}
-#graphicsRecovery p{margin:0 0 16px;color:#ece4f4;font:500 15px/1.4 system-ui,sans-serif}
-#graphicsResume{min-height:46px;padding:9px 15px;border:0;border-radius:9px;background:#ffd420;color:#241b07;font:800 15px system-ui,sans-serif;cursor:pointer}
 #bootRecovery{display:inline-block;color:#ffd60a;margin:3px 4px 0;padding:3px 4px}
 #boot .tip{font:600 13px system-ui,sans-serif;color:#ffd9f0;max-width:min(420px,86vw);min-height:36px;opacity:.9;transition:opacity .4s}
 @media(max-aspect-ratio:11/20){#boot svg.sky text{font-size:13px}}
