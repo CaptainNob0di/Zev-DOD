@@ -4,10 +4,10 @@
 import { THREE } from '../games/citykit/citykit.js?v=46';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-export function createBloom(renderer) {
+export function createBloom(renderer, { samples = 4 } = {}) {
   const size = new THREE.Vector2();
   const opts = { type: THREE.HalfFloatType, depthBuffer: false };
-  const rtScene = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  const rtScene = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples });
   const rtA = new THREE.WebGLRenderTarget(4, 4, opts), rtB = new THREE.WebGLRenderTarget(4, 4, opts);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   const qScene = new THREE.Scene(); qScene.add(quad);

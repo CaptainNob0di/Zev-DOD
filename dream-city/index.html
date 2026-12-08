@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=143">
+<link rel="modulepreload" href="game.js?v=144">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -21,6 +21,12 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#120a1c;font-family:Poppins,system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
 input{user-select:text;-webkit-user-select:text}
 #cv{position:fixed;inset:0;width:100%;height:100%}
+#graphicsRecovery{position:fixed;inset:0;z-index:105;display:grid;place-items:center;padding:22px;background:#100c18e8;text-align:center}
+#graphicsRecovery[hidden]{display:none}
+#graphicsRecovery .recoveryCard{width:min(100%,380px);padding:20px;border:1px solid #a49ab1;border-radius:14px;background:#1e172a;box-shadow:0 8px 30px #080510}
+#graphicsRecovery h2{margin:0 0 8px;font:800 22px system-ui,sans-serif}
+#graphicsRecovery p{margin:0 0 16px;color:#ece4f4;font:500 15px/1.4 system-ui,sans-serif}
+#graphicsResume{min-height:46px;padding:9px 15px;border:0;border-radius:9px;background:#ffd420;color:#241b07;font:800 15px system-ui,sans-serif;cursor:pointer}
 #locationMarkers{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .locationMarker{position:absolute;left:-20px;top:-20px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--marker-tint);background:#131022;color:#fff;box-shadow:0 0 11px var(--marker-tint),0 2px 5px #050309;font:700 22px/1 system-ui,sans-serif}
 .locationMarker::after{content:"";position:absolute;left:calc(50% - 4px);bottom:-5px;width:8px;height:8px;transform:rotate(45deg);background:#131022;border-right:2px solid var(--marker-tint);border-bottom:2px solid var(--marker-tint)}
@@ -512,6 +518,13 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
   <span id="startupStatus" role="status"></span>
   <a id="bootRecovery" hidden>Retry in low graphics</a>
 </div>
+<section id="graphicsRecovery" role="dialog" aria-modal="true" aria-labelledby="graphicsRecoveryTitle" hidden>
+  <div class="recoveryCard">
+    <h2 id="graphicsRecoveryTitle">Graphics paused</h2>
+    <p>Resume in low graphics to get back into Dream City.</p>
+    <button id="graphicsResume" type="button">Resume in low graphics</button>
+  </div>
+</section>
 <script>
 /* Keep the menu responsive while the city modules and WebGL load. */
 (() => {
@@ -608,7 +621,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=143').catch((error) => {
+    import('./game.js?v=144').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';
