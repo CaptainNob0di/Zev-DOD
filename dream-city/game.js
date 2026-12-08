@@ -4,7 +4,8 @@
    Mature: police + wanted levels (cops shoot at 3+ stars), DREAM ARMS gun store, booking, courthouse + judge, jail, prison,
    warrants and breakouts (all from games/citykit/crimekit.js). A DBC-style phone runs jobs, challenges, calls, map, garage, bank and your record.
    One live lobby (Supabase Realtime presence + broadcast, channel dream-city-1, max 20). */
-import { installCrime } from '../games/citykit/crimekit.js?v=60';
+import { installCrime } from '../games/citykit/crimekit.js?v=61';
+import { createFacilityBooks, facilityPhoneStations, BOOKS_DEPOSIT } from './facility-phone.js?v=1';
 import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
@@ -28,7 +29,7 @@ import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=16';
 import { GPS, feet } from '../games/citykit/gps.js?v=18';
 import { createLocationMarkers } from './location-markers.js?v=2';
-import { createLobbyCalls } from './lobby-calls.js?v=1';
+import { createLobbyCalls } from './lobby-calls.js?v=2';
 import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
@@ -70,6 +71,7 @@ if (!Array.isArray(SAVE.ward)) SAVE.ward = [];
 if (!Array.isArray(SAVE.cars)) SAVE.cars = ['hatch'];
 if (!Object.prototype.hasOwnProperty.call(CAR_MODELS, SAVE.car)) SAVE.car = 'hatch';
 const save = () => localStorage.setItem(SK, JSON.stringify(SAVE));
+const facilityBooks = createFacilityBooks(SAVE, save);
 injectCss(CREATOR_CSS);
 
 const safeGraphics = new URLSearchParams(location.search).get('safe') === '1';
@@ -594,13 +596,14 @@ const ck = installCrime({
     if (prisonHustles.confiscate()) found.push('yard parcel');
     return found;
   },
+  creditBooks: facilityBooks.credit,
   prisonHustleLabel: () => prisonHustles.label(),
   prisonHustleUse: () => prisonHustles.use(), immune: () => OWNER.on, onDowned: () => HOSP && HOSP.onDowned(), noStops: () => !!(typeof CH !== 'undefined' && CH && (CH.kind === 'race' || CH.kind === 'mission')), barExtra: () => { let inv = null; try { inv = inventory.data(); } catch (e) { return []; } if (!inv) return []; const n = inv.medkits || 0; return [{ icon: '✚', name: 'FIRST AID', n, off: !n || ck.K.hp >= 100, use() { if (!inv.medkits || ck.K.hp >= 100) return; inv.medkits--; ck.K.hp = Math.min(100, ck.K.hp + 35); save(); toast('First aid used · +35 health'); } }]; }, scene, city, camera, cam, inp, audio, chatter, SAVE, save, toast, pl, paintCash: () => paintCash(), copFoot: 6, copCars: 3, targets: () => [...(typeof G !== 'undefined' ? G.targets() : []), ...(typeof MIS !== 'undefined' ? MIS.targets() : []), ...pvpTargets(), ...(MUG.m && MUG.m.state !== 'down' ? [MUG.m] : [])], onShot: (a, b, col) => pvpShot(a, b, col),
   me: () => me, wear: (suit) => { scene.remove(me.root); me = (suit ? makePerson : makePlayer)(suit ? Object.assign({}, SAVE.look, suit, { hair: SAVE.look.hair, hairCol: SAVE.look.hairCol, body: SAVE.look.body }) : SAVE.look); scene.add(me.root); },
   night: () => LSKY.night, inCar: () => !!pl.car, car: () => myCar, exitCar: () => leaveCar(true), peds: () => PEDS, traffic: () => TRAFFIC,
   blocks: { arms: lotAt(...CRIME_BLOCKS.arms), pd: lotAt(...CRIME_BLOCKS.pd), court: lotAt(...CRIME_BLOCKS.court), prison: lotAt(...CRIME_BLOCKS.prison) },
   names: { arms: 'DREAM ARMS', pd: 'DREAM CITY PD', court: 'DREAM CITY COURT', prison: 'DREAM STATE PRISON', city: 'Dream City' },
-  spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
+  spawn: () => { const sp = spawnPoint(false); pl.y = 0; return { x: sp.x, z: sp.z }; }, moved: () => { cam.init = false; pl.vx = pl.vz = 0; }, onArrest: () => { clearCh(); phToggle(false); lobbyCalls.hangUp(); PH.offers = []; phNote(null); }, playing: () => state === 'play', aboveStreet: () => pl.y > 2.8 && homeInside(), canFire: () => !PH.open && !carTransition && !occupiedHome()?.moving });
 
 /* ---------- FITNESS: gym machines in the city, yard gym + hoops + visiting booths in prison. STR = harder punches, CARDIO = faster sprint ---------- */
 const FIT = installFitness({ scene, SAVE, save, toast, audio, pl, me: () => me,
@@ -1493,6 +1496,10 @@ function onKey(c) {
     if (['Escape', 'Tab', 'KeyO'].includes(c)) phToggle(false);
     return;
   }
+  if (c === 'KeyE' || c === 'KeyF') {
+    const station = nearFacilityPhone();
+    if (station) { openFacilityPhone(station); return; }
+  }
   if ((c === 'KeyE' || c === 'KeyF') && state === 'play' && cornerSales.offer() && cornerSales.sell()) return;
   if (state === 'play' && pl.car && c === 'KeyR') { nextStation(); return; }
   if (state === 'play' && !carTransition && ck.onKey(c)) return;
@@ -1748,10 +1755,10 @@ function update(dt) {
       h: ads ? 1.55 : 1.6,
     });
     document.body.classList.toggle('ads', !!ads);
-    const drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
+    const station = nearFacilityPhone(), drop = nearbyDrop(), use = homeTarget(), cornerOffer = cornerSales.offer();
     const trafficCar = nearTraffic(), carLabel = trafficCar && driverResistance.label(trafficCar);
-    $('tCar').textContent = cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : carLabel ? 'CAR' : 'USE';
-    $('spd').textContent = cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
+    $('tCar').textContent = station ? 'PHONE' : cornerOffer ? 'SELL' : drop ? 'PICK UP' : use ? use.name : carLabel ? 'CAR' : 'USE';
+    $('spd').textContent = station ? (inp.touch ? '' : 'E · ') + 'USE ' + station.name.toUpperCase() : cornerOffer ? (inp.touch ? '' : 'E · ') + cornerOffer
       : drop ? 'E · PICK UP ' + (inventory.catalog.get(drop.item)?.name || 'ITEM')
       : use ? 'E · ' + use.name : myCar && Math.hypot(myCar.x - pl.x, myCar.z - pl.z) < 4.5 ? 'E · DRIVE' : carLabel ? (inp.touch ? '' : 'E · ') + carLabel : '';
   }
@@ -1844,7 +1851,75 @@ function update(dt) {
 }
 
 /* ---------- PHONE (same setup as Dirt Bike Crew): lock screen + apps, job offers that buzz in ---------- */
-const PH = { open: false, app: 'home', offers: [], offerT: 20 }; let CALL = null;
+const PH = { open: false, app: 'home', facility: null, offers: [], offerT: 20 }; let CALL = null;
+const facilityStations = facilityPhoneStations(ck.JUSTICE);
+{
+  const housing = new THREE.MeshStandardMaterial({ color: '#26323c', roughness: .8 });
+  const handset = new THREE.MeshStandardMaterial({ color: '#e9b24f', roughness: .65 });
+  const keypad = new THREE.MeshStandardMaterial({ color: '#b1c4ce', roughness: .9 });
+  const signMat = new THREE.MeshBasicMaterial({ map: textTex('PHONE', 256, 72, '#19324e', '#ffffff', 'bold 51px sans-serif') });
+  for (const station of facilityStations) {
+    const p = new THREE.Group();
+    p.name = station.name + ' · Pod ' + station.pod;
+    p.position.set(station.x, 1.55, station.z);
+    p.rotation.y = station.turn;
+    for (const [w,h,d,x,y,z,mat] of [[.52,.68,.17,0,0,0,housing],[.14,.44,.16,-.13,.01,.13,handset],[.21,.26,.035,.11,-.035,.10,keypad]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+      m.position.set(x,y,z); p.add(m);
+    }
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(.95,.27), signMat);
+    label.position.set(0,.55,.10); p.add(label); scene.add(p);
+  }
+}
+const personalPhoneLocked = () => ck.custody() || ['jail', 'prison'].includes(SAVE.custody?.kind);
+function nearFacilityPhone() {
+  if (state !== 'play' || ck.state !== 'play' || ck.K.dead || ck.stunned() || ck.job ||
+      ck.prisonState.hole || ck.prisonState.tased || pl.y > 1.45) return null;
+  const kind = ck.mode;
+  if (SAVE.custody?.kind !== kind ||
+      !(kind === 'jail' ? ck.JUSTICE.jphase === 'dayroom' : kind === 'prison' && ck.JUSTICE.phase === 'yard')) return null;
+  return facilityStations.find(s => s.kind === kind && Math.hypot(pl.x - s.faceX, pl.z - s.z) < 1.85 &&
+    !city.blocked(pl.x, pl.z, s.faceX, s.z, 1.35)) || null;
+}
+function openFacilityPhone(station) {
+  if (nearFacilityPhone() !== station) return;
+  PH.facility = station;
+  PH.facilityLine = '';
+  phToggle(true);
+}
+const FACILITY_CONTACTS = [
+  ['rae', 'Auntie Rae', 'I’m glad you called. Stay focused and I’ll see you when you get home.'],
+  ['lee', 'Attorney Lee', 'We can talk about your case at visitation. Keep a clean record while you’re in there.'],
+  ['dre', 'Cousin Dre', 'I’m checking in on everybody out here. Hold your head.'],
+];
+function hasCallFunds() { const fee = facilityBooks.fee(); return fee !== null && facilityBooks.balance() >= fee; }
+function facilityCallReady() { return !!PH.facility && PH.facility === nearFacilityPhone(); }
+function facilityPanel() {
+  const fee = facilityBooks.fee(), free = facilityBooks.free;
+  const disabled = hasCallFunds() && !lobbyCalls.active ? '' : ' disabled';
+  const options = FACILITY_CONTACTS.map(([id,name]) => `<button class="pbtn" data-facility-contact="${id}"${disabled}>CALL ${name}</button>`).join('');
+  const topup = (key,label) => `<button class="pbtn" data-books="${key}"${SAVE[key] >= BOOKS_DEPOSIT ? '' : ' disabled'}>${label}</button>`;
+  return `<h4>${PH.facility.name.toUpperCase()} · POD ${PH.facility.pod}</h4>
+    <div class="pcard"><b>ON YOUR BOOKS: ${money(facilityBooks.balance())}</b>
+    <small>${free ? free + ' free call' + (free === 1 ? '' : 's') + ' left this stay' : 'Calls cost ' + money(fee) + ' from your books'}. Only connected calls count.</small>
+    ${!hasCallFunds() ? '<small>Not enough on your books to make a call.</small>' : ''}
+    <div class="prow">${topup('cash','PUT $50 CASH ON BOOKS')}${topup('bank','TRANSFER $50 FROM BANK')}</div></div>
+    ${PH.facilityLine ? `<div class="pcall" role="status">${escapeCrewText(PH.facilityLine)}</div>` : ''}
+    <div class="pcard"><b>CONTACTS</b><div class="prow">${options}</div></div>${lobbyCallPanel(true)}`;
+}
+function bindFacilityPhone(el) {
+  el.querySelectorAll('[data-books]').forEach(b => { b.onclick = () => {
+    if (facilityCallReady() && facilityBooks.deposit(b.dataset.books)) { paintCash(); phDraw(); }
+  }; });
+  el.querySelectorAll('[data-facility-contact]').forEach(b => { b.onclick = () => {
+    const contact = FACILITY_CONTACTS.find(([id]) => id === b.dataset.facilityContact);
+    if (!contact || !facilityCallReady() || lobbyCalls.active || !facilityBooks.charge()) return;
+    PH.facilityLine = contact[1] + ': “' + contact[2] + '”';
+    beep(740); phDraw();
+  }; });
+  attachVoiceControls(el, true);
+}
+
 const lobbyRoster = () => new Map([...OTHERS].map(([id, other]) => [id, other.meta]).filter(([, meta]) => meta));
 const lobbyOnline = () => Boolean(ch) && $('net').textContent === 'LIVE LOBBY';
 const crewInvites = createCrewInvites({
@@ -1864,10 +1939,30 @@ const crewInvites = createCrewInvites({
 });
 const lobbyCalls = createLobbyCalls({
   self: meId, roster: lobbyRoster, online: lobbyOnline, send: netSend,
-  changed: () => { paintPhoneBadge(); if (PH.open && PH.app === 'calls') phDraw(); },
+  changed: () => { paintPhoneBadge(); if (PH.open && (PH.app === 'calls' || PH.facility)) phDraw(); },
+  allowIncoming: () => !personalPhoneLocked(),
+  connected: session => {
+    if (!session.facility) return !personalPhoneLocked();
+    if (facilityCallReady() && facilityBooks.charge()) return true;
+    toast('Facility call could not connect from this phone.');
+    return false;
+  },
   notify: (text) => toast(text, 2800), ring: () => audio.blip(880, 1050, .3, 'sine', .16),
 });
-function lobbyCallPanel() {
+function attachVoiceControls(el, facility = false) {
+  el.querySelectorAll('[data-voice-peer]').forEach(b => { b.onclick = () => {
+    if (facility ? facilityCallReady() && hasCallFunds() : !personalPhoneLocked()) {
+      lobbyCalls.dial(b.dataset.voicePeer, facility);
+    }
+  }; });
+  const voiceActions = { answer: lobbyCalls.answer, hang: lobbyCalls.hangUp, mute: lobbyCalls.toggleMute, audio: lobbyCalls.playAudio };
+  el.querySelectorAll('[data-voice-action]').forEach(b => { b.onclick = () => {
+    if (facility ? facilityCallReady() && b.dataset.voiceAction !== 'answer' : !personalPhoneLocked()) {
+      voiceActions[b.dataset.voiceAction]?.();
+    }
+  }; });
+}
+function lobbyCallPanel(facility = false) {
   const call = lobbyCalls.active;
   if (call) {
     const status = { incoming: 'Incoming voice call', mic: 'Waiting for microphone permission', ringing: 'Ringing…', connecting: 'Connecting voice…', connected: 'Voice connected' };
@@ -1879,7 +1974,7 @@ function lobbyCallPanel() {
   const players = [...lobbyRoster()];
   const message = !lobbyCalls.supported ? 'Voice calling is unavailable in this browser.' : !lobbyOnline() ? 'Join the live lobby to call other players.' : !players.length ? 'No other players online.' : '';
   const rows = message ? `<div class="pcard"><small>${message}</small></div>` : players.map(([id, player]) =>
-    `<div class="pfr"><span class="pav sm">📞</span><div><b>${escapeCrewText(player.name || 'Rider')}</b><small>${player.voiceCall ? 'Online' : 'Voice unavailable'}</small></div><button class="pbtn yes" data-voice-peer="${escapeCrewText(id)}"${player.voiceCall ? '' : ' disabled'}>CALL</button></div>`).join('');
+    `<div class="pfr"><span class="pav sm">📞</span><div><b>${escapeCrewText(player.name || 'Rider')}</b><small>${player.voiceCall ? 'Online' : 'Voice unavailable'}</small></div><button class="pbtn yes" data-voice-peer="${escapeCrewText(id)}"${player.voiceCall && (!facility || hasCallFunds()) ? '' : ' disabled'}>CALL</button></div>`).join('');
   return `<h4>LOBBY PLAYERS</h4><div class="plist">${rows}</div>`;
 }
 function paintPhoneBadge() {
@@ -1889,7 +1984,7 @@ function paintPhoneBadge() {
   $('phBadge').style.display = badge ? 'block' : 'none';
   $('hPhone').classList.toggle('buzz', badge > 0 && !PH.open);
   const notice = $('lobbyCallNotice');
-  notice.hidden = !call || PH.open && PH.app === 'calls';
+  notice.hidden = personalPhoneLocked() || !call || PH.open && PH.app === 'calls';
   if (!notice.hidden) notice.textContent = call.phase === 'incoming' ? '📞 Incoming call · ' + call.name : '📞 Voice call · ' + call.name;
 }
 function refreshCrewInvites() {
@@ -1956,20 +2051,35 @@ function phSay(who, text) { CALL = { who, text }; phApp('call'); }
 const nowStr = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const WX = ['☀️ 84°F · Sunny', '🌤️ 79°F · Clear', '🌅 76°F · Golden hour', '⛅ 81°F · Ocean breeze'][new Date().getDate() % 4];
 function phToggle(force) {
-  PH.open = force ?? !PH.open;
+  const next = force ?? !PH.open;
+  if (next && personalPhoneLocked() && !facilityCallReady()) {
+    toast('No cell phones in custody. Use a facility phone.');
+    return false;
+  }
+  const facility = PH.facility;
+  PH.open = next;
+  if (!next) {
+    PH.facility = null;
+    PH.facilityLine = '';
+    if (facility && lobbyCalls.active?.facility) lobbyCalls.hangUp();
+  }
   const phone = $('phone');
+  phone.setAttribute('aria-label', PH.facility?.name || 'Phone');
+  phone.classList.toggle('facility', !!PH.facility);
+  $('phService').textContent = PH.facility ? 'FACILITY LINE' : '📶 🔋';
+  $('phHome').hidden = !!PH.facility;
   if (PH.open) {
     inp.fire = false;
     inp.btn.aim = false;
     inp.k.clear();
     document.exitPointerLock?.();
-    PH.app = PH.offers.length ? 'jobs' : 'home';
+    PH.app = PH.facility ? 'facility' : PH.offers.length ? 'jobs' : 'home';
   } else if (phone.contains(document.activeElement)) document.activeElement.blur();
   phone.inert = !PH.open;
   phone.classList.toggle('on', PH.open);
   phDraw();
 }
-function phApp(a) { if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
+function phApp(a) { if (personalPhoneLocked()) return; if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
 function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs');
   clearTimeout(n._t); if (innerWidth <= 600) n._t = setTimeout(() => n.classList.remove('on'), 6000); }   // phones: the alert slides away; the offer stays in the phone
 function invReady() {
@@ -2147,7 +2257,14 @@ function nearbyDrop() {
 
 function phDraw() {
   $('phClock').textContent = nowStr(); paintPhoneBadge();
-  if (!PH.open) return; const el = $('phScr'); let h = ''; const W = ck.police.stars;
+  if (!PH.open) return;
+  const el = $('phScr');
+  if (PH.facility) {
+    if (!facilityCallReady()) { phToggle(false); return; }
+    el.innerHTML = facilityPanel(); bindFacilityPhone(el); return;
+  }
+  if (personalPhoneLocked()) { phToggle(false); return; }
+  let h = ''; const W = ck.police.stars;
   const app = (id, ic, name, b) => `<button class="pa" data-app="${id}"><span class="pi">${ic}${b ? `<i>${b}</i>` : ''}</span>${name}</button>`;
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
@@ -2242,10 +2359,8 @@ function phDraw() {
     if (MIS.callBackup()) { beep(700); phSay('Crew Backup', 'Three extra defenders are on the block. Get back to the ring.'); }
     else phDraw();
   });
-  el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => c.act(), 600); }));
-  el.querySelectorAll('[data-voice-peer]').forEach(b => { b.onclick = () => lobbyCalls.dial(b.dataset.voicePeer); });
-  const voiceActions = { answer: lobbyCalls.answer, hang: lobbyCalls.hangUp, mute: lobbyCalls.toggleMute, audio: lobbyCalls.playAudio };
-  el.querySelectorAll('[data-voice-action]').forEach(b => { b.onclick = voiceActions[b.dataset.voiceAction]; });
+  el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); if (personalPhoneLocked()) return; beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => { if (!personalPhoneLocked()) c.act(); }, 600); }));
+  attachVoiceControls(el);
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
   el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
   el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
@@ -2350,6 +2465,15 @@ function mapInput() {
   cv.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); MAPV.z = clamp(MAPV.z * (e.deltaY > 0 ? 0.88 : 1.14), 0.25, 2.6); }, { passive: false });
 }
 function phoneTick(dt) {
+  const locked = personalPhoneLocked();
+  $('hPhone').hidden = locked;
+  if (PH.open && (PH.facility ? !facilityCallReady() : locked)) phToggle(false);
+  if (locked && lobbyCalls.active && !lobbyCalls.active.facility) lobbyCalls.hangUp();
+  if (locked) {
+    $('lobbyCallNotice').hidden = true;
+    if (PH.facility) $('phClock').textContent = nowStr();
+    return;
+  }
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
@@ -2571,7 +2695,7 @@ try {
 lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { facilityStations, get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };
 
 /* ---------- the site owner: the law only comes after them for killing a cop, plus one-time cash gifts.

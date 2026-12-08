@@ -7,7 +7,7 @@ const RING_TIMEOUT = 30000;
 const CONNECT_TIMEOUT = 20000;
 const MEDIA_OPTIONS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
 
-export function createLobbyCalls({ self, roster, online, send, changed, notify, ring }) {
+export function createLobbyCalls({ self, roster, online, send, changed, notify, ring, allowIncoming, connected }) {
   const supported = Boolean(globalThis.RTCPeerConnection && navigator.mediaDevices?.getUserMedia);
   const recentRings = new Map();
   let call = null;
@@ -64,7 +64,11 @@ export function createLobbyCalls({ self, roster, online, send, changed, notify, 
     };
     pc.onconnectionstatechange = () => {
       if (call !== session) return;
-      if (pc.connectionState === 'connected') progress(session, 'connected');
+      if (pc.connectionState === 'connected') {
+        if (!session.wasConnected && connected?.(session) === false) { finish(session, 'end'); return; }
+        session.wasConnected = true;
+        progress(session, 'connected');
+      }
       if (pc.connectionState === 'disconnected') progress(session, 'connecting', CONNECT_TIMEOUT, 'Call disconnected.');
       if (pc.connectionState === 'failed') finish(session, 'end', 'Could not connect voice on this network.');
     };
@@ -80,10 +84,10 @@ export function createLobbyCalls({ self, roster, online, send, changed, notify, 
     });
   }
 
-  async function dial(peer) {
+  async function dial(peer, facility = false) {
     const player = roster().get(peer);
     if (!supported || !online() || !player?.voiceCall || call) return;
-    const session = call = { id: crypto.randomUUID(), peer, name: player.name || 'Rider', candidates: [] };
+    const session = call = { id: crypto.randomUUID(), peer, name: player.name || 'Rider', candidates: [], facility };
     progress(session, 'mic', RING_TIMEOUT, 'Call canceled.');
     if (!await openMic(session)) return;
     progress(session, 'ringing', RING_TIMEOUT, 'No answer.');
@@ -112,7 +116,7 @@ export function createLobbyCalls({ self, roster, online, send, changed, notify, 
     if (action === 'ring') {
       if (id === call?.id || Date.now() - (recentRings.get(from) || 0) < 8000) return;
       recentRings.set(from, Date.now());
-      if (call || !supported) { signal({ peer: from, id }, 'busy'); return; }
+      if (call || !supported || allowIncoming?.() === false) { signal({ peer: from, id }, 'busy'); return; }
       const session = call = { incoming: true, id, peer: from, name: player.name || 'Rider', candidates: [] };
       progress(session, 'incoming', RING_TIMEOUT, 'Missed call from ' + session.name);
       ring(session.name);
