@@ -23,7 +23,7 @@ import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
 import { installGangs, RIVALS } from './gangs.js?v=33';
-import { installMissions, MISSIONS } from './missions.js?v=11';
+import { installMissions, MISSIONS } from './missions.js?v=12';
 import { installHospital } from './hospital.js?v=5';
 import { installProgress } from './progress.js?v=2';
 import { installSignals } from './signals.js?v=16';
@@ -881,6 +881,10 @@ function lifeAction(code) {
 function homeTarget() {
   if (furniture.seat) return furnitureTarget();
   if (pl.car || carTransition || ck.custody() || ck.K.dead || ck.stunned()) return null;
+  if (CH?.mis?.kind === 'bank') {
+    const target = MIS.bankTarget();
+    if (target) return target;
+  }
   { const ft = FIT.target(); if (ft) return ft; }
   { const ht = HOSP.target(); if (ht) return ht; }
   const near = (x, z, r) => Math.hypot(pl.x - x, pl.z - z) < r;
@@ -970,7 +974,18 @@ scatterCoins();
 /* ---------- challenges ---------- */
 let CH = null;   // active challenge
 const ringGeo = new THREE.TorusGeometry(4, 0.35, 8, 32);
-function clearCh() { if (typeof ck !== 'undefined') ck.K.clean = null; if (CH && CH.kind === 'mission' && typeof MIS !== 'undefined') setTimeout(() => { if (!CH || CH.kind !== 'mission') MIS.stop(); }, 3500); if (CH && CH.kind === 'takeover') setTimeout(paintTurf, 0); if (CH?.rider) scene.remove(CH.rider.root); if (CH && CH.objs) CH.objs.forEach((o) => scene.remove(o)); CH = null; $('chHud').classList.remove('on'); }
+function clearCh() {
+  if (typeof ck !== 'undefined') ck.K.clean = null;
+  if (CH?.kind === 'mission' && typeof MIS !== 'undefined') {
+    if (CH.mis?.kind === 'bank') MIS.stop();
+    else setTimeout(() => { if (!CH || CH.kind !== 'mission') MIS.stop(); }, 3500);
+  }
+  if (CH?.kind === 'takeover') setTimeout(paintTurf, 0);
+  if (CH?.rider) scene.remove(CH.rider.root);
+  CH?.objs?.forEach(object => scene.remove(object));
+  CH = null;
+  $('chHud').classList.remove('on');
+}
 /* ---------- STREET RACES: real grid start + 3-2-1 lights, AI racers driving the road grid, live positions.
    Online, the starter's race is sent as an invite to everyone in the lobby; whoever joins lines up on the same grid. ---------- */
 const RACE_AI = [
@@ -1720,6 +1735,8 @@ function onKey(c) {
   if (state === 'play' && (c === 'KeyE' || c === 'KeyF')) {
     if (ck.custody() && c === 'KeyE' && ck.label().startsWith('HOLD:')) return;
     if (furniture.seat) { furniture.stand(); return; }
+    const bankAction = CH?.mis?.kind === 'bank' && MIS.bankTarget();
+    if (bankAction) { bankAction.use(); return; }
     if (visitorReady()) { visitDeskOpen = true; resetVisitControls(); drawVisitPanel(); return; }
     const station = nearFacilityPhone();
     if (station) { openFacilityPhone(station); return; }
@@ -2411,7 +2428,10 @@ const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.po
   net: { id: meId, send: netSend, host: isHost, fromHost: id => id === gangHostId(), look: netLook, peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) },
   scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
-const MIS = installMissions({ onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
+const MIS = installMissions({
+  bank: SPOTS.bank.room,
+  canUseBank: () => invReady() && !PH.open && !furniture.seat && !FIT.active && pl.ground && pl.y < 1,
+  onNpcLoot: dropNpcLoot, scene, city, pl, ck, SAVE, save, toast, paintCash, DISTRICTS, TURF, claim, myCrew, paintTurf, RIVALS, chatter, feed, carPos: () => myCar || pl });
 function startMission(kind) { if (CH) { toast('Finish your current job first'); return; } if (ck.custody()) return; clearCh(); const m = MIS.start(kind); if (!m) return; CH = { kind: 'mission', name: MISSIONS[kind].icon + ' ' + MISSIONS[kind].name, t: 0, objs: [], pay: MISSIONS[kind].pay, mis: m }; showCh(); beep(440); }
 const money = (n) => '$' + Math.round(n).toLocaleString();
 function startTaxi() {
@@ -2426,7 +2446,7 @@ const GIGS = [
   { kind: 'race', title: 'Street race invite', desc: '8 checkpoints across the city.', pay: '$400', go: startRace },
   { kind: 'hunt', title: 'Coin Hunt', desc: '12 Dream Coins in 2:00.', pay: '$250', go: startHunt },
   { kind: 'takeover', title: 'Turf call', desc: 'A district is open. Hold its ring 8 s.', pay: '$350', go: startTakeover },
-  ...Object.entries(MISSIONS).map(([k, m]) => ({ kind: 'mis-' + k, title: m.icon + ' ' + m.name + ' · side mission', desc: m.desc, pay: '$' + m.pay.toLocaleString() + '+', go: () => startMission(k), mission: true })),
+  ...Object.entries(MISSIONS).map(([k, m]) => ({ kind: 'mis-' + k, title: m.icon + ' ' + m.name + ' · side mission', desc: m.desc, pay: '$' + m.pay.toLocaleString() + (k === 'bank' ? '' : '+'), go: () => startMission(k), mission: true })),
 ];
 function acceptOffer(o, alt) { if (!o) return; if (CH) { toast('Finish what you are doing first'); return; } if (ck.custody()) return; PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phToggle(false); (alt && o.alt ? o.alt.go : o.go)(); }
 function declineOffer(o) { PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phDraw(); }

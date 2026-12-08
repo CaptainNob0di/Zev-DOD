@@ -13,6 +13,7 @@ export const MISSIONS = {
   deal: { name: 'DEAL GONE WRONG', icon: '💼', pay: 900, desc: 'Meet a buyer in a lot. It is a setup. Survive 3 waves of shooters.' },
   hit: { name: 'HIT CONTRACT', icon: '🎯', pay: 1200, desc: 'Take out the mark before he escapes. He has bodyguards. Bonus if you do it fast.' },
   truck: { name: 'ARMORED TRUCK', icon: '🚚', pay: 2000, desc: 'Drop the guards, grab 3 cash bags, then lose the cops (3 stars).' },
+  bank: { name: 'BANK ROBBERY', icon: '🏦', pay: 3200, desc: 'Match the vault symbols at Dream City Bank, grab three cash bags, lose the cops, and deliver the haul.' },
   defend: { name: 'HOLD THE BLOCK', icon: '🛡️', pay: 1000, desc: 'Attackers come for one of your corners in 4 waves. Your crew helps hold the ring. Call more backup for $300.' },
 };
 
@@ -26,6 +27,11 @@ export function installMissions(C) {
   const tmat = new THREE.MeshBasicMaterial({ color: '#ffcf6a' });
   let crewTracerMat;
   const ME = () => ({ x: pl.car ? C.carPos().x : pl.x, z: pl.car ? C.carPos().z : pl.z });
+  const vaultSymbols = [
+    { name: 'DIAMOND', glyph: '◇', color: '#60dbff' },
+    { name: 'CIRCLE', glyph: '○', color: '#ff8aaf' },
+    { name: 'TRIANGLE', glyph: '△', color: '#ffcf62' },
+  ];
 
   function freeSpot(cx, cz, r0, r1) { let p = null;
     for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(r0, r1); p = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; const q = { x: p.x, z: p.z }; city.collide(q, 0.5, 0); if (Math.hypot(q.x - p.x, q.z - p.z) < .05 && !inShop(p.x, p.z)) return p; }
@@ -196,6 +202,7 @@ export function installMissions(C) {
   /* ---------- start ---------- */
   function start(kind) {
     stop(); const S = MISSIONS[kind]; if (!S) return null;
+    if (kind === 'bank' && !C.bank) return null;
     M = { kind, name: S.name, t: 0, stage: 'go', wave: 0, pay: S.pay, objs: [] };
     if (kind === 'optake') {
       const d = nearDistrict((q) => TURF[q.id] && rivalOf(TURF[q.id].crew)) || nearDistrict(() => true), rv = (TURF[d.id] && rivalOf(TURF[d.id].crew)) || RIVALS[Math.floor(Math.random() * RIVALS.length)];
@@ -206,13 +213,169 @@ export function installMissions(C) {
       const p = city.randomSidewalk(); const s = freeSpot(p.x, p.z, 0, 6); const a = rnd(0, 6.28); Object.assign(M, { site: s, escape: freeSpot(s.x + Math.cos(a) * 110, s.z + Math.sin(a) * 110, 0, 10), line0: 'Find the mark' });
     } else if (kind === 'truck') {
       const p = city.randomSidewalk(); Object.assign(M, { site: freeSpot(p.x, p.z, 0, 4), bags: 0, line0: 'Hit the armored truck' });
+    } else if (kind === 'bank') {
+      const { cx, fz } = C.bank;
+      const symbols = vaultSymbols.slice();
+      const sequence = [];
+      while (symbols.length) sequence.push(symbols.splice(Math.floor(Math.random() * symbols.length), 1)[0]);
+      Object.assign(M, { site: { x: cx, z: fz - 2.5 }, sequence, step: 0, opened: 0, bags: 0,
+        drop: { x: city.roadC(5), z: city.roadC(4) + 10 }, line0: 'Go to Dream City Bank' });
     } else if (kind === 'defend') {
       const mine = DISTRICTS.filter((q) => TURF[q.id] && TURF[q.id].crew === myCrew()); const d = mine.length ? mine.sort((a, b) => dist(a, ME()) - dist(b, ME()))[0] : nearDistrict(() => true);
       Object.assign(M, { site: { x: d.x, z: d.z }, d, waves: 4, prog: 0, line0: `Get to ${d.name}`, rv: RIVALS[Math.floor(Math.random() * RIVALS.length)] });
     }
-    M.beacon = beacon(M.site.x, M.site.z, '#ff3b5c'); toast(`${S.icon} ${S.name}: ${M.line0} (GPS set)`, 3000); return M;
+    M.beacon = beacon(M.site.x, M.site.z, '#ff3b5c');
+    if (kind === 'bank') M.beacon.userData.bankProp = true;
+    toast(`${S.icon} ${S.name}: ${M.line0} (GPS set)`, 3000);
+    return M;
   }
-  function stop() { for (const m of MEN) scene.remove(m.p.root); MEN.length = 0; for (const o of props) { scene.remove(o); if (o.userData && o.userData.solid) o.userData.solid.h = 0; } props.length = 0; for (const a of ALLIES) scene.remove(a.p.root); ALLIES.length = 0; for (const t of tracers) { scene.remove(t.m); t.m.geometry.dispose(); } tracers.length = 0; M = null; }
+  function stop() {
+    for (const m of MEN) scene.remove(m.p.root);
+    MEN.length = 0;
+    for (const object of props) {
+      scene.remove(object);
+      if (object.userData.solid) object.userData.solid.h = 0;
+      if (object.userData.bankProp) {
+        object.traverse(part => {
+          if (!part.isMesh) return;
+          part.geometry.dispose();
+          part.material.map?.dispose();
+          part.material.dispose();
+        });
+      }
+    }
+    props.length = 0;
+    for (const ally of ALLIES) scene.remove(ally.p.root);
+    ALLIES.length = 0;
+    for (const tracer of tracers) {
+      scene.remove(tracer.m);
+      tracer.m.geometry.dispose();
+    }
+    tracers.length = 0;
+    M = null;
+  }
+
+  function bankProp(object) {
+    object.userData.bankProp = true;
+    return prop(object);
+  }
+  function bankPart(w, h, d, color, x, y, z, glow = false) {
+    const material = glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .48 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    return mesh;
+  }
+  function setUpBank() {
+    const { cx, bz } = C.bank;
+    const x = cx + 9.2, z = bz - 1.12;
+    const vault = bankProp(new THREE.Group());
+    vault.name = 'Bank mission cash vault';
+    vault.position.set(x, .3, z);
+    vault.add(bankPart(3.5, 2.3, .10, '#1a2930', 0, 1.15, .34));
+    for (const side of [-1, 1]) {
+      vault.add(bankPart(.20, 2.3, .82, '#51626d', side * 1.65, 1.15, 0));
+      vault.add(bankPart(3.4, .17, .82, '#51626d', 0, side > 0 ? 2.23 : .10, 0));
+    }
+    vault.add(bankPart(3.15, .08, .67, '#667781', 0, .66, -.025));
+    const door = new THREE.Group();
+    door.position.set(-1.56, 0, -.43);
+    door.add(bankPart(3.12, 2.04, .18, '#66717d', 1.56, 1.15, 0),
+      bankPart(.45, .34, .12, '#1b252c', 2.65, 1.15, -.13),
+      bankPart(.06, 1.75, .05, '#8da6b1', 1.56, 1.15, -.12));
+    vault.add(door);
+    M.door = door;
+    M.bagsAt = [-1, 0, 1].map(offset => {
+      const bag = new THREE.Group(), bx = offset * .99;
+      bag.name = 'Bank cash bag';
+      bag.position.set(bx, .83, -.13);
+      bag.add(bankPart(.58, .27, .36, '#25725b', 0, 0, 0), bankPart(.23, .11, .06, '#b6c98b', 0, .13, -.15));
+      vault.add(bag);
+      return { x: x + bx, z: z - 1.38, m: bag, got: false };
+    });
+    M.pads = vaultSymbols.map((symbol, i) => {
+      const px = x + (i - 1) * 1.55, pz = z - 2.85;
+      const pad = bankProp(new THREE.Group());
+      pad.name = 'Vault symbol ' + symbol.name;
+      pad.position.set(px, .3, pz);
+      const lamp = bankPart(.66, .10, .55, symbol.color, 0, .08, 0, true);
+      pad.add(bankPart(.82, .13, .68, '#283640', 0, 0, 0), lamp);
+      bankProp(ck.sign(symbol.glyph, px, 1.23, pz, .96, '#182633', symbol.color, Math.PI));
+      return { x: px, z: pz, symbol, lamp, got: false };
+    });
+    M.beacon.visible = false;
+    M.stage = 'vault';
+  }
+
+  function bankTarget() {
+    if (M?.kind !== 'bank' || !C.canUseBank() || !C.bank.inside(pl.x, pl.z)) return null;
+    if (M.stage === 'vault') {
+      const pad = M.pads.find(p => dist(p, pl) < .76);
+      if (!pad) return null;
+      return { name: 'VAULT · ' + pad.symbol.name, use() {
+        if (pad.got || M.alarm <= 0) return;
+        if (M.alarm === undefined) {
+          M.alarm = 75;
+          ck.crime(3, 'Dream City Bank robbery', 'bank-heist');
+          toast('Vault alarm · 75 seconds to collect the cash');
+        }
+        if (pad.symbol !== M.sequence[M.step]) {
+          M.alarm -= 5;
+          M.step = 0;
+          for (const p of M.pads) { p.got = false; p.lamp.material.color.set(p.symbol.color); }
+          toast('Wrong symbol · sequence reset, 5 seconds lost');
+          return;
+        }
+        pad.got = true;
+        pad.lamp.material.color.set('#66fda0');
+        if (++M.step === M.sequence.length) { M.stage = 'loot'; toast('Vault open · collect all three cash bags'); }
+      } };
+    }
+    if (M.stage === 'loot' && M.opened > .74) {
+      const bag = M.bagsAt.find(b => !b.got && dist(b, pl) < .67);
+      if (!bag) return null;
+      return { name: 'TAKE CASH BAG', use() {
+        if (bag.got || M.alarm <= 0) return;
+        bag.got = true;
+        bag.m.visible = false;
+        M.bags++;
+        if (M.bags === M.bagsAt.length) {
+          M.stage = 'getaway';
+          if (ck.police.stars < 3) ck.police.crime(3 - ck.police.stars, 'Bank cash taken');
+          toast('Haul collected · leave the bank and lose the cops');
+        }
+      } };
+    }
+    return null;
+  }
+
+  function bankTick(dt, me) {
+    if (M.stage === 'go') {
+      if (C.bank.inside(me.x, me.z) && C.canUseBank()) setUpBank();
+      return { line: M.line0, target: M.site };
+    }
+    if (M.stage === 'vault' || M.stage === 'loot') {
+      if (M.alarm !== undefined) M.alarm -= dt;
+      if (M.alarm <= 0) return { done: false, msg: 'THE VAULT LOCKED DOWN' };
+      const timer = M.alarm === undefined ? '' : ` · ${Math.ceil(M.alarm)}s`;
+      if (M.stage === 'vault') {
+        const next = M.pads.find(p => p.symbol === M.sequence[M.step]);
+        return { line: `MATCH ${next.symbol.glyph} ${next.symbol.name} · ${M.step}/3${timer}`, target: next };
+      }
+      M.opened = Math.min(1, M.opened + dt * 1.9);
+      M.door.rotation.y = M.opened * 1.95;
+      return { line: `TAKE THE CASH · ${M.bags}/3${timer}`, target: M.bagsAt.find(b => !b.got) };
+    }
+    if (M.stage === 'getaway') {
+      if (dist(me, M.site) < 65 || ck.police.stars) return { line: ck.police.stars ? `LOSE THE COPS · ${ck.police.stars}★` : 'GET CLEAR OF THE BANK', target: null };
+      M.stage = 'drop';
+      M.beacon = beacon(M.drop.x, M.drop.z, '#62efae');
+      M.beacon.userData.bankProp = true;
+    }
+    if (ck.police.stars) return { line: `LOSE THE COPS · ${ck.police.stars}★`, target: null };
+    const distance = dist(me, M.drop);
+    if (distance < 4 && pl.y < 1.1) return { done: true, msg: 'BANK HAUL DELIVERED' };
+    return { line: `DELIVER THE HAUL · ${Math.round(distance)}m`, target: M.drop };
+  }
 
   /* ---------- the site when you arrive ---------- */
   let UID = 1;
@@ -260,6 +423,7 @@ export function installMissions(C) {
     if (M.beacon) { M.beacon.children[1].rotation.z += dt; M.beacon.children[0].material.opacity = .16 + .08 * Math.sin(M.t * 4); }
     for (const m of MEN) { if (m.dead) continue; if (M.kind === 'defend' && m.goal) keepAttackerReachable(m, dt); if (m.dead) continue; think(m, dt); m.g.visible = m.aim; animPerson(m.p, m.sp, dt, m.aim, false, false, 0); m.p.root.position.set(m.x, city.groundAt(m.x, m.z), m.z); m.p.root.rotation.y = m.yaw; }
     if (ck.K.dead) return { done: false, msg: 'YOU GOT DROPPED' };
+    if (M.kind === 'bank') return bankTick(dt, me);
     if (M.stage === 'go') { if (dS < 70) setUp(); return { line: `${M.line0} · ${Math.round(dS)}m`, target: s }; }
     if (dS > 160 && M.kind !== 'truck' && M.kind !== 'hit') return { done: false, msg: 'YOU LEFT THE JOB' };
     const left = alive((m) => !m.mark).length;
@@ -307,5 +471,5 @@ export function installMissions(C) {
   }
   const targets = () => MEN.filter((m) => !m.dead);
   const dots = () => MEN.filter((m) => !m.dead).map((m) => ({ x: m.x, z: m.z, c: m.mark ? '#ffd60a' : m.boss ? '#ff00aa' : '#ff3b30', r: m.boss || m.mark ? 6 : 4 }));
-  return { start, stop, tick, targets, dots, backupInfo, callBackup, get active() { return M; }, MEN };
+  return { start, stop, tick, targets, dots, bankTarget, backupInfo, callBackup, get active() { return M; }, MEN };
 }
