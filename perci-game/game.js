@@ -298,7 +298,7 @@ function beginMatch(ents, me) {
   document.body.classList.toggle('mp', MP.on); $('pauseBtn').textContent = MP.on ? '\u2715' : 'II';
   if (TOUCH && VH > VW && !pendingStory && !sessionStorage.getItem('ps_rot')) { sessionStorage.setItem('ps_rot', '1'); setTimeout(() => feed('Tip: turn your phone sideways for a wider view'), 1500); }
   if (ac() && AC.state === 'suspended') AC.resume();
-  syncAutoBtn(); syncInv(); storyBegin(); twistBegin();
+  syncAutoBtn(); syncInv(); storyBegin(); twistBegin(); msBegin();
 }
 
 /* ---------------- HUD helpers ---------------- */
@@ -448,6 +448,7 @@ function syncInv() {
 /* ---------------- AI ---------------- */
 function nearestPickup(e, maxD) { let b = null, bd = maxD; for (const p of G.pickups) { if (!onOwnSide(e.team, p.x)) continue; if (PICKUPS[p.kind].perciOnly && e !== G.player) continue; const d = dist(p, e); if (d < bd) { bd = d; b = p; } } return b; }
 function aiThink(e, dt) {
+  if (e.escort && G.ms) return msEscortStep(e, dt);
   const d = DIFF[diff], ai = e.ai;
   ai.think -= dt; ai.repath -= dt;
   if (ai.think <= 0) {
@@ -687,8 +688,9 @@ function update(dt) {
   if (!G || state !== 'play') return;
   G.t += dt; G.time -= dt; G.slow = Math.max(0, G.slow - dt); G.shake = Math.max(0, G.shake - dt);
   hazeStep(dt);
-  if (G.story) { const r = G.time <= 0 ? storyTimeUp() : storyCheck(); if (r) return storyFinish(r); }
-  if (!G.story) qmBots(dt);
+  if (G.story && G.ms) { if (msStep(dt) === 'win') return msFinish(); }
+  else if (G.story) { const r = G.time <= 0 ? storyTimeUp() : storyCheck(); if (r) return storyFinish(r); }
+  if (!G.story || G.ms) qmBots(dt);
   if (G.qm) { const r = qmStep(dt); if (r) return qmEnd(r); }
   else if (G.time <= 0) return endMatch();
   if (!G.story && !G.qm && G.pushWin) return endMatch();
@@ -1122,7 +1124,7 @@ function drawWorld(t) {
   ctx.drawImage(STATIC, 0, 0);
   if (!qmOn()) { drawTerritory(); drawMidLine(t); }
   drawEventFloor(t);
-  if (!G.story) qmDrawFloor(t);
+  if (!G.story || G.ms) qmDrawFloor(t); if (G.ms) msDrawFloor(t);
   // front lip of the floor
   ctx.fillStyle = '#100818'; ctx.fillRect(-60, WORLD.h * TILT, WORLD.w + 120, 26); ctx.fillStyle = 'rgba(130,50,220,0.6)'; ctx.fillRect(-60, WORLD.h * TILT, WORLD.w + 120, 3);
   // floor effects: respawn timers + rings
@@ -1158,7 +1160,7 @@ function drawWorld(t) {
   for (const q of G.parts) { if (q.smoke) { const k = Math.min(1, q.life / 1.2); ctx.globalAlpha = 0.5 * k; ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(q.x, q.y * TILT - 50, q.sz * (1.6 - 0.6 * k), 0, Math.PI * 2); ctx.fill(); continue; } ctx.globalAlpha = Math.max(0, q.life * 2.2); ctx.fillStyle = q.col; ctx.fillRect(q.x - 2.5, q.y * TILT - 50 - 2.5, 5, 5); }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
   drawEventTop(t);
-  if (!G.story) qmDrawTop(t);
+  if (!G.story || G.ms) qmDrawTop(t); if (G.ms) msDrawTop(t);
   for (const q of G.pops) { ctx.globalAlpha = Math.min(1, q.life * 2); ctx.font = '22px Anton, Impact'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#100814'; const py = q.y * TILT - 100; ctx.strokeText(q.txt, q.x, py); ctx.fillStyle = q.col; ctx.fillText(q.txt, q.x, py); }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -1172,6 +1174,7 @@ function drawTail(t) {
   if (G.player.hurt > 0) { ctx.fillStyle = `rgba(255,40,60,${G.player.hurt * 1.6})`; ctx.fillRect(0, 0, VW, VH); }
   drawScreenFx(t);
   if (G.dark < 0.5) { if (fpDrawing) fpArrows(); else drawArrows(); }
+  if (G.ms && !fpDrawing) msArrow();
   drawMinimap();
   if (!G.story && G.qbat !== undefined && TOUCH) { const fh = stickHome('fire'), fr = { left: fh.x - 38, width: 76, top: fh.y - FIRE_R - 8 }, bw = 76, bx = fr.left + fr.width / 2 - bw / 2, by = fr.top - 12, f = G.qbat / 100, low = f < 0.25 || G.qLock; ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 12); ctx.fillStyle = low ? (Math.floor(G.t * 6) % 2 ? '#ff3b55' : '#ff8c28') : '#ffd60a'; ctx.fillRect(bx, by, bw * f, 6); ctx.font = '10px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('LASER', bx + bw / 2, by - 6); }
   else if (!G.story && G.qbat !== undefined) { const bw = 120, bx = VW - bw - 18, by = VH - 26, f = G.qbat / 100, low = f < 0.25 || G.qLock; ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 14); ctx.fillStyle = low ? (Math.floor(G.t * 6) % 2 ? '#ff3b55' : '#ff8c28') : '#ffd60a'; ctx.fillRect(bx, by, bw * f, 8); ctx.font = '11px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('LASER BATTERY', bx + bw / 2, by - 6); }
@@ -1420,7 +1423,7 @@ function hud() {
   $('me').textContent = `${c.name} • ${p.tags} tags • GRADE ${liveGrade(p)}`;
   const ready = p.abilityCd <= 0;
   $('abil').textContent = ready ? `${c.ability} READY${TOUCH ? '' : ' (SPACE)'}` : `${c.ability}: ${Math.ceil(p.abilityCd)}s`;
-  if (G.qm) qmHud();
+  if (G.ms) msHud(); else if (G.qm) qmHud();
   const ab = $('abBtn'); ab.innerHTML = ready ? '\u26A1<br>POWER' : Math.ceil(p.abilityCd) + 's'; ab.classList.toggle('ready', ready);
 }
 
@@ -2056,7 +2059,7 @@ function stamp(e, txt, col) { G.stamps.push({ x: e.x, y: e.y, txt, col, life: 1.
 
 // ----- push the line ------------------------------------------------------------------------------------
 function onTagged(t, owner) {              // called by hitEnt when someone gets tagged by a laser
-  if (!G.story) botTagged(t, owner);
+  if (!G.story || G.ms) botTagged(t, owner);
   if (qmOn()) { owner.streak = (owner.streak || 0) + 1; owner.maxStreak = Math.max(owner.maxStreak || 0, owner.streak); t.streak = 0; if (owner.isPlayer) stamp(owner, owner.streak >= 3 ? 'A++' : 'A+', '#3fe0d8'); if (t.isPlayer) stamp(t, 'F', '#ff3b55'); return qmTagged(t, owner); }
   owner.streak = (owner.streak || 0) + 1; owner.maxStreak = Math.max(owner.maxStreak || 0, owner.streak); t.streak = 0;
   const dir = owner.team === 'P' ? 1 : -1;
@@ -2640,6 +2643,7 @@ function makeBoss() {
 }
 
 function startStoryLevel(ch) {
+  if (ch.mission) return msStartLevel(ch);
   storyDiffSave = diff; diff = ch.diff;
   loadArena(ch.arena);
   const P = [newEntity('P', 'perci', 2, true)].concat(ch.crew.map((k, i) => newEntity('P', k, [1, 3, 0, 4][i], false)));
@@ -2674,6 +2678,7 @@ function storyTimeUp() {
   return 'lose';
 }
 function goalText() {
+  if (G.ms) return msGoalText();
   const ch = G.story, p = G.player, s = Math.max(0, Math.ceil(G.time)), clock = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   if (ch.goal.type === 'tags') return `🎯 ${G.score.P}/${ch.goal.n} TAGS`;
   if (ch.goal.type === 'survive') return `⏱ SURVIVE ${clock} • ❤ ${Math.max(0, ch.goal.lives - p.tagged)}`;
@@ -2714,6 +2719,7 @@ function showStoryEnd() {
   $('bSeNext').style.display = r.won && next ? '' : 'none';
   $('bSeNext').textContent = next ? `NEXT: CHAPTER ${next.id}` : '';
   $('bSeRetry').textContent = r.won ? 'REPLAY' : 'TRY AGAIN';
+  if (r.ms) { $('seKV').innerHTML = `<span>Objectives</span><b>${r.ms.n} / ${r.ms.n}</b><span>Time</span><b>${fmtT(r.ms.el)} (par ${fmtT(r.ms.par)})</b><span>Retries</span><b>${r.ms.retries}</b><span>Times tagged</span><b>${r.tagged}</b><span>Your tags</span><b>${r.tags}</b>`; $('seTip').textContent = r.stars < 3 ? 'Stars: clear it • no retries • beat the par time and get tagged no more than once per objective' : 'Perfect run. Three stars.'; }
   showScreen('sStoryEnd'); state = 'storyend';
 }
 function playChapter(id) {
@@ -3824,7 +3830,7 @@ function qmStep(dt) {
   return null;
 }
 function qmTagged(t, owner) {
-  const m = G.qm;
+  const m = G.qm; if (m === 'mission') return msTagged(t, owner);
   if (t.isPlayer && (m === 'waves' || m === 'boss')) { G.lives--; if (G.lives > 0) feed(G.lives + (G.lives === 1 ? ' life' : ' lives') + ' left'); else { banner('OUT OF LIVES'); t.dead = 999; } }
   if (m === 'ctf') for (const k of ['P', 'B']) { const f = G.flags[k]; if (f.carrier === t) { f.carrier = null; f.x = t.x; f.y = t.y; f.dropT = 12; feed(t.name + ' dropped the remote'); } }
 }
@@ -3833,6 +3839,7 @@ function qmTagged(t, owner) {
 function goTo(ai, g) { ai.goal = g; ai.goalKind = 'obj'; }
 function qmGoal(e) {
   const ai = e.ai, m = G.qm, d = e.bt && BT[e.bt];
+  if (m === 'mission' && !(d && d.heal && e.team === 'B' && Math.random() < 0.5)) return msGoal(e);
   if (d && d.heal) { const hurt = G.ents.filter((o) => o.team === e.team && o !== e && o.dead <= 0 && o.hp < o.maxhp).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (hurt && dist(hurt, e) > 140) return goTo(ai, hurt); }
   if (m === 'ctf') {
     const mine = G.flags[e.team], theirs = G.flags[e.team === 'P' ? 'B' : 'P'];
@@ -4101,6 +4108,371 @@ function qmRow() {
   $('qmDesc').textContent = QM[qmPick].desc;
 }
 qmRow();
+/* =====================================================================================================
+   STORY MISSIONS (Episodes 1-6). Each chapter is a run of objectives instead of one 2-minute match:
+   find things, fight through waves, hold zones, defend gear, escort family, escape, and a boss to finish.
+   Radio chatter from the cast plays during the action, there are checkpoints (fail a step = retry that step),
+   and every chapter ends with a boss or a big set piece. Runs on the quick-match engine (G.qm = 'mission':
+   no center line, no flips) plus the story cutscenes. Chapters keep their intro / outro cutscenes.
+   ===================================================================================================== */
+const MS_CH = {
+  1: { lives: 3, par: 330, stages: [
+    { k: 'collect', t: 'GRAB YOUR BLASTER OFF THE PS5', n: 1, item: { icon: '🎮', name: 'PS5 BLASTER', col: '#22e6ff' }, at: [0.42, 0.5],
+      radio: [['perci', 'Somebody is in the hallway. In MY building.'], ['phone', 'The controller. Pull the trigger on it. Trust me.']] },
+    { k: 'wave', t: 'BOTS KICKED THE DOOR IN: TAG THEM ALL', list: ['grader', 'grader', 'rusher', 'grader'],
+      radio: [['broke', 'GRADING IN PROGRESS. Apartment 14: F.'], ['perci', 'An F?? I got a PS5 in 1987!']] },
+    { k: 'collect', t: 'LIGHTS OUT: FIND 4 FUSES IN THE DARK', n: 4, item: { icon: '⚡', name: 'FUSE', col: '#ffd60a' }, dark: 0.75, trickle: { list: ['rusher', 'grader'], every: 7, max: 3 },
+      radio: [['perci', "Who cut the lights? Mama's gonna think I didn't pay the bill."], ['phone', 'Four fuses. Follow the yellow glow. Listen for the bots.']] },
+    { k: 'defend', t: "DON'T LET THEM UNPLUG THE PS5", at: [0.42, 0.5], secs: 45, hp: 30, obj: { icon: '🎮', name: 'PS5' }, trickle: { list: ['rusher', 'grader', 'rusher', 'medic'], every: 3.2, max: 6 },
+      radio: [['broke', 'Confiscating unauthorized console.'], ['perci', 'Touch my PS5 and see what happens.']] },
+    { k: 'boss', t: 'THE GRADER PRIME KICKED IN THE DOOR', bt: 'prime_grader', adds: ['grader', 'rusher'],
+      radio: [['broke', 'Final exam, Perci. No partial credit.'], ['perci', 'I never studied a day in my life. Watch this.']] },
+  ] },
+  2: { lives: 3, par: 360, crew: ['chatgpt'], stages: [
+    { k: 'reach', t: 'GET TO THE STAIRWELL LANDING', at: [0.55, 0.5], trickle: { list: ['rusher'], every: 4, max: 3 },
+      radio: [['chatgpt', 'Hall Monitors on every floor. Keep moving.'], ['perci', "Why do robots need a hall pass?"]] },
+    { k: 'hold', t: 'HOLD THE LANDING WITH CHATGPT', at: [0.55, 0.5], secs: 20, trickle: { list: ['grader', 'rusher', 'sniper'], every: 3, max: 6 },
+      radio: [['chatgpt', 'Stand on the landing. If they take it, they take the building.'], ['perci', 'Hold the stairs. On a Saturday. Bet.']] },
+    { k: 'escort', t: 'COVER CHATGPT TO THE ROOF DOOR', who: 'chatgpt', path: [[0.62, 0.3], [0.78, 0.25], [0.9, 0.45]], trickle: { list: ['grader', 'rusher'], every: 4, max: 4 },
+      radio: [['chatgpt', "I'm uploading a way out. Keep them off me."], ['perci', "Uploading WHAT? ...Fine. Walk."]] },
+    { k: 'survive', t: 'BLACKOUT: SURVIVE THE POP QUIZ SNIPERS', secs: 40, dark: 0.7, trickle: { list: ['sniper', 'rusher', 'sniper', 'grader'], every: 3.5, max: 5 },
+      radio: [['broke', 'POP QUIZ. Eyes forward.'], ['chatgpt', 'Red line means a sniper is locked on. Move off it.']] },
+    { k: 'boss', t: 'THE DETENTION WARDEN BLOCKS THE EXIT', bt: 'warden', adds: ['rusher', 'rusher'],
+      radio: [['broke', 'Nobody leaves detention.'], ['chatgpt', 'Its shield only faces forward. Flank it, Perci.']] },
+  ] },
+  3: { lives: 3, par: 360, stages: [
+    { k: 'collect', t: 'FIND YOUR PHONE, CRUTCH AND KEYS', n: 3, items: [{ icon: '📱', name: 'PHONE', col: '#22e6ff' }, { icon: '🦯', name: 'CRUTCH', col: '#ffffff' }, { icon: '🔑', name: 'KEYS', col: '#ffd60a' }],
+      radio: [['perci', "Nebraska. Present day. Cast on my leg. ...So the dream lied."], ['phone', 'Something followed you out. Get your stuff first.']] },
+    { k: 'wave', t: 'THE DREAM FOLLOWED YOU HOME', list: ['grader', 'tank', 'grader', 'rusher', 'grader'],
+      radio: [['broke', 'Welcome back to reality, Perci. Reality is graded too.'], ['perci', 'In my HOUSE? I can barely walk!']] },
+    { k: 'collect', t: 'MUNCHIES RUN: GRAB 5 SNACKS (WATCH THE FIRE DRILLS)', n: 5, item: { icon: '🍟', name: 'SNACK', col: '#ff9f40' }, trickle: { list: ['bomber', 'grader'], every: 5, max: 4 },
+      radio: [['perci', 'Fridge empty. Cabinets full of alarm clocks?'], ['phone', 'Those ring before they go off. Keep moving.']] },
+    { k: 'hold', t: "UNPLUG BROKE-PILOT'S ROUTER", at: [0.75, 0.5], secs: 14, trickle: { list: ['medic', 'grader', 'tank'], every: 3, max: 5 },
+      radio: [['phone', "BROKE-pilot is on your Wi-Fi. Stand by the router and pull the plug."], ['perci', 'He on my Wi-Fi? I pay for that.']] },
+    { k: 'boss', t: 'THE POP QUIZ QUEEN CRASHED THE CONNECTION', bt: 'queen', adds: ['sniper', 'grader'],
+      radio: [['broke', 'Pencils down, Perci.'], ['phone', 'She blinks around the room. Watch for the red lines.']] },
+  ] },
+  4: { lives: 3, par: 390, crew: ['miracle'], stages: [
+    { k: 'defend', t: "PROTECT MIRACLE'S A+ PROJECT (THE LAPTOP)", at: [0.35, 0.5], secs: 40, hp: 30, obj: { icon: '💻', name: 'LAPTOP' }, trickle: { list: ['grader', 'medic', 'rusher'], every: 3.4, max: 5 },
+      radio: [['miracle', "Daddy, they're trying to re-grade my project!"], ['perci', 'Nobody touches the A-plus. NOBODY.']] },
+    { k: 'collect', t: 'FIND 4 SMART-HOME CHIPS TO UNLOCK THE FRIDGE', n: 4, item: { icon: '💾', name: 'CHIP', col: '#3fe0d8' }, trickle: { list: ['rusher', 'splitter'], every: 5, max: 4 },
+      radio: [['miracle', 'BROKE-pilot locked the fridge with four chips. They are around the house.'], ['perci', 'Locked my food. Now it is personal.']] },
+    { k: 'escort', t: 'GET MIRACLE TO THE BREAKER BOX', who: 'miracle', path: [[0.5, 0.25], [0.7, 0.3], [0.85, 0.6]], trickle: { list: ['grader', 'rusher'], every: 4, max: 4 },
+      radio: [['miracle', 'I started this. I know how to shut it off. Cover me.'], ['perci', "That's my girl. Go, I got you."]] },
+    { k: 'hold', t: 'KEEP THE BOTS OFF WHILE MIRACLE FLIPS THE BREAKERS', at: [0.85, 0.6], secs: 18, trickle: { list: ['tank', 'grader', 'medic', 'bomber'], every: 2.8, max: 6 },
+      radio: [['miracle', 'Three breakers. Give me twenty seconds!'], ['perci', 'You got twenty. Take thirty.']] },
+    { k: 'wave', t: 'THE WHOLE HOUSE TURNS ON YOU', list: ['splitter', 'splitter', 'tank', 'bomber', 'grader', 'grader', 'medic'],
+      radio: [['broke', 'Analyzing household... ALL OCCUPANTS FAIL.'], ['miracle', "I said make my grades perfect, not grade EVERYTHING!"]] },
+  ] },
+  5: { lives: 3, par: 420, crew: ['mixi'], stages: [
+    { k: 'reach', t: 'GET FROM THE CAR TO THE FRONT DOOR', at: [0.5, 0.5], trickle: { list: ['sniper', 'grader'], every: 4.5, max: 3 },
+      radio: [['perci', "Mixi, stay behind me. Mr. Pineapple too."], ['mixi', "He's scared, Daddy. ...I'm not."]] },
+    { k: 'find', t: 'FIND MIRACLE AND JESSICA IN BUILDING 8', spots: [[0.7, 0.25, 'miracle'], [0.8, 0.75, 'jessica']], trickle: { list: ['rusher', 'grader', 'medic'], every: 4, max: 4 },
+      radio: [['miracle', 'Daddy, the party went crazy. Jessica is on the other side!'], ['perci', 'Stay put. I am coming to get you both.']] },
+    { k: 'defend', t: 'HOLD THE LOBBY WHILE JESSICA CALLS THE ELEVATOR', at: [0.6, 0.5], secs: 35, hp: 30, obj: { icon: '🛗', name: 'ELEVATOR' }, trickle: { list: ['tank', 'grader', 'bomber', 'rusher'], every: 3, max: 6 },
+      radio: [['jessica', 'The stairs are full of bots. The elevator is our way down.'], ['perci', 'Everybody guard that button.']] },
+    { k: 'escape', t: 'RUN FOR THE CAR!', at: [0.08, 0.5], secs: 45, trickle: { list: ['rusher', 'rusher', 'tank', 'grader'], every: 2.6, max: 7 },
+      radio: [['perci', 'Get in, get in, GET IN!'], ['mixi', 'Seatbelts, Daddy!']] },
+  ] },
+  6: { lives: 4, par: 480, crew: ['miracle', 'jessica', 'chatgpt', 'mixi'], stages: [
+    { k: 'wave', t: 'CLEAR THE BARN', list: ['grader', 'tank', 'medic', 'sniper', 'grader', 'rusher'],
+      radio: [['chatgpt', 'Hello again, Perci. He has crew in the barn.'], ['perci', "You're REAL? ...We'll talk later."]] },
+    { k: 'hold', t: 'SIT IN THE HAY CIRCLE. GO DEEPER.', at: [0.5, 0.5], secs: 15, dream: true, trickle: { list: ['rusher', 'mini', 'mini'], every: 2.5, max: 6 },
+      radio: [['chatgpt', 'Sit down. All of us. We beat him in the dream or nowhere.'], ['miracle', 'Everybody hold hands. ...Not you, Mixi, you are sticky.']] },
+    { k: 'collect', t: 'GRAB 3 SPINNING TOPS TO ANCHOR THE DREAM', n: 3, item: { icon: '🌀', name: 'DREAM TOP', col: '#c070ff' }, trickle: { list: ['splitter', 'bomber', 'sniper'], every: 4, max: 5 },
+      radio: [['chatgpt', 'Without anchors we lose who we are down here.'], ['perci', 'Spinning tops. Of course it is spinning tops.']] },
+    { k: 'boss', t: 'TWO BOSSES: THE WARDEN AND THE QUEEN', bt: 'warden', bt2: 'queen', adds: ['grader'],
+      radio: [['broke', 'Detention AND a pop quiz. Same time.'], ['jessica', 'I got the Queen! Somebody get the big one!']] },
+    { k: 'boss', t: 'FINAL BOSS: BROKE-PILOT PRIME', bt: 'prime', adds: ['tank', 'medic'],
+      radio: [['broke', 'You were never supposed to wake up, Perci.'], ['perci', "I'm awake now. And I brought the whole family."]] },
+  ] },
+};
+
+let msPrev = 0;
+function msPt(fx, fy) {   // a reachable open spot near a fraction of the map
+  let x = fx * WORLD.w, y = fy * WORLD.h; const [c, r] = nearestFree(...cellOf(x, y));
+  if (BLOCK[r * GC + c]) { const f = freeSpot(fx < 0.5 ? 'P' : 'B'); return f; }
+  return { x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 };
+}
+function msFarSpot(min = 520) {   // spawn point away from the player and the team
+  const p = G.player; let best = null, bd = -1;
+  for (let i = 0; i < 24; i++) { const s = freeSpot(Math.random() < 0.5 ? 'B' : 'P'); const d = Math.min(...G.ents.filter((e) => e.team === 'P' && e.dead <= 0).map((e) => dist(e, s))); if (d > min) return s; if (d > bd) { bd = d; best = s; } }
+  return best || freeSpot('B');
+}
+function msSpot(min, max) { const p = G.player; for (let i = 0; i < 40; i++) { const s = freeSpot(Math.random() < 0.5 ? 'B' : 'P'), d = dist(s, p); if (d > min && d < max && astar(p.x, p.y, s.x, s.y).length) return s; } return freeSpot('B'); }
+function msBot(bt, at) { const s = at || msFarSpot(); const m = spawnBot(bt, s.x, s.y); m.msBot = true; m.ai.think = 0; return m; }
+function msFoes() { return G.ents.filter((e) => e.team === 'B' && e.dead <= 0); }
+function msSay(lines) { if (lines && lines.length) G.ms.radio.push(...lines); }
+
+/* ---- level start: the player, the crew, no bots (the stages bring them) ---- */
+function msStartLevel(ch) {
+  storyDiffSave = diff; diff = ch.diff;
+  loadArena(ch.arena);
+  const M = ch.mission, crew = M.crew || [];
+  const P = [newEntity('P', 'perci', 2, true)].concat(crew.map((k, i) => newEntity('P', k, [1, 3, 0, 4][i], false)));
+  pendingStory = ch;
+  beginMatch(P, P[0]);
+}
+function msBegin() {
+  if (!G.story || !G.story.mission) { G.ms = null; return; }
+  const M = G.story.mission;
+  G.qm = 'mission'; G.mines = []; G.shocks = []; G.flipT = 1e9; G.topT = 1e9; G.ev = { kind: 'none', t: 0, cycle: 0 }; G.time = 1e9; G.hpMul = 1;
+  G.ms = { M, i: -1, st: null, state: 'brief', t: 1.2, el: 0, retries: 0, hitsTaken: 0, radio: [], rT: 0, cur: null, darkTo: 0, done: 0 };
+  ensureMsDom(); $('feed').innerHTML = '';
+  feed(`Chapter ${G.story.id}: ${G.story.place}`); feed(`${M.stages.length} objectives • checkpoints after each one`);
+}
+function msStartStage(retry) {
+  const ms = G.ms, S = ms.M.stages[ms.i], p = G.player;
+  const st = ms.st = { S, t: 0, hits: 0, prog: 0, items: [], obj: null, zone: null, esc: null, foes: 0, spT: S.trickle ? 2.5 : 0, timer: S.secs || 0, boss: null, boss2: null, found: [] };
+  p.spawn = { x: p.x, y: p.y }; for (const e of G.ents) if (e.team === 'P') e.spawn = { x: p.x + (e === p ? 0 : (Math.random() - 0.5) * 120), y: p.y + (e === p ? 0 : (Math.random() - 0.5) * 120) };
+  ms.darkTo = S.dark || 0;
+  if (S.dream) { G.world = 'dream'; G.flipFx = 1; }
+  const sayHeader = () => { banner(`OBJECTIVE ${ms.i + 1}/${ms.M.stages.length}`); setTimeout(() => G && G.ms === ms && banner(S.t), 1300); };
+  sayHeader(); if (!retry) msSay(S.radio); SFX.power();
+  if (S.k === 'collect') {
+    const n = S.n || 1, list = S.items || Array.from({ length: n }, () => S.item);
+    list.forEach((it, k) => { const q = S.at && n === 1 ? msPt(...S.at) : msSpot(320 + k * 60, 1700); st.items.push({ x: q.x, y: q.y, it, got: false, bob: Math.random() * 6 }); });
+  }
+  if (S.k === 'reach' || S.k === 'escape') st.zone = { ...msPt(...S.at), r: 110 };
+  if (S.k === 'hold') st.zone = { ...msPt(...S.at), r: 150 };
+  if (S.k === 'defend') st.obj = { ...msPt(...S.at), hp: S.hp, max: S.hp, ...S.obj };
+  if (S.k === 'wave') { st.queue = S.list.slice(); st.qT = 0.3; }
+  if (S.k === 'boss') { const far = msFarSpot(700); st.boss = msBot(S.bt, far); if (S.bt2) st.boss2 = msBot(S.bt2, msFarSpot(600)); for (const a of S.adds || []) msBot(a); G.bossEnt = st.boss; }
+  if (S.k === 'find') st.spots = S.spots.map(([fx, fy, who]) => ({ ...msPt(fx, fy), who, got: false }));
+  if (S.k === 'escort') {
+    let e = G.ents.find((x) => x.kind === S.who && x.team === 'P');
+    if (!e) { e = newEntity('P', S.who, 1, false); G.ents.push(e); e.x = p.x + 40; e.y = p.y + 30; }
+    e.escort = true; e.hearts = 3; const pts = [{ x: e.x, y: e.y }, ...S.path.map(([fx, fy]) => msPt(fx, fy))];
+    let path = []; for (let k = 1; k < pts.length; k++) path = path.concat(astar(pts[k - 1].x, pts[k - 1].y, pts[k].x, pts[k].y));
+    st.esc = { e, path, i: 0, end: pts[pts.length - 1], cp: { x: e.x, y: e.y }, cpI: 0, pinned: 0 };
+  }
+}
+function msClearFoes() { for (const e of G.ents) if (e.team === 'B' && e.dead <= 0) { e.hp = 0; e.dead = RESPAWN; e.noRespawn = true; botTagged(e, G.player, true); } G.mines = []; G.shocks = []; }
+function msComplete() {
+  const ms = G.ms, st = ms && ms.st; if (!st || ms.state !== 'play') return; ms.done++;
+  if (st.esc) st.esc.e.escort = false;
+  msClearFoes(); G.bossEnt = null; heal('P');
+  banner('OBJECTIVE COMPLETE'); SFX.win(); G.shake = 0.25; G.rings.push({ x: G.player.x, y: G.player.y, r: 10, life: 0.9, col: '#ffd60a' });
+  ms.state = ms.i + 1 >= ms.M.stages.length ? 'won' : 'break'; ms.t = ms.state === 'won' ? 2.4 : 3.2; ms.st = null;
+  if (ms.state === 'break') { spawnPickup(); }
+}
+function msFail(why) {
+  const ms = G.ms; if (ms.state !== 'play') return;
+  ms.state = 'fail'; ms.t = 2.8; ms.why = why; ms.retries++;
+  banner('MISSION FAILED'); setTimeout(() => G && G.ms === ms && banner(why), 1100); SFX.lose();
+}
+function msRetry() {
+  const ms = G.ms, p = G.player;
+  msClearFoes(); G.ents = G.ents.filter((e) => e.team === 'P'); G.bossEnt = null;
+  for (const e of G.ents) { e.hp = e.maxhp; e.dead = 0; e.shield = 2; if (e.escort) e.escort = false; }
+  p.x = p.spawn.x; p.y = p.spawn.y;
+  ms.state = 'play'; msStartStage(true); feed('Back at the checkpoint');
+}
+function msTagged(t, owner) {
+  const ms = G.ms, st = ms && ms.st; if (!st || ms.state !== 'play') return;
+  if (t.isPlayer) { st.hits++; ms.hitsTaken++; const left = ms.M.lives - st.hits; if (left <= 0) { t.dead = 999; msFail('YOU GOT TAGGED OUT'); } else feed(left + (left === 1 ? ' heart' : ' hearts') + ' left on this objective'); }
+  if (st.esc && t === st.esc.e) { t.hearts--; t.dead = 1.6; t.spawn = { ...st.esc.cp }; st.esc.i = st.esc.cpI; banner(t.hearts > 0 ? CHARS[t.kind].name + ' GOT TAGGED! BACK TO THE CHECKPOINT' : ''); if (t.hearts <= 0) msFail(CHARS[t.kind].name + ' GOT TAGGED OUT'); }
+}
+/* ---- per frame ---- */
+function msStep(dt) {
+  const ms = G.ms; if (!ms) return null; ms.el += dt;
+  G.dark += (ms.darkTo - G.dark) * Math.min(1, dt * 2);
+  msRadioStep(dt);
+  if (ms.state === 'brief' || ms.state === 'break') { ms.t -= dt; if (ms.t <= 0) { ms.i++; ms.state = 'play'; msStartStage(false); } return null; }
+  if (ms.state === 'fail') { ms.t -= dt; if (ms.t <= 0) msRetry(); return null; }
+  if (ms.state === 'won') { ms.t -= dt; return ms.t <= 0 ? 'win' : null; }
+  const st = ms.st, S = st.S, p = G.player; st.t += dt;
+  // trickle reinforcements
+  if (S.trickle) { st.spT -= dt; if (st.spT <= 0) { st.spT = S.trickle.every * (diff === 'hard' ? 0.8 : diff === 'easy' ? 1.25 : 1); if (msFoes().length < S.trickle.max) { const l = S.trickle.list; msBot(l[Math.floor(Math.random() * l.length)]); } } }
+  if (S.k === 'collect') {
+    for (const q of st.items) if (!q.got && p.dead <= 0 && Math.hypot(q.x - p.x, q.y - p.y) < 48) { q.got = true; SFX.pick(); G.pops.push({ x: q.x, y: q.y - 40, txt: q.it.name + '!', life: 1.1, col: q.it.col }); spark(q.x, q.y, q.it.col, 20, 260); }
+    st.prog = st.items.filter((q) => q.got).length / st.items.length; if (st.prog >= 1) msComplete();
+  }
+  if (S.k === 'reach') { if (p.dead <= 0 && Math.hypot(st.zone.x - p.x, st.zone.y - p.y) < st.zone.r) msComplete(); }
+  if (S.k === 'escape') { st.timer -= dt; if (p.dead <= 0 && Math.hypot(st.zone.x - p.x, st.zone.y - p.y) < st.zone.r) msComplete(); else if (st.timer <= 0) msFail("THEY CAUGHT UP. YOU DIDN'T MAKE IT"); }
+  if (S.k === 'survive') { st.timer -= dt; st.prog = 1 - st.timer / S.secs; if (st.timer <= 0) msComplete(); }
+  if (S.k === 'hold') {
+    const z = st.zone, inP = p.dead <= 0 && Math.hypot(z.x - p.x, z.y - p.y) < z.r, inB = msFoes().some((e) => Math.hypot(z.x - e.x, z.y - e.y) < z.r);
+    st.contested = inP && inB; st.inP = inP;
+    if (inP && !inB) st.prog = Math.min(1, st.prog + dt / S.secs); else if (!inP) st.prog = Math.max(0, st.prog - dt / (S.secs * 4));
+    if (st.prog >= 1) msComplete();
+  }
+  if (S.k === 'defend') {
+    const o = st.obj; st.timer -= dt; st.prog = 1 - st.timer / S.secs; let n = 0;
+    for (const e of msFoes()) if (Math.hypot(o.x - e.x, o.y - e.y) < 140) { n++; if (Math.random() < dt * 3) spark(o.x, o.y, '#ff8c28', 3, 140); }
+    o.hp -= n * dt * 1.1; o.under = n;
+    if (o.hp <= 0) msFail((o.name || 'IT') + ' GOT UNPLUGGED'); else if (st.timer <= 0) msComplete();
+  }
+  if (S.k === 'wave') {
+    st.qT -= dt; if (st.queue.length && st.qT <= 0) { st.qT = 0.55; msBot(st.queue.shift()); }
+    st.left = st.queue.length + msFoes().length; st.prog = 1 - st.left / S.list.length;
+    if (!st.queue.length && msFoes().length === 0 && st.t > 1) msComplete();
+  }
+  if (S.k === 'boss') { const b1 = st.boss, b2 = st.boss2, d1 = !b1 || b1.dead > 0 || b1.gone, d2 = !b2 || b2.dead > 0 || b2.gone; G.bossEnt = !d1 ? b1 : !d2 ? b2 : null; if (d1 && d2) msComplete(); }
+  if (S.k === 'find') {
+    for (const s of st.spots) if (!s.got && p.dead <= 0 && Math.hypot(s.x - p.x, s.y - p.y) < 70) {
+      s.got = true; const e = newEntity('P', s.who, 1, false); e.x = s.x; e.y = s.y; e.spawn = { x: p.spawn.x, y: p.spawn.y }; G.ents.push(e);
+      banner(CHARS[s.who].name + ' JOINED THE SQUAD'); SFX.win(); msSay([[s.who, s.who === 'miracle' ? 'DADDY! Took you long enough.' : 'Finally! I have been tagging bots by myself.']]);
+    }
+    st.prog = st.spots.filter((s) => s.got).length / st.spots.length; if (st.prog >= 1) msComplete();
+  }
+  if (S.k === 'escort') {
+    const E = st.esc; st.prog = E.path.length ? E.i / E.path.length : 1;
+    if (E.i >= E.path.length - 1 && Math.hypot(E.end.x - E.e.x, E.end.y - E.e.y) < 60) msComplete();
+  }
+  return null;
+}
+function msEscortStep(e, dt) {
+  const st = G.ms && G.ms.st, E = st && st.esc; if (!E || E.e !== e) return;
+  if (e.dead > 0) return;
+  const threat = msFoes().find((b) => Math.hypot(b.x - e.x, b.y - e.y) < 260 && los(b, e));
+  E.pinned = threat ? Math.min(1, E.pinned + dt * 3) : Math.max(0, E.pinned - dt * 2);
+  if (threat) { e.a = Math.atan2(threat.y - e.y, threat.x - e.x); if (e.cool <= 0 && Math.random() < dt * 1.5) fire(e, e.a + (Math.random() - 0.5) * 0.3); e.vx = e.vy = 0; return; }
+  const wp = E.path[E.i]; if (!wp) return;
+  const dx = wp.x - e.x, dy = wp.y - e.y, d = Math.hypot(dx, dy), sp = 150 * worldSpeed(e);
+  if (d < 14) { E.i = Math.min(E.path.length - 1, E.i + 1); if (E.i % 12 === 0) { E.cp = { x: e.x, y: e.y }; E.cpI = E.i; } return; }
+  const vx = dx / d * sp, vy = dy / d * sp; e.vx = vx; e.vy = vy; e.a = Math.atan2(dy, dx); moveEnt(e, vx * dt, vy * dt);
+}
+function msGoal(e) {   // where bots and the crew go
+  const st = G.ms && G.ms.st; if (!st) return;
+  const ai = e.ai, S = st.S;
+  if (e.team === 'B') {
+    if (S.k === 'defend' && st.obj && (e.role === 'obj' || (e.role === undefined && (e.role = Math.random() < 0.65 ? 'obj' : 'hunt')) === 'obj')) return goTo(ai, st.obj);
+    if (S.k === 'hold' && st.zone && Math.random() < 0.6) return goTo(ai, st.zone);
+    if (S.k === 'escort' && st.esc && !(e.role === 'hunt')) return goTo(ai, st.esc.e);
+    return;
+  }
+  // crew: follow the player around the objective instead of wandering off
+  if (!e.isPlayer && !e.escort && dist(e, G.player) > 420) return goTo(ai, { x: G.player.x + (e.ai.strafe * 90), y: G.player.y + 60 });
+}
+/* ---- radio chatter (bottom-left, types out, keeps playing during the action) ---- */
+let msRadioEl = null;
+function ensureMsDom() {
+  if (msRadioEl) return;
+  const css = document.createElement('style'); css.textContent = `
+  #msRadio{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));max-width:min(440px,70vw);display:none;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:rgba(14,8,26,.86);border:2px solid var(--rc,#ffd60a);pointer-events:none;z-index:30}
+  #msRadio.on{display:flex;animation:msIn .25s ease-out}@keyframes msIn{from{transform:translateY(10px);opacity:0}}
+  #msRadio img{width:46px;height:46px;border-radius:12px;object-fit:cover;background:#2a1a44;flex:0 0 46px}
+  #msRadio b{display:block;font:15px Anton,Impact,sans-serif;letter-spacing:1px;color:var(--rc,#ffd60a)}#msRadio span{font:700 13px Poppins,sans-serif;color:#fff}
+  #msObj{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(96px + env(safe-area-inset-top));width:min(250px,42vw);padding:8px 10px;border-radius:14px;background:rgba(14,8,26,.8);border:2px solid #ffd60a;pointer-events:none;z-index:20;display:none}
+  #msObj.on{display:block}#msObj small{display:block;font:800 10px Poppins,sans-serif;letter-spacing:2px;color:#ffd60a}#msObj b{display:block;font:15px/1.15 Anton,Impact,sans-serif;letter-spacing:.5px;color:#fff;margin:2px 0 6px}
+  #msObj i{display:block;height:7px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}#msObj i s{display:block;height:100%;background:linear-gradient(90deg,#ffd60a,#ff8c28);text-decoration:none}
+  #msObj em{display:flex;justify-content:space-between;font:700 11px Poppins,sans-serif;font-style:normal;margin-top:5px;color:#ffb3c0}#msObj.fail{border-color:#ff3b55}
+  #msObj .steps{display:flex;gap:4px;margin-bottom:5px}#msObj .steps u{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.18);text-decoration:none}#msObj .steps u.d{background:#7dff6a}#msObj .steps u.c{background:#ffd60a}
+  @media (max-height:460px){#msRadio{bottom:calc(110px + env(safe-area-inset-bottom))}#msObj{top:calc(60px + env(safe-area-inset-top))}}
+  body:not(.story) #msObj,body:not(.story) #msRadio{display:none!important}`;
+  document.head.appendChild(css);
+  msRadioEl = document.createElement('div'); msRadioEl.id = 'msRadio'; msRadioEl.innerHTML = '<img alt=""><div><b></b><span></span></div>'; $('hud').appendChild(msRadioEl);
+  const o = document.createElement('div'); o.id = 'msObj'; $('hud').appendChild(o);
+}
+function msRadioStep(dt) {
+  const ms = G.ms; ms.rT -= dt;
+  if (ms.cur) { ms.cur.c = Math.min(ms.cur.txt.length, ms.cur.c + dt * 48); msRadioEl.querySelector('span').textContent = ms.cur.txt.slice(0, Math.floor(ms.cur.c)); }
+  if (ms.rT > 0) return;
+  if (ms.radio.length) {
+    let [who, txt] = ms.radio.shift(); if (typeof cleanLine === 'function') txt = cleanLine(txt);
+    const s = SPEAKER[who] || SPEAKER.perci; ms.cur = { txt, c: 0 }; ms.rT = 1.6 + txt.length * 0.045;
+    msRadioEl.style.setProperty('--rc', s.col); msRadioEl.querySelector('b').textContent = s.name; const img = IMG[s.img]; msRadioEl.querySelector('img').src = img ? img.src : '';
+    msRadioEl.classList.remove('on'); void msRadioEl.offsetWidth; msRadioEl.classList.add('on'); beep(1200, 1500, 0.05, 'sine', 0.03);
+  } else if (ms.cur) { ms.cur = null; msRadioEl.classList.remove('on'); }
+}
+/* ---- HUD ---- */
+function msGoalText() {
+  const ms = G.ms, st = ms.st;
+  if (ms.state === 'brief') return 'GET READY';
+  if (ms.state === 'break') return 'CHECKPOINT • NEXT OBJECTIVE IN ' + Math.ceil(ms.t);
+  if (ms.state === 'fail') return 'RETRYING FROM CHECKPOINT...';
+  if (ms.state === 'won') return 'CHAPTER CLEAR!';
+  return `OBJECTIVE ${ms.i + 1}/${ms.M.stages.length}`;
+}
+function msHud() {
+  const ms = G.ms, st = ms.st, el = $('msObj'), p = G.player; if (!el) return;
+  $('tp').textContent = 'OBJ ' + Math.min(ms.M.stages.length, ms.i + 1) + '/' + ms.M.stages.length; $('tb').textContent = p.tags + ' TAGS'; $('clock').textContent = fmtT(ms.el); $('clock').classList.remove('hurry');
+  el.classList.toggle('on', true); el.classList.toggle('fail', ms.state === 'fail');
+  const steps = ms.M.stages.map((_, k) => `<u class="${k < ms.done ? 'd' : k === ms.i && ms.state === 'play' ? 'c' : ''}"></u>`).join('');
+  if (!st) { el.innerHTML = `<div class="steps">${steps}</div><small>${ms.state === 'fail' ? 'MISSION FAILED' : 'CHECKPOINT'}</small><b>${ms.state === 'fail' ? (ms.why || '') + ' • RETRYING' : ms.state === 'won' ? 'CHAPTER CLEAR!' : 'NEXT OBJECTIVE IN ' + Math.max(0, Math.ceil(ms.t))}</b>`; msBossBar(); return; }
+  const S = st.S; let line = '', pr = st.prog;
+  if (S.k === 'collect') line = `${st.items.filter((q) => q.got).length} / ${st.items.length} found`;
+  if (S.k === 'wave') line = `${st.left || 0} bots left`;
+  if (S.k === 'hold') line = st.contested ? 'CONTESTED! TAG THEM OFF IT' : st.inP ? `Holding... ${Math.round(st.prog * 100)}%` : 'Get in the circle';
+  if (S.k === 'defend') { line = `${(st.obj.name || 'IT')} ${Math.max(0, Math.round(st.obj.hp / st.obj.max * 100))}% • hold ${Math.ceil(Math.max(0, st.timer))}s`; if (st.obj.under) line = '⚠ ' + line; }
+  if (S.k === 'survive') line = `Survive ${Math.ceil(Math.max(0, st.timer))}s`;
+  if (S.k === 'escape') { line = `${Math.ceil(Math.max(0, st.timer))}s to get out`; pr = 1 - st.timer / S.secs; }
+  if (S.k === 'reach') { const d = Math.round(Math.hypot(st.zone.x - p.x, st.zone.y - p.y) / 50); line = `${d}m away`; pr = 0; }
+  if (S.k === 'boss') { const b = G.bossEnt; line = b ? b.name : ''; pr = b ? 1 - b.hp / b.maxhp : 1; }
+  if (S.k === 'find') line = `${st.spots.filter((s) => s.got).length} / ${st.spots.length} found`;
+  if (S.k === 'escort') line = st.esc.pinned > 0.5 ? `${CHARS[st.esc.e.kind].name} IS PINNED! CLEAR THE BOTS` : `${CHARS[st.esc.e.kind].name} moving • ${'♥'.repeat(Math.max(0, st.esc.e.hearts))}`;
+  const left = ms.M.lives - st.hits;
+  el.innerHTML = `<div class="steps">${steps}</div><small>OBJECTIVE ${ms.i + 1} OF ${ms.M.stages.length}</small><b>${S.t}</b><i><s style="width:${Math.round(clamp(pr, 0, 1) * 100)}%"></s></i><em><span>${line}</span><span>${'♥'.repeat(Math.max(0, left))}${'♡'.repeat(Math.max(0, ms.M.lives - Math.max(0, left)))}</span></em>`;
+  msBossBar();
+}
+function msBossBar() {
+  const b = G.bossEnt && G.bossEnt.dead <= 0 ? G.bossEnt : null;
+  if (!qmBar) { qmBar = document.createElement('div'); qmBar.id = 'qmBoss'; qmBar.innerHTML = '<b></b><i><s></s></i>'; $('hud').appendChild(qmBar); }
+  qmBar.style.display = b ? '' : 'none';
+  if (b) { qmBar.querySelector('b').textContent = b.name + (b.phase > 1 ? '  •  PHASE ' + b.phase : ''); qmBar.querySelector('s').style.width = Math.max(0, b.hp / b.maxhp * 100) + '%'; }
+}
+/* ---- drawing: objective markers on the floor, items, the thing you defend, a beam over the goal ---- */
+function msTarget() {
+  const st = G.ms && G.ms.st; if (!st) return null; const S = st.S;
+  if (S.k === 'collect') { const p = G.player; return st.items.filter((q) => !q.got).sort((a, b) => dist(a, p) - dist(b, p))[0] || null; }
+  if (st.zone) return st.zone; if (st.obj) return st.obj;
+  if (S.k === 'find') return st.spots.find((s) => !s.got) || null;
+  if (S.k === 'escort') return st.esc.e;
+  if (S.k === 'boss') return G.bossEnt;
+  return null;
+}
+function msDrawFloor(t) {
+  const st = G.ms && G.ms.st; if (!st) return; const S = st.S;
+  const ring = (x, y, r, col, dash) => { const Y = y * TILT; ctx.fillStyle = col + '26'; ctx.beginPath(); ctx.ellipse(x, Y, r, r * TILT, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 4; if (dash) { ctx.setLineDash([18, 12]); ctx.lineDashOffset = -t * 40; } ctx.beginPath(); ctx.ellipse(x, Y, r, r * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); };
+  if (st.zone) { const col = S.k === 'hold' ? (st.contested ? (Math.floor(t * 6) % 2 ? '#ffffff' : '#ff3b55') : '#ffd60a') : S.k === 'escape' ? '#7dff6a' : '#22e6ff'; ring(st.zone.x, st.zone.y, st.zone.r, col, true);
+    if (S.k === 'hold') { ctx.strokeStyle = '#7dff6a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(st.zone.x, st.zone.y * TILT, st.zone.r + 10, (st.zone.r + 10) * TILT, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.prog); ctx.stroke(); } }
+  if (st.obj) ring(st.obj.x, st.obj.y, 140, st.obj.under ? '#ff3b55' : '#3fe0d8', true);
+  if (st.spots) for (const s of st.spots) if (!s.got) ring(s.x, s.y, 70, (SPEAKER[s.who] || {}).col || '#ffffff', true);
+  if (st.esc) { ctx.strokeStyle = 'rgba(125,255,106,.45)'; ctx.lineWidth = 3; ctx.setLineDash([8, 10]); ctx.beginPath(); st.esc.path.slice(st.esc.i).forEach((q, k) => (k ? ctx.lineTo(q.x, q.y * TILT) : ctx.moveTo(q.x, q.y * TILT))); ctx.stroke(); ctx.setLineDash([]); ring(st.esc.end.x, st.esc.end.y, 70, '#7dff6a', true); }
+}
+function msDrawTop(t) {
+  const st = G.ms && G.ms.st; if (!st) return;
+  const beam = (x, y, col, h = 220) => { const Y = y * TILT; ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createLinearGradient(0, Y - h, 0, Y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, col + '88'); ctx.fillStyle = gr; ctx.fillRect(x - 14, Y - h, 28, h); ctx.globalCompositeOperation = 'source-over'; };
+  const icon = (x, y, ic, col, label, sz = 34) => { const Y = y * TILT - 54 + Math.sin(t * 3 + x) * 6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glowSprite(col), x - 46, Y - 46, 92, 92); ctx.globalCompositeOperation = 'source-over'; ctx.font = sz + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ic, x, Y); ctx.textBaseline = 'alphabetic'; if (label) { ctx.font = '14px Anton, Impact'; ctx.lineWidth = 3; ctx.strokeStyle = '#100814'; ctx.strokeText(label, x, Y - 30); ctx.fillStyle = col; ctx.fillText(label, x, Y - 30); } };
+  for (const q of st.items) if (!q.got) { beam(q.x, q.y, q.it.col, 160); icon(q.x, q.y, q.it.icon, q.it.col, q.it.name); }
+  if (st.obj) { const o = st.obj; beam(o.x, o.y, '#3fe0d8', 200); icon(o.x, o.y, o.icon, o.under ? '#ff3b55' : '#3fe0d8', o.name, 42);
+    const Y = o.y * TILT - 112, w = 90; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(o.x - w / 2, Y, w, 9); ctx.fillStyle = o.hp / o.max > 0.35 ? '#7dff6a' : '#ff3b55'; ctx.fillRect(o.x - w / 2, Y, w * Math.max(0, o.hp / o.max), 9); }
+  if (st.zone) { beam(st.zone.x, st.zone.y, st.S.k === 'escape' ? '#7dff6a' : '#ffd60a', 260); ctx.font = '18px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText(st.S.k === 'hold' ? 'HOLD' : st.S.k === 'escape' ? 'EXIT' : 'GO HERE', st.zone.x, st.zone.y * TILT - 270); }
+  if (st.spots) for (const s of st.spots) if (!s.got) { beam(s.x, s.y, (SPEAKER[s.who] || {}).col || '#fff', 220); icon(s.x, s.y, '🆘', (SPEAKER[s.who] || {}).col || '#fff', CHARS[s.who].name); }
+  if (st.esc && st.esc.e.dead <= 0) { const e = st.esc.e; ctx.font = '13px Anton, Impact'; ctx.textAlign = 'center'; ctx.fillStyle = st.esc.pinned > 0.5 ? '#ff3b55' : '#7dff6a'; ctx.fillText(st.esc.pinned > 0.5 ? 'PINNED!' : 'ESCORT', e.x, e.y * TILT - 120); }
+}
+function msArrow() {   // gold arrow at the screen edge pointing at the objective when it is off screen
+  const tg = msTarget(); if (!tg || G.player.dead > 0) return;
+  const sx = (tg.x - G.cam.x) * Z, sy = (tg.y * TILT - 60 - G.cam.y) * Z; if (sx > 30 && sx < VW - 30 && sy > 60 && sy < VH - 30) return;
+  const a = Math.atan2(sy - VH / 2, sx - VW / 2), ex = clamp(VW / 2 + Math.cos(a) * VW, 40, VW - 40), ey = clamp(VH / 2 + Math.sin(a) * VH, 90, VH - 40);
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); const s = 1.5 + Math.sin(G.t * 6) * 0.12; ctx.scale(s, s); ctx.fillStyle = '#ffd60a'; ctx.strokeStyle = '#100814'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.font = '13px Anton, Impact'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#100814'; ctx.fillStyle = '#ffd60a'; const tx = clamp(ex - Math.cos(a) * 34, 40, VW - 40), ty = clamp(ey - Math.sin(a) * 34, 80, VH - 20); const m = Math.round(Math.hypot(tg.x - G.player.x, tg.y - G.player.y) / 50) + 'm'; ctx.strokeText(m, tx, ty); ctx.fillText(m, tx, ty);
+}
+/* ---- end of a mission chapter: stars for clean play ---- */
+function msFinish() {
+  const ms = G.ms, ch = G.story, p = G.player;
+  state = 'storyend'; $('hud').classList.remove('on'); document.body.classList.remove('playing', 'story');
+  if (storyDiffSave) { diff = storyDiffSave; storyDiffSave = null; }
+  let stars = 1; if (ms.retries === 0) stars++; if (ms.el <= ms.M.par && ms.hitsTaken <= ms.M.stages.length) stars++;
+  storyProg.stars[ch.id] = Math.max(storyProg.stars[ch.id] || 0, stars);
+  storyProg.unlocked = Math.max(storyProg.unlocked, Math.min(CHAPTERS.length, ch.id + 1)); if (ch.id === CHAPTERS.length) storyProg.done = true; saveStory();
+  storyLast = { ch, won: true, stars, tags: p.tags, tagged: ms.hitsTaken, time: 0, ms: { el: ms.el, retries: ms.retries, n: ms.M.stages.length, par: ms.M.par } };
+  lastCard = reportCard(p, ms.el / 60);
+  storyLast.rewards = award(p, { won: true, cleared: true, stars });
+  SFX.win(); G.ms = null;
+  wipe(() => playCut(ch.outro, () => wipe(showStoryEnd)));
+}
+function msQuit() {   // pause menu QUIT during a mission
+  if (G && G.ms) { G.ms = null; }
+}
+
+window.__story = { get G() { return G; }, CHAPTERS, MS_CH, start: (id) => { storyCh = CHAPTERS[id - 1]; startStoryLevel(storyCh); }, complete: () => msComplete(), fail: (w) => msFail(w || 'TEST') };
+// hook the missions onto the 6 Episode chapters
+for (const ch of CHAPTERS) { const M = MS_CH[ch.id]; if (!M || ch.mission) continue; ch.mission = M; const last = M.stages[M.stages.length - 1];
+  ch.goal = { type: 'mission', text: `${M.stages.length} OBJECTIVES • FINALE: ${last.k === 'boss' ? BT[last.bt].name : last.t}` };
+  const sh = ch.intro[ch.intro.length - 1]; if (sh && sh.cap) sh.sub = `${M.stages.length} OBJECTIVES • CHECKPOINTS • ${M.lives} HEARTS EACH`; }
+
 window.__qm = { get G() { return G; }, BT, QM, set pick(v) { qmPick = v; }, spawn: (bt, x, y) => spawnBot(bt, x, y) };
 
 })();
