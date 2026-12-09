@@ -28,23 +28,50 @@ const origin = new URL(url).origin;
       await page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 90000 });
       await page.evaluate(() => {
         DCT.renderer.render = () => {};
+        DCT.REFLX.tick = () => {};
         document.getElementById('bStart').click();
         document.getElementById('bGo').click();
         DCT.update(.05);
       });
     };
     await start();
+    await page.evaluate(() => DCT.phApp('network'));
+    const dispatch = page.locator('[data-ncrew="qa-one"]');
+    await dispatch.scrollIntoViewIfNeeded();
+    const rect = await dispatch.boundingBox();
+    const touch = await page.context().newCDPSession(page);
+    await page.evaluate(() => { window.heldDispatch = document.querySelector('[data-ncrew="qa-one"]'); });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+      { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 },
+    ] });
+    const refresh = await page.evaluate(() => {
+      DCT.SAVE.net.orders.find(o => o.id === 'qa-one').ttl = 113.6;
+      DCT.PH.drawT = 0;
+      DCT.update(.06);
+      return { sameButton: window.heldDispatch === document.querySelector('[data-ncrew="qa-one"]'),
+        clock: document.querySelector('[data-norder-ttl="qa-one"]')?.textContent };
+    });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(refresh.sameButton, true, 'the phone refresh must preserve a Send Crew button while it is being tapped');
+    assert.equal(refresh.clock, '114s');
+    await page.waitForFunction(() => DCT.SAVE.net.orders.find(o => o.id === 'qa-one')?.state === 'crew');
     const prepared = await page.evaluate(() => {
       const click = q => { const el = document.querySelector(q); if (!el) throw Error('Missing ' + q); el.click(); };
       const openApp = app => { click('#phHome'); click('[data-app="' + app + '"]'); };
       const { SAVE } = DCT;
-      click('#hPhone');
-      openApp('network');
-      click('[data-ncrew="qa-one"]');
       const reserved = SAVE.net.inv.red.n;
-      const usedCapacity = document.querySelector('[data-ncrew="qa-two"]')?.disabled === true;
+      const busyButton = document.querySelector('[data-ncrew="qa-two"]');
+      const usedCapacity = busyButton.disabled && busyButton.nextElementSibling.textContent === 'Your runner is on another delivery.';
       click('[data-ncancel="qa-one"]');
       const refunded = SAVE.net.inv.red.n;
+      SAVE.net.inv.red.n = 1;
+      DCT.PH.drawT = 0;
+      DCT.update(.02);
+      const blocked = document.querySelector('[data-ncrew="qa-one"]');
+      const stockMessage = blocked.disabled && blocked.nextElementSibling.textContent;
+      SAVE.net.inv.red.n = refunded;
+      DCT.PH.drawT = 0;
+      DCT.update(.02);
       click('[data-ncrew="qa-one"]');
       openApp('life');
       click('[data-life="rent:0:0"]');
@@ -52,11 +79,12 @@ const origin = new URL(url).origin;
       click('[data-life="aptcrew:0:0:inside"]');
       click('[data-life="aptcrew:0:0:outside"]');
       const pending = SAVE.net.orders.find(o => o.id === 'qa-one').state;
-      return { reserved, usedCapacity, refunded, pending, cash: SAVE.cash };
+      return { reserved, usedCapacity, refunded, stockMessage, pending, cash: SAVE.cash };
     });
     assert.equal(prepared.reserved, 10);
     assert.equal(prepared.usedCapacity, true);
     assert.equal(prepared.refunded, 12);
+    assert.equal(prepared.stockMessage, 'Need 1 more Red Rock bag.');
     assert.equal(prepared.pending, 'crew');
 
     await start();   // Pending order and posts restored from real local storage.
@@ -86,6 +114,6 @@ const origin = new URL(url).origin;
     assert.deepEqual(result, { cash: prepared.cash + 187, stock: 10, deals: 1, finished: true,
       restoredControls: 2, outside: 1, inside: 1, expired: 0 });
     assert.deepEqual(errors, []);
-    console.log('PASS mobile: sends and recalls a chip runner, pays once after reload, and restores both apartment posts until rent expires');
+    console.log('PASS mobile: dispatch survives a refresh mid-tap, explains unavailable orders, recalls stock, pays once after reload, and restores apartment posts');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
