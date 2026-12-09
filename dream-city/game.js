@@ -22,7 +22,8 @@ import { createApartmentCrew } from './apartment-crew.js?v=1';
 import { createDriverResistance } from './driver-resistance.js?v=1';
 import { createHealthRegen } from './health-regen.js?v=1';
 import { initLocalSky } from './localsky.js?v=20';
-import { installGangs, RIVALS } from './gangs.js?v=33';
+import { installGangs, RIVALS } from './gangs.js?v=34';
+import { inDefendedCorner } from './corner-defense.js?v=1';
 import { installMissions, MISSIONS } from './missions.js?v=12';
 import { installHospital } from './hospital.js?v=5';
 import { installProgress } from './progress.js?v=2';
@@ -1247,9 +1248,16 @@ function startDelivery(fromTacos) {
   CH = { kind: 'delivery', name: fromTacos ? "SUNSET TACO'S DELIVERY" : 'DELIVERY RUSH', from, to, have: false, t: 0, limit: fromTacos ? 95 : 75, objs: [box, goal], box, goal, pay: 300 }; showCh(); toast(fromTacos ? "Pick up the order at Sunset Taco's, then deliver it before it gets cold" : 'DELIVERY RUSH: grab the box, beat the clock');
 }
 function startHunt() { clearCh(); scatterCoins(30); CH = { kind: 'hunt', name: 'COIN HUNT', got: 0, need: 12, t: 0, limit: 120, objs: [], pay: 250 }; showCh(); toast('COIN HUNT: 12 Dream Coins in 2:00'); }
-function startTakeover() { clearCh(); const free = DISTRICTS.filter((d) => turfOwner(d.id) !== myCrew()); const d = free.sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z))[0] || DISTRICTS[0]; CH = { kind: 'takeover', name: 'TURF TAKEOVER', d, hold: 0, t: 0, objs: [], pay: 200 }; showCh(); toast('TAKEOVER: hold the ring in ' + d.name); }
-// start taking over a district right where you stand. Owners fight back: rival crews turn hostile and call backup,
-// and the capture only moves while no enemy is inside the ring. Bigger payout for stealing turf than for empty blocks.
+function startTakeover() {
+  let closest, range = Infinity;
+  for (const d of DISTRICTS) {
+    const distance = Math.hypot(d.x - pl.x, d.z - pl.z);
+    if (turfOwner(d.id) === myCrew() || distance >= range) continue;
+    closest = d;
+    range = distance;
+  }
+  if (closest) takeoverAt(closest, true);
+}
 let lastHere = null; const HINTED = new Set();
 /* ---------- Sunset Taco's restaurant shift: customers order, you cook at the stations, serve at the counter ---------- */
 const TACO_ITEMS = { tacos: { ic: '🌮', name: 'TACOS', at: 'grill', t: 1.6 }, burrito: { ic: '🌯', name: 'BURRITO', at: 'grill', t: 2.2 }, nachos: { ic: '🧀', name: 'NACHOS', at: 'salsa', t: 1.4 }, horchata: { ic: '🥛', name: 'HORCHATA', at: 'drinks', t: 1.0 } };
@@ -1322,14 +1330,26 @@ function nextStation() { const n = SCAPE.stations.length, i = SCAPE.station + 1 
 let radioSig = '';
 function paintRadio(force) { const el = $('radio'); if (!el) return; const st = SCAPE.stations[SCAPE.station], sig = (pl.car ? 1 : 0) + '|' + SCAPE.station; if (sig === radioSig && !force) return; radioSig = sig;
   el.innerHTML = st ? `<b style="color:${st.col}">📻 ${st.name}</b><span>${st.tag}</span><i>▸</i>` : '<b>📻 RADIO OFF</b><i>▸</i>'; }
-function takeoverAt(d) {
+function takeoverAt(d, fromPhone = false) {
   if (CH && CH.kind !== 'takeover') { toast('Finish your current job first'); return; }
-  clearCh(); const own = TURF[d.id] && TURF[d.id].crew, rival = own && RIVALS.some((r) => r.name === own);
-  const need = !own ? 12 : rival ? 20 : 25, pay = !own ? 250 : rival ? 500 : 650;
+  const own = turfOwner(d.id);
+  if (own === myCrew()) return;
+  clearCh();
+  const rival = RIVALS.some(r => r.name === own);
+  const need = !own ? (fromPhone ? 8 : 12) : rival ? 20 : 25;
+  const pay = !own ? (fromPhone ? 200 : 250) : rival ? 500 : 650;
   CH = { kind: 'takeover', name: 'TAKEOVER · ' + d.name.toUpperCase(), d, hold: 0, t: 0, objs: [], pay, need, own, away: 0 };
-  const came = own ? G.provoke(d) : 0; showCh(); beep(520);
-  toast(own ? `${own.replace(/^SOLO-/, '')} won't give up ${d.name}. Clear them out and hold the ring` : `Hold the ring to claim ${d.name}`, 2600);
-  if (came) chatter.say(me, 'This block is ours now!');
+  showCh();
+  beep(520);
+  toast(own ? `${own.replace(/^SOLO-/, '')} holds ${d.name}. Clear the defenders and hold the ring.` : `Hold the ring to claim ${d.name}`, 2600);
+}
+function canContestCorner() {
+  return state === 'play' && ck.state === 'play' && !visibleCar() && !carTransition &&
+    !ck.K.dead && !ck.custody() && !pvpSafe() && !ck.indoors() && !inShop(pl.x, pl.z) && Math.abs(pl.y) < 1.1;
+}
+function takeoverCorner() {
+  return CH?.kind === 'takeover' && turfOwner(CH.d.id) === CH.own && canContestCorner() &&
+    inDefendedCorner(pl, CH.d, city.RW) ? CH.d.id : undefined;
 }
 function showCh() { $('chHud').classList.add('on'); }
 function finishCh(ok, msg) {
@@ -1402,13 +1422,32 @@ function updateCh(dt) {
       { const n = (CH.mess || []).filter((q) => !q.got).length; if (n) line += ` · 🧽 ${n} mess${n > 1 ? 'es' : ''} to clean`; }
     } }
   else if (CH.kind === 'mission') { const r = MIS.tick(dt); if (!r) return; if (r.done !== undefined) { CH.pay = MIS.active ? MIS.active.pay : CH.pay; return finishCh(r.done, r.msg); } line = r.line; target = r.target; }
-  else if (CH.kind === 'takeover') { const d = CH.d, need = CH.need || 8; target = d; const px = pl.car ? myCar.x : pl.x, pz = pl.car ? myCar.z : pl.z, dd = Math.hypot(d.x - px, d.z - pz), inside = dd < 3.8 && !pl.car && !ck.K.dead;
-    const foes = G.threats(d.x, d.z, 9), pct = Math.min(100, Math.round(CH.hold / need * 100)), bar = '▮'.repeat(Math.round(pct / 10)) + '▯'.repeat(10 - Math.round(pct / 10));
-    d.ring.material.color.set(inside && !foes && Math.sin(T * 8) > 0 ? SAVE.crewCol : TURF[d.id] ? TURF[d.id].col : '#ffffff');
-    if (ck.K.dead) { paintTurf(); return finishCh(false, 'TAKEOVER FAILED'); }
-    if (inside && !foes) { CH.hold += dt; CH.away = 0; if (CH.hold >= need) { claim(d.id, myCrew(), SAVE.crewCol, true); paintTurf(); return finishCh(true, d.name.toUpperCase() + ' IS YOURS'); } }
-    else if (!inside) { CH.hold = Math.max(0, CH.hold - dt * 0.5); if (CH.need && dd > 40) { CH.away += dt; if (CH.away > 6) { paintTurf(); return finishCh(false, 'YOU LEFT ' + d.name.toUpperCase()); } } }
-    line = foes ? `CONTESTED · ${foes} ${CH.own ? CH.own.replace(/^SOLO-/, '') : 'enemies'} left · ${bar} ${pct}%` : inside ? `TAKING OVER ${d.name.toUpperCase()} ${bar} ${pct}%` : `GET BACK TO THE RING · ${bar} ${pct}% · ${Math.round(dd)}m`; }
+  else if (CH.kind === 'takeover') {
+    const d = CH.d, need = CH.need;
+    target = d;
+    const dd = Math.hypot(d.x - pl.x, d.z - pl.z);
+    const inside = dd < 3.8 && canContestCorner();
+    if (dd < 10) CH.arrived = true;
+    if (ck.K.dead || ck.custody()) return finishCh(false, 'TAKEOVER FAILED');
+    if (turfOwner(d.id) !== CH.own) return finishCh(false, 'THE CORNER CHANGED HANDS');
+    const foes = inside ? G.threats(d) : 0;
+    const pct = Math.min(100, Math.round(CH.hold / need * 100)), filled = Math.round(pct / 10);
+    const bar = '▮'.repeat(filled) + '▯'.repeat(10 - filled);
+    d.ring.material.color.set(inside && foes === 0 && Math.sin(T * 8) > 0 ? SAVE.crewCol : TURF[d.id]?.col || '#ffffff');
+    if (inside && foes === 0) {
+      CH.hold += dt;
+      CH.away = 0;
+      if (CH.hold >= need) { claim(d.id, myCrew(), SAVE.crewCol, true); return finishCh(true, d.name.toUpperCase() + ' IS YOURS'); }
+    } else if (!inside) {
+      CH.hold = Math.max(0, CH.hold - dt * .5);
+      CH.away = CH.arrived && dd > 40 ? CH.away + dt : 0;
+      if (CH.away > 6) return finishCh(false, 'YOU LEFT ' + d.name.toUpperCase());
+    }
+    if (!inside) line = dd < 3.8 && pvpSafe() ? 'WAIT FOR PROTECTION TO END' : `ENTER THE RING ON FOOT · ${bar} ${pct}% · ${Math.round(dd)}m`;
+    else if (foes === null) line = 'CHECKING CORNER DEFENSES…';
+    else if (foes) line = `CONTESTED · ${foes} DEFENDER${foes === 1 ? '' : 'S'} LEFT · ${bar} ${pct}%`;
+    else line = `TAKING OVER ${d.name.toUpperCase()} ${bar} ${pct}%`;
+  }
   $('chName').textContent = CH.name; $('chLine').textContent = line;
 }
 let target = null;
@@ -1580,6 +1619,8 @@ function netMsg(m) {
       o.paintHex = m.carPaint;
     }
     o.tx = m.x; o.tz = m.z; o.ty = Number.isFinite(m.y) ? clamp(m.y, -.35, 16) : null; o.tyaw = m.yaw; o.sp = m.sp; o.inCar = m.car;
+    o.corner = typeof m.corner === 'string' && m.corner.length <= 8 ? m.corner : undefined;
+    o.cornerSafe = m.cornerSafe !== false;
     o.seatY = !m.car && Number.isFinite(m.seatY) && o.ty !== null && Math.abs(m.seatY - o.ty) < .95 ? m.seatY : null; o.ko = !!m.ko; o.cu = !!m.cu; o.safe = !!m.safe; o.roamSafe = !!m.roamSafe; o.hp = m.hp; o.visitAvailable = m.visitAvailable === true && o.cu; o.visitBooth = Number.isInteger(m.visitBooth) && m.visitBooth >= 0 && m.visitBooth < 4 ? m.visitBooth : null; o.visitPacketAt = Date.now(); if (o.x === 0 && o.z === 0) { o.x = m.x; o.z = m.z; } }
   else if (m.t === 'turf') {
     if (mergeTurf({ [m.id]: { crew: m.crew, col: m.col, t: m.turfAt ?? Date.now() } })) {
@@ -1650,6 +1691,7 @@ let netT = 0;
 function netTick(dt) { netT += dt; if (netT > 0.12 && ch) { netT = 0; const s = pl.car ? myCar : pl; netSend({ t: 'pos', x: +s.x.toFixed(2), z: +s.z.toFixed(2), yaw: +(pl.car ? myCar.yaw : pl.yaw).toFixed(2), sp: +(pl.car ? myCar.speed : pl.sp || 0).toFixed(1), y: +pl.y.toFixed(2), car: !!pl.car, carModel: pl.car?.model, carPaint: pl.car ? '#' + pl.car.paint.color.getHexString() : undefined,
       rideTrip: rides.trip?.id, rideGuest: rides.trip?.guest?.id,
       rideDriver: rides.passenger?.driver, passengerTrip: rides.passenger?.trip, rideToken: rides.passenger?.token,
+      corner: takeoverCorner(), cornerSafe: !canContestCorner(),
       seatY: furniture.seat ? +(furniture.seat.h - .85).toFixed(2) : undefined, ko: ck.K.dead ? 1 : 0, cu: ck.custody() ? 1 : 0, roamSafe: !canConfront() ? 1 : 0, safe: pvpSafe() ? 1 : 0, hp: Math.round(ck.K.hp), visitAvailable: inmateReady() && !prisonVisits.active, visitBooth: prisonVisits.active?.booth ?? null }); }
   for (const [peer,o] of OTHERS) { if (o.tx === undefined) continue; const k = 1 - Math.exp(-dt * 8); o.x = lerp(o.x, o.tx, k); o.z = lerp(o.z, o.tz, k); o.yaw += wrapA(o.tyaw - o.yaw) * k;
     const visible = Math.hypot(o.x - pl.x, o.z - pl.z) < Q.viewDist * 1.35;
@@ -2403,7 +2445,7 @@ const PROG = window.DC_PROG = installProgress({ SAVE, save, toast: (t, ms) => to
 SAVE.stats = Object.assign({ jobs: 0, challenges: 0, earned: 0 }, SAVE.stats || {});
 const SIG = installSignals({ scene, city, pl, ck, toast: (t, ms) => toast(t, ms), SAVE, paintCash: () => paintCash() });
 function canConfront() {
-  return state === 'play' && !CH && !pl.car && !carTransition && !ck.K.dead && !ck.custody() &&
+  return state === 'play' && !CH && !visibleCar() && !carTransition && !ck.K.dead && !ck.custody() &&
     !FIT.active && !PH.open && !pvpSafe() && !ck.indoors() && !inShop(pl.x, pl.z);
 }
 function isStreetFoe(foe) {
@@ -2424,8 +2466,18 @@ function hitStreetFoe(foe, damage) {
   foe.flinch = .25;
   if (foe.hp <= 0) { foe.hp = foe.maxhp ?? 30; foe.fight = 0; foe.wind = 0; ck.knockPed(foe); }
 }
-const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.position.z, yaw: cam.yaw, range: [34, 42, 54, 68, 83][Q.level] }), canConfront, isStreetFoe, streetFoe, hitStreetFoe, onNpcLoot: dropNpcLoot,
-  net: { id: meId, send: netSend, host: isHost, fromHost: id => id === gangHostId(), look: netLook, peers: () => [...OTHERS.entries()].filter(([, o]) => o.meta).map(([id, o]) => ({ id, x: o.x, z: o.z, y: o.ty, car: !!o.inCar, safe: !!(o.safe || o.roamSafe || o.tx === undefined), ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up })) },
+const G = installGangs({ patrolView: () => ({ x: camera.position.x, z: camera.position.z, yaw: cam.yaw, range: [34, 42, 54, 68, 83][Q.level] }), canConfront, canContest: canContestCorner, takeoverCorner, isStreetFoe, streetFoe, hitStreetFoe, onNpcLoot: dropNpcLoot,
+  net: {
+    id: meId, send: netSend, host: isHost, fromHost: id => id === gangHostId(), look: netLook,
+    peers: () => {
+      const now = Date.now();
+      return [...OTHERS.values()].filter(o => o.meta && now - o.visitPacketAt < 1800).map(o => ({
+        id: o.id, x: o.tx, z: o.tz, y: o.ty, car: !!(o.inCar || o.rideDriver),
+        safe: !!(o.safe || o.roamSafe), corner: o.corner, cornerSafe: o.cornerSafe,
+        ko: !!o.ko, cu: !!o.cu, crew: o.meta.crew, up: o.meta.up,
+      }));
+    },
+  },
   scene, city, pl, DISTRICTS, TURF, SAVE, save, toast, feed, ck, claim, paintTurf, myCrew, paintCash });
 const HOSP = installHospital({ scene, city, ck, pl, SAVE, save, toast, paintCash, chatter, L: lotAt(...HOSP_BLOCK), peds: () => PEDS, me: () => me, audio, moved: () => { cam.init = false; pl.vx = pl.vz = 0; } });
 const MIS = installMissions({
