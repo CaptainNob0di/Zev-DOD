@@ -14,6 +14,7 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #talk.on{opacity:1}#talk img{width:40px;height:40px;border-radius:50%}
 .bar{position:fixed;left:0;right:0;display:flex;justify-content:center;gap:6px;align-items:center;padding:6px;z-index:1}
 
+#streak{color:#ffd60a;white-space:nowrap;font-size:clamp(10px,3vw,14px)}
 .fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .fx>*{position:absolute;top:-70px;opacity:.38;animation:fall linear infinite;border-radius:50%}
 .fx .fc{width:40px;height:56px;border-radius:6px;background:#fdfbf4;color:#100814;font:18px/56px Anton,Impact}.fx .fc.red{color:#d11830}
@@ -69,12 +70,12 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 #cd.on{display:block;animation:cdpop .9s ease-out}
 @keyframes cdpop{0%{transform:scale(2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.85);opacity:.9}}
 </style></head><body><script src="../zev-store/zev-store.js?v=8"></script>
-<div class="bar hud" style="top:0"><span id="sc"></span><span id="gr" style="color:#ff8c28"></span></div>
+<div class="bar hud" style="top:0"><span id="sc"></span><span id="streak" aria-live="polite" hidden></span><span id="gr" style="color:#ff8c28"></span></div>
 <div id="board"></div>
 <div class="bar" style="bottom:4px"><button class="btn small alt" id="undo">UNDO</button><button class="btn small alt" id="hint">HINT</button><button class="btn small" id="auto">AUTO</button><button class="btn small" id="spark">SPARK UP</button><button class="btn small" id="xray">X-RAY 0</button><button class="btn small alt" id="menu">MENU</button></div>
 <section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button><button class="btn alt" id="bAcct">ACCOUNT / SIGN IN</button>
-<div class="panel">Classic Klondike. Build the four A+ piles from Ace to King by suit. Stack columns downward, alternating red and black. Only a King (Perci) fills an empty column.<br>Tap a card to move it to the best spot, or drag it.<br><b>K</b> Perci &bull; <b>Q</b> Miracle &bull; <b>J</b> Jessica &bull; <b>10</b> Mixi &bull; <b>A</b> A+<br>Mature mode: <b>SPARK UP</b> lets Perci see face-down cards for 5 seconds.</div><button class="btn small alt mat"></button></section>
-<section class="screen" id="sEnd"><h2 id="endTitle">YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
+<div class="panel">Classic Klondike. Build the four A+ piles from Ace to King by suit. Stack columns downward, alternating red and black. Only a King (Perci) fills an empty column.<br>Tap a card to move it to the best spot, or drag it.<br><b>STREAK BONUS:</b> Reveal a hidden card or send a card to an A+ pile for the first time. At 3, 5, and 8 in a row, earn +10, +20, or +30 per move. Draws keep your streak; recycling or moving without progress breaks it.<br><b>K</b> Perci &bull; <b>Q</b> Miracle &bull; <b>J</b> Jessica &bull; <b>10</b> Mixi &bull; <b>A</b> A+<br>Mature mode: <b>SPARK UP</b> lets Perci see face-down cards for 5 seconds.</div><button class="btn small alt mat"></button></section>
+<section class="screen" id="sEnd"><h2 id="endTitle">YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div id="endStreak" class="panel" hidden></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
 <style>#board{position:fixed;left:0;right:0;top:36px;bottom:52px}
 .card{position:absolute;border-radius:6px;background:#fdfbf4;border:1.5px solid #100814;color:#100814;overflow:hidden;cursor:pointer;transition:left .15s,top .15s;box-shadow:0 1px 3px #0008}
 .card.red{color:#d11830}.card b{position:absolute;left:3px;top:1px;font:calc(var(--w)*.34)/1.1 Anton,Impact,sans-serif;white-space:nowrap}
@@ -215,9 +216,23 @@ const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>200)hist.shift()};
 const pile=n=>n[0]==='t'?S.t[+n[1]]:n[0]==='f'?S.f[+n[1]]:S.waste;
 const tableau=['t0','t1','t2','t3','t4','t5','t6'],foundations=['f0','f1','f2','f3'];
 function fits(c,to,count){const p=pile(to),top=p[p.length-1];if(to[0]==='f')return count===1&&c.s===+to[1]&&c.r===p.length;if(to[0]==='t')return top?top.up&&red(top)!==red(c)&&top.r===c.r+1:c.r===12;return false}
-function move(from,i,to){sfx('card',20);snap();const p=pile(from),cards=p.splice(i);pile(to).push(...cards);S.moves++;
+function streakState(){
+ return S.streak??={count:0,best:0,points:0,last:0,banked:S.f.map(p=>p.length)};
+}
+function updateStreak(st,c,foundation,flip){
+ // Pulling a card down and putting it back cannot score a second streak step.
+ const fresh=foundation&&c.r>=st.banked[c.s];
+ if(fresh)st.banked[c.s]=c.r+1;
+ st.count=flip||fresh?st.count+1:0;
+ st.best=Math.max(st.best,st.count);
+ st.last=st.count>=8?30:st.count>=5?20:st.count>=3?10:0;
+ st.points+=st.last;
+ S.score+=st.last;
+}
+function move(from,i,to){sfx('card',20);const st=streakState();snap();const p=pile(from),cards=p.splice(i);pile(to).push(...cards);S.moves++;
  if(to[0]==='f'){S.score+=ZevStore.has('sol_double')?20:10;if(Math.random()<.35)line('up')}else if(from==='w')S.score+=5;if(from[0]==='f')S.score=Math.max(0,S.score-10);
  const last=p[p.length-1],flip=from[0]==='t'&&last&&!last.up;if(flip){last.up=true;S.score+=5}
+ updateStreak(st,cards[0],to[0]==='f',flip);
  fails=0;undos=0;if(to[0]==='f'||flip){run++;if(run>=3&&run%2===1)hot(run);if(to[0]==='f'&&S.f.reduce((a,q)=>a+q.length,0)%10===0)sparks++}after()}
 function after(){
  render();
@@ -231,6 +246,9 @@ function after(){
 }
 function finishSoloDeal(won){
  const {score,moves,draw}=S;
+ const st=streakState();
+ $('endStreak').hidden=!st.best;
+ $('endStreak').textContent='Best streak: '+st.best+' • Streak points earned: '+st.points;
  clearTimeout(peekT);clearFx();peek=false;drag=null;hist=[];S=null;save();
  sfx(won?'win':'lose',[80,60,160]);
  $('endTitle').textContent=won?'YOU BEAT BROKE-PILOT':'NO MOVES LEFT';
@@ -269,7 +287,7 @@ function stockHasMove(){
  }
  return false;
 }
-function stockTap(){if(!S||!S.stock.length&&!S.waste.length)return;sfx('card',15);snap();if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];if(!ZevStore.has('sol_recycle'))S.score=Math.max(0,S.score-20);run=0;cold()}S.moves++;after()}
+function stockTap(){if(!S||!S.stock.length&&!S.waste.length)return;sfx('card',15);const st=streakState();snap();st.last=0;if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];if(!ZevStore.has('sol_recycle'))S.score=Math.max(0,S.score-20);run=0;st.count=0;cold()}S.moves++;after()}
 function layout(){W=B.clientWidth;H=B.clientHeight;CW=Math.min((Math.min(W,900)-4)/7-1,H/4.6);CH=CW*1.7}
 const X=i=>(W-(CW*7+6))/2+i*(CW+1);
 function el(cls,x,y,html){const d=document.createElement('div');d.className=cls;d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+CW+'px;height:'+CH+'px;--w:'+CW+'px';d.innerHTML=html||'';B.appendChild(d);return d}
@@ -283,7 +301,10 @@ function render(){if(!S)return;layout();B.innerHTML='';
  for(let s=0;s<4;s++){const p=S.f[s];el('slot',X(3+s),4,'A+ '+SUITS[s]);if(p.length)card(p[p.length-1],X(3+s),4,'f'+s,p.length-1)}
  const y0=CH+14,room=H-y0-CH-4;
  S.t.forEach((p,n)=>{el('slot',X(n),y0,'K');let need=p.slice(0,-1).reduce((a,c)=>a+(c.up?.34:peek?.3:.14)*CH,0),k=need>room?room/need:1,y=y0;p.forEach((c,i)=>{card(c,X(n),y,'t'+n,i);y+=(c.up?.34:peek?.3:.14)*CH*k})});
- $('sc').textContent=inMatch()?Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' • YOU '+onPiles():'SCORE '+S.score+' • MOVES '+S.moves;const g=S.f.reduce((a,p)=>a+p.length,0);$('gr').textContent=inMatch()?'RIVAL '+(Net.match.opp||'0'):'GRADE '+(g>40?'A':g>26?'B':g>13?'C':g>3?'D':'F');
+ paintScore();
+ const st=streakState(),badge=$('streak'),label='STREAK '+st.count+(st.last?' +'+st.last:'');
+ badge.hidden=false;if(badge.textContent!==label)badge.textContent=label;
+ const g=S.f.reduce((a,p)=>a+p.length,0);$('gr').textContent=inMatch()?'RIVAL '+(Net.match.opp||'0'):'GRADE '+(g>40?'A':g>26?'B':g>13?'C':g>3?'D':'F');
  if(mature&&g>=13&&S.buff<1){S.buff=1;S.score+=50;smoke();popup('perci','KUSH BREAK','+50. Pack is LOUD.');say('perci','DREAM KUSH break. +50. High as hell and still winning.')}
  if(mature&&g>=26&&S.buff<2){S.buff=2;S.score+=50;smoke();popup('perci','MUNCHIES','+50. Who got snacks?');say('perci','MUNCHIES! +50. Damn that burger good.')}}
 let drag=null;
@@ -333,7 +354,7 @@ $('again').onclick=menu;$('d1').onclick=()=>newGame(1);$('d3').onclick=()=>newGa
 addEventListener('resize',render);
 function entered(){if(!resume())menu()}
 $('spark').onclick=()=>{if(!S||!sparks||peek||!mature||inMatch())return;sparks--;peek=true;smoke();popup('perci','THIRD EYE OPEN','Perci sparks up and sees the hidden cards.');sfx('win',[60,60,60]);render();peekT=setTimeout(()=>{peek=false;render()},5000)};
-function quit(){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);peek=false;clearFx();S=null;save();hist=[];drag=null;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';menu()}
+function quit(){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);peek=false;clearFx();S=null;save();hist=[];drag=null;B.innerHTML='';$('sc').textContent='';$('streak').hidden=true;$('gr').textContent='';menu()}
 function boardModes(){return [['draw1','DRAW 1'],['draw3','DRAW 3']]}
 /* ===== ZEV Store: perks bought with Zev Coins (shared with every Perci Shorti game) or money ===== */
 function xrayBtn(){$('xray').textContent='X-RAY '+ZevStore.count('sol_xray')}
@@ -347,8 +368,13 @@ ZevStore.init({game:'solitaire',title:'SOLITAIRE STORE',onChange:xrayBtn,items:[
 xrayBtn();
 const NET_MODES=[['race','DEAL RACE','Same cards. First to finish wins, or most cards up after 5 minutes.'],['blitz','BLITZ','Same cards. 3 minutes, highest score wins.']];
 const onPiles=()=>S?S.f.reduce((a,p)=>a+p.length,0):0;
+function paintScore(){
+ $('sc').textContent=inMatch()
+  ? Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' • YOU '+(Net.match.mode==='blitz'?S.score+' PTS':onPiles())
+  : 'SCORE '+S.score+' • MOVES '+S.moves;
+}
 function netStart(mode,seed){paused=false;left=mode==='blitz'?180:300;const end_=Date.now()+left*1000;newGame(1,seed);if(!S)return;
- clock=setInterval(()=>{if(!inMatch()||!S)return clearInterval(clock);left=Math.max(0,Math.ceil((end_-Date.now())/1000));$('sc').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' • YOU '+onPiles();
+ clock=setInterval(()=>{if(!inMatch()||!S)return clearInterval(clock);left=Math.max(0,Math.ceil((end_-Date.now())/1000));paintScore();
   if(!left)finishOnlineDeal()},500)}
 function finishOnlineDeal(reason){
  if(Net.match.mode==='blitz')submitFinal(S.score,S.score+' pts',reason);
@@ -358,7 +384,7 @@ function netStop(){clearInterval(clock);S=null;drag=null}
 function netState(){return {label:Net.match.mine?.label||(Net.match.mode==='blitz'?S.score+' pts':onPiles()+' cards'),n:Net.match.n}}
 function netPaint(){$('gr').textContent='RIVAL '+Net.match.opp}
 function netAttack(){}
-function quitToScreen(id){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);clearFx();options(false);S=null;hist=[];drag=null;peek=false;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';show(id)}
+function quitToScreen(id){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);clearFx();options(false);S=null;hist=[];drag=null;peek=false;B.innerHTML='';$('sc').textContent='';$('streak').hidden=true;$('gr').textContent='';show(id)}
 
 /* ===== 1v1 online: Supabase Realtime broadcast, same project as laser tag. Nothing is stored. ===== */
 const Net={ch:null,host:false,room:'',me:'',opp:null,match:null,timer:0,last:0};
