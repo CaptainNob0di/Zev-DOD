@@ -141,6 +141,8 @@ export function installNetwork(ctx) {
   function decline(id) { N.orders = N.orders.filter((q) => q.id !== id || q.state !== 'new'); }
   const canSendCrew = () => Boolean(SAVE.crew && ctx.canDispatchCrew?.() !== false);
   const onCrewRun = () => N.orders.find(o => o.state === 'crew');
+  const secondsLeft = seconds => Math.max(0, Math.ceil(seconds)) + 's';
+  const crewETA = order => secondsLeft((order.delivery.due - Date.now()) / 1000);
   let courier = null;
   function clearCourier() {
     if (!courier) return;
@@ -185,8 +187,6 @@ export function installNetwork(ctx) {
     if (!o) { clearCourier(); return; }
     if (o.delivery.crew !== SAVE.crew) { recall(o.id, true); ctx.redraw(); return; }
     const now = Date.now(), seconds = (o.delivery.due - now) / 1000;
-    const eta = document.querySelector('[data-ncrew-eta]');
-    if (eta && eta.textContent !== `${Math.max(0, Math.ceil(seconds))}s`) eta.textContent = `${Math.max(0, Math.ceil(seconds))}s`;
     if (seconds > 0) { courierTick(dt, o, seconds); return; }
     const c = chip(o.prod), before = rankIdx();
     const outcome = settleChipRunner(N, o, c, now, ck.immune());
@@ -277,6 +277,26 @@ export function installNetwork(ctx) {
   }
 
   /* ---------- THE NETWORK app ---------- */
+  function ordersRevision() {
+    if (tab !== 'orders') return null;
+    // Clock text changes independently so a timer refresh keeps the active buttons and scroll position.
+    return JSON.stringify([N.rep, pressure(), N.lab, Boolean(SAVE.crew), canSendCrew(),
+      CHIPS.map(c => N.inv[c.id].n), N.orders.map(o => [o.id, o.state])]);
+  }
+  function refreshOrders(root) {
+    const runner = onCrewRun();
+    const eta = root.querySelector('[data-ncrew-eta]');
+    if (runner && eta) {
+      const value = crewETA(runner);
+      if (eta.textContent !== value) eta.textContent = value;
+    }
+    for (const label of root.querySelectorAll('[data-norder-ttl]')) {
+      const order = N.orders.find(o => o.id === label.dataset.norderTtl);
+      if (!order) continue;
+      const value = secondsLeft(order.ttl);
+      if (label.textContent !== value) label.textContent = value;
+    }
+  }
   function html() {
     const r = rankIdx(), RR = RANKS[r], nx = RANKS[r + 1], p = pressure(), f = nx ? (N.rep - RR.rep) / (nx.rep - RR.rep) : 1;
     let h = `<div class="netApp"><div class="nh"><span class="nt">THE NETWORK</span><span class="nr">${RR.name.toUpperCase()}</span></div>
@@ -288,12 +308,15 @@ export function installNetwork(ctx) {
       h += '<div class="nc"><b>Crew deliveries</b><small>Send one NPC runner at a time. A successful crew delivery pays 85% of the normal sale.</small></div>';
       for (const o of list) { const c = chip(o.prod), P = PERSONAS.find((q) => q.id === o.pers), have = N.inv[c.id].n;
         if (o.state === 'crew') {
-          const eta = Math.max(0, Math.ceil((o.delivery.due - Date.now()) / 1000));
-          h += `<div class="nc"><b>${o.name} · Crew en route</b><small>${o.qty}× ${c.name} · stock reserved · ETA <span data-ncrew-eta>${eta}s</span></small><button class="nbtn alt" data-ncancel="${o.id}">RECALL RUNNER</button></div>`;
+          h += `<div class="nc"><b>${o.name} · Crew en route</b><small>${o.qty}× ${c.name} · stock reserved · ETA <span data-ncrew-eta>${crewETA(o)}</span></small><button class="nbtn alt" data-ncancel="${o.id}">RECALL RUNNER</button></div>`;
           continue;
         }
-        const send = `<button class="nbtn alt" data-ncrew="${o.id}" ${!permitted || busy || have < o.qty ? 'disabled' : ''}>SEND CREW</button>`;
-        h += `<div class="nc"><b>${o.name}</b> <small style="display:inline;color:#ffd60a">${P.label}${o.big ? ' · BIG ORDER' : ''}</small><div class="msg">"${o.qty}× ${c.name}. ${rnd(P.line)}"</div><small><span class="chip" style="background:${c.col}"></span>${o.qty} bags · ${money(o.each)} each · ${money(o.qty * o.each)} · you have ${have} · ${Math.ceil(o.ttl)}s</small>
+        const short = o.qty - have;
+        const blocked = !SAVE.crew ? 'Join or create a crew to send a runner.' :
+          !permitted ? 'Crew dispatch is unavailable right now.' : busy ? 'Your runner is on another delivery.' :
+          short > 0 ? `Need ${short} more ${c.name} bag${short === 1 ? '' : 's'}.` : '';
+        const send = `<button class="nbtn alt" data-ncrew="${o.id}" ${blocked ? 'disabled' : ''}>SEND CREW</button>${blocked ? `<small>${blocked}</small>` : ''}`;
+        h += `<div class="nc"><b>${o.name}</b> <small style="display:inline;color:#ffd60a">${P.label}${o.big ? ' · BIG ORDER' : ''}</small><div class="msg">"${o.qty}× ${c.name}. ${rnd(P.line)}"</div><small><span class="chip" style="background:${c.col}"></span>${o.qty} bags · ${money(o.each)} each · ${money(o.qty * o.each)} · you have ${have} · <span data-norder-ttl="${o.id}">${secondsLeft(o.ttl)}</span></small>
           ${o.state === 'new' ? `<button class="nbtn" data-na="${o.id}">ACCEPT</button><button class="nbtn alt" data-nd="${o.id}">PASS</button>${send}` : `<button class="nbtn" data-np="${o.id}">ROUTE TO ${o.name.toUpperCase()}</button>${send}<small>Meet them and press USE to hand it over.</small>`}</div>`; } }
     if (tab === 'stash') { h += `<div class="nc"><b>Stash</b><small>Bags · average quality</small>${CHIPS.map((c) => `<small><span class="chip" style="background:${c.col}"></span>${c.name}: <b>${N.inv[c.id].n}</b> bags · ${N.inv[c.id].q}% ${r < c.rank ? '· 🔒 ' + RANKS[c.rank].name : ''}</small>`).join('')}</div>`;
       if (N.lab) { const pool = CHIPS.filter((c) => c.rank <= r); h += `<div class="nc"><b>Lab · STORAGE 24 · level ${N.lab}</b><small>${lvl().batch} bags per batch · jam chance ${Math.round(lvl().fail * 100)}%</small><small>Cooking next:</small>${pool.map((c) => `<button class="nbtn ${N.cook === c.id ? '' : 'alt'}" data-ncook="${c.id}">${c.name}</button>`).join('')}`;
@@ -318,5 +341,5 @@ export function installNetwork(ctx) {
     go('[data-nlow]', () => { const cst = Math.round(300 + N.heat * 12); if (SAVE.cash < cst) { toast(`Need ${money(cst)}`); return; } SAVE.cash -= cst; N.heat = Math.max(0, N.heat - 50); paintCash(); save(); toast('Laying low. Police pressure down'); }); }
 
   paintStash();
-  return { paintStash, cornerChipStock, sellCornerChip, forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
+  return { paintStash, cornerChipStock, sellCornerChip, forceOrder: (big) => newOrder(big), get dbg() { return { orderT: +orderT.toFixed(1), marketT: +marketT.toFixed(1) }; }, tick, html, bind, target, ordersRevision, refreshOrders, get badge() { return N.orders.filter((o) => o.state === 'new').length; }, lab, N };
 }

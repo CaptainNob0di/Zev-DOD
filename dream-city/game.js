@@ -50,7 +50,7 @@ import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { installFitness, posePerson } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=8';
 import { installOps } from './ops.js?v=16';
-import { installNetwork, CHIPS } from './network.js?v=21';
+import { installNetwork, CHIPS } from './network.js?v=22';
 
 const $ = (id) => document.getElementById(id);
 const makePerson = (look, opts) => addStreetwear(makeBasePerson(look, opts));
@@ -2762,6 +2762,8 @@ function phDraw() {
     h = apartmentMedia.html(mediaUnit(), mediaControl?.kind);
   } else if (PH.app === 'network') {
     h = cur + NET.html();
+    PH.networkOrders = NET.ordersRevision();
+    PH.networkChallenge = CH;
   } else if (PH.app === 'corner') {
     h = cornerSales.view();
     PH.cornerRevision = cornerSales.revision();
@@ -2974,7 +2976,30 @@ function phoneTick(dt) {
   PH.offerT -= dt; for (const o of PH.offers) o.ttl -= dt;
   if (PH.offers.some((o) => o.ttl <= 0)) { PH.offers = PH.offers.filter((o) => o.ttl > 0); phNote(null); }
   if (PH.offerT <= 0) { PH.offerT = 35 + Math.random() * 25; if (!CH && !ck.custody() && PH.offers.length < 2) { const g = GIGS[Math.floor(Math.random() * GIGS.length)], o = Object.assign({}, g, { id: Math.random().toString(36).slice(2, 8), ttl: 25 }); PH.offers.push(o); phNote(o); audio.blip(880, 1320, 0.12, 'sine', 0.06); audio.blip(1320, 1760, 0.12, 'sine', 0.05, 0.15); setTimeout(() => { if (PH.offers[0] === o) $('phNote').classList.remove('on'); }, 9000); } }
-  PH.drawT = (PH.drawT || 0) - dt; if (PH.open && PH.app === 'map') { if (PH.drawT <= 0) { PH.drawT = 0.15; drawBigMap(); paintMapCard(); } } else if (PH.drawT <= 0) { PH.drawT = PH.open ? 0.5 : 1; if (PH.open && PH.app === 'corner') { $('phClock').textContent = nowStr(); if (PH.cornerRevision !== cornerSales.revision()) phDraw(); else cornerSales.refresh($('phScr')); } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) { $('phClock').textContent = nowStr(); } else phDraw(); }
+  PH.drawT = (PH.drawT || 0) - dt;
+  if (PH.drawT > 0) return;
+  if (PH.open && PH.app === 'map') {
+    PH.drawT = .15;
+    drawBigMap();
+    paintMapCard();
+    return;
+  }
+  PH.drawT = PH.open ? .5 : 1;
+  if (PH.open && PH.app === 'corner') {
+    $('phClock').textContent = nowStr();
+    if (PH.cornerRevision !== cornerSales.revision()) phDraw();
+    else cornerSales.refresh($('phScr'));
+  } else if (PH.open && PH.app === 'network' && PH.networkOrders !== null) {
+    $('phClock').textContent = nowStr();
+    if (PH.networkOrders !== NET.ordersRevision() || PH.networkChallenge !== CH) phDraw();
+    else {
+      NET.refreshOrders($('phScr'));
+      const line = $('phScr').querySelector('.cur small');
+      if (line && line.textContent !== $('chLine').textContent) line.textContent = $('chLine').textContent;
+    }
+  } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) {
+    $('phClock').textContent = nowStr();
+  } else phDraw();
 }
 $('hPhone').onclick = (e) => { e.stopPropagation(); if (state === 'play') phToggle(); };
 $('lobbyCallNotice').onclick = () => { if (state === 'play') phApp('calls'); };
