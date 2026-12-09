@@ -133,6 +133,57 @@ async function openCrew(page) {
     assert.equal(await b.page.evaluate(() => JSON.parse(localStorage.getItem('dct_save_v1')).turf['1-1'].crew), 'GOLD');
     console.log('PASS two-client territory sync and captures, with untagged defenders and player tags on foot and in cars');
 
+    const startingPosts = await a.page.evaluate(() => window.__dct.G.MEN
+      .filter(m => m.team === 'def' && m.d.id === '1-1').map(m => ({ id: m.id, x: m.x, z: m.z })));
+    await a.page.waitForFunction(posts => window.__dct.G.MEN.some(m => posts.some(p =>
+      p.id === m.id && Math.hypot(m.x - p.x, m.z - p.z) > 1.35)), startingPosts);
+    const guest = await b.page.evaluate(() => {
+      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
+      Object.assign(DCT.pl, { x: d.x, z: d.z, y: .25, vx: 0, vz: 0, ground: true });
+      DCT.PVP.protectT = 0;
+      return { id: DCT.meId, hp: DCT.ck.K.hp };
+    });
+    await b.page.waitForFunction(() => document.querySelector('#toast').textContent.includes("This corner's held"));
+    assert.equal(await b.page.evaluate(() => DCT.ck.K.hp), guest.hp);
+    assert.ok(packets.some(p => p.ev === 'corner-check' && p.d === '1-1' && p.to === guest.id));
+    await b.page.waitForFunction(() => document.querySelector('#tCar').textContent === 'TAKE OVER');
+    await b.page.locator('#tCar').tap();
+    await b.page.waitForFunction(hp => DCT.ck.K.hp < hp &&
+      document.querySelector('#chLine').textContent.includes('CONTESTED'), guest.hp);
+    assert.equal(await b.page.evaluate(() => DCT.CH.hold), 0);
+    assert.ok(packets.some(p => p.ev === 'corner-shot' && p.d === '1-1' && p.to === guest.id));
+    await b.page.evaluate(() => {
+      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
+      Object.assign(DCT.pl, { x: d.L.x0 - 9, z: d.z, vx: 0, vz: 0 });
+    });
+    await a.page.waitForFunction(() => !window.__dct.G.MEN.some(m => m.d.id === '1-1' && m.cornerTarget));
+    const fired = packets.filter(p => p.ev === 'corner-shot').length;
+    await b.page.waitForFunction(() => document.querySelector('#chLine').textContent.includes('ENTER THE RING'));
+    assert.equal(packets.filter(p => p.ev === 'corner-shot').length, fired);
+    await b.page.evaluate(() => {
+      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
+      Object.assign(DCT.pl, { x: d.x, z: d.z, y: .25, vx: 0, vz: 0 });
+    });
+    await a.page.waitForFunction(() => window.__dct.G.MEN.some(m => m.team === 'def' && m.d.id === '1-1' && m.cornerTarget));
+    await b.page.evaluate(() => {
+      for (const m of window.__dct.G.targets().filter(m => m.team === 'def' && m.d.id === '1-1')) {
+        m.gangHit(40);
+        m.gangHit(40);
+      }
+    });
+    await a.page.waitForFunction(() => {
+      const guards = window.__dct.G.MEN.filter(m => m.team === 'def' && m.d.id === '1-1');
+      return guards.length === 2 && guards.every(m => m.down > 0);
+    });
+    await b.page.waitForFunction(() => DCT.CH.hold > .3);
+    await b.page.evaluate(() => { DCT.CH.hold = DCT.CH.need - .12; });
+    await b.page.waitForFunction(() => !DCT.CH && DCT.TURF['1-1'].crew === 'BLUE');
+    await a.page.waitForFunction(() => DCT.TURF['1-1'].crew === 'BLUE');
+    await a.page.evaluate(() => DCT.claim('1-1', 'GOLD', '#ffbd44', true));
+    await b.page.waitForFunction(() => DCT.TURF['1-1'].crew === 'GOLD');
+    console.log('PASS corner patrols, warning without damage, guest takeover defense and retreat, and synchronized capture after defeating the crew');
+
+
     await a.page.keyboard.press('Tab');
     await a.page.locator('#phHome').click();
     await a.page.locator('[data-app="calls"]').click();
@@ -169,14 +220,35 @@ async function openCrew(page) {
         DCT.PVP.protectT = 0;
       }, { district, offset });
     }
-    await walkToFlag(a.page, '1-1', -1);
-    await walkToFlag(b.page, '1-1', 4);
-    // The host needs the guest's position and the cleared phone protection before the hit arrives.
-    await a.page.waitForFunction(() => {
-      const d = DCT.DISTRICTS.find(d => d.id === '1-1');
-      const guest = [...DCT.OTHERS.values()][0];
-      return guest && !guest.roamSafe && !guest.safe && Math.hypot(guest.x - d.x - 4, guest.z - d.L.z0 - 1.2) < 1.2;
+    // Use a clear stretch near a patrolling guard so this tests visible PvP.
+    const fight = await a.page.evaluate(() => {
+      const { city } = DCT, spots = [];
+      const guards = window.__dct.G.MEN.filter(m => m.team === 'def' && m.d.id === '1-1' && m.crew === 'GOLD');
+      for (const guard of guards) {
+        for (let step = 0; step < 12; step++) {
+          const angle = step * Math.PI / 6;
+          const at = { x: guard.x + 4 * Math.cos(angle), z: guard.z + 4 * Math.sin(angle) };
+          if (DCT.inShop(at.x, at.z) || city.collide({ ...at }, .55, .25).hit ||
+              city.blocked(guard.x, guard.z, at.x, at.z)) continue;
+          const other = spots.find(p => Math.hypot(p.x - at.x, p.z - at.z) > 3 &&
+            !city.blocked(at.x, at.z, p.x, p.z) && !city.blocked(guard.x, guard.z, p.x, p.z));
+          if (other) return [other, at];
+          spots.push(at);
+        }
+      }
+      throw new Error('No clear space visible to the corner crew');
     });
+    await Promise.all([a, b].map(({ page }, i) => page.evaluate(at => {
+      Object.assign(DCT.pl, { ...at, y: .25, vx: 0, vz: 0 });
+      DCT.PVP.protectT = 0;
+    }, fight[i])));
+    await a.page.waitForFunction(at => {
+      const guest = [...DCT.OTHERS.values()][0];
+      const { city, pl } = DCT;
+      return guest && !guest.roamSafe && !guest.safe && Math.hypot(guest.tx - at.x, guest.tz - at.z) < 1.2 &&
+        window.__dct.G.MEN.some(m => m.team === 'def' && m.crew === 'GOLD' && m.d.id === '1-1' && m.down <= 0 &&
+          !city.blocked(m.x, m.z, pl.x, pl.z) && !city.blocked(m.x, m.z, guest.tx, guest.tz));
+    }, fight[1]);
     await b.page.waitForFunction(() => DCT.pvpTargets().length === 1);
     const hpByPlayer = await b.page.evaluate(() => {
       const target = DCT.pvpTargets()[0];
