@@ -177,7 +177,7 @@ export function installCrime(ctx) {
     if (w.explosive) launch(w); else for (let k = 0; k < (w.pellets || 1); k++) shootRay(w, sp);
     const mz = muzzle(); burst(mz, '#ffd36a', 3, 0.07); flashLight(mz); sound(w.id);
     if (police.officers.some((o) => !(o.down > 0) && Math.hypot(o.x - pl.x, o.z - pl.z) < 35 && !city.blocked(o.x, o.z, pl.x, pl.z))) crime(1, 'Shots fired near a cop', 'shots');
-    for (const q of ctx.peds()) if (!(q.down > 0) && Math.hypot(q.x - pl.x, q.z - pl.z) < 25) { q.flee = 4; const a = Math.random() * 6.28; q.tx = q.x + Math.cos(a) * 25; q.tz = q.z + Math.sin(a) * 25; }
+    for (const q of ctx.peds()) if (!(q.down > 0) && !(ctx.pedAttacked && q.fight > 0) && Math.hypot(q.x - pl.x, q.z - pl.z) < 25) { q.flee = 4; const a = Math.random() * 6.28; q.tx = q.x + Math.cos(a) * 25; q.tz = q.z + Math.sin(a) * 25; }
   }
   function shootRay(w, sp) {
     ray.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * sp * 2, (Math.random() - 0.5) * sp * 2), camera);
@@ -196,10 +196,14 @@ export function installCrime(ctx) {
     if (hit.gangHit) { hit.gangHit(dmg); return; }
     hit.hp = (hit.hp ?? (police.officers.includes(hit) ? 60 : 30)) - dmg;
     if (police.officers.includes(hit)) { if (hit.hp <= 0) { police.knock(hit); if (!w.paint) ctx.onNpcLoot?.(hit, 'officer'); hit.hp = 60; crime(2, 'Took down an officer', 'cop' + Math.random()); } else crime(2, 'Shot at an officer', 'shotcop'); }
-    else { if (hit.hp <= 0) { knockPed(hit); if (!w.paint) ctx.onNpcLoot?.(hit, 'street'); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); } else { crime(1, 'Shot at a civilian', 'civ'); hit.flee = 4; } }
+    else {
+      const defends = ctx.pedAttacked?.(hit);
+      if (hit.hp <= 0) { knockPed(hit); if (!w.paint) ctx.onNpcLoot?.(hit, 'street'); hit.hp = 30; crime(2, 'Took someone down', 'ped' + Math.random()); }
+      else { crime(1, 'Shot at a civilian', 'civ'); if (defends) counterPed(hit); else hit.flee = 4; }
+    }
   }
   function reload() { const w = WEAPONS[K.w], A = AMMO[w.id]; if (K.reload > 0 || A.mag === w.mag || A.res <= 0) return; K.reload = 1.1; audio.blip(300, 500, 0.2, 'triangle', 0.05); }
-  function knockPed(q) { if (q.down > 0) return; q.down = 10; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.45; if (chatter) chatter.bubble(q.p, 'Ow!', 1.2); }
+  function knockPed(q) { if (q.down > 0) return; q.fight = q.wind = q.swingT = 0; q.down = 10; q.p.root.rotation.x = -Math.PI / 2; q.p.root.position.y = 0.45; if (chatter) chatter.bubble(q.p, 'Ow!', 1.2); }
   function hurtMe(dmg) { if (K.dead) return; K.hurtT = T; const s = Math.min(K.sh, dmg); K.sh -= s; K.hp -= dmg - s; if (K.hp <= 0) { K.hp = 0; K.dead = true; down(); } }
   function down() {
     if (mode === 'jail' || mode === 'prison') { if (SAVE.custody) SAVE.custody.left += 15; for (const m of [...JUSTICE.inmates, ...(JUSTICE.jInmates || [])]) { m.fight = 0; m.hostile = false; } toast('Knocked out. Woke up in your cell. Infirmary +0:15', 2400); setTimeout(() => { const c = mode === 'jail' ? myJCell() : myPCell(); pl.x = c.cx; pl.z = c.cz + 0.5; K.hp = 100; K.dead = false; }, 2000); return; }
@@ -1720,6 +1724,7 @@ export function installCrime(ctx) {
       if (!(JUSTICE.alarm > 0)) { chatter.say(t.p, pick(['You just made a big mistake.', 'Code red! Inmate assault!', 'Backup to the yard!'])); toast('🚨 You hit a C.O. Every guard is coming for you.', 2600); SAVE.custody.left += 30; }
       JUSTICE.alarm = 14; JUSTICE.alarmWhy = 'Assaulted a C.O.'; JUSTICE.alarmHole = 60; return; }
     const cop = police.officers.includes(t), inmate = mode !== 'free', first = !(t.fight > 0);
+    const defends = !cop && !inmate && ctx.pedAttacked?.(t);
     if (inmate && first && !(t.hostile)) FIGHT.instigator = true;
     t.maxhp = t.maxhp || (cop ? 60 : inmate ? 45 : 30); t.hp = (t.hp ?? t.maxhp) - dmg; t.flinch = heavy ? 0.5 : 0.25;
     const kb = heavy ? 1.1 : 0.35, a = Math.atan2(t.x - pl.x, t.z - pl.z), p = { x: t.x + Math.sin(a) * kb, z: t.z + Math.cos(a) * kb }; city.collide(p, 0.35); t.x = p.x; t.z = p.z;
@@ -1733,8 +1738,13 @@ export function installCrime(ctx) {
     if (cop) { crime(2, 'Assaulted an officer', 'aoff'); return; }
     if (inmate) { if (first) chatter.bubble(t.p, pick(FOE_LINES.back), 1.6); t.fight = 14; return; }
     crime(1, 'Assault', 'assault');
-    if (first) { if (t.brave === undefined) t.brave = Math.random() < 0.5; if (t.brave) { t.fight = 10; t.flee = 0; chatter.bubble(t.p, pick(FOE_LINES.back), 1.6); } else { t.flee = 5; const r = Math.random() * 6.28; t.tx = t.x + Math.cos(r) * 30; t.tz = t.z + Math.sin(r) * 30; } }
+    if (defends) counterPed(t);
+    else if (first) { if (t.brave === undefined) t.brave = Math.random() < 0.5; if (t.brave) { t.fight = 10; t.flee = 0; chatter.bubble(t.p, pick(FOE_LINES.back), 1.6); } else { t.flee = 5; const r = Math.random() * 6.28; t.tx = t.x + Math.cos(r) * 30; t.tz = t.z + Math.sin(r) * 30; } }
     else if (t.fight > 0) t.fight = Math.max(t.fight, 6);
+  }
+  function counterPed(t) {
+    if (!(t.fight > 0)) chatter.bubble(t.p, pick(FOE_LINES.back), 1.6);
+    t.fight = 12; t.flee = 0; t.flinch = Math.max(t.flinch || 0, .24);
   }
   // fists up, swings and flinches drawn on top of the normal walk animation (call after animPerson)
   function fightPose(p, st) {
