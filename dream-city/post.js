@@ -38,6 +38,9 @@ export function createBloom(renderer, { samples = 4 } = {}) {
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); }
   return {
     enabled: true,
+    dispose() {
+      for (const resource of [rtScene, rtA, rtB, quad.geometry, bright, blur, comp]) resource.dispose();
+    },
     // night 0..1: lower threshold + stronger glow after dark, subtle in daylight
     render(scene, camera, night = 0) {
       resize();

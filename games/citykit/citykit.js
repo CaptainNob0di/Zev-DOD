@@ -13,7 +13,7 @@ export function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5)
    On High/Ultra, a live probe re-captures the real surroundings around the camera every couple of seconds.
    Materials registered with REFL.add get that map explicitly, so they can reflect harder than the rest of the world. */
 export const REFL = { mats: new Set(), tex: null, level: 1, add(m, k = 1) { if (!m || !m.isMeshStandardMaterial) return m; m.userData.reflK = k; this.mats.add(m); if (this.tex) { const was = m.envMap; m.envMap = this.tex; if (!was) m.needsUpdate = true; } m.envMapIntensity = k * this.level; return m; },
-  _set(tex) { this.tex = tex; for (const m of this.mats) { const was = m.envMap; m.envMap = tex; if (!was) m.needsUpdate = true; } },
+  _set(tex) { this.tex = tex; for (const m of this.mats) { const was = m.envMap; m.envMap = tex; if (!!was !== !!tex) m.needsUpdate = true; } },
   setLevel(l) { this.level = l; for (const m of this.mats) m.envMapIntensity = (m.userData.reflK || 1) * l; } };
 function windowTex(night) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
@@ -45,6 +45,12 @@ export function makeReflections(renderer, scene) {
   const use = (target) => { const old = rt; rt = target; scene.environment = target.texture; REFL._set(target.texture); if (old) old.dispose(); };
   const R = {
     live: false,
+    dispose() {
+      rt?.dispose();
+      pm.dispose();
+      scene.environment = null;
+      REFL._set(null);
+    },
     city(night) { const b = Math.round(Math.max(0, Math.min(1, night)) * 4); if (b === bucket && !R.live) return; bucket = b; const es = cityEnvScene(b / 4); use(pm.fromScene(es, .02, .1, 200, { size: 256 })); es.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); },
     // live probe: capture the actual surroundings (hide things that would block the probe, like your own car)
     tick(dt, pos, night, hide = []) {
@@ -116,6 +122,39 @@ function matKey(m) {
     t ? t.source.uuid + ':' + t.wrapS + ':' + t.wrapT : '-'].join('|');
 }
 function freeArr() { this.array = null; }
+let recoverableStaticMeshes = false;
+export function keepStaticMeshesForRecovery() { recoverableStaticMeshes = true; }
+
+function packedPositions(geometry, positions, mesh) {
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  box.getCenter(mesh.position);
+  const size = box.getSize(_v);
+  // Uniform scale preserves normal directions and shadow bias.
+  const half = Math.max(size.x, size.y, size.z) / 2 || 1;
+  mesh.scale.setScalar(half);
+  mesh.updateMatrix();
+  const packed = new Int16Array(positions.length);
+  const scale = 32767 / half;
+  for (let i = 0; i < packed.length; i += 3) {
+    packed[i] = Math.round((positions[i] - mesh.position.x) * scale);
+    packed[i + 1] = Math.round((positions[i + 1] - mesh.position.y) * scale);
+    packed[i + 2] = Math.round((positions[i + 2] - mesh.position.z) * scale);
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(packed, 3, true));
+}
+
+function packedColor(values) {
+  if (!recoverableStaticMeshes) return new THREE.BufferAttribute(values, 3);
+  const packed = new Uint8Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] < 0 || values[i] > 1) return new THREE.BufferAttribute(values, 3);
+    packed[i] = Math.round(values[i] * 255);
+  }
+  return new THREE.BufferAttribute(packed, 3, true);
+}
+
 export function mergeStatic(root, cell = 90, opts = {}) {
   root.updateMatrixWorld(true); BAKE = !!opts.bake;
   const buckets = new Map(), done = [];
@@ -133,25 +172,35 @@ export function mergeStatic(root, cell = 90, opts = {}) {
   });
   const out = new THREE.Group(); out.name = 'merged-static';
   for (const b of buckets.values()) {
-    const P = new Float32Array(b.n * 3), N = new Float32Array(b.n * 3), U = new Float32Array(b.n * 2), C = b.bake ? new Float32Array(b.n * 3) : null, E = b.em ? new Float32Array(b.n * 3) : null; let k = 0;
+    const P = new Float32Array(b.n * 3), N = recoverableStaticMeshes ? new Int8Array(b.n * 3) : new Float32Array(b.n * 3), U = new Float32Array(b.n * 2), C = b.bake ? new Float32Array(b.n * 3) : null, E = b.em ? new Float32Array(b.n * 3) : null; let k = 0;
     const map = b.m.map; 
     for (const { o, gr, c, e } of b.items) {
       const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index, mw = o.matrixWorld; _nm.getNormalMatrix(mw);
       const mm = Array.isArray(o.material) ? o.material[gr.materialIndex] : o.material, t = mm.map, rx = t ? t.repeat.x : 1, ry = t ? t.repeat.y : 1, ox = t ? t.offset.x : 0, oy = t ? t.offset.y : 0;
       for (let i = gr.start; i < gr.start + gr.count; i++) { const vi = idx ? idx.getX(i) : i;
         _v.fromBufferAttribute(pos, vi).applyMatrix4(mw); P[k * 3] = _v.x; P[k * 3 + 1] = _v.y; P[k * 3 + 2] = _v.z;
-        _n.fromBufferAttribute(nor, vi).applyMatrix3(_nm).normalize(); N[k * 3] = _n.x; N[k * 3 + 1] = _n.y; N[k * 3 + 2] = _n.z;
+        _n.fromBufferAttribute(nor, vi).applyMatrix3(_nm).normalize();
+        if (recoverableStaticMeshes) {
+          N[k * 3] = Math.round(_n.x * 127); N[k * 3 + 1] = Math.round(_n.y * 127); N[k * 3 + 2] = Math.round(_n.z * 127);
+        } else { N[k * 3] = _n.x; N[k * 3 + 1] = _n.y; N[k * 3 + 2] = _n.z; }
         if (uv) { U[k * 2] = uv.getX(vi) * rx + ox; U[k * 2 + 1] = uv.getY(vi) * ry + oy; }
         if (C) { C[k * 3] = c.r; C[k * 3 + 1] = c.g; C[k * 3 + 2] = c.b; } if (E) { E[k * 3] = e.r; E[k * 3 + 1] = e.g; E[k * 3 + 2] = e.b; } k++; }
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.computeBoundingSphere();
-    if (C) geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    if (E) geo.setAttribute('emis', new THREE.BufferAttribute(E, 3));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3, recoverableStaticMeshes));
+    geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (C) geo.setAttribute('color', packedColor(C));
+    if (E) geo.setAttribute('emis', packedColor(E));
     let mat = b.m; if (C) { mat = b.m.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true; if (E) { mat.emissive.setRGB(1, 1, 1); vertexEmissive(mat); } }
     else if (map) { mat = b.m.clone(); const t = map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.needsUpdate = true; mat.map = t; }
-    // nothing reads these vertices back on the CPU, so once they're on the GPU the JS copy is dropped (halves memory for the city: phones were running out)
-    geo.computeBoundingSphere(); geo.computeBoundingBox(); for (const k in geo.attributes) geo.attributes[k].onUpload(freeArr); if (geo.index) geo.index.onUpload(freeArr);
-    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; out.add(mesh);
+    const mesh = new THREE.Mesh(geo, mat);
+    if (recoverableStaticMeshes) packedPositions(geo, P, mesh);
+    else {
+      geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      for (const attribute of Object.values(geo.attributes)) attribute.onUpload(freeArr);
+    }
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.matrixAutoUpdate = false; out.add(mesh);
   }
   for (const o of done) o.parent && o.parent.remove(o);
   root.add(out); return { before: done.length, after: out.children.length };
