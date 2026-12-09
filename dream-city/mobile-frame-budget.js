@@ -22,5 +22,5 @@ export function createMobileFrameBudget({ safe = false } = {}) {
     const ratio = [.60, .75, .85, .95, 1.05][quality] ?? .6;
     return { far: Math.max(135, far * view), ratio, effects: quality >= 3 };
   }
-  return { sample, reset, limits, get state() { return { tier, worst, freezes }; } };
+  return { sample, reset, limits, get tier() { return tier; }, get state() { return { tier, worst, freezes }; } };
 }

@@ -7,16 +7,16 @@ url.searchParams.delete('safe');
 const ready = page => page.waitForFunction(() => window.DCT && !document.getElementById('boot'), undefined, { timeout: 115000 });
 const entered = page => page.waitForFunction(() => window.DCT?.myCar && document.body.classList.contains('playing'), undefined, { timeout: 115000 });
 
-async function interruptGraphics(page) {
-  await page.evaluate(() => {
+async function interruptGraphics(page, restore = true) {
+  await page.evaluate(restore => {
     const canvas = DCT.renderer.domElement;
     const extension = DCT.renderer.getContext().getExtension('WEBGL_lose_context');
     if (!extension) throw Error('WebGL loss extension is unavailable');
     window.qaGraphicsRestored = false;
     canvas.addEventListener('webglcontextrestored', () => { window.qaGraphicsRestored = true; }, { once: true });
-    canvas.addEventListener('webglcontextlost', () => setTimeout(() => extension.restoreContext(), 220), { once: true });
+    if (restore) canvas.addEventListener('webglcontextlost', () => setTimeout(() => extension.restoreContext(), 220), { once: true });
     extension.loseContext();
-  });
+  }, restore);
 }
 
 (async () => {
@@ -63,6 +63,10 @@ async function interruptGraphics(page) {
       const s = JSON.parse(sessionStorage.getItem('dct_session_position_v1'));
       return s && Math.hypot(s.x - point.x, s.z - point.z) < 1;
     }, checkpoint);
+    await page.evaluate(() => {
+      DCT.startDelivery();
+      window.qaDelivery = DCT.CH;
+    });
 
     async function assertResume() {
       const snapshot = await page.evaluate(() => ({
@@ -77,25 +81,29 @@ async function interruptGraphics(page) {
       assert.equal(snapshot.graphics, 0);
     }
 
-    await interruptGraphics(page);
-    await page.waitForURL(u => u.searchParams.get('safe') === '1', { timeout: 15000 });
+    for (let i = 0; i < 2; i++) {
+      await interruptGraphics(page);
+      await page.waitForFunction(() => window.qaGraphicsRestored &&
+        document.getElementById('graphicsRecovery').hidden && DCT.renderer.info.render.frame > 0,
+      undefined, { timeout: 60000 });
+      await assertResume();
+      assert.equal(await page.evaluate(() => DCT.CH === window.qaDelivery), true);
+      assert.equal(navigations.length, 1, 'Restoring a lost context must keep the same document');
+    }
+    console.log('PASS two mobile graphics interruptions resume rendering in the same session, with the active delivery, position and save intact.');
+
+    await interruptGraphics(page, false);
+    await page.locator('#graphicsRecovery').waitFor({ state: 'visible' });
+    const resume = page.getByRole('button', { name: 'Resume in low graphics' });
+    await resume.waitFor({ state: 'visible' });
+    assert.equal(navigations.length, 1, 'An unrecoverable context waits for the player to choose to reload');
+    await resume.tap();
+    await page.waitForURL(u => u.searchParams.get('safe') === '1');
     await entered(page);
     await assertResume();
     assert.equal(navigations.length, 2);
-    console.log('PASS a mobile graphics interruption triggers one low-graphics restart and resumes at the saved street position.');
-
-    await interruptGraphics(page);
-    await page.locator('#graphicsRecovery').waitFor({ state: 'visible' });
-    await page.waitForFunction(() => window.qaGraphicsRestored, undefined, { timeout: 10000 });
-    await page.waitForTimeout(1600);
-    assert.equal(navigations.length, 2, 'Restoring a lost context in low graphics must not navigate');
-    assert.equal(await page.locator('#graphicsRecovery').isVisible(), true);
-    await page.getByRole('button', { name: 'Resume in low graphics' }).tap();
-    await entered(page);
-    await assertResume();
-    assert.equal(navigations.length, 3);
     assert.deepEqual(errors, []);
-    console.log('PASS a second interruption waits for explicit recovery, with no reload loop and no loss of cash, stock or territory.');
+    console.log('PASS when the browser cannot restore graphics, the manual fallback reloads once and restores the saved position, cash, stock and territory.');
   } finally {
     await browser.close();
   }

@@ -10,7 +10,7 @@ import { MenuLobby, lobbyTicker } from '../games/citykit/lobby.js?v=16';
 import { createPrisonHustles } from './prison-hustles.js?v=1';
 import { createCrewInvites, escapeCrewText } from './crew-invites.js?v=1';
 import { createCornerSales, CORNER_RULES } from './corner-sales.js?v=4';
-import { createMobileFrameBudget } from './mobile-frame-budget.js?v=1';
+import { createMobileFrameBudget } from './mobile-frame-budget.js?v=2';
 import { useLocalCitySolids } from './local-city-solids.js?v=1';
 import { tileScenery } from './tile-scenery.js?v=1';
 import { createBodyLoot } from './body-loot.js?v=1';
@@ -32,7 +32,8 @@ import { GPS, feet } from '../games/citykit/gps.js?v=18';
 import { createLocationMarkers } from './location-markers.js?v=2';
 import { createLobbyCalls } from './lobby-calls.js?v=2';
 import { createPrisonVisits } from './prison-visits.js?v=1';
-import { mergeStatic, Quality } from '../games/citykit/citykit.js?v=46';
+import * as cityKit from '../games/citykit/citykit.js?v=46';
+const { mergeStatic, Quality } = cityKit;
 import { REFL, makeReflections, PEOPLE, holdItem, STYLE_OPTS, buildDealership, CityAudio, Chatter, PreviewStage, styleEditor, CREATOR_CSS, THREE, makeRenderer, makeCity, makePerson as makeBasePerson, withoutJewelry, animPerson, driveCar, LOOK0, Input, ThirdCam, Minimap, injectCss, clamp, lerp, wrapA, textTex } from '../games/citykit/citykit.js?v=46';
 
 import { CAR_MODELS, STREET_MODELS, makeCar, fitCabin, updateCarRide, damageCar, showDamage, createEngine } from './vehicles.js?v=18';
@@ -44,7 +45,7 @@ import { benchSeats, createFurniture, seatLabel } from './furniture.js?v=1';
 import { createApartmentMedia } from './apartment-media.js?v=1';
 import { roadSurface, streetDetails } from './streets.js?v=17';
 import { building as archBuilding, archNight, archRefresh } from './architecture.js?v=22';
-import { createBloom, createLightBudget } from './post.js?v=16';
+import { createBloom, createLightBudget } from './post.js?v=17';
 import { installPlaces } from './places.js?v=31';
 import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { installFitness, posePerson } from '../games/citykit/fitness.js?v=13';
@@ -81,29 +82,21 @@ injectCss(CREATOR_CSS);
 
 const safeGraphics = new URLSearchParams(location.search).get('safe') === '1';
 const touchGraphics = matchMedia('(pointer:coarse)').matches;
-const lightStartup = safeGraphics || touchGraphics;
-const mobileFrameBudget = lightStartup ? createMobileFrameBudget({ safe: safeGraphics }) : null;
+const mobileFrameBudget = createMobileFrameBudget({ safe: safeGraphics });
+const canRestoreGraphics = typeof cityKit.keepStaticMeshesForRecovery === 'function';
+cityKit.keepStaticMeshesForRecovery?.();
 const letMenuPaint = () => new Promise((resolve) => setTimeout(resolve, 0));
 await letMenuPaint();
 window.dctBootPhase = 'graphics';
 const RR = makeRenderer($('cv'), {
-  environment: false, antialias: !lightStartup, maxPixelRatio: lightStartup ? .6 : .85,
+  environment: false, antialias: false, maxPixelRatio: .6,
 });
 const { renderer, scene, camera, follow } = RR;
-let rendered = false, graphicsPaused = false, restartingGraphics = false, contextRetry;
-renderer.domElement.addEventListener('webglcontextlost', (event) => {
-  event.preventDefault();
-  if (graphicsPaused) return;
-  // Merged meshes release CPU vertices after upload. Resuming that renderer would re-upload missing data.
-  graphicsPaused = true;
-  if (!rendered) { window.dctBootFailure?.('Graphics stopped.'); return; }
-  inp.k.clear();
-  document.exitPointerLock?.();
-  recordSessionPosition();
-  $('graphicsRecovery').hidden = false;
-  $('graphicsResume').focus();
-  if (!safeGraphics && state === 'play') contextRetry = setTimeout(() => restartGraphics(true), 1100);
-});
+const gl = renderer.getContext();
+const gpuInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const softwareGraphics = !!gpuInfo && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL));
+const lightStartup = safeGraphics || touchGraphics || softwareGraphics;
+let rendered = false, graphicsPaused = false, restartingGraphics = false, recoveringDraw = false, recoveredGraphics = false, contextRetry;
 let reflectionProbe;
 const REFLX = { live: false, tick(...args) {
   reflectionProbe ||= makeReflections(renderer, scene);
@@ -416,34 +409,41 @@ const MERGED = mergeStatic(city.group, lightStartup ? 78 : 150, { bake: true });
 await letMenuPaint();
 const LSKY = initLocalSky({ scene, RR, safe: safeGraphics, toast });
 const GRAPHICS = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'];
-const preferredGraphics = safeGraphics ? 'potato' : GRAPHICS.includes(SAVE.gfx) ? SAVE.gfx : 'auto';
-// Start the menu without bloom or shadow compilation. Apply an explicit saved quality once play begins.
-const Q = new Quality(RR, { mode: 'auto', start: lightStartup ? 0 : 1 });
-if (safeGraphics) Q.set('potato');
+const Q = new Quality(RR, { mode: 'auto', start: 0 });
 Q.farMul = SAVE.viewMul || 1;
-Q.apply(Q.level);
-function applyPhoneBudget() {
-  if (!mobileFrameBudget) return true;
+const limitedGraphics = () => lightStartup || recoveredGraphics || mobileFrameBudget.tier > 0;
+function selectGraphics() {
+  const requested = GRAPHICS.includes(SAVE.gfx) ? SAVE.gfx : 'auto';
+  const max = safeGraphics || recoveredGraphics || mobileFrameBudget.tier >= 2 ? 0 : limitedGraphics() ? 1 : 4;
+  const level = { auto: 1, ultra: 4, high: 3, medium: 2, low: 1, potato: 0 }[requested];
+  Q.mode = level > max ? 'auto' : requested;
+  Q.slow = Q.fast = Q.acc = Q.n = 0;
+  Q.apply(Math.min(level, max));
+  applyRenderBudget();
+  if (Q.level < 2) {
+    POST?.dispose?.();
+    POST = undefined;
+    reflectionProbe?.dispose?.();
+    reflectionProbe = undefined;
+    RR.sun.shadow.map?.dispose();
+    RR.sun.shadow.map = null;
+  }
+}
+function applyRenderBudget() {
+  if (!limitedGraphics()) return;
   const cap = mobileFrameBudget.limits(Q.level, SAVE.viewMul);
-  const shadow = RR.sun.shadow;
-  if (shadow.mapSize.x > 1024) {
-    shadow.map?.dispose();
-    shadow.map = null;
-    shadow.mapSize.set(1024, 1024);
-  }
-  if (renderer.getPixelRatio() > cap.ratio) {
-    Q.dpr = cap.ratio;
-    renderer.setPixelRatio(cap.ratio);
-  }
+  const pixelLimit = softwareGraphics ? 400000 : 850000;
+  const ratio = Math.min(cap.ratio, Math.sqrt(pixelLimit / (innerWidth * innerHeight)));
+  Q.dpr = ratio;
+  if (Math.abs(renderer.getPixelRatio() - ratio) > .001) renderer.setPixelRatio(ratio);
   if (camera.far !== cap.far) {
     camera.far = cap.far;
     scene.fog.near = cap.far * .48;
     scene.fog.far = cap.far * .94;
     camera.updateProjectionMatrix();
   }
-  return cap.effects;
 }
-applyPhoneBudget();
+applyRenderBudget();
 // weather: live / dynamic / fixed; thunder follows lightning
 LSKY.setMode(SAVE.weather || 'live'); LSKY.onThunder = (delay, close) => setTimeout(() => SCAPE.thunder(close), delay * 1000);
 const WEATHERS = ['live', 'dynamic', 'clear', 'cloudy', 'rain', 'storm', 'fog'], VIEWS = [[.75, 'NEAR'], [1, 'NORMAL'], [1.3, 'FAR']], CAPS = [0, 60, 30];
@@ -2859,7 +2859,7 @@ function phDraw() {
   el.querySelectorAll('[data-call]').forEach((b) => (b.onclick = () => { const c = CONTACTS.find((x) => x.id === b.dataset.call); if (personalPhoneLocked()) return; beep(700); phSay(c.name.split(' · ')[0], c.line); setTimeout(() => { if (!personalPhoneLocked()) c.act(); }, 600); }));
   attachVoiceControls(el);
   el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => { SAVE.car = b.dataset.car; save(); spawnMyCar(true); netLook(); toast(`Your ${CAR_MODELS[SAVE.car].name} pulled up`); phToggle(false); }));
-  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
+  el.querySelectorAll('[data-set]').forEach((b) => (b.onclick = () => { const k = b.dataset.set; if (k === 'sound') { audio.start(); audio.toggle(); } else if (k === 'voices') chatter.toggleVoices(); else if (k === 'gfx') { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(SAVE.gfx || 'auto') + 1) % L.length]; SAVE.gfx = n; selectGraphics(); save(); toast('Graphics: ' + Q.label); } else if (k === 'weather') { const n = WEATHERS[(WEATHERS.indexOf(SAVE.weather || 'live') + 1) % WEATHERS.length]; SAVE.weather = n; LSKY.setMode(n); save(); toast('Weather: ' + (n === 'live' ? 'your real local weather' : n === 'dynamic' ? 'changes on its own' : n)); } else if (k === 'view') { const i = VIEWS.findIndex((v) => v[0] === (SAVE.viewMul || 1)), v = VIEWS[(i + 1) % VIEWS.length]; SAVE.viewMul = v[0]; Q.farMul = v[0]; Q.apply(Q.level); applyRenderBudget(); save(); toast('View distance: ' + v[1]); } else if (k === 'fps') { const n = CAPS[(CAPS.indexOf(SAVE.fpsCap || 0) + 1) % CAPS.length]; SAVE.fpsCap = n; save(); toast('FPS limit: ' + (n || 'off')); } else if (k === 'gpsv') { SAVE.gpsVoice = !(SAVE.gpsVoice !== false); gps.o.voice = SAVE.gpsVoice; save(); } else { phToggle(false); panel('menu'); return; } phDraw(); }));
   el.querySelectorAll('[data-mz]').forEach((b) => (b.onclick = () => { const v = +b.dataset.mz; if (v) MAPV.z = clamp(MAPV.z * (v > 0 ? 1.35 : 0.74), 0.25, 2.6); else { MAPV.follow = true; MAPV.z = 1.4; } }));
   el.querySelectorAll('[data-gps]').forEach((b) => (b.onclick = () => { const v = b.dataset.gps; if (v === 'clear') { WP = null; gps.clear(); } else { const d = DESTS()[+v]; setPin(d.x, d.z, d.name); } phDraw(); }));
   if (PH.app === 'map') { drawBigMap(); mapInput(); }
@@ -3069,7 +3069,7 @@ function keysView(waiting) {
 }
 function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
 { const b = $('mCam'), paint = () => { b.textContent = 'CAMERA TURNS WITH YOU: ' + (SAVE.autoCam === false ? 'OFF' : 'ON'); }; b.onclick = () => { SAVE.autoCam = SAVE.autoCam === false; save(); paint(); }; paint(); }
-$('mGfx').onclick = () => { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(Q.mode) + 1) % L.length]; Q.set(n); SAVE.gfx = n; save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
+$('mGfx').onclick = () => { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(SAVE.gfx || 'auto') + 1) % L.length]; SAVE.gfx = n; selectGraphics(); save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
 setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
 $('lbKeys').onclick = () => { BACK = 'title'; keysView(); panel('keys'); };
@@ -3088,10 +3088,12 @@ let last = performance.now();
 // smooth frame loop: light budget before each render, eased frame time, bloom only while there is headroom
 let dtS = 1 / 60, bloomOn = true, bloomRetry = 0, POST;
 let lastDraw = 0, playFrames = 0, nextCheckpoint = 0;
+let fpsFrames = 0, fpsElapsed = 0;
 document.addEventListener('visibilitychange', () => {
   last = performance.now();
   dtS = 1 / 60;
-  mobileFrameBudget?.reset();
+  fpsElapsed = fpsFrames = 0;
+  mobileFrameBudget.reset();
   if (document.hidden) recordSessionPosition();
 });
 function frame(now) {
@@ -3101,15 +3103,25 @@ function frame(now) {
     dtS = 1 / 60;
     return;
   }
-  if (rendered && SAVE.fpsCap && now - lastDraw < 1000 / SAVE.fpsCap - 2) return;
+  const fpsCap = Math.min(SAVE.fpsCap || 60, state !== 'play' || limitedGraphics() ? 30 : 60);
+  if (rendered && !recoveringDraw && now - lastDraw < 1000 / fpsCap - 2) return;
   lastDraw = now;
   const raw = (now - last) / 1000;
   last = now;
   if (state === 'play') {
-    Q.tick(raw);
-    if (playFrames > 12 && mobileFrameBudget?.sample(raw * 1000) && Q.level > 1) Q.apply(1);
+    if (playFrames > 3 && mobileFrameBudget.sample(raw * 1000)) selectGraphics();
+    if (!limitedGraphics() && fpsCap === 60) Q.tick(raw);
+    else if (raw > 0) {
+      fpsFrames++;
+      fpsElapsed += raw;
+      if (fpsElapsed >= 1.5) {
+        Q.fps = fpsFrames / fpsElapsed;
+        fpsElapsed = fpsFrames = 0;
+      }
+    }
   }
-  const effectsAllowed = applyPhoneBudget();
+  applyRenderBudget();
+  const effectsAllowed = !limitedGraphics();
   dtS += (Math.min(.05, Math.max(0, raw)) - dtS) * .35;
   const dt = Math.abs(raw - dtS) > .03 ? Math.min(.05, raw) : dtS;
   try { update(dt); } catch (e) { console.error(e); }
@@ -3119,7 +3131,7 @@ function frame(now) {
   }
   try {
     LIGHTS.update();
-    if (state === 'play' && ++playFrames > 45 && Q.level >= 2 && effectsAllowed && !safeGraphics && (!touchGraphics || Q.fps >= 42)) {
+    if (state === 'play' && ++playFrames > 45 && Q.level >= 2 && effectsAllowed) {
       const night = Math.min(1, LSKY.night);
       REFL.setLevel(.35 + .65 * (1 - night));
       REFLX.live = Q.level >= 3;
@@ -3129,7 +3141,7 @@ function frame(now) {
     else if (!bloomOn && now > bloomRetry && Q.fps > 57) bloomOn = true;
     const useBloom = state === 'play' && playFrames > 45 && !safeGraphics && Q.level >= 2 && bloomOn && effectsAllowed;
     if (useBloom && POST === undefined) {
-      try { POST = renderer.capabilities.isWebGL2 ? createBloom(renderer, { samples: lightStartup ? 0 : 4 }) : null; } catch { POST = null; }
+      try { POST = renderer.capabilities.isWebGL2 ? createBloom(renderer, { samples: 0 }) : null; } catch { POST = null; }
     }
     if (useBloom && POST?.enabled) {
       try { POST.render(scene, camera, Math.min(1, LSKY.night)); }
@@ -3140,9 +3152,19 @@ function frame(now) {
       window.dctFinishStartup?.(commitProfile);
       resumeAfterGraphicsRestart();
     }
+    if (recoveringDraw && !renderer.getContext().isContextLost()) {
+      recoveringDraw = false;
+      clearTimeout(contextRetry);
+      $('graphicsRecovery').hidden = true;
+    }
   } catch (e) {
     console.error(e);
     if (!rendered) window.dctBootFailure?.('The graphics could not start.');
+    if (recoveringDraw) {
+      recoveringDraw = false;
+      graphicsPaused = true;
+      offerGraphicsRestart();
+    }
   }
 }
 // bloom on MEDIUM/HIGH graphics (phones start on LOW and keep the plain renderer unless they can handle more)
@@ -3210,19 +3232,52 @@ function readSessionPosition() {
       Date.now() - previous.at > 30 * 60000 || SAVE.custody) return null;
   return outdoorResumePoint(previous);
 }
-function restartGraphics(automatic = false) {
+function offerGraphicsRestart() {
+  $('graphicsRecoveryStatus').textContent = 'Resume in low graphics to get back into Dream City.';
+  $('graphicsResume').hidden = false;
+  $('graphicsResume').focus();
+}
+function restartGraphics() {
   if (restartingGraphics) return;
   clearTimeout(contextRetry);
   recordSessionPosition();
   if (!firstEntry) {
-    try { save(); } catch { if (automatic) return; }
-    if (!writeSession(graphicsResumeKey, { profile: resumeProfile(), at: Date.now() }) && automatic) return;
+    try { save(); } catch { /* The street checkpoint may still be available. */ }
+    writeSession(graphicsResumeKey, { profile: resumeProfile(), at: Date.now() });
   }
   restartingGraphics = true;
   const retry = new URL(location.href);
   retry.searchParams.set('safe', '1');
   location.replace(retry);
 }
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  graphicsPaused = true;
+  recoveringDraw = false;
+  inp.k.clear();
+  inp.btn = {};
+  inp.st = {};
+  inp.mv = inp.aim = inp.fs = null;
+  inp.quick = 0;
+  inp.fire = false;
+  inp.takeLook();
+  inp.drawSticks();
+  document.exitPointerLock?.();
+  recordSessionPosition();
+  $('graphicsRecoveryStatus').textContent = 'Reconnecting graphics to your current session…';
+  $('graphicsResume').hidden = true;
+  $('graphicsRecovery').hidden = false;
+  clearTimeout(contextRetry);
+  contextRetry = setTimeout(offerGraphicsRestart, 3500);
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  if (!canRestoreGraphics) { offerGraphicsRestart(); return; }
+  recoveredGraphics = true;
+  selectGraphics();
+  last = performance.now();
+  recoveringDraw = true;
+  graphicsPaused = false;
+});
 function resumeAfterGraphicsRestart() {
   const resume = readSession(graphicsResumeKey);
   if (!resume) return;
@@ -3243,7 +3298,7 @@ function enterCity() {
   panel(null);
   if (firstEntry) {
     firstEntry = false;
-    Q.set(preferredGraphics);
+    selectGraphics();
   }
   const sp = readSessionPosition() || spawnPoint(true);
   Object.assign(pl, { x: sp.x, z: sp.z, y: sp.y, vx: 0, vz: 0, vy: 0, yaw: sp.yaw, ground: true }); cam.yaw = sp.yaw;
