@@ -14,7 +14,7 @@ export function createLocationMarkers(locations) {
     return badge;
   });
   const viewProjection = new THREE.Matrix4(), point = new THREE.Vector3();
-  let refresh = 0, displayed = [];
+  let refresh = 0, displayed = [], cameraPosition, cameraMatrix;
 
   function hide() {
     layer.hidden = true;
@@ -23,8 +23,11 @@ export function createLocationMarkers(locations) {
 
   function project(location, distance) {
     const lift = Math.min(24, Math.max(0, distance - 36) * .14);
-    point.set(location.x, location.y + lift, location.z).applyMatrix4(viewProjection);
-    if (point.z < -1 || point.z > 1 || Math.abs(point.x) > .97 || point.y < -.97) return false;
+    const y = location.y + lift;
+    if ((location.x - cameraPosition.x) * cameraMatrix[8] + (y - cameraPosition.y) * cameraMatrix[9] +
+        (location.z - cameraPosition.z) * cameraMatrix[10] >= 0) return false;
+    point.set(location.x, y, location.z).applyMatrix4(viewProjection);
+    if (point.z < -1 || Math.abs(point.x) > .97 || point.y < -.97) return false;
     // Keep a nearby overhead location in view when you're directly below it.
     if (point.y > 1.09 && distance > 40) return false;
     point.y = Math.min(point.y, .83);
@@ -35,9 +38,11 @@ export function createLocationMarkers(locations) {
     layer.hidden = false;
     refresh -= dt;
     camera.updateMatrixWorld();
+    cameraPosition = camera.position;
+    cameraMatrix = camera.matrixWorld.elements;
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const width = window.innerWidth, height = window.innerHeight;
-    const range = Math.min(camera.far - 10, quality < 2 ? 180 : 275);
+    const range = quality < 2 ? 180 : Math.min(camera.far - 10, 275);
     const distanceTo = location => Math.hypot(location.x - camera.position.x, location.z - camera.position.z);
     if (refresh <= 0) {
       refresh = .12;

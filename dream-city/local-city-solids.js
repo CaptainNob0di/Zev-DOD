@@ -28,7 +28,32 @@ export function useLocalCitySolids(city, cell = 28) {
     }
     return true;
   }
-  const groundAt = city.groundAt, collide = city.collide;
+  const { groundAt, blocked, collide } = city;
+  if (blocked) city.blocked = (ax, az, bx, bz, y = 1.4) => {
+    const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+    if (!Number.isFinite(x0 + x1 + z0 + z1) || x1 - x0 > cell * 5 || z1 - z0 > cell * 5 || !sync()) return blocked(ax, az, bx, bz, y);
+    const dx = bx - ax, dz = bz - az;
+    for (let x = cellAt(x0); x <= cellAt(x1); x++) for (let z = cellAt(z0); z <= cellAt(z1); z++) {
+      const candidates = map.get(key(x, z));
+      if (!candidates) continue;
+      for (const id of candidates) {
+        const s = source[id];
+        if (s.x0 > x1 || s.x1 < x0 || s.z0 > z1 || s.z1 < z0 || s.disabled ||
+            s.h < y || s.minY > y || s.tag === 'edge' || s.tag === 'sea') continue;
+        let enter = 0, exit = 1;
+        if (Math.abs(dx) >= 1e-9) {
+          const a = (s.x0 - ax) / dx, b = (s.x1 - ax) / dx;
+          enter = Math.max(enter, Math.min(a, b)); exit = Math.min(exit, Math.max(a, b));
+        } else if (ax < s.x0 || ax > s.x1) continue;
+        if (Math.abs(dz) >= 1e-9) {
+          const a = (s.z0 - az) / dz, b = (s.z1 - az) / dz;
+          enter = Math.max(enter, Math.min(a, b)); exit = Math.min(exit, Math.max(a, b));
+        } else if (az < s.z0 || az > s.z1) continue;
+        if (enter <= exit) return true;
+      }
+    }
+    return false;
+  };
   city.groundAt = (x, z) => {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return groundAt(x, z);
     if (!sync()) return groundAt(x, z);

@@ -1,6 +1,6 @@
 import { THREE, rng } from '../games/citykit/citykit.js?v=46';
 
-export function roadSurface() {
+export function roadSurface(withRelief = true) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const relief = document.createElement('canvas');
@@ -43,7 +43,8 @@ export function roadSurface() {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = withRelief ? 4 : 1;
+  if (!withRelief) return { map, roughness: .92 };
   const bumpMap = new THREE.CanvasTexture(relief);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
   bumpMap.anisotropy = 4;
