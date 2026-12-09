@@ -74,7 +74,7 @@ h2{color:#ffd60a;font-size:30px;margin:8px;text-shadow:3px 3px 0 #100814}
 <div class="bar" style="bottom:4px"><button class="btn small alt" id="undo">UNDO</button><button class="btn small alt" id="hint">HINT</button><button class="btn small" id="auto">AUTO</button><button class="btn small" id="spark">SPARK UP</button><button class="btn small" id="xray">X-RAY 0</button><button class="btn small alt" id="menu">MENU</button></div>
 <section class="screen" id="sTitle"><img class="title" data-img="title"><h2>SOLITAIRE</h2><button class="btn" id="d1">DRAW 1</button><button class="btn alt" id="d3">DRAW 3</button><button class="btn" id="bNet">PLAY ONLINE</button><button class="btn alt" id="bBoard">LEADERBOARD</button><button class="btn" id="bStore">STORE</button><button class="btn alt" id="bAcct">ACCOUNT / SIGN IN</button>
 <div class="panel">Classic Klondike. Build the four A+ piles from Ace to King by suit. Stack columns downward, alternating red and black. Only a King (Perci) fills an empty column.<br>Tap a card to move it to the best spot, or drag it.<br><b>K</b> Perci &bull; <b>Q</b> Miracle &bull; <b>J</b> Jessica &bull; <b>10</b> Mixi &bull; <b>A</b> A+<br>Mature mode: <b>SPARK UP</b> lets Perci see face-down cards for 5 seconds.</div><button class="btn small alt mat"></button></section>
-<section class="screen" id="sEnd"><h2>YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
+<section class="screen" id="sEnd"><h2 id="endTitle">YOU BEAT BROKE-PILOT</h2><img data-img="perci" width="140"><div class="panel" id="endM"></div><div class="panel" id="post"><b>POST YOUR SCORE</b><br><input id="nameIn" maxlength="14" placeholder="YOUR NAME" autocomplete="off"><br><button class="btn small" id="bPost">POST TO LEADERBOARD</button><div id="postMsg"></div></div><button class="btn" id="again">NEW DEAL</button></section>
 <style>#board{position:fixed;left:0;right:0;top:36px;bottom:52px}
 .card{position:absolute;border-radius:6px;background:#fdfbf4;border:1.5px solid #100814;color:#100814;overflow:hidden;cursor:pointer;transition:left .15s,top .15s;box-shadow:0 1px 3px #0008}
 .card.red{color:#d11830}.card b{position:absolute;left:3px;top:1px;font:calc(var(--w)*.34)/1.1 Anton,Impact,sans-serif;white-space:nowrap}
@@ -198,30 +198,78 @@ let clock=0,left=0,S=null,run=0,fails=0,undos=0,sparks=1,peek=false,winT=0,peekT
 const red=c=>c.s%2===1;
 const B=$('board');
 const LINES={up:[["miracle","A-PLUS!","A-PLUS!"],["mixi","Level 99!","Level 99!"],["perci","Say less.","Say less. I'm on that shit."],["jessica","SUDO HACK!","SUDO HACK!"]],
- bad:[["perci","Nah, that don't go there.","Hell nah, that don't go there."],["chatgpt","Relax. Try another card.","Relax. Try another card."]],
- stuck:[["brokepilot","F. See me after class.","F. You're stuck as hell."]]};
+ bad:[["perci","Nah, that don't go there.","Hell nah, that don't go there."],["chatgpt","Relax. Try another card.","Relax. Try another card."]]};
 const line=k=>{const l=pick(LINES[k]);say(l[0],l[mature?2:1])};
 function seeded(a){return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function newGame(d,seed){draw=d;const rand=seed===undefined?Math.random:seeded(seed);clearInterval(clock);const deck=[];for(let s=0;s<4;s++)for(let r=0;r<13;r++)deck.push({s,r,up:false,id:s*13+r});for(let i=51;i;i--){const j=rand()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
- S={t:[],f:[[],[],[],[]],stock:[],waste:[],score:0,moves:0,draw:d,buff:0};for(let i=0;i<7;i++){S.t[i]=deck.splice(0,i+1);S.t[i][i].up=true}S.stock=deck;hist=[];run=0;fails=0;undos=0;sparks=1;peek=false;clearTimeout(winT);clearTimeout(peekT);clearFx();show('');save();render();say('perci',mature?"Saturday. Crib to myself. Deal them damn cards.":"Saturday. Crib to myself. Deal 'em.")}
+ S={t:[],f:[[],[],[],[]],stock:[],waste:[],score:0,moves:0,draw:d,buff:0};for(let i=0;i<7;i++){S.t[i]=deck.splice(0,i+1);S.t[i][i].up=true}S.stock=deck;hist=[];run=0;fails=0;undos=0;sparks=1;peek=false;clearTimeout(winT);clearTimeout(peekT);clearFx();show('');after();if(S)say('perci',mature?"Saturday. Crib to myself. Deal them damn cards.":"Saturday. Crib to myself. Deal 'em.")}
 // leaving the browser: a solo game waits 5 minutes, even if the phone reloads the page. After that it resets.
 const RES_KEY='ps_sol_resume',RES_MS=300000;
 const save=()=>{try{if(S&&!inMatch()&&!S.f.every(p=>p.length===13))localStorage.setItem(RES_KEY,JSON.stringify({t:Date.now(),S,draw,run,fails,undos,sparks}));else localStorage.removeItem(RES_KEY)}catch(e){}};
 function resume(){let r=null;try{r=JSON.parse(localStorage.getItem(RES_KEY)||'null')}catch(e){}
  if(!r||!r.S||!Array.isArray(r.S.t)||Date.now()-r.t>=RES_MS){try{localStorage.removeItem(RES_KEY)}catch(e){}return false}
- S=r.S;draw=r.draw||S.draw||1;run=r.run|0;fails=r.fails|0;undos=r.undos|0;sparks=r.sparks===undefined?1:r.sparks;hist=[];peek=false;show('');render();
- say('perci',mature?"Welcome back. Cards right where you left 'em, no bullshit.":"Welcome back. Cards right where you left 'em.");return true}
+ S=r.S;draw=S.draw=r.draw||S.draw||1;run=r.run|0;fails=r.fails|0;undos=r.undos|0;sparks=r.sparks===undefined?1:r.sparks;hist=[];peek=false;show('');after();
+ if(S)say('perci',mature?"Welcome back. Cards right where you left 'em, no bullshit.":"Welcome back. Cards right where you left 'em.");return true}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});addEventListener('pagehide',save);
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>200)hist.shift()};
 const pile=n=>n[0]==='t'?S.t[+n[1]]:n[0]==='f'?S.f[+n[1]]:S.waste;
+const tableau=['t0','t1','t2','t3','t4','t5','t6'],foundations=['f0','f1','f2','f3'];
 function fits(c,to,count){const p=pile(to),top=p[p.length-1];if(to[0]==='f')return count===1&&c.s===+to[1]&&c.r===p.length;if(to[0]==='t')return top?top.up&&red(top)!==red(c)&&top.r===c.r+1:c.r===12;return false}
 function move(from,i,to){sfx('card',20);snap();const p=pile(from),cards=p.splice(i);pile(to).push(...cards);S.moves++;
  if(to[0]==='f'){S.score+=ZevStore.has('sol_double')?20:10;if(Math.random()<.35)line('up')}else if(from==='w')S.score+=5;if(from[0]==='f')S.score=Math.max(0,S.score-10);
  const last=p[p.length-1],flip=from[0]==='t'&&last&&!last.up;if(flip){last.up=true;S.score+=5}
  fails=0;undos=0;if(to[0]==='f'||flip){run++;if(run>=3&&run%2===1)hot(run);if(to[0]==='f'&&S.f.reduce((a,q)=>a+q.length,0)%10===0)sparks++}after()}
-function after(){save();render();if(inMatch()&&S.f.every(p=>p.length===13)){knockout(true);return}if(S.f.every(p=>p.length===13)){sfx('win',[80,60,160]);const best=Math.max(S.score,+store.get('ps_solbest',0));store.set('ps_solbest',best);offer('draw'+S.draw,S.score);$('endM').innerHTML='REPORT CARD: A+<br>Score '+S.score+' &bull; Moves '+S.moves+' &bull; Best '+best+'<br>'+(mature?'Perci: "LET\'S GOOO! Pay me, broke-ass robot."':'Perci: "LET\'S GOOO!"');S=null;winT=setTimeout(()=>show('sEnd'),600)}}
-function targets(from,i){const c=pile(from)[i],n=pile(from).length-i,out=[];for(const to of ['f0','f1','f2','f3','t0','t1','t2','t3','t4','t5','t6'])if(to!==from&&fits(c,to,n)){if(from[0]==='t'&&to[0]==='t'&&i===0&&!pile(to).length)continue;out.push(to)}return out}
-function stockTap(){if(!S.stock.length&&!S.waste.length)return;sfx('card',15);snap();if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];if(!ZevStore.has('sol_recycle'))S.score=Math.max(0,S.score-20);run=0;cold()}S.moves++;after()}
+function after(){
+ render();
+ const won=S.f.every(p=>p.length===13);
+ if(!won&&(!legalMoves().next().done||stockHasMove())){save();return}
+ if(inMatch()){
+  if(won)knockout(true);else finishOnlineDeal('No moves left. ');
+  return;
+ }
+ finishSoloDeal(won);
+}
+function finishSoloDeal(won){
+ const {score,moves,draw}=S;
+ clearTimeout(peekT);clearFx();peek=false;drag=null;hist=[];S=null;save();
+ sfx(won?'win':'lose',[80,60,160]);
+ $('endTitle').textContent=won?'YOU BEAT BROKE-PILOT':'NO MOVES LEFT';
+ if(won){
+  const best=Math.max(score,+store.get('ps_solbest',0));
+  store.set('ps_solbest',best);offer('draw'+draw,score);
+  $('endM').innerHTML='REPORT CARD: A+<br>Score '+score+' &bull; Moves '+moves+' &bull; Best '+best+'<br>'+(mature?'Perci: "LET\'S GOOO! Pay me, broke-ass robot."':'Perci: "LET\'S GOOO!"');
+  winT=setTimeout(()=>show('sEnd'),600);
+ }else{
+  offer('draw'+draw,0);
+  $('endM').textContent='Score '+score+' • Moves '+moves;
+  show('sEnd');
+  $('again').focus();
+ }
+}
+function targets(from,i){const c=pile(from)[i],n=pile(from).length-i,out=[];for(const to of [...foundations,...tableau])if(to!==from&&fits(c,to,n)){if(from[0]==='t'&&to[0]==='t'&&i===0&&!pile(to).length)continue;out.push(to)}return out}
+function* legalMoves(){
+ for(const from of ['w',...tableau,...foundations]){
+  const p=pile(from);
+  for(let i=from[0]==='t'?0:Math.max(0,p.length-1);i<p.length;i++){
+   if(!p[i].up)continue;
+   for(const to of targets(from,i))yield [from,i,to];
+  }
+ }
+}
+function stockHasMove(){
+ const canPlace=c=>fits(c,'f'+c.s,1)||tableau.some(to=>fits(c,to,1));
+ const {stock,waste,draw}=S;
+ for(let i=stock.length;i>0;i-=draw){
+  if(canPlace(stock[Math.max(0,i-draw)]))return true;
+ }
+ // A recycle combines the remaining stock with the waste. Removed waste cards can change which card each draw exposes.
+ const nextPass=waste.concat(stock.slice().reverse());
+ for(let dealt=0;dealt<nextPass.length;dealt+=draw){
+  if(canPlace(nextPass[Math.min(dealt+draw,nextPass.length)-1]))return true;
+ }
+ return false;
+}
+function stockTap(){if(!S||!S.stock.length&&!S.waste.length)return;sfx('card',15);snap();if(S.stock.length){for(let i=0;i<S.draw&&S.stock.length;i++){const c=S.stock.pop();c.up=true;S.waste.push(c)}}else{S.stock=S.waste.reverse();S.stock.forEach(c=>c.up=false);S.waste=[];if(!ZevStore.has('sol_recycle'))S.score=Math.max(0,S.score-20);run=0;cold()}S.moves++;after()}
 function layout(){W=B.clientWidth;H=B.clientHeight;CW=Math.min((Math.min(W,900)-4)/7-1,H/4.6);CH=CW*1.7}
 const X=i=>(W-(CW*7+6))/2+i*(CW+1);
 function el(cls,x,y,html){const d=document.createElement('div');d.className=cls;d.style.cssText='left:'+x+'px;top:'+y+'px;width:'+CW+'px;height:'+CH+'px;--w:'+CW+'px';d.innerHTML=html||'';B.appendChild(d);return d}
@@ -239,7 +287,7 @@ function render(){if(!S)return;layout();B.innerHTML='';
  if(mature&&g>=13&&S.buff<1){S.buff=1;S.score+=50;smoke();popup('perci','KUSH BREAK','+50. Pack is LOUD.');say('perci','DREAM KUSH break. +50. High as hell and still winning.')}
  if(mature&&g>=26&&S.buff<2){S.buff=2;S.score+=50;smoke();popup('perci','MUNCHIES','+50. Who got snacks?');say('perci','MUNCHIES! +50. Damn that burger good.')}}
 let drag=null;
-B.onpointerdown=e=>{const d=e.target.closest('.card[data-from]');if(!d||drag)return;const from=d.dataset.from,i=+d.dataset.i,p=pile(from);if(from[0]!=='t'&&i!==p.length-1)return;
+B.onpointerdown=e=>{const d=e.target.closest('.card[data-from]');if(!S||!d||drag)return;const from=d.dataset.from,i=+d.dataset.i,p=pile(from);if(from[0]!=='t'&&i!==p.length-1)return;
  const els=[...B.querySelectorAll('.card[data-from="'+from+'"]')].filter(x=>+x.dataset.i>=i);drag={from,i,els,x:e.clientX,y:e.clientY,start:els.map(x=>[x.offsetLeft,x.offsetTop]),moved:false,id:e.pointerId};B.setPointerCapture(e.pointerId)};
 B.onpointermove=e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>8)drag.moved=true;if(drag.moved)drag.els.forEach((x,k)=>{x.classList.add('drag');x.style.zIndex=99+k;x.style.left=drag.start[k][0]+dx+'px';x.style.top=drag.start[k][1]+dy+'px'})};
 B.onpointerup=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;const t=targets(d.from,d.i);
@@ -248,11 +296,37 @@ B.onpointerup=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
  const col=Math.max(0,Math.min(6,Math.floor((cx-X(0))/(CW+1))));const to=top<CH*.7&&col>=3?t.find(n=>n[0]==='f'):t.find(n=>n==='t'+col);
  if(to)move(d.from,d.i,to);else render()};
 B.onpointercancel=()=>{drag=null;render()};
-function moves(){const out=[];const froms=[['w',S.waste.length-1]];S.t.forEach((p,n)=>p.forEach((c,i)=>c.up&&froms.push(['t'+n,i])));
- for(const [f,i] of froms){if(i<0)continue;for(const to of targets(f,i)){const p=pile(f);if(f[0]==='t'&&to[0]==='t'&&i>0&&p[i-1].up&&!fits(p[i-1],'f'+p[i-1].s,1))continue;out.push([f,i,to])}}return out}
-$('hint').onclick=()=>{if(!S)return;const m=moves()[0];if(m){const d=B.querySelector('.card[data-from="'+m[0]+'"][data-i="'+m[1]+'"]');d&&d.classList.add('glow');say('chatgpt','Move the glowing card.')}else if(S.stock.length||S.waste.length)say('chatgpt','Draw from the deck. If nothing changes, undo or deal again.');else line('stuck')};
-$('undo').onclick=()=>{if(hist.length){run=0;if(++undos%3===0)cold();S=JSON.parse(hist.pop());save();render()}};
-$('auto').onclick=()=>{const step=()=>{if(!S)return;for(const f of ['w','t0','t1','t2','t3','t4','t5','t6']){const p=pile(f),c=p[p.length-1];if(c&&fits(c,'f'+c.s,1)){move(f,p.length-1,'f'+c.s);setTimeout(()=>paused?setTimeout(step,300):step(),90);return}}};step()};
+$('hint').onclick=()=>{
+ if(!S)return;
+ const available=[...legalMoves()];
+ const preferred=available.find(([from,i,to])=>{
+  if(from[0]==='f')return false;
+  const below=pile(from)[i-1];
+  return from[0]!=='t'||to[0]!=='t'||!below?.up||fits(below,'f'+below.s,1);
+ });
+ const pick=preferred||(stockHasMove()?null:available[0]);
+ if(pick){
+  B.querySelector('.card[data-from="'+pick[0]+'"][data-i="'+pick[1]+'"]')?.classList.add('glow');
+  say('chatgpt','Move the glowing card.');
+ }else say('chatgpt','Draw from the deck.');
+};
+$('undo').onclick=()=>{if(S&&hist.length){run=0;if(++undos%3===0)cold();S=JSON.parse(hist.pop());after()}};
+$('auto').onclick=()=>{
+ const deal=S;
+ const step=()=>{
+  if(!S||S!==deal)return;
+  if(paused){setTimeout(step,300);return}
+  for(const from of ['w',...tableau]){
+   const p=pile(from),c=p[p.length-1];
+   if(c&&fits(c,'f'+c.s,1)){
+    move(from,p.length-1,'f'+c.s);
+    if(S===deal)setTimeout(step,90);
+    return;
+   }
+  }
+ };
+ step();
+};
 function menu(){lively();show('sTitle');}
 $('again').onclick=menu;$('d1').onclick=()=>newGame(1);$('d3').onclick=()=>newGame(3);
 
@@ -273,11 +347,15 @@ ZevStore.init({game:'solitaire',title:'SOLITAIRE STORE',onChange:xrayBtn,items:[
 xrayBtn();
 const NET_MODES=[['race','DEAL RACE','Same cards. First to finish wins, or most cards up after 5 minutes.'],['blitz','BLITZ','Same cards. 3 minutes, highest score wins.']];
 const onPiles=()=>S?S.f.reduce((a,p)=>a+p.length,0):0;
-function netStart(mode,seed){paused=false;left=mode==='blitz'?180:300;const end_=Date.now()+left*1000;newGame(1,seed);render();
+function netStart(mode,seed){paused=false;left=mode==='blitz'?180:300;const end_=Date.now()+left*1000;newGame(1,seed);if(!S)return;
  clock=setInterval(()=>{if(!inMatch()||!S)return clearInterval(clock);left=Math.max(0,Math.ceil((end_-Date.now())/1000));$('sc').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' • YOU '+onPiles();
-  if(!left){clearInterval(clock);if(mode==='blitz')submitFinal(S.score,S.score+' pts');else submitFinal(onPiles()*10000+S.score,onPiles()+' cards')}},500)}
+  if(!left)finishOnlineDeal()},500)}
+function finishOnlineDeal(reason){
+ if(Net.match.mode==='blitz')submitFinal(S.score,S.score+' pts',reason);
+ else submitFinal(onPiles()*10000+S.score,onPiles()+' cards',reason);
+}
 function netStop(){clearInterval(clock);S=null;drag=null}
-function netState(){return {label:Net.match.mode==='blitz'?S.score+' pts':onPiles()+' cards',n:Net.match.n}}
+function netState(){return {label:Net.match.mine?.label||(Net.match.mode==='blitz'?S.score+' pts':onPiles()+' cards'),n:Net.match.n}}
 function netPaint(){$('gr').textContent='RIVAL '+Net.match.opp}
 function netAttack(){}
 function quitToScreen(id){clearInterval(clock);clearTimeout(winT);clearTimeout(peekT);clearFx();options(false);S=null;hist=[];drag=null;peek=false;B.innerHTML='';$('sc').textContent='';$('gr').textContent='';show(id)}
@@ -326,8 +404,8 @@ function beginMatch(mode,seed,n){options(false);Net.match={mode,n,done:false,opp
 const inMatch=()=>!!(Net.match&&!Net.match.done);
 function attack(k){if(inMatch())send('attack',{k,n:Net.match.n})}
 function knockout(youLose){/* youLose: I won outright, so tell the rival they lost */ if(!inMatch())return;send('lost',{youLose,n:Net.match.n});finish(youLose?'win':'lose',youLose?'You cleared the deal first!':'You got tagged out.')}
-function submitFinal(v,label){if(!inMatch()||Net.match.mine)return;Net.match.mine={v,label};send('final',{v,label,n:Net.match.n});netStop();
- if(!Net.match.theirs){$('resT').textContent='WAITING...';$('resM').textContent='You: '+label+'. Waiting for '+Net.opp.name+' to finish.';$('rematch').style.display='none';show('sResult')}settle()}
+function submitFinal(v,label,reason=''){if(!inMatch()||Net.match.mine)return;Net.match.mine={v,label};send('final',{v,label,n:Net.match.n});netStop();
+ if(!Net.match.theirs){$('resT').textContent='WAITING...';$('resM').textContent=reason+'You: '+label+'. Waiting for '+Net.opp.name+' to finish.';$('rematch').style.display='none';show('sResult')}settle()}
 function settle(){const m=Net.match;if(!m||m.done||!m.mine||!m.theirs)return;finish(m.mine.v>m.theirs.v?'win':m.mine.v<m.theirs.v?'lose':'draw','You: '+m.mine.label+' • '+Net.opp.name+': '+m.theirs.label)}
 function finish(result,why,again){const m=Net.match;if(!m||m.done&&!again)return;m.done=true;m.result=result;netStop();options(false);
  $('resT').textContent=result==='win'?'YOU WIN!':result==='lose'?'YOU LOSE':'DRAW';$('resM').textContent=why;$('rematch').style.display=Net.opp?'':'none';$('rematch').textContent=Net.host?'REMATCH':'BACK TO ROOM';
