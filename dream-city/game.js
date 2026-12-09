@@ -1336,8 +1336,8 @@ function takeoverAt(d, fromPhone = false) {
   if (own === myCrew()) return;
   clearCh();
   const rival = RIVALS.some(r => r.name === own);
-  const need = !own ? (fromPhone ? 8 : 12) : rival ? 20 : 25;
-  const pay = !own ? (fromPhone ? 200 : 250) : rival ? 500 : 650;
+  const need = fromPhone ? 8 : !own ? 12 : rival ? 20 : 25;
+  const pay = fromPhone ? 200 : !own ? 250 : rival ? 500 : 650;
   CH = { kind: 'takeover', name: 'TAKEOVER · ' + d.name.toUpperCase(), d, hold: 0, t: 0, objs: [], pay, need, own, away: 0 };
   showCh();
   beep(520);
@@ -2497,7 +2497,7 @@ const GIGS = [
   { kind: 'delivery', title: "Sunset Taco's · Deliver or work the counter", desc: 'Drive orders across town, or take a shift in the restaurant.', pay: '$200-$400', go: () => startDelivery(true), alt: { label: '🌮 RESTAURANT', go: () => startTacoShift() }, accLabel: '🛵 DELIVER' },
   { kind: 'race', title: 'Street race invite', desc: '8 checkpoints across the city.', pay: '$400', go: startRace },
   { kind: 'hunt', title: 'Coin Hunt', desc: '12 Dream Coins in 2:00.', pay: '$250', go: startHunt },
-  { kind: 'takeover', title: 'Turf call', desc: 'A district is open. Hold its ring 8 s.', pay: '$350', go: startTakeover },
+  { kind: 'takeover', title: 'Turf call', desc: 'Clear the defenders and hold the ring for 8 seconds.', pay: '$200', go: startTakeover },
   ...Object.entries(MISSIONS).map(([k, m]) => ({ kind: 'mis-' + k, title: m.icon + ' ' + m.name + ' · side mission', desc: m.desc, pay: '$' + m.pay.toLocaleString() + (k === 'bank' ? '' : '+'), go: () => startMission(k), mission: true })),
 ];
 function acceptOffer(o, alt) { if (!o) return; if (CH) { toast('Finish what you are doing first'); return; } if (ck.custody()) return; PH.offers = PH.offers.filter((x) => x !== o); phNote(null); phToggle(false); (alt && o.alt ? o.alt.go : o.go)(); }
