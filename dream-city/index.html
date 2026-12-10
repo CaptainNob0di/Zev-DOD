@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=2"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=153">
+<link rel="modulepreload" href="game.js?v=154">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -131,6 +131,12 @@ body:not(.playing) #lobbyCallNotice{display:none}
 .pnot{cursor:pointer}.pnot b,.pcard b{font:600 13px Poppins}.pnot small,.pcard small{opacity:.75;font-size:11px}.pcard.cur{border-color:#7cff6b}
 .ppay{font:600 24px Poppins;color:#ffd60a}.pbar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.pbar i{display:block;height:100%;background:#7cff6b}
 .prow{display:flex;gap:8px;margin-top:6px}.pbtn{flex:1;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:600 11px Poppins;letter-spacing:.5px;padding:9px 8px;cursor:pointer}
+.kicksAddress{font:500 11px Poppins;color:#ddd8e6;margin:0 0 10px;overflow-wrap:anywhere}
+.kicksCard{min-width:0;gap:7px;overflow-wrap:anywhere}
+.kicksActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.kicksActions .pbtn,.kicksBuy{min-width:0;min-height:44px;line-height:1.25;overflow-wrap:anywhere}
+.kicksActions .pbtn:disabled,.kicksBuy:disabled{opacity:.46;cursor:default}
+.kicksStatus{display:grid;gap:4px;border-top:1px solid rgba(255,255,255,.16);padding-top:8px}
 .pbtn.yes{background:#2a9e5a;border-color:#7cff6b}.pbtn.no{background:#9e2a35;border-color:#ff6b6b}.pbtn.sm{flex:0 0 auto;padding:6px 8px}.pbtn.wide{width:100%;margin-bottom:6px}
 .plist{display:flex;flex-direction:column;gap:6px}.pfr{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:12px;padding:6px 8px}.pfr>div{flex:1;min-width:0;display:flex;flex-direction:column}.pfr b{font:600 12px Poppins}.pfr small{font-size:10px;opacity:.7}.pfr .pbtn{flex:0 0 auto;padding:6px 8px;font-size:10px}.pfr.talk{box-shadow:0 0 0 2px #7cff6b}
 .pav{width:70px;height:70px;border-radius:50%;background:#3c2a62;display:grid;place-items:center;font:600 30px Poppins;margin:10px auto}.pav.sm{width:30px;height:30px;font-size:13px;margin:0}
@@ -638,7 +644,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=153').catch((error) => {
+    import('./game.js?v=154').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';

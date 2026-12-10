@@ -6,8 +6,8 @@
    Production and sales raise HEAT; at 100 the police shake the spot down and take part of the stock (lay low to cool it).
    Lose the district and the operation shuts until you take it back. Production continues up to 2 h while you're away. */
 import { THREE } from '../games/citykit/citykit.js?v=46';
-import { createKicksBusiness, KICKS_RULES } from './kicks-business.js?v=1';
-import { KICKS_ADDRESS } from './kicks-store.js?v=1';
+import { createKicksBusiness, KICKS_RULES } from './kicks-business.js?v=2';
+import { KICKS_ADDRESS } from './kicks-store.js?v=2';
 
 export const OPS = {
   chop: { name: 'Chop Shop', icon: '🔧', cost: 2500, slot: 12, col: '#ff8a3d', blurb: 'Steal a car and stop it at your garage. It gets stripped for cash.' },
@@ -95,7 +95,7 @@ export function installOps(ctx) {
       return;
     }
     const val = k === 'den' ? Math.floor(o.stock) : Math.floor(o.stock) * OPS[k].per;
-    if (val <= 0) { toast(k === 'kicks' ? 'Make pairs in the basement or order supplies from Ops.' : k === 'smug' ? 'No crates. Do a supply run from the Ops app' : 'Nothing to collect yet'); return; }
+    if (val <= 0) { toast(k === 'kicks' ? 'Make pairs in the basement or order supplies from the Kicks app.' : k === 'smug' ? 'No crates. Do a supply run from the Ops app' : 'Nothing to collect yet'); return; }
     o.stock -= k === 'den' ? val : Math.floor(o.stock); SAVE.cash += val; o.earned = (o.earned || 0) + val; save(); paintCash(); ctx.beep(880);
     toast(`${OPS[k].icon} ${OPS[k].name}: collected ${money(val)}${k !== 'den' ? ' (wholesale)' : ''}`, 2200);
   }
@@ -104,7 +104,7 @@ export function installOps(ctx) {
     const d = ctx.nearestMine(); if (!d) { toast('Your crew needs a district first. Take one over from its corner'); return; }
     if (SAVE.cash < T.cost) { toast(`Need ${money(T.cost)}`); return; }
     SAVE.cash -= T.cost; S.list[k] = { d: d.id, stock: 0, sup: 0, heat: 0, earned: 0 }; if (k === 'smug') S.list[k].stock = 2;
-    save(); paintCash(); build(k); toast(k === 'kicks' ? 'Knockoff Kicks is yours. Order kits from Ops, then take the freight lift downstairs.' : `${T.icon} ${T.name} open in ${d.name}`, 2600); ctx.beep(700);
+    save(); paintCash(); build(k); toast(k === 'kicks' ? 'Knockoff Kicks is yours. Order kits in the Kicks app, then take the freight lift downstairs.' : `${T.icon} ${T.name} open in ${d.name}`, 2600); ctx.beep(700);
   }
   function coolChop() {
     const o = S.list.chop;
@@ -157,19 +157,20 @@ export function installOps(ctx) {
   }
 
   function kicksCard(o) {
-    const on = kicksOpen(), data = kicks.status(), R = KICKS_RULES;
+    const data = kicks.status(), R = KICKS_RULES;
     const total = Math.round(Math.min(100, o.heat));
     const button = (op, title) => `<button class="pbtn" data-op="${op}:kicks">${title}</button>`;
-    return `<div class="pcard" data-kicks-ops><b>👟 Knockoff Kicks</b>
-      <small>East Sports Park access road · basement workshop</small>
-      <small data-kicks-field="state"></small><small data-kicks-field="stock"></small>
-      <small data-kicks-field="delivery"></small><small data-kicks-field="manual"></small>
-      <small data-kicks-field="staff"></small><small data-kicks-field="earnings"></small>
-      <div class="pbar"><i data-kicks-heat style="width:${total}%"></i></div><small data-kicks-field="heat"></small>
-      <div class="prow">${button('route', 'ROUTE TO SHOP')}${button('order', `ORDER ${R.deliveryKits} KITS · $${R.deliveryCost}`)}
+    return `<section class="pcard kicksCard" data-kicks-ops aria-label="Shop management">
+      <b>Shop controls</b><small data-kicks-field="state"></small>
+      <div class="kicksActions">${button('route', 'ROUTE TO SHOP')}${button('order', `ORDER ${R.deliveryKits} KITS · $${R.deliveryCost}`)}
       ${button('cashier', 'ASSIGN CREW CASHIER')}${button('team', data.team ? 'PAUSE WORKSHOP TEAM' : `HIRE MAKERS · $${R.teamHire.toLocaleString()}`)}
       ${button('sell', 'WHOLESALE RUN')}${button('low', `LAY LOW $${Math.round(250 + o.heat * 5)}`)}</div>
-      <small>${on ? 'Use the freight lift to reach the cutting, stitching, and sole press stations.' : 'Recover the licensed district to reopen the doors.'}</small></div>`;
+      <div class="kicksStatus"><b>Shop status</b>
+      <small data-kicks-field="stock"></small><small data-kicks-field="delivery"></small>
+      <small data-kicks-field="manual"></small><small data-kicks-field="staff"></small>
+      <small data-kicks-field="earnings"></small>
+      <div class="pbar"><i data-kicks-heat style="width:${total}%"></i></div><small data-kicks-field="heat"></small></div>
+      <small data-kicks-field="hint"></small></section>`;
   }
   function refreshKicks(el) {
     const card = el.querySelector?.('[data-kicks-ops]'), o = S.list.kicks;
@@ -182,6 +183,7 @@ export function installOps(ctx) {
       manual: data.manual ? `${data.manual.pairs}-pair batch · ${data.manual.title.toLowerCase()} next` : 'Make a batch at the basement cutting table',
       staff: `${data.cashier ? 'Crew cashier on duty' : 'You run checkout'} · ${data.team ? (data.active ? (data.teamMs ? `Team batch in ${Math.ceil(data.teamMs / 1000)}s` : 'Makers waiting for kits, space or wages') : 'Makers off shift') : `Hire makers after ${money(R.teamUnlock)} in shop earnings`}`,
       earnings: `${money(o.earned || 0)} earned · ${data.sold} pairs sold at the register · ${money(data.wages)} payroll`,
+      hint: on ? 'Use the freight lift to reach the cutting, stitching, and sole press stations.' : 'Recover the licensed district to reopen the doors.',
       heat: `${Math.round(Math.min(100, o.heat))}% heat`,
     };
     for (const el of card.querySelectorAll('[data-kicks-field]')) {
@@ -230,12 +232,24 @@ export function installOps(ctx) {
     }
     for (const button of el.querySelectorAll('[data-op^="buy:"]')) button.disabled = !owned || SAVE.cash < OPS[button.dataset.op.split(':')[1]].cost;
   }
+  function kicksHtml() {
+    const T = OPS.kicks, o = S.list.kicks;
+    const owned = DISTRICTS.some(d => ctx.isMine(d.id));
+    const intro = '<h4>👟 KNOCKOFF KICKS</h4><p class="kicksAddress">East Sports Park access road · basement workshop</p>';
+    if (o) return intro + kicksCard(o);
+    return intro + `<section class="pcard kicksCard"><b>Open your storefront</b><small>${T.blurb}</small>
+      <small>Your crew needs to own a district to open this shop.</small><div class="ppay">${money(T.cost)}</div>
+      <button class="pbtn yes kicksBuy" data-op="buy:kicks" ${!owned || SAVE.cash < T.cost ? 'disabled' : ''}>BUY SHOP</button></section>`;
+  }
   function html() {
     const owned = DISTRICTS.filter((d) => ctx.isMine(d.id)).length;
     let h = owned ? '' : '<div class="pcard"><small>Operations run out of districts your crew owns. Take a district over from its corner first.</small></div>';
     for (const k of KEYS) { const T = OPS[k], o = S.list[k];
+      if (k === 'kicks') {
+        h += '<div class="pcard"><b>👟 Knockoff Kicks</b><small>Manage the storefront in its own phone app.</small><button class="pbtn kicksBuy" data-app="kicks">OPEN KICKS</button></div>';
+        continue;
+      }
       if (!o) { h += `<div class="pcard"><b>${T.icon} ${T.name}</b><small>${T.blurb}</small><div class="ppay">${money(T.cost)}</div><div class="prow"><button class="pbtn yes" data-op="buy:${k}" ${!owned || SAVE.cash < T.cost ? 'disabled' : ''}>BUY</button></div></div>`; continue; }
-      if (k === 'kicks') { h += kicksCard(o); continue; }
       const on = live(o), d = dOf(o), cool = k === 'chop' ? chopCoolState(o) : null, closed = cool?.remaining > 0;
       const shopHeat = cool?.heat ?? o.heat, heat = Math.min(100, Math.round(shopHeat));
       const coolButton = k === 'chop' ? `<button class="pbtn" data-op="cool:chop" ${on && shopHeat > 0 && !closed ? '' : 'disabled'}>CLOSE TO COOL (60s)</button>` : '';
@@ -254,10 +268,10 @@ export function installOps(ctx) {
         const act = op === 'order' ? kicks.order : op === 'cashier' ? kicks.setCashier : op === 'team' ? (kicks.status().team ? kicks.toggleTeam : kicks.hire) : null;
         if (act) { const r = act(); toast(r.message, 2600); if (r.ok) { paintCash(); ctx.beep(720); } }
       }
-      after?.();
+      after?.(op, k);
     }));
   }
 
   for (const k of KEYS) if (live(S.list[k])) build(k);
-  return { tick, html, bind, refresh, tryChop, collect, kicks, kicksOpen, get list() { return S.list; } };
+  return { tick, html, kicksHtml, bind, refresh, tryChop, collect, kicks, kicksOpen, get list() { return S.list; } };
 }

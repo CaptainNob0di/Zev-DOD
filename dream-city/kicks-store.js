@@ -363,7 +363,7 @@ export function createKicksStore({ scene, city, player, camera, business, isOpen
     const p = player;
     if (p.y > -1 && near(p, { x: DOOR_X, z: FRONT }, 1.85)) return {
       name: 'KICKS ENTRANCE', use() {
-        if (!isOpen() && !inside(p)) { toast('Knockoff Kicks is closed. Check Phone → Ops.'); return; }
+        if (!isOpen() && !inside(p)) { toast('Knockoff Kicks is closed. Check Phone → Kicks.'); return; }
         requested = 5.0;
       },
     };

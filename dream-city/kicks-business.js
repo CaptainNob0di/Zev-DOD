@@ -50,7 +50,7 @@ export function createKicksBusiness({ SAVE, getOperation, isOpen, crew, save, no
   function receive() {
     const o = allowed(); if (!o) return fail('The shop is closed.');
     const w = ledger(o);
-    if (!w.delivery) return fail('Order material kits from Phone → Ops.');
+    if (!w.delivery) return fail('Order material kits from Phone → Kicks.');
     if (w.delivery.at > now()) return fail(`Shipment arrives in ${Math.ceil((w.delivery.at - now()) / 1000)}s.`);
     const count = w.delivery.kits;
     if (o.sup + count > rules.supplyLimit) return fail('Make room on the material shelves before accepting the shipment.');

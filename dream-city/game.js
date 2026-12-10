@@ -51,8 +51,8 @@ import { inShop, SHOP_SPOTS } from './shops.js?v=22';
 import { buildProjects, PROJECT_BLOCKS } from './projects.js?v=1';
 import { installFitness, posePerson } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=8';
-import { installOps } from './ops.js?v=17';
-import { createKicksStore, insideKicksBasement, KICKS_ADDRESS, KICKS_BASEMENT_Y } from './kicks-store.js?v=1';
+import { installOps } from './ops.js?v=18';
+import { createKicksStore, insideKicksBasement, KICKS_ADDRESS, KICKS_BASEMENT_Y } from './kicks-store.js?v=2';
 import { installNetwork, CHIPS } from './network.js?v=22';
 import { BASKETBALL, SPORTS_PARK, TRACKS, crossedGate, parkContains, trackDriver } from './race-circuits.js?v=1';
 import { buildSportsPark } from './sports-park.js?v=1';
@@ -2655,7 +2655,7 @@ function phToggle(force) {
   phone.classList.toggle('on', PH.open);
   phDraw();
 }
-function phApp(a) { if (personalPhoneLocked() || visitBlocksControls()) return; if (!PH.open) phToggle(true); PH.app = a; phDraw(); }
+function phApp(a) { if (personalPhoneLocked() || visitBlocksControls()) return; if (!PH.open) phToggle(true); const changed = PH.app !== a && (PH.app === 'kicks' || a === 'kicks'); PH.app = a; phDraw(); if (changed) $('phScr').scrollTop = 0; }
 function phNote(o) { const n = $('phNote'); if (!o) { n.classList.remove('on'); return; } n.innerHTML = `📱 <b>${o.title}</b> · ${o.pay} <span class="pk">Y ✓ · N ✕</span>`; n.classList.add('on'); n.onclick = () => phApp('jobs');
   clearTimeout(n._t); if (innerWidth <= 600) n._t = setTimeout(() => n.classList.remove('on'), 6000); }   // phones: the alert slides away; the offer stays in the phone
 function invReady() {
@@ -2869,7 +2869,7 @@ function phDraw() {
   const cur = CH ? `<div class="pcard cur"><b>${CH.name}</b><small>${$('chLine').textContent}</small><div class="prow"><button class="pbtn no" data-quit="1">QUIT</button></div></div>` : '';
   if (PH.app === 'home') {
     h = `<div class="plock"><div class="pt">${nowStr()}</div><div class="pd">${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div><div class="pw">${WX} · Dream City</div><div class="pw" style="color:#7dff6a">${money(SAVE.cash)} Dream Cash</div>${W ? `<div class="pw" style="color:#ffd60a">${'★'.repeat(W)} WANTED</div>` : SAVE.warrant ? '<div class="pw" style="color:#ff6b6b">WARRANT OUT</div>' : ''}</div>
-      <div class="pgrid">${app('jobs', '💼', 'Jobs', PH.offers.length)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew', crewInvites.count())}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('corner', '🌿', 'Corner Sales')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
+      <div class="pgrid">${app('jobs', '💼', 'Jobs', PH.offers.length)}${app('challenges', '🏁', 'Challenges')}${app('crew', '🏴', 'Crew', crewInvites.count())}${app('kicks', '👟', 'Kicks')}${app('calls', '📞', 'Calls')}${app('map', '🗺️', 'Maps')}${app('garage', '🚗', 'Garage')}${app('inventory', '🎒', 'Inventory')}${app('supplies', '🛡️', 'Supplies')}${app('life', '🏠', 'Housing & Work')}${app('ops', '🕶️', 'Ops')}${app('corner', '🌿', 'Corner Sales')}${app('network', '🕸️', 'The Network', NET.badge)}${app('bank', '💰', 'Bank')}${app('record', '🚨', 'Record', SAVE.warrant ? '!' : '')}${app('settings', '⚙️', 'Settings')}</div>`;
   } else if (PH.app === 'room-media') {
     h = apartmentMedia.html(mediaUnit(), mediaControl?.kind);
   } else if (PH.app === 'network') {
@@ -2879,7 +2879,10 @@ function phDraw() {
   } else if (PH.app === 'corner') {
     h = cornerSales.view();
     PH.cornerRevision = cornerSales.revision();
+  } else if (PH.app === 'kicks') {
+    h = OPSYS.kicksHtml();
   } else if (PH.app === 'ops') {
+    PH.opsChallenge = CH;
     h = '<h4>CREW OPERATIONS</h4>' + cur + OPSYS.html() + '<div class="pcard"><b>🕸️ The Network · Underground Chip Empire</b><small>Flip bags from the plug, cook your own at STORAGE 24, meet buyers on the street and rise from Street Runner to Dream City Overlord.</small><div class="prow"><button class="pbtn yes" data-netopen="1">OPEN THE NETWORK</button></div></div>';
   } else if (PH.app === 'jobs') {
     h = '<h4>JOBS</h4>' + cur;
@@ -2958,7 +2961,7 @@ function phDraw() {
   el.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => sendLift(Number(b.dataset.lift)));
   el.querySelectorAll('[data-app]').forEach((b) => (b.onclick = () => phApp(b.dataset.app)));
   el.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.acc))));
-  OPSYS.bind(el, () => phDraw()); NET.bind(el); el.querySelectorAll('[data-netopen]').forEach((b) => (b.onclick = () => phApp('network')));
+  OPSYS.bind(el, (op) => PH.app === 'kicks' && op !== 'buy' ? OPSYS.refresh(el) : phDraw()); NET.bind(el); el.querySelectorAll('[data-netopen]').forEach((b) => (b.onclick = () => phApp('network')));
   el.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => acceptOffer(PH.offers.find((o) => o.id === b.dataset.alt), true)));
   el.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => declineOffer(PH.offers.find((o) => o.id === b.dataset.dec))));
   el.querySelectorAll('[data-gig]').forEach((b) => (b.onclick = () => { if (ck.custody()) return; phToggle(false); GIGS.find((g) => g.kind === b.dataset.gig).go(); }));
@@ -3153,9 +3156,14 @@ function phoneTick(dt) {
       const line = $('phScr').querySelector('.cur small');
       if (line && line.textContent !== $('chLine').textContent) line.textContent = $('chLine').textContent;
     }
-  } else if (PH.open && PH.app === 'ops' && $('phScr').querySelector('[data-kicks-ops]')) {
+  } else if (PH.open && (PH.app === 'kicks' || PH.app === 'ops')) {
     $('phClock').textContent = nowStr();
-    OPSYS.refresh($('phScr'));
+    if (PH.app === 'ops' && PH.opsChallenge !== CH) phDraw();
+    else {
+      OPSYS.refresh($('phScr'));
+      const line = $('phScr').querySelector('.cur small'), progress = $('chLine').textContent;
+      if (line && line.textContent !== progress) line.textContent = progress;
+    }
   } else if (PH.open && ['inventory', 'life', 'lift', 'supplies'].includes(PH.app)) {
     $('phClock').textContent = nowStr();
   } else phDraw();

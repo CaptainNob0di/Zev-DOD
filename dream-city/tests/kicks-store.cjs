@@ -34,10 +34,26 @@ async function enter(page, modern = false) {
   return errors;
 }
 const use = (page, touch) => touch ? page.locator('#tCar').tap() : page.keyboard.press('e');
-async function openOps(page, touch = false) {
-  await page.locator('#hPhone')[touch ? 'tap' : 'click']();
-  await page.locator('#phHome')[touch ? 'tap' : 'click']();
-  await page.locator('[data-app="ops"]')[touch ? 'tap' : 'click']();
+async function openKicks(page, touch = false, viaOps = false) {
+  const click = touch ? 'tap' : 'click';
+  await page.locator('#hPhone')[click]();
+  await page.locator('#phHome')[click]();
+  if (viaOps) {
+    await page.locator('[data-app="ops"]')[click]();
+    assert.equal(await page.locator('[data-kicks-ops]').count(), 0);
+  }
+  await page.locator('[data-app="kicks"]')[click]();
+}
+async function noSideScroll(page) {
+  const result = await page.locator('#phScr').evaluate(el => {
+    const area = el.getBoundingClientRect(), buttons = Array.from(el.querySelectorAll('.kicksActions button'));
+    return { horizontal: el.scrollWidth - el.clientWidth, buttons: buttons.map(b => {
+      const r = b.getBoundingClientRect();
+      return r.left >= area.left && r.right <= area.right + 1 && r.height >= 44;
+    }) };
+  });
+  assert.ok(result.horizontal <= 1);
+  assert.deepEqual(result.buttons, [true, true, true, true, true, true]);
 }
 async function place(page, name, extra = {}) {
   await page.evaluate(({ name, extra }) => {
@@ -65,7 +81,7 @@ async function lift(page, lower, touch) {
       const o = DCT.OPSYS.list.kicks;
       return [o.d, o.stock, o.sup, o.earned];
     }), ['1-1', 8.5, 6, 890]);
-    await openOps(page);
+    await openKicks(page, false, true);
     const order = page.locator('[data-op="order:kicks"]');
     await order.click();
     assert.equal(await page.evaluate(() => DCT.SAVE.cash), 7560);
@@ -112,7 +128,7 @@ async function lift(page, lower, touch) {
     await wait(page, () => DCT.kicksStore.buyers.some(q => q.ready));
     await use(page, false);
     assert.equal(await page.evaluate(() => DCT.SAVE.cash), 7604);
-    await openOps(page);
+    await openKicks(page);
     await page.locator('[data-op="cashier:kicks"]').click();
     await wait(page, () => DCT.kicksStore.view.annex.getObjectByName('Kicks crew cashier')?.visible);
     await wait(page, () => DCT.OPSYS.kicks.status().sold >= 2);
@@ -137,11 +153,18 @@ async function lift(page, lower, touch) {
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     const mobileErrors = await enter(phone, true);
-    await openOps(phone, true);
+    await openKicks(phone, true);
     await phone.locator('[data-op="buy:kicks"]').tap();
     assert.equal(await phone.evaluate(() => DCT.OPSYS.kicksOpen()), true);
     assert.equal(await phone.evaluate(() => DCT.OPSYS.list.kicks.sup), 0);
+    for (const width of [320, 390]) {
+      await phone.setViewportSize({ width, height: 844 });
+      await noSideScroll(phone);
+    }
+    if (process.env.DCT_SCREENSHOT) await phone.screenshot({ path: '/tmp/dct-154-kicks-phone.png' });
     await phone.locator('[data-op="order:kicks"]').tap();
+    await wait(phone, () => document.querySelector('[data-kicks-field="delivery"]').textContent.includes('Supply delivery in'));
+    assert.equal(await phone.locator('[data-op="order:kicks"]').isDisabled(), true);
     await phone.locator('#phClose').tap();
     await place(phone, 'receiving', { y: .25 });
     await phone.evaluate(() => { window.qaKicksOffset += 39000; });
@@ -154,6 +177,6 @@ async function lift(page, lower, touch) {
     await use(phone, true);
     await wait(phone, () => DCT.OPSYS.kicks.status().manual?.stage === 1);
     assert.deepEqual(mobileErrors, []);
-    console.log('PASS mobile purchase and order, receiving desk, freight lift and first work station through touch controls');
+    console.log('PASS mobile Kicks tile, all six controls fit at 320/390px, touch purchase/order, receiving and basement workshop');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
