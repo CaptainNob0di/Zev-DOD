@@ -8,3 +8,7 @@ README.md
 **/tests
 **/*.sql
 node_modules
+
+# Retired game: keep the source in Git, not in the public deployment.
+/perci-clash/
+/games/clash-art.jpg
