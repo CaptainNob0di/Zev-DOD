@@ -56,6 +56,9 @@ import { installNetwork, CHIPS } from './network.js?v=22';
 import { BASKETBALL, SPORTS_PARK, TRACKS, crossedGate, parkContains, trackDriver } from './race-circuits.js?v=1';
 import { buildSportsPark } from './sports-park.js?v=1';
 import { createBasketball } from './basketball.js?v=1';
+import { createMinimapWindow } from './minimap-window.js?v=1';
+import { createDriveCinematic, easeCameraFov } from './cinematic-camera.js?v=1';
+import { advanceCityMomentum, cityMomentumHint } from './city-momentum.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 function updateVisibleRig(force) {
@@ -206,7 +209,11 @@ for (const d of DISTRICTS) { d.x = d.L.x0 + 4; d.z = d.L.z0 + 4;
 
 /* ---------- player ---------- */
 const cam = new ThirdCam(camera, city), inp = new Input($('cv'), { lift: 62, onKey, ignoreKey: e => PH.open && e.target.closest?.('#phone') && !['Escape', 'KeyO'].includes(e.code), dragLook: true, fire: true, aimLabel: 'LOOK', swipeLook: 1.8 }); inp.keyTurn = true; inp.qTurn = inp.eTurn = false;
-const map = new Minimap($('map'), city, 0.55);
+const mapCity = Object.create(city);
+mapCity.solids = [];
+const mapFootprints = createMinimapWindow(city);
+const map = new Minimap($('map'), mapCity, 0.55);
+const driveCinematic = createDriveCinematic();
 let me = makePlayer(SAVE.look); scene.add(me.root);
 const pl = { x: city.roadC(1) + 4 + Math.random() * 6, z: city.roadC(2) + 10 + Math.random() * 30, y: 0, vy: 0, yaw: 0, ground: true, car: null };
 let myCar = null, passengerCar = null, state = 'title', T = 0;
@@ -1160,7 +1167,7 @@ function raceTick(dt) {
     CH.lastAt = at;
     if (!course) { target = q; CH.objs[CH.i].rotation.y += dt; }
     if (passed) { CH.objs[CH.i].visible = false; CH.i++; beep(880); if (CH.i < N) { CH.objs[CH.i].visible = true; CH.objs[CH.i].material.opacity = .9; if (CH.objs[CH.i + 1] && CH.i + 1 < N) { CH.objs[CH.i + 1].visible = true; CH.objs[CH.i + 1].material.opacity = .35; } }
-      else { CH.done = true; CH.time = t; const place = raceStandings().findIndex((s) => s.me) + 1; if (ch) netSend({ t: 'raceprog', id: CH.id, name: SAVE.name || 'Rider', i: CH.i, d: 0, done: 1, time: t });
+      else { CH.done = true; CH.time = t; const place = raceStandings().findIndex((s) => s.me) + 1; CH.place = place; if (ch) netSend({ t: 'raceprog', id: CH.id, name: SAVE.name || 'Rider', i: CH.i, d: 0, done: 1, time: t });
         const key = course?.id || 'race', best = SAVE.best[key]; if (!best || t < best) SAVE.best[key] = t; CH.pay = RACE_PAY[place - 1] || 50; raceLight(place === 1 ? '1ST!' : `P${place}`); setTimeout(() => raceLight(''), 2200);
         finishCh(true, `${place === 1 ? 'YOU WON' : 'FINISHED P' + place} · ${t.toFixed(1)}s`); return null; } } }
   if (ch && (CH.progT -= dt) <= 0) { CH.progT = .3; netSend({ t: 'raceprog', id: CH.id, name: SAVE.name || 'Rider', i: CH.i, d: +(CH.d || 0).toFixed(1), done: 0, time: 0 }); }
@@ -1430,13 +1437,15 @@ function finishCh(ok, msg) {
       life.shifts = (Number(life.shifts) || 0) + 1;
       life.wages = (Number(life.wages) || 0) + wages;
     }
-    const pay = CH.pay + wages;
+    const momentum = advanceCityMomentum(SAVE.cityMomentum, { kind: CH.kind, place: CH.place, secondsLeft: CH.limit - CH.t });
+    SAVE.cityMomentum = momentum.state;
+    const pay = CH.pay + wages + momentum.bonus;
     SAVE.cash += pay;
     SAVE.done++;
     SAVE.stats.earned += pay;
     SAVE.stats[CH.job || CH.employment ? 'jobs' : 'challenges']++;
     save();
-    toast(`${msg || CH.name + ' DONE'} +$${pay}${wages ? ' · includes $' + wages + ' wages' : ''}`, 2700);
+    toast(`${msg || CH.name + ' DONE'} +$${CH.pay + wages}${wages ? ' · includes $' + wages + ' wages' : ''}${momentum.message ? ' · ' + momentum.message : ''}`, momentum.message ? 4200 : 2700);
   } else toast(msg || 'CHALLENGE FAILED', 2400);
   clearCh();
   paintCash();
@@ -1818,7 +1827,7 @@ else $('dctStoreScript')?.addEventListener('load', initPacks, { once: true });
 function openPacks() { if (!window.ZevStore) { toast('Store is loading, try again in a second'); return; } ZevStore.open(); }
 function paintCash() { $('cash').textContent = '$' + SAVE.cash.toLocaleString(); if (window.DC_PROG) window.DC_PROG.onCash(); }
 let AC; function beep(f) { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.2); } catch (e) {} }
-function panel(id) { if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup', 'keys']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
+function panel(id) { if (id === 'challenges') $('cMomentum').textContent = cityMomentumHint(SAVE.cityMomentum); if (id && typeof PH !== 'undefined' && PH.open) phToggle(false); for (const p of ['title', 'menu', 'garage', 'crew', 'challenges', 'help', 'setup', 'keys']) $(p).classList.toggle('on', p === id); document.body.classList.toggle('playing', !id); if (id) { document.exitPointerLock?.(); state = id === 'title' || id === 'setup' ? 'title' : 'menu'; } else state = 'play'; }
 function custodyFurniture() {
   const action = ck.label();
   return !action || /^(HOLD: (SLEEP|DIG TUNNEL|CRAFT DIGGER)|NEED A TOOL TO DIG)/.test(action) ? furnitureTarget() : null;
@@ -1975,10 +1984,10 @@ function saveCarWear(car) {
   wear[car.model] = car.cabin.wear;
   if (wear[car.model] !== previous) save();
 }
-let hudTimer = 0;
+let hudTimer = 0, lastWhereLine;
 let locationMarkers;
 function update(dt) {
-  if (state !== 'play') locationMarkers?.hide();
+  if (state !== 'play') { locationMarkers?.hide(); driveCinematic.reset(); }
   sportsPark.visible = camera.position.x + camera.far > SPORTS_PARK.x0;
   T += dt;
   coinLayer.visible = state === 'play';
@@ -2019,6 +2028,7 @@ function update(dt) {
   updateHousing(dt);
   furniture.tick(!frozen && (Math.hypot(mv.x, mv.y) > .24 || inp.k.has('KeyC')));
   throttle = 0;
+  if (!pl.car || cockpit || carTransition || SAVE.cinematicDrive === false) driveCinematic.reset();
   if (carTransition) {
     if (disabled || ck.custody()) leaveCar(true);
     else animateBoarding(dt);
@@ -2048,11 +2058,8 @@ function update(dt) {
     if (myCar.open) seatRider(me, myCar, dt);
     else me.root.visible = false;
     const bf = innerWidth < innerHeight ? 74 : 62;
-    const fov = cockpit ? bf + 7 : bf;
-    if (Math.abs(camera.fov - fov) > .1) {
-      camera.fov += (fov - camera.fov) * Math.min(1, dt * 10);
-      camera.updateProjectionMatrix();
-    }
+    const cinematic = SAVE.cinematicDrive === false ? 0 : driveCinematic.update(dt, myCar.speed, myCar.M.speed, !frozen && !raceHold && !cockpit);
+    easeCameraFov(camera, cockpit ? bf + 7 : bf + cinematic * 5, dt);
     document.body.classList.remove('ads');
     if (cockpit && myCar.cabin) {
       cockpitLook = clamp(cockpitLook - look.dx * .0032, -1.07, 1.07);
@@ -2066,7 +2073,7 @@ function update(dt) {
       cam.yaw = yaw;
     } else {
       if (Math.abs(look.dx) < .5 && !turn) cam.yaw += wrapA(myCar.yaw - cam.yaw) * Math.min(1, dt * 2.5);
-      cam.update(myCar.x, 0, myCar.z, dt, look, { dist: 9 + Math.abs(myCar.speed) * .08, side: 0, h: 2.6, level: .3 });
+      cam.update(myCar.x, 0, myCar.z, dt, look, { dist: 9 + (SAVE.cinematicDrive === false ? Math.abs(myCar.speed) * .08 : cinematic * 2.15), side: 0, h: 2.6, level: .3 });
     }
     $('spd').textContent = Math.round(Math.abs(myCar.speed) * 2.237) + ' MPH';
   } else if (rides.passenger) {
@@ -2255,6 +2262,8 @@ function update(dt) {
   if (gps.dest) dots.push({ x: gps.dest.x, z: gps.dest.z, c: '#c86bff', r: 8, edge: true, ring: true, icon: '📍' });
   map.s += ((pl.car ? 0.36 - Math.min(0.12, Math.abs(myCar.speed) * 0.004) : 0.55) - map.s) * Math.min(1, dt * 2);
   { const P = ck.police, zone = P && P.stars > 0 && (P.unseen || 0) > 2.5 && P.lastKnown ? { x: P.lastKnown.x, z: P.lastKnown.z, r: 30 + 8 * P.stars } : null;
+    // A circular minimap's coverage does not grow when the map rotates.
+    mapCity.solids = mapFootprints.pick(pl.x, pl.z, map.cv.width / (2 * map.s) + 2);
     map.draw(pl.x, pl.z, cam.yaw, dots, { zone, route: (g, s) => {
       if (pl.x > SPORTS_PARK.x0 - 210) drawSportsMap(g, s);
       gps.drawRoute(g, s, Math.max(3, 9 * s));
@@ -2263,8 +2272,9 @@ function update(dt) {
   const here = DISTRICTS.find((d) => pl.x > d.L.x0 - 8 && pl.x < d.L.x1 + 8 && pl.z > d.L.z0 - 8 && pl.z < d.L.z1 + 8);
   if (here && here !== lastHere && !CH && !pl.car && turfOwner(here.id) !== myCrew() && !HINTED.has(here.id) && HINTED.size < 4) { HINTED.add(here.id); toast(`${here.name}: find the flag on the corner and press USE to take it over`, 3000); } lastHere = here;
   const inPark = parkContains(pl.x, pl.z);
-  $('where').innerHTML = kicksStore.inside(pl) ? `<b>Knockoff Kicks</b><br>${pl.y < -1 ? 'Basement workshop' : 'Sales floor'}` :
+  const whereLine = kicksStore.inside(pl) ? `<b>Knockoff Kicks</b><br>${pl.y < -1 ? 'Basement workshop' : 'Sales floor'}` :
     `<b>${inPark ? (CH?.R?.name || 'Sports Park') : gps.name(gps.snap(pl.x, pl.z))}</b><br>${here ? `${here.name}${TURF[here.id] ? ' · ' + TURF[here.id].crew.replace(/^SOLO-/, '') : ' · unclaimed'}` : 'Dream City'}`;
+  if (whereLine !== lastWhereLine) { lastWhereLine = whereLine; $('where').innerHTML = whereLine; }
   }
   document.body.classList.toggle('driving', !!pl.car);
 }
@@ -2875,7 +2885,7 @@ function phDraw() {
     if (!PH.offers.length && !CH) h += '<div class="pcard"><small>No offers right now. New gigs buzz in every minute or so, or start one yourself in CHALLENGES.</small></div>';
     h += `<div class="pfoot">Jobs done: ${SAVE.stats.jobs}</div>`;
   } else if (PH.app === 'challenges') {
-    h = '<h4>CITYWIDE CHALLENGES</h4>' + cur;
+    h = '<h4>CITYWIDE CHALLENGES</h4><div class="pcard"><b>CITY DOUBLE</b><small>' + cityMomentumHint(SAVE.cityMomentum) + '</small></div>' + cur;
     let misHead = false;
     for (const g of GIGS) h += (g.mission && !misHead && (misHead = true) ? '<h4 style="color:#ff4d5e">🔫 SIDE MISSIONS</h4>' : '') + `<div class="pcard"><b>${g.title.split(' · ')[0]}</b><small>${g.desc}</small><div class="ppay">${g.pay}</div><div class="prow"><button class="pbtn yes" data-gig="${g.kind}" ${CH ? 'disabled' : ''}>START</button></div></div>`;
     h += `<div class="pfoot">Challenges done: ${SAVE.stats.challenges}</div>`;
@@ -3216,6 +3226,7 @@ function keysView(waiting) {
 }
 function paintHelpKeys() { const el = $('helpKeys'); if (el) el.textContent = `${keyName(boundKey('KeyW'))}${keyName(boundKey('KeyA'))}${keyName(boundKey('KeyS'))}${keyName(boundKey('KeyD'))} move · ${keyName(boundKey('KeyE'))} use · ${keyName(boundKey('KeyC'))} jump · ${keyName(boundKey('KeyR'))} reload · ${keyName(boundKey('Tab'))} phone · ${keyName(boundKey('KeyV'))} cockpit · ${keyName(boundKey('KeyM'))} menu`; }
 { const b = $('mCam'), paint = () => { b.textContent = 'CAMERA TURNS WITH YOU: ' + (SAVE.autoCam === false ? 'OFF' : 'ON'); }; b.onclick = () => { SAVE.autoCam = SAVE.autoCam === false; save(); paint(); }; paint(); }
+{ const b = $('mCine'), paint = () => { b.textContent = 'CINEMATIC DRIVE CAMERA: ' + (SAVE.cinematicDrive === false ? 'OFF' : 'ON'); b.setAttribute('aria-pressed', String(SAVE.cinematicDrive !== false)); }; b.onclick = () => { SAVE.cinematicDrive = SAVE.cinematicDrive === false; driveCinematic.reset(); save(); paint(); }; paint(); }
 $('mGfx').onclick = () => { const L = ['auto', 'ultra', 'high', 'medium', 'low', 'potato'], n = L[(L.indexOf(SAVE.gfx || 'auto') + 1) % L.length]; SAVE.gfx = n; selectGraphics(); save(); $('mGfx').textContent = 'GRAPHICS: ' + Q.label; };
 setInterval(() => { const b = $('mGfx'); if (b) b.textContent = `GRAPHICS: ${Q.label} · ${Math.round(Q.fps)} FPS`; }, 1500);
 $('mKeys').onclick = () => { BACK = 'menu'; keysView(); panel('keys'); };
@@ -3494,7 +3505,7 @@ try {
 lobbyPeek();
 requestAnimationFrame(frame);
 addEventListener('pagehide', () => { recordSessionPosition(); if (ch) try { ch.untrack(); } catch (e) {} });
-window.DCT = { prisonVisits, VISIT_CHECKIN, facilityStations, get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
+window.DCT = { get minimapWork() { return { scanned: mapFootprints.scanned, drawn: mapCity.solids.length, total: city.solids.length }; }, prisonVisits, VISIT_CHECKIN, facilityStations, get frameBudget() { return mobileFrameBudget?.state ?? null; }, activeParking, OPSYS, FIT, MIS, HOSP, startMission, roofOver, homeInside, inShop, PEOPLE_ALL: PEOPLE, grantPack, PACKS_P2W, openPacks, get me() { return me; }, clearCh, leaveCar, SHOP_SPOTS, MUG, mugSpawn, getHigh, HIGH, REFL, REFLX, spawnMyCar, board: () => startBoard(myCar), startRace, raceJoin, raceMsg, zevPanel, applyTune, get ZEV() { return ZEV; }, tacoMess, startClean, PVP, pvpTargets, pvpHit, OTHERS, get meId() { return meId; },  LSKY, NET, startTacoShift, get CH() { return CH; }, SCAPE, audio, SPOTS, HOMES, get cockpit() { return cockpit; }, get carTransition() { return carTransition; }, get myCar() { return myCar; }, PARKED, enterExit, TRAFFIC, Q, MERGED, renderer, scene, camera, inp, gps, setPin, ck, PH, phToggle, phApp, acceptOffer, CONTACTS, startTaxi, SELLERS, audio, chatter, PEDS, onKey,  SAVE, pl, city, startRace, startDelivery, startHunt, startTakeover, enterExit, get CH() { return CH; }, get car() { return myCar; }, inp, OTHERS, TURF, claim, begin, panel, update, DISTRICTS, cam };
 window.DCT.sports = { TRACKS, BASKETBALL, basketball, sportsPark, get destinations() { return sportsDestinations; } };
 window.DCT.kicksStore = kicksStore;
 window.__dct = { get me() { return me; }, cam, camera, pl, ck, get traffic() { return TRAFFIC; }, sky: LSKY, get SIG() { return SIG; }, get G() { return G; }, netMsg: (m) => netMsg(m), TURF, DISTRICTS, claim, myCrew };

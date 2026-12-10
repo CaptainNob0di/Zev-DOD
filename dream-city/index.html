@@ -3,7 +3,7 @@
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="modulepreload" href="game.js?v=151">
+<link rel="modulepreload" href="game.js?v=152">
 <link rel="modulepreload" href="../perci-moto/vendor/three.module.js">
 <link rel="modulepreload" href="../perci-moto/vendor/three.core.js">
 <title>Dream City Takeover | Zev DOD Games</title>
@@ -474,11 +474,12 @@ body:has(.scr.on) .lb,body:has(.creator.on) .lb{display:none!important}
  <button class="btn alt" id="mStyle">EDIT YOUR CHARACTER</button>
  <button class="btn alt" id="mKeys">KEYS (REMAP)</button>
  <button class="btn dim" id="mCam">CAMERA TURNS WITH YOU: ON</button>
+ <button class="btn dim" id="mCine">CINEMATIC DRIVE CAMERA: ON</button>
  <button class="btn dim" id="mGfx">GRAPHICS: AUTO</button>
  <button class="btn alt" id="mCrew">CREW</button>
  <button class="btn dim" id="mSound">CITY SOUND: ON</button><button class="btn dim" id="mVoices">NPC VOICES: OFF</button>
  <button class="btn dim" id="mHelp">HOW TO PLAY</button></div></div>
-<div class="scr" id="challenges"><div class="box"><h2>CITYWIDE CHALLENGES</h2><div class="chg">
+<div class="scr" id="challenges"><div class="box"><h2>CITYWIDE CHALLENGES</h2><p id="cMomentum" class="sub" aria-live="polite"></p><div class="chg">
  <button class="btn" id="cTurf">TURF TAKEOVER<small>Hold a district ring 8 s. Paints it your crew color.</small></button>
  <button class="btn" id="cRace">STREET RACE<small>8 checkpoints across the city. Faster = more cash.</small></button>
  <button class="btn" id="cPaved">DREAM SPEEDWAY<small>3 laps on pavement against the grid.</small></button>
@@ -637,7 +638,7 @@ body.playing.fp:not(.ads):not(.custody) #fpDot{display:block}
 
   // Start after the browser has a chance to display the splash and bind menu controls.
   requestAnimationFrame(() => setTimeout(() => {
-    import('./game.js?v=151').catch((error) => {
+    import('./game.js?v=152').catch((error) => {
       console.warn('Dream City startup:', error);
       const phase = window.dctBootPhase;
       const stage = phase === 'graphics' ? 'DCT-GL' : phase === 'world' ? 'DCT-WORLD' : phase === 'first frame' ? 'DCT-FRAME' : 'DCT-FILES';
