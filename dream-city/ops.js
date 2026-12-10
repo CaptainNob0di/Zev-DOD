@@ -1,15 +1,17 @@
 /* Crew operations: illegal businesses your crew runs out of districts it owns.
    CHOP SHOP     steal a car, stop it at your garage: stripped for cash on the spot
-   KNOCKOFF KICKS supplies -> fake sneakers over time; collect wholesale or do a sell run for more
+   KNOCKOFF KICKS order materials, make sneakers in the basement, and sell at the register or on a wholesale run
    DICE DEN      earns cash by itself, more for every district your crew holds
    SMUGGLING     run crates in from out of town, sell them on hot delivery runs
    Production and sales raise HEAT; at 100 the police shake the spot down and take part of the stock (lay low to cool it).
    Lose the district and the operation shuts until you take it back. Production continues up to 2 h while you're away. */
 import { THREE } from '../games/citykit/citykit.js?v=46';
+import { createKicksBusiness, KICKS_RULES } from './kicks-business.js?v=1';
+import { KICKS_ADDRESS } from './kicks-store.js?v=1';
 
 export const OPS = {
   chop: { name: 'Chop Shop', icon: '🔧', cost: 2500, slot: 12, col: '#ff8a3d', blurb: 'Steal a car and stop it at your garage. It gets stripped for cash.' },
-  kicks: { name: 'Knockoff Kicks', icon: '👟', cost: 4000, slot: 26, col: '#22e6ff', blurb: 'Turns supplies into fake sneakers. Restock with supply runs, sell the boxes.', max: 200, supMax: 100, per: 12, run: 18 },
+  kicks: { name: 'Knockoff Kicks', icon: '👟', cost: 4000, col: '#22e6ff', blurb: 'Order materials, make shoes in the basement, and sell them at your own checkout counter.', max: KICKS_RULES.stockLimit, per: 12, run: 18 },
   den: { name: 'Back-Room Dice Den', icon: '🎲', cost: 3000, slot: 38, col: '#ff3b5c', blurb: 'Runs itself. Earns more for every district your crew holds.', max: 2500 },
   smug: { name: 'Smuggling Warehouse', icon: '📦', cost: 6000, slot: 50, col: '#9b5de5', blurb: 'Bring crates in from out of town, then sell them on risky runs.', max: 12, per: 250, run: 420 },
 };
@@ -46,14 +48,21 @@ export function installOps(ctx) {
   const dOf = (o) => DISTRICTS.find((d) => d.id === o.d);
   const live = (o) => o && ctx.isMine(o.d);
   const spot = (d, k) => ({ x: d.L.x0 + 3.6, z: d.L.z0 + OPS[k].slot });
+  const pickup = (d, k) => {
+    if (k === 'kicks') return KICKS_ADDRESS;
+    const p = spot(d, k);
+    return { x: p.x - 2.6, z: p.z };
+  };
+  const kicksOpen = () => !!live(S.list.kicks);
+  const kicks = createKicksBusiness({ SAVE, getOperation: () => S.list.kicks, isOpen: live, crew: ctx.crew, save });
 
   /* ---------- the spot in the world: a prop on the district's sidewalk + a USE point ---------- */
   const M = (c, r = .7, m = 0, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || '#000', emissiveIntensity: e ? .8 : 0 });
   function build(k) {
+    if (k === 'kicks') return;
     unbuild(k); const o = S.list[k], d = dOf(o); if (!d) return; const p = spot(d, k), g = new THREE.Group(); g.position.set(p.x, .25, p.z); scene.add(g);
     const box = (w, h, dd, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; };
     if (k === 'chop') { box(2.6, 4, 6, M('#2c2f36', .6, .3), 0, 2, 0); for (let i = 0; i < 9; i++) box(.06, .32, 4.6, M(i % 2 ? '#8d939b' : '#6c727a', .4, .6), -1.33, .5 + i * .38, 0); box(.1, .5, 3.4, M('#ff8a3d', .4, 0, '#ff8a3d'), -1.36, 4.1, 0); }
-    if (k === 'kicks') { box(2.4, 3.2, 4, M('#3a3446'), 0, 1.6, 0); box(.1, 2.2, 1.2, M('#1c1c22', .5, .4), -1.25, 1.1, 0); for (let i = 0; i < 6; i++) box(.7, .35, .5, M(i % 2 ? '#ff8a3d' : '#f2f2f2'), -1.7, .2 + Math.floor(i / 2) * .37, -1.5 + (i % 2) * .55); }
     if (k === 'den') { box(2.4, 3.4, 3.6, M('#2a1f24'), 0, 1.7, 0); box(.1, 2.2, 1.1, M('#5a1a22', .5), -1.25, 1.1, 0); const bulb = box(.25, .25, .25, M('#ff3b30', .4, 0, '#ff2010'), -1.4, 2.5, 0); bulb.material.emissiveIntensity = 1.4; }
     if (k === 'smug') { const c = box(2.4, 2.6, 6, M('#3d6b8f', .55, .4), 0, 1.3, 0); for (let i = 0; i < 12; i++) box(2.45, 2.5, .06, M('#335a78', .6, .4), 0, 1.3, -2.8 + i * .5); box(.1, 2.4, 2.3, M('#2a4a63', .5, .5), -1.25, 1.25, 0); void c; }
     city.solid(p.x - 1.4, p.z - 3.1, p.x + 1.4, p.z + 3.1, 3, 'prop'); props[k] = g;
@@ -65,7 +74,6 @@ export function installOps(ctx) {
   /* ---------- production ---------- */
   function produce(o, k, dt, offline) {
     const T = OPS[k];
-    if (k === 'kicks' && o.sup > 0 && o.stock < T.max) { const n = Math.min(o.sup, dt / 4, T.max - o.stock); o.sup -= n; o.stock += n; o.heat += n * .25; }
     if (k === 'den') { const owned = DISTRICTS.filter((d) => ctx.isMine(d.id)).length; o.stock = Math.min(T.max, o.stock + dt / 60 * (10 + 5 * owned)); o.heat += dt * .012; }
     if (offline) o.heat = Math.min(95, o.heat);
   }
@@ -75,6 +83,7 @@ export function installOps(ctx) {
     if (away > 30) for (const k of KEYS) { const o = S.list[k]; if (live(o) && (k !== 'chop' || chopRestored === 'open')) produce(o, k, away, true); }
     S.last = now;
     if (chopRestored === 'reopened') save();
+    if (kicks.advance()) paintCash();
   }
 
   function collect(k) {
@@ -86,7 +95,7 @@ export function installOps(ctx) {
       return;
     }
     const val = k === 'den' ? Math.floor(o.stock) : Math.floor(o.stock) * OPS[k].per;
-    if (val <= 0) { toast(k === 'kicks' ? (o.sup > 0 ? 'Still making the first boxes' : 'No supplies. Do a supply run from the Ops app') : k === 'smug' ? 'No crates. Do a supply run from the Ops app' : 'Nothing to collect yet'); return; }
+    if (val <= 0) { toast(k === 'kicks' ? 'Make pairs in the basement or order supplies from Ops.' : k === 'smug' ? 'No crates. Do a supply run from the Ops app' : 'Nothing to collect yet'); return; }
     o.stock -= k === 'den' ? val : Math.floor(o.stock); SAVE.cash += val; o.earned = (o.earned || 0) + val; save(); paintCash(); ctx.beep(880);
     toast(`${OPS[k].icon} ${OPS[k].name}: collected ${money(val)}${k !== 'den' ? ' (wholesale)' : ''}`, 2200);
   }
@@ -94,8 +103,8 @@ export function installOps(ctx) {
     const T = OPS[k]; if (S.list[k]) return;
     const d = ctx.nearestMine(); if (!d) { toast('Your crew needs a district first. Take one over from its corner'); return; }
     if (SAVE.cash < T.cost) { toast(`Need ${money(T.cost)}`); return; }
-    SAVE.cash -= T.cost; S.list[k] = { d: d.id, stock: 0, sup: k === 'kicks' ? 30 : 0, heat: 0, earned: 0 }; if (k === 'smug') S.list[k].stock = 2;
-    save(); paintCash(); build(k); toast(`${T.icon} ${T.name} open in ${d.name}`, 2600); ctx.beep(700);
+    SAVE.cash -= T.cost; S.list[k] = { d: d.id, stock: 0, sup: 0, heat: 0, earned: 0 }; if (k === 'smug') S.list[k].stock = 2;
+    save(); paintCash(); build(k); toast(k === 'kicks' ? 'Knockoff Kicks is yours. Order kits from Ops, then take the freight lift downstairs.' : `${T.icon} ${T.name} open in ${d.name}`, 2600); ctx.beep(700);
   }
   function coolChop() {
     const o = S.list.chop;
@@ -111,16 +120,20 @@ export function installOps(ctx) {
     SAVE.cash -= c; o.heat = Math.max(0, o.heat - 60); save(); paintCash(); toast(`${OPS[k].name} is laying low · up to 60 heat removed`);
   }
   function supplyRun(k) {
+    if (k !== 'smug') return;
     const o = S.list[k]; if (!live(o)) { toast('Operation is shut down'); return; } const d = dOf(o), p = spot(d, k);
     let from; do from = city.randomSidewalk(); while (Math.hypot(from.x - p.x, from.z - p.z) < 220);
-    ctx.startRun({ name: `${OPS[k].icon} SUPPLY RUN`, from, to: { x: p.x - 2.6, z: p.z }, limit: 150, stars: k === 'smug' ? 1 : 0, pickMsg: k === 'smug' ? 'Crates loaded. Somebody saw you' : 'Supplies loaded. Get them back',
-      done: () => { if (k === 'kicks') o.sup = Math.min(OPS.kicks.supMax, o.sup + 50); else o.stock = Math.min(OPS.smug.max, o.stock + 3); o.heat += 12; save(); return 0; }, msg: k === 'kicks' ? '+50 SUPPLIES' : '+3 CRATES' });
+    ctx.startRun({ name: `${OPS[k].icon} SUPPLY RUN`, from, to: pickup(d, k), limit: 150, stars: 1, pickMsg: 'Crates loaded. Somebody saw you',
+      done: () => { o.stock = Math.min(OPS.smug.max, o.stock + 3); o.heat += 12; save(); return 0; }, msg: '+3 CRATES' });
   }
   function sellRun(k) {
-    const o = S.list[k], n = Math.floor(o.stock); if (!live(o)) { toast('Operation is shut down'); return; } if (n <= 0) { toast('Nothing to sell yet'); return; }
-    const d = dOf(o), p = spot(d, k); let to; do to = city.randomSidewalk(); while (Math.hypot(to.x - p.x, to.z - p.z) < 240);
-    ctx.startRun({ name: `${OPS[k].icon} SELL RUN`, from: { x: p.x - 2.6, z: p.z }, to, limit: 140, stars: k === 'smug' ? 2 : 1, pickMsg: 'Product loaded. Watch for cops',
-      take: () => { o.stock -= n; save(); }, done: () => { const pay = n * OPS[k].run; o.earned = (o.earned || 0) + pay; o.heat += 10; save(); return pay; }, fail: () => { toast('The product is gone'); }, msg: 'SOLD' });
+    const o = S.list[k]; if (!live(o)) { toast('Operation is shut down'); return; }
+    const offered = Math.floor(o.stock); if (!offered) { toast('Nothing to sell yet'); return; }
+    const from = pickup(dOf(o), k); let to, loaded = 0;
+    do to = city.randomSidewalk(); while (Math.hypot(to.x - from.x, to.z - from.z) < 240);
+    ctx.startRun({ name: `${OPS[k].icon} SELL RUN`, from, to, limit: 140, stars: k === 'smug' ? 2 : 1, pickMsg: 'Product loaded. Watch for cops',
+      take: () => { loaded = live(o) ? Math.min(offered, Math.floor(o.stock)) : 0; if (!loaded) return false; o.stock -= loaded; save(); },
+      done: () => { const pay = loaded * OPS[k].run; o.earned = (o.earned || 0) + pay; o.heat += 10; save(); return pay; }, fail: () => { toast('The product is gone'); }, msg: 'SOLD' });
   }
   // stopping a stolen car at your chop shop strips it
   function tryChop(px, pz, speed, stolen) {
@@ -132,9 +145,10 @@ export function installOps(ctx) {
   let acc = 0;
   function tick(dt) {
     acc += dt; if (acc < 1) return; const step = acc; acc = 0; S.last = Date.now();
+    if (kicks.advance()) paintCash();
     for (const k of KEYS) { const o = S.list[k]; if (!o) continue;
       const on = live(o), cooling = k === 'chop' ? applyChopCooling(o) : 'open';
-      if (on && !props[k]) build(k);
+      if (on && k !== 'kicks' && !props[k]) build(k);
       if (cooling === 'reopened') { save(); if (on) toast('Chop Shop reopened', 2200); }
       if (!on || cooling === 'closed') continue; produce(o, k, step, false);
       if (o.heat >= 100 && ck.immune()) o.heat = 100;
@@ -142,25 +156,108 @@ export function installOps(ctx) {
     }
   }
 
+  function kicksCard(o) {
+    const on = kicksOpen(), data = kicks.status(), R = KICKS_RULES;
+    const total = Math.round(Math.min(100, o.heat));
+    const button = (op, title) => `<button class="pbtn" data-op="${op}:kicks">${title}</button>`;
+    return `<div class="pcard" data-kicks-ops><b>👟 Knockoff Kicks</b>
+      <small>East Sports Park access road · basement workshop</small>
+      <small data-kicks-field="state"></small><small data-kicks-field="stock"></small>
+      <small data-kicks-field="delivery"></small><small data-kicks-field="manual"></small>
+      <small data-kicks-field="staff"></small><small data-kicks-field="earnings"></small>
+      <div class="pbar"><i data-kicks-heat style="width:${total}%"></i></div><small data-kicks-field="heat"></small>
+      <div class="prow">${button('route', 'ROUTE TO SHOP')}${button('order', `ORDER ${R.deliveryKits} KITS · $${R.deliveryCost}`)}
+      ${button('cashier', 'ASSIGN CREW CASHIER')}${button('team', data.team ? 'PAUSE WORKSHOP TEAM' : `HIRE MAKERS · $${R.teamHire.toLocaleString()}`)}
+      ${button('sell', 'WHOLESALE RUN')}${button('low', `LAY LOW $${Math.round(250 + o.heat * 5)}`)}</div>
+      <small>${on ? 'Use the freight lift to reach the cutting, stitching, and sole press stations.' : 'Recover the licensed district to reopen the doors.'}</small></div>`;
+  }
+  function refreshKicks(el) {
+    const card = el.querySelector?.('[data-kicks-ops]'), o = S.list.kicks;
+    if (!card || !o) return;
+    const on = kicksOpen(), data = kicks.status(), R = KICKS_RULES;
+    const fields = {
+      state: on ? `${dOf(o)?.name || 'Crew'} license · open` : `Closed · take ${dOf(o)?.name || 'your district'} back`,
+      stock: `${data.stock}/${R.stockLimit} pairs on shelves · ${data.supplies}/${R.supplyLimit} kits in the basement`,
+      delivery: data.pending ? data.deliveryMs ? `Supply delivery in ${Math.ceil(data.deliveryMs / 1000)}s` : 'Shipment ready · collect it at the receiving desk' : 'No incoming shipment',
+      manual: data.manual ? `${data.manual.pairs}-pair batch · ${data.manual.title.toLowerCase()} next` : 'Make a batch at the basement cutting table',
+      staff: `${data.cashier ? 'Crew cashier on duty' : 'You run checkout'} · ${data.team ? (data.active ? (data.teamMs ? `Team batch in ${Math.ceil(data.teamMs / 1000)}s` : 'Makers waiting for kits, space or wages') : 'Makers off shift') : `Hire makers after ${money(R.teamUnlock)} in shop earnings`}`,
+      earnings: `${money(o.earned || 0)} earned · ${data.sold} pairs sold at the register · ${money(data.wages)} payroll`,
+      heat: `${Math.round(Math.min(100, o.heat))}% heat`,
+    };
+    for (const el of card.querySelectorAll('[data-kicks-field]')) {
+      const text = fields[el.dataset.kicksField]; if (el.textContent !== text) el.textContent = text;
+    }
+    const bar = card.querySelector('[data-kicks-heat]');
+    bar.style.width = `${Math.min(100, o.heat)}%`;
+    bar.style.background = o.heat > 70 ? '#ff3b30' : o.heat > 40 ? '#ffb02e' : '#7dff6a';
+    for (const [op, disabled, title] of [
+      ['order', !on || !data.canOrder], ['sell', !on || !data.stock],
+      ['cashier', !on, data.cashier ? 'RECALL CREW CASHIER' : `ASSIGN CREW CASHIER · $${R.cashierPerSale}/SALE`],
+      ['team', !on || (!data.team && !data.canHire), data.team ? (data.active ? 'PAUSE WORKSHOP TEAM' : 'RESUME WORKSHOP TEAM') : `HIRE MAKERS · ${money(R.teamHire)}`],
+      ['low', !on || o.heat <= 5, `LAY LOW ${money(Math.round(250 + o.heat * 5))}`],
+    ]) {
+      const b = card.querySelector(`[data-op="${op}:kicks"]`);
+      if (title && b.textContent !== title) b.textContent = title;
+      b.disabled = disabled;
+    }
+  }
+  function refresh(el) {
+    refreshKicks(el);
+    const owned = DISTRICTS.some((d) => ctx.isMine(d.id));
+    for (const card of el.querySelectorAll('[data-standard-op]')) {
+      const k = card.dataset.standardOp, o = S.list[k], T = OPS[k];
+      const open = live(o), d = dOf(o), cool = k === 'chop' ? chopCoolState(o) : null;
+      const heat = cool?.heat ?? o.heat, closed = cool?.remaining > 0;
+      const text = (key, value) => { const el = card.querySelector(`[data-op-field="${key}"]`); if (el.textContent !== value) el.textContent = value; };
+      text('state', `${open ? d?.name || T.name : `⛔ SHUT DOWN · ${d?.name || 'district'} was taken`} · earned ${money(o.earned || 0)}`);
+      text('stock', k === 'den' ? `Cash waiting: ${money(Math.floor(o.stock))}` : k === 'smug' ? `${Math.floor(o.stock)} / ${T.max} crates` : 'Bring stolen cars here');
+      text('heat', `Heat ${Math.round(Math.min(100, heat))}%`);
+      const bar = card.querySelector('[data-op-heat]');
+      bar.style.width = `${Math.min(100, heat)}%`;
+      bar.style.background = heat > 70 ? '#ff3b30' : heat > 40 ? '#ffb02e' : '#7dff6a';
+      const low = card.querySelector(`[data-op="low:${k}"]`), lowText = `LAY LOW $${Math.round(250 + heat * 5)}`;
+      if (low.textContent !== lowText) low.textContent = lowText;
+      low.disabled = !open || !(heat > 5) || closed;
+      if (k === 'chop') {
+        const hint = card.querySelector('[data-chop-cooling]');
+        hint.hidden = !closed;
+        hint.textContent = closed ? `Closed to cool · ${Math.ceil(cool.remaining / 1000)}s remaining. Wanted stars unchanged.` : '';
+        card.querySelector('[data-op="cool:chop"]').disabled = !open || !(heat > 0) || closed;
+      } else if (k === 'smug') {
+        card.querySelector('[data-op="sup:smug"]').disabled = !open;
+        card.querySelector('[data-op="sell:smug"]').disabled = !open || o.stock < 1;
+      }
+    }
+    for (const button of el.querySelectorAll('[data-op^="buy:"]')) button.disabled = !owned || SAVE.cash < OPS[button.dataset.op.split(':')[1]].cost;
+  }
   function html() {
     const owned = DISTRICTS.filter((d) => ctx.isMine(d.id)).length;
     let h = owned ? '' : '<div class="pcard"><small>Operations run out of districts your crew owns. Take a district over from its corner first.</small></div>';
     for (const k of KEYS) { const T = OPS[k], o = S.list[k];
       if (!o) { h += `<div class="pcard"><b>${T.icon} ${T.name}</b><small>${T.blurb}</small><div class="ppay">${money(T.cost)}</div><div class="prow"><button class="pbtn yes" data-op="buy:${k}" ${!owned || SAVE.cash < T.cost ? 'disabled' : ''}>BUY</button></div></div>`; continue; }
+      if (k === 'kicks') { h += kicksCard(o); continue; }
       const on = live(o), d = dOf(o), cool = k === 'chop' ? chopCoolState(o) : null, closed = cool?.remaining > 0;
       const shopHeat = cool?.heat ?? o.heat, heat = Math.min(100, Math.round(shopHeat));
       const coolButton = k === 'chop' ? `<button class="pbtn" data-op="cool:chop" ${on && shopHeat > 0 && !closed ? '' : 'disabled'}>CLOSE TO COOL (60s)</button>` : '';
-      const coolHint = k === 'chop' && closed ? `<small data-chop-cooling>Closed to cool · ${Math.ceil(cool.remaining/1000)}s remaining. Wanted stars unchanged.</small>` : '';
-      const stock = k === 'den' ? `Cash waiting: ${money(Math.floor(o.stock))}` : k === 'kicks' ? `${Math.floor(o.stock)} / ${T.max} pairs · supplies ${Math.floor(o.sup)}` : k === 'smug' ? `${Math.floor(o.stock)} / ${T.max} crates` : 'Bring stolen cars here';
-      h += `<div class="pcard"><b>${T.icon} ${T.name}</b><small>${on ? d.name : '⛔ SHUT DOWN · ' + (d ? d.name : '') + ' was taken'} · earned ${money(o.earned || 0)}</small><small>${stock}</small>
-        <div class="pbar"><i style="width:${heat}%;background:${heat > 70 ? '#ff3b30' : heat > 40 ? '#ffb02e' : '#7dff6a'}"></i></div><small>Heat ${heat}%</small>${coolHint}
-        <div class="prow">${k === 'kicks' || k === 'smug' ? `<button class="pbtn yes" data-op="sup:${k}" ${on ? '' : 'disabled'}>SUPPLY RUN</button><button class="pbtn yes" data-op="sell:${k}" ${on && o.stock >= 1 ? '' : 'disabled'}>SELL RUN</button>` : ''}<button class="pbtn" data-op="route:${k}">ROUTE</button>${coolButton}<button class="pbtn no" data-op="low:${k}" ${on && shopHeat > 5 && !closed ? '' : 'disabled'}>LAY LOW $${Math.round(250 + shopHeat * 5)}</button></div></div>`; }
+      const coolHint = k === 'chop' ? `<small data-chop-cooling ${closed ? '' : 'hidden'}>${closed ? `Closed to cool · ${Math.ceil(cool.remaining/1000)}s remaining. Wanted stars unchanged.` : ''}</small>` : '';
+      const stock = k === 'den' ? `Cash waiting: ${money(Math.floor(o.stock))}` : k === 'smug' ? `${Math.floor(o.stock)} / ${T.max} crates` : 'Bring stolen cars here';
+      h += `<div class="pcard" data-standard-op="${k}"><b>${T.icon} ${T.name}</b><small data-op-field="state">${on ? d?.name || T.name : '⛔ SHUT DOWN · ' + (d ? d.name : '') + ' was taken'} · earned ${money(o.earned || 0)}</small><small data-op-field="stock">${stock}</small>
+        <div class="pbar"><i data-op-heat style="width:${heat}%;background:${heat > 70 ? '#ff3b30' : heat > 40 ? '#ffb02e' : '#7dff6a'}"></i></div><small data-op-field="heat">Heat ${heat}%</small>${coolHint}
+        <div class="prow">${k === 'smug' ? `<button class="pbtn yes" data-op="sup:${k}" ${on ? '' : 'disabled'}>SUPPLY RUN</button><button class="pbtn yes" data-op="sell:${k}" ${on && o.stock >= 1 ? '' : 'disabled'}>SELL RUN</button>` : ''}<button class="pbtn" data-op="route:${k}">ROUTE</button>${coolButton}<button class="pbtn no" data-op="low:${k}" ${on && shopHeat > 5 && !closed ? '' : 'disabled'}>LAY LOW $${Math.round(250 + shopHeat * 5)}</button></div></div>`; }
     return h;
   }
-  function bind(el, after) { el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => { const [op, k] = b.dataset.op.split(':');
-    if (op === 'buy') buy(k); else if (op === 'low') layLow(k); else if (op === 'cool' && k === 'chop') coolChop(); else if (op === 'sup') supplyRun(k); else if (op === 'sell') sellRun(k); else if (op === 'route') { const o = S.list[k], p = spot(dOf(o), k); ctx.route({ x: p.x - 2.6, z: p.z }, OPS[k].name); }
-    after && after(); })); }
+  function bind(el, after) {
+    refreshKicks(el);
+    el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => { const [op, k] = b.dataset.op.split(':');
+      if (op === 'buy') buy(k); else if (op === 'low') layLow(k); else if (op === 'cool' && k === 'chop') coolChop(); else if (op === 'sup') supplyRun(k); else if (op === 'sell') sellRun(k); else if (op === 'route') { const o = S.list[k]; ctx.route(pickup(dOf(o), k), OPS[k].name); }
+      else if (k === 'kicks') {
+        const act = op === 'order' ? kicks.order : op === 'cashier' ? kicks.setCashier : op === 'team' ? (kicks.status().team ? kicks.toggleTeam : kicks.hire) : null;
+        if (act) { const r = act(); toast(r.message, 2600); if (r.ok) { paintCash(); ctx.beep(720); } }
+      }
+      after?.();
+    }));
+  }
 
   for (const k of KEYS) if (live(S.list[k])) build(k);
-  return { tick, html, bind, tryChop, collect, get list() { return S.list; } };
+  return { tick, html, bind, refresh, tryChop, collect, kicks, kicksOpen, get list() { return S.list; } };
 }
