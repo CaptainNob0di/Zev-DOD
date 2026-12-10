@@ -48,6 +48,7 @@ import { building as archBuilding, archNight, archRefresh } from './architecture
 import { createBloom, createLightBudget } from './post.js?v=17';
 import { installPlaces } from './places.js?v=31';
 import { inShop, SHOP_SPOTS } from './shops.js?v=22';
+import { buildProjects, PROJECT_BLOCKS } from './projects.js?v=1';
 import { installFitness, posePerson } from '../games/citykit/fitness.js?v=13';
 import { createSoundscape } from './sound.js?v=8';
 import { installOps } from './ops.js?v=17';
@@ -144,6 +145,7 @@ const city = makeCity(scene, { midwest: true, blocks: 7, block: 62, road: 16, se
   if (i === 3 && j === 3) { buildDealer(x0, z0, B, c); return true; }
   const parking = buildParkingLot(c, i, j, x0, z0, B);
   if (parking) { parkingLots.push(parking); return true; }
+  if (PROJECT_BLOCKS.has(i + ',' + j)) return buildProjects(c, i, j, x0, z0, B, { plain: safeGraphics });
   return RESERVED.has(i + ',' + j);
 } });
 await letMenuPaint();
