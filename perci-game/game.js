@@ -688,7 +688,7 @@ function update(dt) {
   if (!G || state !== 'play') return;
   G.t += dt; G.time -= dt; G.slow = Math.max(0, G.slow - dt); G.shake = Math.max(0, G.shake - dt);
   hazeStep(dt);
-  if (G.story && G.ms) { if (msStep(dt) === 'win') return msFinish(); }
+  if (G.story && G.ms) { if (msStep(dt) === 'win') return storyFinish('win'); }
   else if (G.story) { const r = G.time <= 0 ? storyTimeUp() : storyCheck(); if (r) return storyFinish(r); }
   if (!G.story || G.ms) qmBots(dt);
   if (G.qm) { const r = qmStep(dt); if (r) return qmEnd(r); }
@@ -2686,6 +2686,7 @@ function goalText() {
   return `⚔ OUT-TAG THEM • ${G.score.P}-${G.score.B}`;
 }
 function storyFinish(r) {
+  if (G.ms) return msFinish();
   const ch = G.story, p = G.player, won = r === 'win';
   state = 'storyend'; $('hud').classList.remove('on'); document.body.classList.remove('playing', 'story');
   if (storyDiffSave) { diff = storyDiffSave; storyDiffSave = null; }
@@ -3079,6 +3080,7 @@ const NIGHT = (() => {
       const ch = JSON.parse(JSON.stringify(base));
       if (ch.alt) { if (run.route === 'deep') Object.assign(ch, ch.alt); delete ch.alt; }
       ch.baseBots = ch.bots; ch.baseLives = ch.goal.lives;
+      if (NMS) msAttach(ch);
       return ch;
     });
   }
@@ -3087,6 +3089,7 @@ const NIGHT = (() => {
     ch.bots = ch.baseBots; ch.goal.lives = ch.baseLives;
     if (ch.id === 3 && f.doorLocked) { ch.bots = Math.max(2, ch.bots - 1); if (ch.goal.lives) ch.goal.lives++; }
     if (ch.id === 3 && f.doorOpen) ch.bots++;
+    ch.msBonus = ch.id === 3 && f.doorLocked ? 1 : 0; ch.msEasy = !!(f.tvShot && ch.night.world === 'real' && ch.id > 2);
     if (f.tvShot && ch.night.world === 'real' && ch.id > 2) ch.bots = Math.max(2, ch.bots - 1);
   }
   function refresh() { CHAPTERS.splice(0, CHAPTERS.length, ...(mode === 'night' ? makeChapters() : OLD_CHAPTERS)); }
@@ -3149,6 +3152,7 @@ const NIGHT = (() => {
     setTimeout(() => { if (G && G.night && state === 'play') { feed(nt.world === 'real' ? 'You are AWAKE in Lincoln' : 'You are in layer ' + (nt.depth || 1)); if (nt.world === 'real' && nt.battery) feed('Crutches: slower. Laser battery is limited.'); } }, 900);
   }
   function spawnRaid() {
+    if (G.ms) { if (G.ms.state === 'play' && msFoes().length < 8) { msBot('rusher'); msBot('grader'); banner('CREW RAID!'); feed('Somnus crew dropped in'); } return; }
     if (G.ents.filter((e) => e.raid).length >= 4) return;
     const slots = [3, 1, 4, 0], c = G.ents.filter((e) => e.raid).length;
     for (let i = 0; i < 2; i++) {
@@ -3199,7 +3203,7 @@ const NIGHT = (() => {
     n.evT -= dt;
     if (n.evT <= 0) { n.evT = 20 + Math.random() * 12 - depth * 2; if (!n.deck.length) drawDeck(); const k = n.deck.shift(); if (k) runEvent(k); }
     if (n.darkT > 0) n.darkT -= dt;
-    G.dark += ((n.darkT > 0.4 ? 1 : 0) - G.dark) * Math.min(1, dt * 4);
+    if (!G.ms) G.dark += ((n.darkT > 0.4 ? 1 : 0) - G.dark) * Math.min(1, dt * 4);
     const s = n.siren;
     if (s) {
       s.x += s.dir * (WORLD.w / 6.5) * dt; s.life -= dt; s.cd -= dt;
@@ -3306,7 +3310,7 @@ const NIGHT = (() => {
   const _hud = hud; hud = function () {
     _hud();
     if (!(G && G.night && G.lie)) return;
-    const s = Math.max(0, Math.ceil(G.time));
+    const s = Math.max(0, Math.ceil(G.ms ? G.ms.el : G.time));
     if (G.lie.clock) { const f = Math.max(0, s + (G.night.lieSeed % 90) - 35); $('clock').textContent = Math.floor(f / 60) + ':' + String(f % 60).padStart(2, '0'); }
     if (G.lie.score) { $('tp').textContent = 'PERCI ' + Math.max(0, G.score.P + (G.night.lieSeed % 5) - 1); }
   };
@@ -4216,8 +4220,8 @@ function msStartLevel(ch) {
 function msBegin() {
   if (!G.story || !G.story.mission) { G.ms = null; return; }
   const M = G.story.mission;
-  G.qm = 'mission'; G.mines = []; G.shocks = []; G.flipT = 1e9; G.topT = 1e9; G.ev = { kind: 'none', t: 0, cycle: 0 }; G.time = 1e9; G.hpMul = 1;
-  G.ms = { M, i: -1, st: null, state: 'brief', t: 1.2, el: 0, retries: 0, hitsTaken: 0, radio: [], rT: 0, cur: null, darkTo: 0, done: 0 };
+  G.qm = 'mission'; G.mines = []; G.shocks = []; if (!(G.story.night && G.story.night.kicks)) { G.flipT = 1e9; G.topT = 1e9; } G.ev = { kind: 'none', t: 0, cycle: 0 }; G.time = 1e9; G.hpMul = 1;
+  const bonus = G.story.msBonus || 0; G.ms = { M: bonus ? Object.assign({}, M, { lives: M.lives + bonus }) : M, easy: !!G.story.msEasy, i: -1, st: null, state: 'brief', t: 1.2, el: 0, retries: 0, hitsTaken: 0, radio: [], rT: 0, cur: null, darkTo: 0, done: 0 };
   ensureMsDom(); $('feed').innerHTML = '';
   feed(`Chapter ${G.story.id}: ${G.story.place}`); feed(`${M.stages.length} objectives • checkpoints after each one`);
 }
@@ -4233,11 +4237,14 @@ function msStartStage(retry) {
     const n = S.n || 1, list = S.items || Array.from({ length: n }, () => S.item);
     list.forEach((it, k) => { const q = S.at && n === 1 ? msPt(...S.at) : msSpot(320 + k * 60, 1700); st.items.push({ x: q.x, y: q.y, it, got: false, bob: Math.random() * 6 }); });
   }
-  if (S.k === 'reach' || S.k === 'escape') st.zone = { ...msPt(...S.at), r: 110 };
+  if (S.k === 'reach' || S.k === 'escape') {   // the exit is always across the map from where you are
+    let [fx, fy] = S.at; if (Math.abs(fx * WORLD.w - p.x) < WORLD.w * 0.4) fx = 1 - fx;
+    st.zone = { ...msPt(fx, fy), r: 110 };
+  }
   if (S.k === 'hold') st.zone = { ...msPt(...S.at), r: 150 };
   if (S.k === 'defend') st.obj = { ...msPt(...S.at), hp: S.hp, max: S.hp, ...S.obj };
   if (S.k === 'wave') { st.queue = S.list.slice(); st.qT = 0.3; }
-  if (S.k === 'boss') { const far = msFarSpot(700); st.boss = msBot(S.bt, far); if (S.bt2) st.boss2 = msBot(S.bt2, msFarSpot(600)); for (const a of S.adds || []) msBot(a); G.bossEnt = st.boss; }
+  if (S.k === 'boss') { const far = msFarSpot(700); st.boss = msBot(S.bt, far); if (S.name) st.boss.name = S.name; if (S.bt2) st.boss2 = msBot(S.bt2, msFarSpot(600)); for (const a of S.adds || []) msBot(a); G.bossEnt = st.boss; }
   if (S.k === 'find') st.spots = S.spots.map(([fx, fy, who]) => ({ ...msPt(fx, fy), who, got: false }));
   if (S.k === 'escort') {
     let e = G.ents.find((x) => x.kind === S.who && x.team === 'P');
@@ -4276,14 +4283,15 @@ function msTagged(t, owner) {
 /* ---- per frame ---- */
 function msStep(dt) {
   const ms = G.ms; if (!ms) return null; ms.el += dt;
-  G.dark += (ms.darkTo - G.dark) * Math.min(1, dt * 2);
+  const nd = G.night && G.night.darkT > 0.4 ? 1 : 0; G.dark += (Math.max(ms.darkTo, nd) - G.dark) * Math.min(1, dt * 2);
+  if (G.night && G.night.lose && ms.state === 'play') { G.night.lose = false; G.night.doubt = 60; G.night.lowT = 0; msFail('LOST IN THE DREAM'); }
   msRadioStep(dt);
   if (ms.state === 'brief' || ms.state === 'break') { ms.t -= dt; if (ms.t <= 0) { ms.i++; ms.state = 'play'; msStartStage(false); } return null; }
   if (ms.state === 'fail') { ms.t -= dt; if (ms.t <= 0) msRetry(); return null; }
   if (ms.state === 'won') { ms.t -= dt; return ms.t <= 0 ? 'win' : null; }
   const st = ms.st, S = st.S, p = G.player; st.t += dt;
   // trickle reinforcements
-  if (S.trickle) { st.spT -= dt; if (st.spT <= 0) { st.spT = S.trickle.every * (diff === 'hard' ? 0.8 : diff === 'easy' ? 1.25 : 1); if (msFoes().length < S.trickle.max) { const l = S.trickle.list; msBot(l[Math.floor(Math.random() * l.length)]); } } }
+  if (S.trickle) { st.spT -= dt; if (st.spT <= 0) { st.spT = S.trickle.every * (diff === 'hard' ? 0.8 : diff === 'easy' ? 1.25 : 1); if (msFoes().length < S.trickle.max - (ms.easy ? 1 : 0)) { const l = S.trickle.list; msBot(l[Math.floor(Math.random() * l.length)]); } } }
   if (S.k === 'collect') {
     for (const q of st.items) if (!q.got && p.dead <= 0 && Math.hypot(q.x - p.x, q.y - p.y) < 48) { q.got = true; SFX.pick(); G.pops.push({ x: q.x, y: q.y - 40, txt: q.it.name + '!', life: 1.1, col: q.it.col }); spark(q.x, q.y, q.it.col, 20, 260); }
     st.prog = st.items.filter((q) => q.got).length / st.items.length; if (st.prog >= 1) msComplete();
@@ -4467,7 +4475,153 @@ function msQuit() {   // pause menu QUIT during a mission
   if (G && G.ms) { G.ms = null; }
 }
 
-window.__story = { get G() { return G; }, CHAPTERS, MS_CH, start: (id) => { storyCh = CHAPTERS[id - 1]; startStoryLevel(storyCh); }, complete: () => msComplete(), fail: (w) => msFail(w || 'TEST') };
+/* ---- Night Trial missions: 3-5 objectives per chapter, keyed by chapter title (the wake/deep routes have their own) ---- */
+var NMS = {
+  'SIGN HERE': { lives: 3, par: 270, stages: [
+    { k: 'collect', t: 'PICK UP YOUR FREE ZEVBAND AT THE TENT', n: 1, item: { icon: '⌚', name: 'ZEVBAND', col: '#7aa8ff' }, at: [0.7, 0.5],
+      radio: [['somnus', 'Welcome, subject. Your tracker is on the table.'], ['perci', 'Five grand. Just keep saying five grand.']] },
+    { k: 'wave', t: 'SECURITY BOTS WANT YOUR SIGNATURE. TAG THEM', list: ['grader', 'grader', 'rusher', 'grader', 'rusher'],
+      radio: [['somnus', 'Subject is resisting intake. Assist him.'], ['perci', 'On crutches. With a low battery. Bet.']] },
+    { k: 'escape', t: 'THE CITY WENT DARK. GET HOME', at: [0.08, 0.5], secs: 50, trickle: { list: ['rusher', 'grader'], every: 3.5, max: 5 },
+      radio: [['phone', 'ZevBand: Alarms offline. Cameras offline. Please go to sleep.'], ['perci', 'Go to sleep? The whole block just shut off!']] },
+  ] },
+  'FREE SLEEP TRACKER': { lives: 3, par: 300, crew: ['chatgpt'], stages: [
+    { k: 'collect', t: 'FIND THE 3 HIDDEN DREAM CAMERAS', n: 3, item: { icon: '📷', name: 'CAMERA', col: '#ff5a7a' }, trickle: { list: ['grader', 'rusher'], every: 5, max: 3 },
+      radio: [['chatgpt', 'Somnus watches through cameras in here too. Three of them.'], ['perci', 'Smile for the camera. Then I shoot it.']] },
+    { k: 'hold', t: 'JAM THE TV SIGNAL', at: [0.45, 0.5], secs: 16, trickle: { list: ['grader', 'medic', 'rusher'], every: 3, max: 5 },
+      radio: [['broke', 'TV: Please remain in frame.'], ['chatgpt', 'Stand by the set. I will scramble it.']] },
+    { k: 'wave', t: 'THE TV SENT BACKUP', list: ['grader', 'splitter', 'rusher', 'grader', 'sniper'],
+      radio: [['perci', 'Lost the signal. Found the whole cast.'], ['chatgpt', 'Splitters break into two. Finish the small ones.']] },
+  ] },
+  'THE 1987 DOOR': { lives: 3, par: 300, stages: [
+    { k: 'reach', t: 'GET DOWN TO THE 1987 DOOR', at: [0.6, 0.5], trickle: { list: ['rusher'], every: 4, max: 3 },
+      radio: [['phone', '...open the door.'], ['perci', 'I am going to the door. I am NOT opening it.']] },
+    { k: 'defend', t: 'KEEP THE CHAIN LOCK ON', at: [0.6, 0.5], secs: 40, hp: 30, obj: { icon: '🚪', name: 'DOOR' }, trickle: { list: ['grader', 'rusher', 'tank', 'rusher'], every: 3, max: 6 },
+      radio: [['broke', 'Knock knock.'], ['perci', 'Nobody home. Go away.']] },
+    { k: 'survive', t: 'THE STAIRWELL LIGHTS DIE. SURVIVE', secs: 40, dark: 0.7, trickle: { list: ['sniper', 'rusher', 'grader'], every: 3.2, max: 5 },
+      radio: [['perci', 'Louder down here. And darker.'], ['phone', 'Red lines in the dark are snipers. Keep moving.']] },
+  ] },
+  '11:11': { lives: 3, par: 300, stages: [
+    { k: 'collect', t: 'FIND 4 CLOCKS STUCK ON 11:11', n: 4, item: { icon: '⏰', name: '11:11', col: '#ffd60a' }, trickle: { list: ['grader', 'bomber'], every: 5, max: 4 },
+      radio: [['perci', 'Every clock in the house stopped. Same minute.'], ['phone', 'ZevBand: Time is a suggestion in here.']] },
+    { k: 'wave', t: 'THE HOUSE FIGHTS BACK', list: ['tank', 'grader', 'grader', 'medic', 'rusher'],
+      radio: [['broke', 'Make a wish, Perci.'], ['perci', 'I wish you would leave.']] },
+    { k: 'hold', t: 'STAND IN THE 11:11 CIRCLE AND MAKE THE CALL', at: [0.5, 0.5], secs: 15, trickle: { list: ['rusher', 'grader', 'bomber'], every: 2.8, max: 6 },
+      radio: [['phone', 'ZevBand: You may wake up now. Or you may continue.'], ['perci', 'Hold the minute. Then decide.']] },
+  ] },
+  'THE LOCKED CITY': { lives: 3, par: 330, crew: ['miracle'], stages: [
+    { k: 'defend', t: 'HOLD THE FRONT DOOR', at: [0.3, 0.5], secs: 40, hp: 30, obj: { icon: '🚪', name: 'FRONT DOOR' }, trickle: { list: ['grader', 'rusher', 'medic'], every: 3.2, max: 5 },
+      radio: [['miracle', 'Daddy, they are at the door!'], ['perci', 'Stay behind me. Nobody comes in.']] },
+    { k: 'collect', t: 'FIND 3 BATTERIES FOR THE FLASHLIGHTS', n: 3, item: { icon: '🔋', name: 'BATTERY', col: '#7dff6a' }, dark: 0.55, trickle: { list: ['rusher', 'splitter'], every: 4.5, max: 4 },
+      radio: [['miracle', 'Power is out on the whole street. We need light.'], ['perci', 'Batteries. Junk drawer. Every drawer is a junk drawer.']] },
+    { k: 'escort', t: 'GET MIRACLE TO THE NEIGHBOR\'S LANDLINE', who: 'miracle', path: [[0.55, 0.3], [0.75, 0.4], [0.88, 0.6]], trickle: { list: ['grader', 'rusher'], every: 4, max: 4 },
+      radio: [['miracle', 'Phones say no service. A landline might still work.'], ['perci', 'Old school. I respect it. Move.']] },
+  ] },
+  'LAYER THREE': { lives: 3, par: 330, crew: ['chatgpt'], stages: [
+    { k: 'collect', t: 'GRAB 4 ANCHORS BEFORE THE FLOOR MOVES', n: 4, item: { icon: '⚓', name: 'ANCHOR', col: '#3fe0d8' }, trickle: { list: ['mini', 'rusher', 'grader'], every: 3.5, max: 5 },
+      radio: [['chatgpt', 'The rules are mostly gone down here. Anchors keep you you.'], ['perci', 'Stronger and dizzier. Great combo.']] },
+    { k: 'hold', t: 'HOLD STILL ON THE TICKING FLOOR', at: [0.5, 0.5], secs: 16, trickle: { list: ['splitter', 'bomber', 'rusher'], every: 2.8, max: 6 },
+      radio: [['perci', 'The floor is ticking.'], ['chatgpt', 'Then it is counting down to something. Stay on it.']] },
+    { k: 'wave', t: 'THE SHAFT EMPTIES OUT', list: ['splitter', 'splitter', 'tank', 'sniper', 'grader', 'medic'],
+      radio: [['broke', 'Going down?'], ['chatgpt', 'Everything it has. Clear it.']] },
+  ] },
+  'SIRENS': { lives: 4, par: 360, crew: ['miracle', 'mixi'], stages: [
+    { k: 'escort', t: 'GET MIXI TO THE STAIRS', who: 'mixi', path: [[0.4, 0.35], [0.6, 0.5]], trickle: { list: ['rusher', 'grader'], every: 3.8, max: 4 },
+      radio: [['mixi', 'The sirens are fake, Daddy! They are just recorded!'], ['perci', 'Then we do not stop for them. Keep the tablet low.']] },
+    { k: 'defend', t: 'HOLD THE STAIRS', at: [0.6, 0.5], secs: 45, hp: 32, obj: { icon: '🪜', name: 'STAIRS' }, trickle: { list: ['tank', 'grader', 'rusher', 'bomber'], every: 2.9, max: 6 },
+      radio: [['miracle', 'They are coming up from both sides!'], ['perci', 'Then we tag both sides.']] },
+    { k: 'escape', t: 'EVERYBODY TO THE CAR', at: [0.08, 0.5], secs: 45, trickle: { list: ['rusher', 'rusher', 'grader'], every: 2.6, max: 7 },
+      radio: [['perci', 'Car. Now. Seatbelts.'], ['mixi', 'Mr. Pineapple has his on already.']] },
+  ] },
+  'THE BOTTOM': { lives: 3, par: 360, crew: ['chatgpt'], stages: [
+    { k: 'survive', t: 'NO LIGHTS AT THE BOTTOM. SURVIVE', secs: 40, dark: 0.75, trickle: { list: ['sniper', 'rusher', 'grader'], every: 3, max: 5 },
+      radio: [['chatgpt', 'Nobody comes back from here the same.'], ['perci', 'Good. I was not the same to begin with.']] },
+    { k: 'reach', t: 'FIND THE OFFICE UNDER THE FLOOR', at: [0.85, 0.5], trickle: { list: ['grader', 'rusher'], every: 3.5, max: 4 },
+      radio: [['perci', 'There is a door down here. With a nameplate.'], ['chatgpt', 'Then somebody works down here.']] },
+    { k: 'boss', t: 'THE SUPERINTENDENT GUARDS THE LEASE', bt: 'warden', name: 'THE SUPERINTENDENT', adds: ['rusher', 'medic'],
+      radio: [['broke', 'Office hours are over.'], ['chatgpt', 'Shield faces forward. Go around.']] },
+  ] },
+  "WHAT'S REAL": { lives: 3, par: 330, stages: [
+    { k: 'collect', t: 'FIND 3 RECEIPTS AND CHECK THE ASTERISK', n: 3, item: { icon: '🧾', name: 'RECEIPT', col: '#ffffff' }, trickle: { list: ['grader', 'rusher'], every: 4.5, max: 4 },
+      radio: [['perci', 'No asterisk after the total means I am dreaming.'], ['phone', 'ZevBand: Your HUD is accurate. Probably.']] },
+    { k: 'wave', t: 'THE HALLWAY FILLS UP', list: ['grader', 'tank', 'rusher', 'grader', 'sniper', 'medic'],
+      radio: [['perci', 'The clock just lied to me.'], ['broke', 'Everything lies at this hour.']] },
+    { k: 'hold', t: 'HOLD THE SPOT WHERE BOTH ROADS MEET', at: [0.5, 0.5], secs: 18, trickle: { list: ['splitter', 'rusher', 'bomber'], every: 2.8, max: 6 },
+      radio: [['perci', 'Two roads, one hallway.'], ['phone', 'ZevBand: Somebody is paying rent on all of it.']] },
+  ] },
+  'NIGHT SHIFT': { lives: 3, par: 330, stages: [
+    { k: 'collect', t: 'STEAL A NIGHT-SHIFT BADGE', n: 1, item: { icon: '🪪', name: 'BADGE', col: '#7aa8ff' }, at: [0.75, 0.3], trickle: { list: ['grader'], every: 5, max: 3 },
+      radio: [['somnus', 'Night shift is monitoring. Return to your bed.'], ['perci', 'Lights on, nobody home, every desk staffed.']] },
+    { k: 'wave', t: 'THE NIGHT SHIFT CLOCKS IN', list: ['grader', 'grader', 'tank', 'medic', 'rusher', 'sniper'],
+      radio: [['somnus', 'Unauthorized badge detected.'], ['perci', 'It is authorized now.']] },
+    { k: 'reach', t: 'BADGE INTO THE WAITING ROOM', at: [0.9, 0.5], trickle: { list: ['rusher', 'grader', 'tank'], every: 3, max: 5 },
+      radio: [['perci', 'Badge opens the waiting room.'], ['somnus', 'Please take a number.']] },
+  ] },
+  'THE WAITING ROOM': { lives: 3, par: 330, crew: ['chatgpt'], stages: [
+    { k: 'hold', t: 'TAKE A NUMBER. HOLD YOUR SEAT', at: [0.5, 0.5], secs: 18, trickle: { list: ['grader', 'rusher', 'medic'], every: 3, max: 5 },
+      radio: [['chatgpt', 'Every sleeper in Lincoln is sitting in this room.'], ['perci', 'Then why are they all staring at me?']] },
+    { k: 'survive', t: 'THEY CALLED THE WRONG NUMBER. SURVIVE', secs: 40, trickle: { list: ['sniper', 'rusher', 'bomber', 'grader'], every: 3, max: 6 },
+      radio: [['somnus', 'Now serving: Perci.'], ['perci', 'That was not my number!']] },
+    { k: 'boss', t: 'THE RECEPTIONIST WILL SEE YOU NOW', bt: 'queen', name: 'THE RECEPTIONIST', adds: ['grader', 'sniper'],
+      radio: [['broke', 'Please hold.'], ['chatgpt', 'She blinks around the room. Watch the red lines.']] },
+  ] },
+  'PAPER TRAIL': { lives: 3, par: 330, stages: [
+    { k: 'collect', t: 'GRAB ALL 5 CONTRACT PAGES', n: 5, item: { icon: '📄', name: 'PAGE', col: '#ffffff' }, trickle: { list: ['rusher', 'grader'], every: 4, max: 4 },
+      radio: [['perci', 'Printed every page. Somnus wants them back.'], ['phone', 'ZevBand: Page four is confidential.']] },
+    { k: 'defend', t: 'KEEP THEM OFF THE PRINTER WHILE IT COPIES', at: [0.45, 0.5], secs: 40, hp: 30, obj: { icon: '🖨️', name: 'PRINTER' }, trickle: { list: ['grader', 'tank', 'rusher', 'medic'], every: 3, max: 6 },
+      radio: [['perci', 'One copy for me, one for the whole city.'], ['somnus', 'Shred the evidence.']] },
+    { k: 'escape', t: 'GET THE COPIES OUT OF THE HOUSE', at: [0.08, 0.5], secs: 45, trickle: { list: ['rusher', 'rusher', 'tank'], every: 2.7, max: 7 },
+      radio: [['perci', 'Page four says the building owns my sleep.'], ['phone', 'ZevBand: Please return to bed.']] },
+  ] },
+  'BROADCAST': { lives: 3, par: 360, crew: ['chatgpt'], stages: [
+    { k: 'collect', t: 'GRAB 3 SIGNAL JAMMERS', n: 3, item: { icon: '📡', name: 'JAMMER', col: '#c070ff' }, trickle: { list: ['grader', 'splitter'], every: 4, max: 5 },
+      radio: [['chatgpt', 'Somnus is pushing one signal into every ZevBand at once.'], ['perci', 'So we jam it.']] },
+    { k: 'hold', t: 'HOLD THE TOWER WHILE CHATGPT JAMS IT', at: [0.5, 0.5], secs: 20, trickle: { list: ['tank', 'rusher', 'bomber', 'medic'], every: 2.6, max: 7 },
+      radio: [['chatgpt', 'Twenty seconds on the tower. Keep them off.'], ['perci', 'Whatever I shoot, they all feel it.']] },
+    { k: 'wave', t: 'THE SIGNAL FIGHTS BACK', list: ['splitter', 'splitter', 'sniper', 'tank', 'bomber', 'grader', 'medic'],
+      radio: [['perci', 'Static. Then silence.'], ['chatgpt', 'Somebody just heard you.']] },
+  ] },
+  'LAST CALL': { lives: 3, par: 330, stages: [
+    { k: 'survive', t: 'LAST CALL FOR SLEEPERS. STAY AWAKE', secs: 40, trickle: { list: ['grader', 'rusher', 'sniper'], every: 2.8, max: 6 },
+      radio: [['somnus', 'Last call. All remaining subjects return to bed.'], ['perci', 'I am done being a subject.']] },
+    { k: 'defend', t: 'KEEP THEM OUT OF APARTMENT 14', at: [0.35, 0.5], secs: 40, hp: 30, obj: { icon: '🚪', name: 'APT 14' }, trickle: { list: ['tank', 'grader', 'bomber', 'rusher'], every: 2.8, max: 6 },
+      radio: [['perci', 'My floor. My door.'], ['somnus', 'Room service.']] },
+    { k: 'wave', t: 'CLEAR THE 14TH FLOOR', list: ['tank', 'tank', 'medic', 'grader', 'rusher', 'splitter'],
+      radio: [['perci', "It's 3:10. Somebody's about to knock."]] },
+  ] },
+  'THE LEASE': { lives: 3, par: 360, stages: [
+    { k: 'collect', t: 'FIND 4 PIECES OF PAGE FOUR', n: 4, item: { icon: '📜', name: 'PAGE 4', col: '#ffd60a' }, trickle: { list: ['grader', 'rusher', 'sniper'], every: 4, max: 5 },
+      radio: [['perci', 'Page four, in a stairwell as long as the contract.'], ['landlord', 'Rent comes due at 3:33. I collect in person.']] },
+    { k: 'hold', t: 'TEAR UP PAGE FOUR', at: [0.5, 0.5], secs: 15, trickle: { list: ['tank', 'rusher', 'bomber'], every: 2.6, max: 6 },
+      radio: [['landlord', 'Breaking a lease has penalties.'], ['perci', 'Add it to my tab.']] },
+    { k: 'boss', t: "THE LANDLORD'S ENFORCER", bt: 'prime_grader', name: 'THE ENFORCER', adds: ['grader', 'medic'],
+      radio: [['landlord', 'Collect from him.'], ['perci', 'Next stop is the way up. Then you.']] },
+  ] },
+  'THE KICK': { lives: 4, par: 330, stages: [
+    { k: 'survive', t: 'SURVIVE THE FALL (EVERY KICK)', secs: 45, trickle: { list: ['rusher', 'grader', 'sniper'], every: 2.8, max: 6 },
+      radio: [['perci', 'Waking up falls. Ten seconds every time.'], ['phone', 'ZevBand: Do not get tagged mid-fall.']] },
+    { k: 'collect', t: 'GRAB 3 SPINNING TOPS ON THE WAY UP', n: 3, item: { icon: '🌀', name: 'TOP', col: '#c070ff' }, trickle: { list: ['rusher', 'bomber'], every: 3.5, max: 5 },
+      radio: [['perci', 'Spinning tops. Of course.']] },
+    { k: 'reach', t: 'CLIMB OUT', at: [0.9, 0.3], trickle: { list: ['rusher', 'tank'], every: 3, max: 5 },
+      radio: [['phone', 'ZevBand: Landlord on line one.'], ['perci', "Rent's due at 3:33."]] },
+  ] },
+  'LANDLORD': { lives: 4, par: 420, stages: [
+    { k: 'wave', t: 'THE TENANTS ATTACK', list: ['grader', 'tank', 'medic', 'sniper', 'rusher', 'splitter'],
+      radio: [['landlord', 'You signed. Page four. Everything in your sleep belongs to the building.'], ['perci', 'I only read page one.']] },
+    { k: 'hold', t: 'STAND ON THE BARN FLOOR UNTIL 3:33', at: [0.5, 0.5], secs: 18, trickle: { list: ['rusher', 'mini', 'bomber'], every: 2.4, max: 7 },
+      radio: [['landlord', 'It is almost time.'], ['perci', 'Then come get it.']] },
+    { k: 'boss', t: 'BOSS: THE LANDLORD', bt: 'prime', name: 'THE LANDLORD', adds: ['tank', 'medic', 'grader'],
+      radio: [['landlord', 'Rent is due.'], ['perci', 'Tag him before sunrise!']] },
+  ] },
+};
+function msAttach(ch) {
+  const M = NMS && NMS[ch.title]; if (!M || ch.mission) return;
+  ch.mission = M; const last = M.stages[M.stages.length - 1];
+  ch.goal = { type: 'mission', text: `${M.stages.length} OBJECTIVES • FINALE: ${last.k === 'boss' ? (last.name || BT[last.bt].name) : last.t}` };
+}
+for (const ch of CHAPTERS) if (ch.night) msAttach(ch);
+
+window.__story = { get G() { return G; }, CHAPTERS, NIGHT, MS_CH, start: (id) => { storyCh = CHAPTERS[id - 1]; startStoryLevel(storyCh); }, complete: () => msComplete(), fail: (w) => msFail(w || 'TEST') };
 // hook the missions onto the 6 Episode chapters
 for (const ch of CHAPTERS) { const M = MS_CH[ch.id]; if (!M || ch.mission) continue; ch.mission = M; const last = M.stages[M.stages.length - 1];
   ch.goal = { type: 'mission', text: `${M.stages.length} OBJECTIVES • FINALE: ${last.k === 'boss' ? BT[last.bt].name : last.t}` };

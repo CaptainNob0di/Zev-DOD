@@ -60,7 +60,11 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
   plays during the action (bottom left), an objective card (top right) shows the steps, progress and hearts, and a gold arrow
   points at the goal. Each objective is a checkpoint: lose your hearts and you retry only that step. Stars: clear it,
   no retries, beat the par time. Data is `MS_CH`, code is the `STORY MISSIONS` section before `window.__qm` in `game.js`
-  (runs on the quick-match engine with `G.qm = 'mission'`). Night Trial chapters are unchanged.
+  (runs on the quick-match engine with `G.qm = 'mission'`).
+- **Night Trial missions:** all 15 Night Trial chapters (and the wake/deep route versions) are 3-objective missions too
+  (`NMS`, keyed by chapter title). Doubt, battery, sirens, lights out, the kicks, choices and endings all still work; a crew
+  raid drops mission bots, maxing Doubt fails the objective ("LOST IN THE DREAM") and sends you to the checkpoint, locking
+  the 1987 door gives chapter 3 an extra heart, and shooting the dream TV thins out reinforcements in the awake chapters.
 - **Story Mode (mature content):** 6 chapters that follow Episodes 1-6 ("WTF", "LOG OUT", "WAKE UP", "5150", "PICK UP",
   "DEEPER"). Each has an animated opening/closing scene (dialogue with character faces, title cards, skippable), its own
   goal (tag N bots / survive / out-tag / boss: BROKE-PILOT PRIME), 3 stars, and unlocks the next chapter.
