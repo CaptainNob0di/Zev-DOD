@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/zev-save.js?v=2"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Perci Clash: Build your block, raid BROKE-pilot | ZEV</title>
+<meta name="description" content="Perci Clash: a free base-building strategy game from the Perci Shorti series. Build your block, train Perci, Miracle, Mixi, Jessica and TRex, and raid BROKE-pilot bases and other players.">
+<meta property="og:title" content="Perci Clash">
+<meta property="og:image" content="https://zevsocialconnect.com/games/clash-art.jpg">
+<meta name="theme-color" content="#1a0f2a">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0f2a;color:#fff;font-family:Poppins,system-ui,sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.A{font-family:Anton,Impact,sans-serif;letter-spacing:.5px;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{font-family:Anton,Impact,sans-serif;font-size:18px;letter-spacing:.5px;background:#ffd60a;color:#100814;border:3px solid #100814;border-radius:14px;padding:8px 16px;box-shadow:0 4px 0 #100814;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #100814}
+.btn.red{background:#ff3b55;color:#fff}.btn.blue{background:#22e6ff}.btn.white{background:#fff}.btn.green{background:#7dff6a}.btn.purple{background:#a45cff;color:#fff}
+.btn:disabled{filter:grayscale(1) brightness(.7)}
+#top{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
+.pill{pointer-events:auto;display:flex;align-items:center;gap:6px;background:#100814d9;border:2px solid #ffd60a;border-radius:999px;padding:4px 12px 4px 6px;font-family:Anton,Impact,sans-serif;font-size:17px}
+.pill i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#ffd60a;color:#100814;font-size:15px}
+.pill.tr{border-color:#22e6ff}.pill.tr i{background:#22e6ff}.pill.bd{border-color:#7dff6a}.pill.bd i{background:#7dff6a}
+#who{margin-left:auto;pointer-events:auto;text-align:right;font-size:12px;line-height:1.25}
+#who b{display:block;font-family:Anton,Impact,sans-serif;font-size:16px;font-weight:400;color:#ffd60a}
+#who a{color:#22e6ff}
+#bottom{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;z-index:5;padding:0 8px;flex-wrap:wrap}
+#bottom .btn{min-width:84px}
+#bottom .big{font-size:24px;padding:10px 22px;background:#ff8c28}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);width:min(560px,100vw);max-height:78vh;overflow-y:auto;background:#1f1430f5;border:3px solid #ffd60a;border-bottom:0;border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));z-index:20;transition:transform .22s ease-out;touch-action:pan-y}
+.sheet.on{transform:translate(-50%,0)}
+.sheet h2{margin:0 0 4px;font-family:Anton,Impact,sans-serif;font-weight:400;color:#ffd60a;font-size:26px}
+.sheet .x{position:absolute;right:10px;top:8px;background:#ff3b55;border:2px solid #100814;border-radius:50%;width:34px;height:34px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.card{background:#2b1d44;border:2px solid #4a3470;border-radius:14px;padding:8px;text-align:center;position:relative}
+.card .ic{font-size:30px;height:40px;display:grid;place-items:center}.card img{width:44px;height:44px;border-radius:50%;border:2px solid #ffd60a}
+.card b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:16px;letter-spacing:.4px}
+.card small{display:block;font-size:11px;color:#cbb8ee;min-height:28px}
+.card .btn{font-size:14px;padding:4px 10px;margin-top:6px;width:100%}
+.card.lock{opacity:.55}
+.card .n{position:absolute;top:6px;right:8px;font-family:Anton,Impact;font-size:15px;color:#7dff6a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:8px 0}.kv span{color:#cbb8ee}.kv b{text-align:right}
+#place{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:10px;z-index:8}
+#place.on{display:flex}
+#toast{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);background:#100814ee;border:3px solid #ffd60a;border-radius:14px;padding:8px 16px;font-family:Anton,Impact;font-size:20px;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center;max-width:90vw}
+#toast.on{opacity:1}#toast.bad{border-color:#ff3b55}
+#bat{position:fixed;inset:0;pointer-events:none;z-index:6;display:none}
+#bat.on{display:block}
+#bTop{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:#100814d9;border:2px solid #ff3b55;border-radius:16px;padding:6px 14px;font-family:Anton,Impact;font-size:20px}
+#bTop .st{color:#555;font-size:26px;letter-spacing:2px}#bTop .st b{color:#ffd60a;font-weight:400}
+#bName{position:absolute;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-family:Anton,Impact;font-size:15px;color:#ffb3c0;white-space:nowrap}
+#bEnd{position:absolute;right:10px;top:calc(8px + env(safe-area-inset-top));pointer-events:auto}
+#troops{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;pointer-events:auto;padding:0 6px;overflow-x:auto}
+.tr{width:66px;flex:0 0 66px;background:#2b1d44;border:3px solid #4a3470;border-radius:14px;padding:4px 2px;text-align:center;position:relative}
+.tr img{width:44px;height:44px;border-radius:50%;display:block;margin:0 auto}
+.tr b{font-family:Anton,Impact;font-size:13px;font-weight:400;display:block}
+.tr .c{position:absolute;top:-8px;right:-6px;background:#ffd60a;color:#100814;border:2px solid #100814;border-radius:999px;font:15px Anton,Impact;padding:0 6px}
+.tr.sel{border-color:#ffd60a;background:#4a2f74;transform:translateY(-6px)}.tr.out{opacity:.35}
+#bHint{position:absolute;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);font-family:Anton,Impact;font-size:16px;color:#fff;text-shadow:0 2px 0 #100814;white-space:nowrap}
+#res{position:fixed;inset:0;display:none;place-items:center;z-index:30;background:#100814cc}
+#res.on{display:grid}
+#res .box{width:min(420px,92vw);background:#1f1430;border:4px solid #ffd60a;border-radius:22px;padding:18px;text-align:center}
+#res h1{margin:0;font-family:Anton,Impact;font-weight:400;font-size:40px;color:#ffd60a}
+#res .stars{font-size:54px;letter-spacing:6px;color:#3a2a55}#res .stars b{color:#ffd60a;font-weight:400}
+#res .stars b{display:inline-block;animation:sp .5s backwards}#res .stars b:nth-child(2){animation-delay:.35s}#res .stars b:nth-child(3){animation-delay:.7s}
+@keyframes sp{from{transform:scale(3) rotate(-30deg);opacity:0}}
+#title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#4a1d7a,#140a22 70%);text-align:center;padding:20px}
+#title h1{font-family:Anton,Impact;font-weight:400;font-size:clamp(52px,15vw,96px);line-height:.9;margin:0;color:#ffd60a;text-shadow:4px 4px 0 #100814,0 0 30px #a45cff}
+#title h1 span{display:block;color:#c070ff;font-size:.8em}
+#title p{max-width:420px;color:#e2d4ff;font-size:14px}
+#title .cast{display:flex;gap:6px;margin:10px 0}#title .cast img{width:50px;height:50px;border-radius:50%;border:2px solid #ffd60a;animation:hop 1.3s ease-in-out infinite}
+#title .cast img:nth-child(2){animation-delay:.15s}#title .cast img:nth-child(3){animation-delay:.3s}#title .cast img:nth-child(4){animation-delay:.45s}#title .cast img:nth-child(5){animation-delay:.6s}
+@keyframes hop{50%{transform:translateY(-10px)}}
+#title .back{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));color:#cbb8ee;font-size:13px}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.li{display:flex;align-items:center;gap:10px;background:#2b1d44;border:2px solid #4a3470;border-radius:12px;padding:8px 10px;text-align:left}
+.li b{font-family:Anton,Impact;font-weight:400;font-size:17px}.li small{display:block;color:#cbb8ee;font-size:11px}
+.li .s{margin-left:auto;color:#ffd60a;font-size:18px;white-space:nowrap}
+.li .btn{font-size:14px;padding:4px 12px;margin-left:auto}
+.tabs{display:flex;gap:6px;margin:6px 0}.tabs .btn{font-size:15px;padding:5px 10px;flex:1}.tabs .btn.off{background:#3a2a55;color:#cbb8ee}
+input.nm{font:16px Poppins;padding:6px 10px;border-radius:10px;border:2px solid #4a3470;background:#100814;color:#fff;width:180px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <div class="pill" id="pCoins"><i>Z</i><span id="coins">0</span></div>
+  <div class="pill tr"><i>🏆</i><span id="troph">0</span></div>
+  <div class="pill bd"><i>🔨</i><span id="builders">2/2</span></div>
+  <div id="who"><b id="pname">PLAYER</b><span id="acct"></span></div>
+</div>
+<div id="bottom">
+  <button class="btn big" id="bAttack">⚔ ATTACK</button>
+  <button class="btn blue" id="bArmy">ARMY</button>
+  <button class="btn" id="bShop">BUILD</button>
+  <button class="btn white" id="bMore">☰</button>
+</div>
+<div id="place"><button class="btn red" id="pNo">✕ CANCEL</button><button class="btn green" id="pYes">✓ PLACE</button></div>
+
+<div class="sheet" id="sheet"><button class="x" id="sx">✕</button><div id="sb"></div></div>
+
+<div id="bat">
+  <div id="bTop"><span id="bTime">3:00</span><span id="bPct">0%</span><span class="st" id="bStars">★★★</span></div>
+  <div id="bName"></div>
+  <button class="btn red" id="bEnd">END</button>
+  <div id="bHint">Tap the grass outside the base to send troops</div>
+  <div id="troops"></div>
+</div>
+<div id="res"><div class="box" id="resBox"></div></div>
+<div id="toast"></div>
+
+<div id="title">
+  <a class="back" href="/games/">← All games</a>
+  <h1>PERCI<span>CLASH</span></h1>
+  <div class="cast"><img src="../perci-game/assets/perci_tok.png" alt=""><img src="../perci-game/assets/miracle_tok.png" alt=""><img src="../perci-game/assets/mixi_tok.png" alt=""><img src="../perci-game/assets/jessica_tok.png" alt=""><img src="../perci-game/assets/trex_tok.png" alt=""></div>
+  <p>BROKE-pilot wants your block. Build your base, train the crew, and raid BROKE-pilot's bases and other players for Zev Coins and trophies.</p>
+  <button class="btn big" id="bPlay" style="font-size:26px;padding:12px 34px">PLAY</button>
+  <p id="tNote" style="font-size:12px"></p>
+</div>
+
+<script src="game.js?v=1"></script>
+</body>
+</html>

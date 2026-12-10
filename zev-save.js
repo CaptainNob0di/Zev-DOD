@@ -15,7 +15,8 @@
     blackjack: ['Blackjack', 'perci-blackjack', /^(zev_bj_coins|zev_bj_loan|zev_bj_mini|zev_bj_gift_.+|zev_store_blackjack)$/],
     crutch: ['Crutch Dash', 'perci-crutch', /^(zev_cd_(cash|best|upg|jk|jacket|char|mode|lb|free|name)|zev_store_crutch)$/],
     lasertag: ['Laser Tag', 'perci-game', /^(ps_prog_v1|ps_story_.+|ps_night_run_v1|ps_night_end_v1|ps_local|ps_mini_v1|ps_name|ps_pick)$/],
-    moto: ['Perci Moto', 'perci-moto', /^moto_save_v1$/]
+    moto: ['Perci Moto', 'perci-moto', /^moto_save_v1$/],
+    clash: ['Perci Clash', 'perci-clash', /^zev_clash_v1$/]
   };
   var here = null, folder = location.pathname.split('/').filter(Boolean)[0] || '', isGame = !/account\.html$/.test(location.pathname);
   Object.keys(GAMES).forEach(function (g) { if (isGame && GAMES[g][1] === folder) here = g; });
