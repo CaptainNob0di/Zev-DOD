@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short Films | Zev DOD</title>
+<meta name="description" content="Short films by Zev DOD: the Perci Shorti animated series and Strangers Under the Same Roof, a visual read-along book.">
+<link rel="canonical" href="https://zevsocialconnect.com/films.html">
+<meta property="og:title" content="Zev DOD Short Films">
+<meta property="og:description" content="Perci Shorti, plus Strangers Under the Same Roof, a visual read-along book in two parts.">
+<meta property="og:url" content="https://zevsocialconnect.com/films.html">
+<meta property="og:image" content="https://zevsocialconnect.com/og-perci.jpg">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#141217">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0816;--card:#1a1026;--line:#33264a;--ink:#f7f2fb;--soft:#c9bcd8;--yel:#ffd21f;--mag:#e0219a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Outfit,system-ui,sans-serif}
+a{color:inherit}a:focus-visible,button:focus-visible{outline:3px solid #38e8ff;outline-offset:3px}
+header{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line)}
+header img{height:44px;width:auto}header a.back{margin-left:auto;font-weight:600;text-decoration:none;padding:10px 0}
+main{max-width:1180px;margin:0 auto;padding:28px max(4vw,16px) 56px}
+h1,h2{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0 0 6px}
+h1{font-size:clamp(40px,8vw,68px);color:var(--yel);text-shadow:4px 4px 0 #000}h2{font-size:clamp(28px,5vw,40px)}
+p{margin:0 0 14px;color:var(--soft)}
+section{margin-top:40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.tv{position:relative;aspect-ratio:16/9;background:#000;border:3px solid var(--line);border-radius:18px;overflow:hidden}
+.tv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.gate{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:14px;background:rgba(10,5,18,.82);font-size:14px}
+.gate button{justify-self:center;min-height:48px;padding:0 24px;border-radius:999px;border:3px solid #000;background:var(--yel);color:#120a1c;font:800 16px Outfit,sans-serif;cursor:pointer}
+.now{margin-top:12px}.now b{display:block;font-size:19px}.now p{margin:4px 0 0;font-size:15px}
+.now a{display:inline-block;margin-top:10px;color:var(--yel);font-weight:800}
+.note{border:2px solid var(--yel);border-radius:14px;padding:12px 16px;margin:0 0 16px;color:var(--ink);font-size:15px}.note b{display:block;color:var(--yel);font-size:18px}
+.list{display:grid;gap:10px;align-content:start}
+.it{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:8px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:14px;font:inherit;cursor:pointer}
+.it img{width:104px;height:58px;object-fit:cover;border-radius:8px;flex:none}
+.it b{display:block;font-size:15px;line-height:1.3}.it span span{font-size:13px;color:var(--soft)}
+.it[aria-current=true]{border-color:var(--yel)}
+.it.locked img{filter:brightness(.55)}
+</style>
+</head>
+<body>
+<header><a href="index.html" aria-label="Zev DOD home"><img src="logo.png" alt="Zev DOD logo" width="800" height="462"></a><a class="back" href="index.html">&larr; Home</a></header>
+<main>
+<h1>Short Films</h1>
+<p>Original stories from ZEV Development Operations &amp; Graphic Design.</p>
+<section aria-labelledby="h-perci">
+ <h2 id="h-perci">Perci Shorti</h2>
+ <p>Adult animated comedy. A new episode every Thursday at 6 PM CT. <a href="perci.html">Visit the Perci Shorti page</a></p>
+ <div class="grid"><div><div class="tv" id="tv-p"></div><div class="now" id="now-p" aria-live="polite"></div></div><div class="list" id="list-p"></div></div>
+</section>
+<section aria-labelledby="h-books">
+ <h2 id="h-books">Strangers Under the Same Roof</h2>
+ <p>One story in two books, in one playlist. Book Two plays right after Book One.</p>
+ <div class="note"><b>Visual read-along books, not animated films.</b>Still illustrations with the story written on screen and music underneath. Press play and read along, or read the PDF.</div>
+ <div class="grid"><div><div class="tv" id="tv-b"></div><div class="now" id="now-b" aria-live="polite"></div></div><div class="list" id="list-b"></div></div>
+</section>
+</main>
+<script src="perci-episodes/episodes.js"></script>
+<script>
+{
+ const BOOKS = [
+  { name: "Book One: The Things We Choose Not to Say", sub: "Part 1 of 2 • Visual read-along • about 11 min", about: "The Weight of a Title. A visual read-along book, not an animated film.", src: "books/book-one.mp4", poster: "books/book-one.jpg", pdf: "books/book-one.pdf" },
+  { name: "Book Two: The Last Note", sub: "Part 2 of 2 • Visual read-along • about 12 min", about: "The story carries on from the kitchen floor. A visual read-along book, not an animated film.", src: "books/book-two.mp4", poster: "books/book-two.jpg", pdf: "books/book-two.pdf" }
+ ];
+ const when = d => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
+ const EPS = window.PERCI_EPISODES.map(e => { const out = !!e.src && Date.now() >= new Date(e.at).getTime(), later = Date.now() < new Date(e.at).getTime();
+  return { name: "Episode " + e.n + ": " + e.title, sub: out ? (e.len ? e.len + " • " : "") + "Out now" : later ? "Premieres " + when(e.at) : "Coming soon", about: e.about, src: out ? e.src : "", poster: e.poster, mature: true }; });
+ let ok = false; try { ok = localStorage.getItem("ps_ep_ok") === "1"; } catch (e) {}
+ const players = [];
+ function playlist(key, items, first) {
+  const tv = document.getElementById("tv-" + key), now = document.getElementById("now-" + key), list = document.getElementById("list-" + key);
+  const show = (i, play) => {
+   const it = items[i]; tv.innerHTML = "";
+   if (it.src) {
+    const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "none"; v.poster = it.poster; v.src = it.src; v.setAttribute("aria-label", it.name);
+    v.addEventListener("play", () => players.forEach(o => { const x = o.querySelector("video"); if (x && x !== v) x.pause(); }));
+    v.addEventListener("ended", () => { if (items[i + 1] && items[i + 1].src) show(i + 1, true); });
+    tv.appendChild(v);
+    if (it.mature && !ok) {
+     const g = document.createElement("div"); g.className = "gate"; g.innerHTML = "<div>Mature content: language, smoking and cartoon violence.</div><button type='button'>I UNDERSTAND, PLAY</button>";
+     g.querySelector("button").addEventListener("click", () => { ok = true; try { localStorage.setItem("ps_ep_ok", "1"); } catch (e) {} g.remove(); v.play().catch(() => {}); });
+     tv.appendChild(g);
+    } else if (play) v.play().catch(() => {});
+   } else tv.innerHTML = "<div class='gate' style='background:linear-gradient(rgba(10,5,18,.75),rgba(10,5,18,.75)),url(" + it.poster + ") center/cover'><b>" + it.sub + "</b></div>";
+   now.innerHTML = "<b></b><p></p>"; now.querySelector("b").textContent = it.name; now.querySelector("p").textContent = it.about;
+   if (it.pdf) now.insertAdjacentHTML("beforeend", "<a href='" + it.pdf + "' target='_blank' rel='noopener'>Read this book (PDF) &rarr;</a>");
+   [...list.children].forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+  };
+  items.forEach((it, i) => {
+   const b = document.createElement("button"); b.type = "button"; b.className = "it" + (it.src ? "" : " locked");
+   b.innerHTML = "<img alt='' loading='lazy'><span><b></b><span></span></span>";
+   b.querySelector("img").src = it.poster; b.querySelector("b").textContent = it.name; b.querySelector("span span").textContent = it.sub;
+   b.addEventListener("click", () => { show(i, true); if (matchMedia("(max-width:860px)").matches) tv.scrollIntoView({ behavior: "smooth", block: "center" }); });
+   list.appendChild(b);
+  });
+  players.push(tv); show(first, false);
+ }
+ playlist("p", EPS, Math.max(0, EPS.map(e => !!e.src).lastIndexOf(true)));
+ playlist("b", BOOKS, 0);
+}
+</script>
+<script src="/site.js" defer></script>
+</body>
+</html>

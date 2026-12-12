@@ -172,6 +172,15 @@ footer img{height:56px}
 .tabbar a.perci{color:var(--mag)}
 .view{display:none}.view.on{display:block;animation:in .35s ease both}
 @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* Perci Shorti badge: upper right of the hero, pulled toward the middle */
+.psx{justify-self:end;margin:0 6% -6px 0;display:inline-flex;align-items:center;gap:12px;padding:8px 20px 8px 8px;border-radius:999px;text-decoration:none;color:#fff;border:4px solid transparent;background:linear-gradient(#120a1c,#120a1c) padding-box,conic-gradient(from var(--psa,0deg),#ffd21f,#e4232b,#e0219a,#6a24c4,#38e8ff,#ffd21f) border-box;box-shadow:0 0 22px rgba(224,33,154,.55),6px 6px 0 #000;animation:psspin 4s linear infinite;transform:rotate(-3deg);transition:transform .15s}
+.psx:hover,.psx:focus-visible{transform:rotate(0) scale(1.05)}
+.psx img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid #ffd21f}
+.psx b{display:block;font:400 24px/1 "Luckiest Guy",Impact,sans-serif;color:#ffd21f;text-shadow:2px 2px 0 #000}
+.psx small{display:block;font-size:13px;color:#e8dcf5;margin-top:4px}
+@property --psa{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes psspin{to{--psa:360deg}}
+@media(min-width:821px){.homehero>.psx{grid-column:2;grid-row:1;justify-self:start;margin-left:0}.homehero>.htxt{grid-column:1;grid-row:1/span 2}.homehero>.phone{grid-column:2;grid-row:2}.homehero{row-gap:22px}}
 /* home */
 .homehero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center;max-width:1180px;margin:0 auto}
 @media(max-width:820px){.homehero{grid-template-columns:1fr}}
@@ -295,13 +304,14 @@ footer img{height:56px}
  </div>
 </header>
 <div class="tabbar"><nav aria-label="Sections" id="tabs">
- <a href="#home">Home</a><a href="#services">Social plans</a><a href="#design">ZevDOD Design</a><a href="#samples">Our work</a><a href="#how">How it works</a><a href="#contact">Contact</a><a href="blog.html">Blog</a><a class="perci" href="perci.html">Perci Shorti</a><a href="games/">Games</a><a href="coins/">Zev Coins</a>
+ <a href="#home">Home</a><a href="#services">Social plans</a><a href="#design">ZevDOD Design</a><a href="#samples">Our work</a><a href="#how">How it works</a><a href="#contact">Contact</a><a href="blog.html">Blog</a><a href="films.html">Short Films</a><a href="games/">Games</a><a href="coins/">Zev Coins</a>
 </nav></div>
 <main id="main">
 <div class="view" id="view-home">
 <section class="band">
  <div class="homehero">
-  <div>
+  <a class="psx" href="perci.html"><img src="perci-episodes/ep1.jpg" alt="" width="58" height="58"><span><b>Perci Shorti</b><small>Enter Building 8 &rarr;</small></span></a>
+  <div class="htxt">
    <img class="logo" src="logo.png" alt="Zev Development Operations &amp; Graphic Design graffiti logo" width="800" height="462" fetchpriority="high">
    <p class="eyebrow">Omaha social media management &amp; graphic design</p>
    <h1>Keep your business in <span class="mo">motion</span>.<span class="rot" id="rot" aria-live="off"><span>Posting weekly.</span></span></h1>
