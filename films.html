@@ -7,7 +7,7 @@
 <meta name="description" content="Short films by Zev DOD: the Perci Shorti animated series and Strangers Under the Same Roof, a visual read-along book.">
 <link rel="canonical" href="https://zevsocialconnect.com/films.html">
 <meta property="og:title" content="Zev DOD Short Films">
-<meta property="og:description" content="Perci Shorti, plus Strangers Under the Same Roof, a visual read-along book in two parts.">
+<meta property="og:description" content="Perci Shorti, plus Strangers Under the Same Roof, a visual read-along book.">
 <meta property="og:url" content="https://zevsocialconnect.com/films.html">
 <meta property="og:image" content="https://zevsocialconnect.com/og-films.jpg">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -55,7 +55,7 @@ section{margin-top:40px}
 </section>
 <section aria-labelledby="h-books">
  <h2 id="h-books">Strangers Under the Same Roof</h2>
- <p>One story in two books, in one playlist. Book Two plays right after Book One.</p>
+ <p>One story in one playlist. The Last Note plays right after The Things We Choose Not to Say.</p>
  <div class="note"><b>Visual read-along books, not animated films.</b>Still illustrations with the story written on screen and music underneath. Press play and read along, or read the PDF.</div>
  <div class="grid"><div><div class="tv" id="tv-b"></div><div class="now" id="now-b" aria-live="polite"></div></div><div class="list" id="list-b"></div></div>
 </section>
@@ -64,8 +64,8 @@ section{margin-top:40px}
 <script>
 {
  const BOOKS = [
-  { name: "Book One: The Things We Choose Not to Say", sub: "Part 1 of 2 • Visual read-along • about 11 min", about: "The Weight of a Title. A visual read-along book, not an animated film.", src: "books/book-one.mp4", poster: "books/book-one.jpg", pdf: "books/book-one.pdf" },
-  { name: "Book Two: The Last Note", sub: "Part 2 of 2 • Visual read-along • about 12 min", about: "The story carries on from the kitchen floor. A visual read-along book, not an animated film.", src: "books/book-two.mp4", poster: "books/book-two.jpg", pdf: "books/book-two.pdf" }
+  { name: "The Things We Choose Not to Say", sub: "Visual read-along • about 11 min", about: "The Weight of a Title. A visual read-along book, not an animated film.", src: "books/book-one.mp4", poster: "books/book-one.jpg?v=2", pdf: "books/book-one.pdf" },
+  { name: "The Last Note", sub: "Visual read-along • about 12 min", about: "The story carries on from the kitchen floor. A visual read-along book, not an animated film.", src: "books/book-two.mp4", poster: "books/book-two.jpg?v=2", pdf: "books/book-two.pdf" }
  ];
  const when = d => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
  const EPS = window.PERCI_EPISODES.map(e => { const out = !!e.src && Date.now() >= new Date(e.at).getTime(), later = Date.now() < new Date(e.at).getTime();
