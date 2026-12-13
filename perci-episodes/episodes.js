@@ -5,7 +5,7 @@ window.PERCI_EPISODES = [
     about: "Chicago, 1987. A chill Saturday on the 14th floor: PS5, HBO and one bright idea. Perci asks ChatGPT how he has a PS5 in 1987. Then somebody knocks." },
   { n: 2, title: "LOG OUT", at: "2026-12-03T18:00:00-06:00", src: "perci-ep2-log-out-full.mp4", poster: "perci-episodes/ep2.jpg", len: "3:02",
     about: "ChatGPT is at the door, and he has news: Perci's dreaming. The money talk turns into a shootout through Building 8." },
-  { n: 3, title: "WAKE UP", at: "2026-12-10T18:00:00-06:00", src: "", poster: "perci-episodes/ep3-locked.jpg", len: "", about: "Perci wakes up." },
+  { n: 3, title: "WAKE UP", at: "2026-12-10T18:00:00-06:00", src: "perci-ep3-wake-up-full.mp4", poster: "perci-episodes/ep3.jpg", len: "6:59", about: "Perci wakes up." },
   { n: 4, title: "5150", at: "2026-12-17T18:00:00-06:00", src: "", poster: "perci-episodes/ep4-locked.jpg", len: "", about: "A party, a marquee and a number." },
   { n: 5, title: "PICK UP", at: "2026-12-24T18:00:00-06:00", src: "", poster: "perci-episodes/ep5-locked.jpg", len: "", about: "A night drive. The phone won't stop." },
   { n: 6, title: "DEEPER", at: "2026-12-31T18:00:00-06:00", src: "", poster: "perci-episodes/ep6-locked.jpg", len: "", about: "Going deeper." }
