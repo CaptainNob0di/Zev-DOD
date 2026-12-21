@@ -1,7 +1,7 @@
 name: Cardputer ADV build
 on: [push, pull_request, workflow_dispatch]
 permissions:
-  contents: read
+  contents: write
 jobs:
   firmware:
     runs-on: ubuntu-latest
@@ -13,10 +13,34 @@ jobs:
       - run: pip install platformio==6.2.0
       - run: g++ -std=c++17 -Wall -Wextra -Werror test/nec_profile.cpp -o /tmp/nec-test && /tmp/nec-test
       - run: pio run -e cardputer_adv
+      - name: Collect flashable images
+        run: |
+          mkdir -p build-output
+          cp .pio/build/cardputer_adv/firmware.bin   build-output/
+          cp .pio/build/cardputer_adv/bootloader.bin build-output/
+          cp .pio/build/cardputer_adv/partitions.bin build-output/
+          BOOT=$(find ~/.platformio -path '*framework-arduinoespressif32*' -name boot_app0.bin | head -1)
+          [ -n "$BOOT" ] && cp "$BOOT" build-output/boot_app0.bin || true
+          cat > build-output/FLASH.txt <<'TXT'
+          Flash offsets for M5Stack Cardputer ADV (ESP32-S3, 8MB):
+            0x0000    bootloader.bin
+            0x8000    partitions.bin
+            0xe000    boot_app0.bin
+            0x10000   firmware.bin
+          Example (esptool):
+            esptool.py --chip esp32s3 -b 460800 write_flash \
+              0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 firmware.bin
+          TXT
+          ls -la build-output
       - uses: actions/upload-artifact@v4
         with:
           name: phantom-cardputer-adv-dev
-          path: |
-            .pio/build/cardputer_adv/firmware.bin
-            .pio/build/cardputer_adv/bootloader.bin
-            .pio/build/cardputer_adv/partitions.bin
+          path: build-output/*
+      - name: Commit built images back to branch
+        if: github.ref == 'refs/heads/cardputer-cleaned'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f build-output
+          git commit -m "CI: compiled firmware images [skip ci]" || { echo "no changes"; exit 0; }
+          git push origin HEAD:cardputer-cleaned
