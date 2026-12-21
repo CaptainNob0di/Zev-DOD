@@ -1,0 +1,22 @@
+name: Cardputer ADV build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio==6.2.0
+      - run: g++ -std=c++17 -Wall -Wextra -Werror test/nec_profile.cpp -o /tmp/nec-test && /tmp/nec-test
+      - run: pio run -e cardputer_adv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phantom-cardputer-adv-dev
+          path: |
+            .pio/build/cardputer_adv/firmware.bin
+            .pio/build/cardputer_adv/bootloader.bin
+            .pio/build/cardputer_adv/partitions.bin
