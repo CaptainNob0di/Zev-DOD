@@ -14,7 +14,11 @@ import { makeShop } from './shop.js';
 // The story is a set of finished illustrations, so it always shows, whatever the graphics card is doing.
 const STORY = [[5.4, 'Room 9. Applied Impossibilities. 9:58 p.m.'], [11, 'Ten students. One experiment: fold a grain of sand through a direction that does not exist.'], [14.4, 'For one second, it worked.'], [17.4, 'Then it kept folding.'], [20.2, 'And it took all ten of them with it.'], [26.8, 'The other side was already broken. Pieces of other worlds, stacked and falling.'], [32, 'And at the very top, small as a star: the lab window, with the light still on.'], [37, 'Climb.']];
 const $ = id => document.getElementById(id), { sin, cos, PI, min, max, hypot } = Math, cl = (x, a, b) => min(b, max(a, x)), tick = () => new Promise(r => setTimeout(r));
-const KEY = 'higher-than-sense', touch = matchMedia('(pointer:coarse)').matches, qs = self.__opts || {}; let S = { q: touch ? 0 : 1, sens: 1, vol: .7, mus: .65, who: 0, seen: false, inv: false, best: 0, save: null, fin: null }; try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { } const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
+const KEY = 'higher-than-sense', touch = matchMedia('(pointer:coarse)').matches, qs = self.__opts || {}; let S = { q: touch ? 0 : 1, sens: 1, vol: .7, mus: .65, who: 0, seen: false, inv: false, best: 0, save: null, fin: null };
+// settings stay on this device (KEY); progress (PROG) is what zev-save.js copies to the player's Zev account
+const PROG = 'hts_save_v1', DEV = ['q', 'sens', 'vol', 'mus', 'inv', 'who'], MINE = ['who', 'seen', 'best', 'save', 'fin', 'name', 'gift', 'run'], part = l => JSON.stringify(Object.fromEntries(l.filter(k => S[k] !== undefined).map(k => [k, S[k]])));
+for (const k of [KEY, PROG]) try { S = { ...S, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { }
+const store = () => { try { if (S.best > 3 || S.name || localStorage.getItem(PROG)) localStorage.setItem(PROG, part(MINE)); localStorage.setItem(KEY, part(localStorage.getItem(PROG) ? DEV : [...DEV, 'seen', 'gift'])); } catch { } }; store();
 async function boot() {
   const bar = (f, m) => { $('fill').style.width = f * 100 + '%'; $('loadmsg').textContent = m; }; bar(.05, 'Mixing paint'); await document.fonts?.load?.('700 40px "Dela Gothic One"').catch(() => { }); await tick();
   for (let i = 0; i < surfaces.length; i++) { warm(surfaces[i]); bar(.05 + .4 * i / surfaces.length, 'Weathering ' + ['concrete', 'steel', 'timber', 'cutlery', 'toast', 'paper', 'stone', 'ice', 'coral', 'cloth', 'lab coats', 'brick', 'whale skin', 'sugar', 'salt flats'][i]); await tick(); }
@@ -84,7 +88,7 @@ async function boot() {
     ht_ticket() { const z = zoneOf(pl.pos.y); if (z >= 7) return 'The last world has to be climbed.'; const p = route.props[route.zones[z + 1].i]; blip(); pl.reset(hold(p)); camera(1, true); return true; },
   };
   const shop = makeShop({ S, store, say, team: () => coop.live, playing: () => st === 'play' && clean <= 0, use: id => TOOLS[id]() }), runNow = secs => ({ h: secs != null ? route.topY : maxY, secs: secs ?? null, items: used, help: mode !== 'pure' || coop.live });
-  const boards = back => { show('board'); shop.boards(true); $('bback').onclick = () => { shop.boards(false); show(back); }; }; $('ranks').onclick = () => boards('menu'); $('wranks').onclick = () => boards('menu'); $('shop').onclick = $('pshop').onclick = shop.open; shop.boot();
+  const boards = back => { show('board'); shop.boards(true); $('bback').onclick = () => { shop.boards(false); show(back); }; }; $('ranks').onclick = () => boards('menu'); $('wranks').onclick = () => boards('menu'); $('shop').onclick = $('pshop').onclick = shop.open; $('acct').onclick = shop.account; shop.boot();
   function tools(dt) { // anchors, best ledge, frozen time and the landing guide
     if (freeze > 0) freeze -= dt; const g = pl.on && pl.ground; if (g && !g.crumble && (!top || g.base.y > top.y)) top = { i: g.i, y: g.base.y };
     if (anchor && pl.on && pl.pos.y < anchor.base.y - 7) { const p = anchor; anchor = null; fl = .8; snd.fx.zone(); pl.reset(hold(p)); camera(1, true); say('Your anchor caught you.'); } flag.visible = !!anchor; if (anchor) { flag.position.copy(anchor.g.position); flag.position.y += .75; flag.position.x += .5; flag.rotation.y = sin(now * 2) * .3; }

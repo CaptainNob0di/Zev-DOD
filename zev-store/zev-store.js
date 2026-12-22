@@ -12,6 +12,8 @@
      ZevStore.open();  ZevStore.has('bb_sight');  ZevStore.count('bb_bomb');  ZevStore.use('bb_bomb');
    Item: { id, name, desc, icon, coins, usd, once: true }            owned forever
          { id, name, desc, icon, coins, usd, qty: 5 }                 consumable: adds qty to the stock
+         members: true   (init) buying needs a signed-in Zev account; browsing doesn't
+         remote: async () => ({ id: count })   (init) the server keeps the stock; this device only caches it
          { id, ..., qty: 500000, chips: true }                        consumable handed to onGrant (e.g. table chips)
 */
 (function () {
@@ -53,8 +55,8 @@
     localStorage.setItem('ps_auth', JSON.stringify(session)); return session;
   }
   async function rpc(fn, args) {
-    if (!(await auth())) return { error: "Couldn't sign in to the store. Check your connection." };
-    const r = await fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.anonKey, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }).catch(() => null);
+    const me = await auth(); if (!me) return { error: "Couldn't sign in to the store. Check your connection." };
+    const r = await fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: CFG.anonKey, Authorization: 'Bearer ' + me.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }).catch(() => null);
     if (!r) return { error: "Couldn't reach the store. Check your connection." };
     const j = await r.json().catch(() => null);
     return r.ok ? (j === null ? {} : j) : { error: (j && j.message) || 'Store error' };
@@ -73,6 +75,7 @@
     const mine = (w.pending || []).filter((p) => p.game === opt.game && item(p.item) && !state.seen.includes(p.id));
     for (const p of mine) { grant(p.item); state.seen.push(p.id); }
     state.seen = state.seen.slice(-200);
+    if (opt.remote) { const s = await opt.remote(rpc).catch(() => null); if (s) state.stock = s; }
     if (mine.length) { save(); rpc('zev_claim_game', { p_game: opt.game }); }
     else save();
     paint(); return true;
@@ -156,6 +159,7 @@
 
   /* ---------- checkout: pick how to pay ---------- */
   function checkout(w) {
+    if (opt.members && !who()) { account(); amsg('Log in or sign up first (free), so what you buy is yours on every device.', true); return; }
     what = w; ELEMENTS = null; $('zsShop').style.display = 'none'; $('zsPay').style.display = ''; pmsg(''); $('zsEl').innerHTML = '';
     const it = w.type === 'item' ? item(w.id) : null;
     $('zsWhat').innerHTML = it ? `${it.icon} ${it.name}` : `${fmt(w.coins)} ZEV COINS`;
@@ -205,7 +209,7 @@
       busy = false;
       if (!r || r.error) { pmsg(r && r.error ? r.error : 'Store error'); b.disabled = false; return; }
       coins = r.coins; grant(what.id); save(); pmsg('Paid with Zev Coins. Enjoy!');
-      setTimeout(shop, 900); return;
+      if (opt.remote) sync(); setTimeout(shop, 900); return;
     }
     if (!STRIPE || !ELEMENTS) return;
     busy = true; b.disabled = true; pmsg('Processing...');
@@ -267,7 +271,7 @@
     const email = $('zsEm').value.trim(); if (!email) return amsg('Type your email first.');
     await aapi('recover?redirect_to=' + encodeURIComponent(BACK), { email }); amsg('If that email has an account, a reset link is on its way.', true);
   }
-  function logout() { localStorage.removeItem('ps_auth'); session = null; coins = null; state.seen = []; save(); amsg('Signed out.', true); apaint(); paint(); }
+  function logout() { localStorage.removeItem('ps_auth'); session = null; coins = null; state.seen = []; if (opt.remote) state.stock = {}; save(); amsg('Signed out.', true); apaint(); paint(); }
 
   /* ---------- public ---------- */
   window.ZevStore = {

@@ -16,7 +16,8 @@
     crutch: ['Crutch Dash', 'perci-crutch', /^(zev_cd_(cash|best|upg|jk|jacket|char|mode|lb|free|name)|zev_store_crutch)$/],
     lasertag: ['Laser Tag', 'perci-game', /^(ps_prog_v1|ps_story_.+|ps_night_run_v1|ps_night_end_v1|ps_local|ps_mini_v1|ps_name|ps_pick)$/],
     moto: ['Perci Moto', 'perci-moto', /^moto_save_v1$/],
-    clash: ['Perci Clash', 'perci-clash', /^zev_clash_v1$/]
+    clash: ['Perci Clash', 'perci-clash', /^zev_clash_v1$/],
+    higher: ['Higher Than Sense', 'higher-than-sense', /^hts_save_v1$/]   // bought items live on the server (ht_stock), not in here
   };
   var here = null, folder = location.pathname.split('/').filter(Boolean)[0] || '', isGame = !/account\.html$/.test(location.pathname);
   Object.keys(GAMES).forEach(function (g) { if (isGame && GAMES[g][1] === folder) here = g; });
@@ -36,6 +37,9 @@
   // things bought with money are added together, never dropped
   function merge(a, b) {
     Object.keys(b).forEach(function (k) {
+      if (k === 'hts_save_v1' && a[k]) { try {   // keep the best climb, the fastest escape and the lower count of free samples
+        var p = JSON.parse(a[k]), q = JSON.parse(b[k]); p.best = Math.max(p.best || 0, q.best || 0); if (q.fin) p.fin = p.fin ? Math.min(p.fin, q.fin) : q.fin; p.name = p.name || q.name;
+        Object.keys(p.gift || {}).forEach(function (i) { if (q.gift && i in q.gift) p.gift[i] = Math.min(p.gift[i], q.gift[i]); }); a[k] = JSON.stringify(p); } catch (e) {} return; }
       if (!/^zev_store_/.test(k)) return; var x, y; try { x = JSON.parse(a[k] || '{}'); y = JSON.parse(b[k]); } catch (e) { return; }
       var o = Object.assign({}, y, x); o.owned = Object.assign({}, y.owned, x.owned); o.stock = Object.assign({}, y.stock); Object.keys(x.stock || {}).forEach(function (i) { o.stock[i] = Math.max(x.stock[i] | 0, o.stock[i] | 0); });
       o.seen = (x.seen || []).concat((y.seen || []).filter(function (i) { return (x.seen || []).indexOf(i) < 0; })).slice(-200); a[k] = JSON.stringify(o);

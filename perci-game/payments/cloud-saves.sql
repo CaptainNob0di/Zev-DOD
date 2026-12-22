@@ -21,7 +21,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := auth.uid();
 begin
   if uid is null or not exists (select 1 from auth.users where id = uid and email <> '' and email_confirmed_at is not null and not coalesce(is_anonymous, false)) then raise exception 'Members only'; end if;
-  if coalesce(p_game, '') not in ('dreamcity', 'beam', 'bubble', 'solitaire', 'blackjack', 'crutch', 'lasertag', 'moto') then raise exception 'Unknown game'; end if;
+  if coalesce(p_game, '') not in ('dreamcity', 'beam', 'bubble', 'solitaire', 'blackjack', 'crutch', 'lasertag', 'moto', 'clash', 'higher') then raise exception 'Unknown game'; end if;
   if p_data is not null and (jsonb_typeof(p_data) <> 'object' or p_data = '{}'::jsonb or octet_length(p_data::text) > 400000) then raise exception 'Bad save'; end if;
   return uid;
 end $$;
