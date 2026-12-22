@@ -1,6 +1,6 @@
 // Procedural PBR surfaces: every texture in the game is generated here at load.
 import * as THREE from 'three';
-const PI2 = Math.PI, N = self.matchMedia?.('(pointer:coarse)').matches ? 512 : 1024, perm = new Uint8Array(65536);
+const PI2 = Math.PI, N = self.__opts?.n || (self.matchMedia?.('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 8 ? 512 : 1024), perm = new Uint8Array(65536);
 let s = 1337;
 for (let i = 0; i < 65536; i++) { s = (s * 1664525 + 1013904223) >>> 0; perm[i] = s >>> 24; }
 const lat = (x, y, p, o) => perm[(((x % p) + p) % p) + (((y % p) + p) % p) * 256 + o * 7919 & 65535] / 255;
