@@ -24,7 +24,7 @@ export class P {
     this.parts.has(m) ? this.parts.get(m).push(g) : this.parts.set(m, [g]); return this;
   }
   col(t, d, x = 0, y = 0, z = 0, r) { this.cols.push({ t, d, p: V(x, y, z), q: E(r) }); return this; }
-  box(w, h, d, m, x = 0, y = -h / 2, z = 0, r, o = {}) { const mn = Math.min(w, h, d); this.add(o.round ? new RoundedBoxGeometry(w, h, d, 3, o.round) : mn > .11 && !o.uv && mn < 5 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(.05, mn * .14)) : new THREE.BoxGeometry(w, h, d), m, x, y, z, r, o); return o.c === 0 ? this : this.col('b', [w / 2, h / 2, d / 2], x, y, z, r); }
+  box(w, h, d, m, x = 0, y = -h / 2, z = 0, r, o = {}) { const mn = Math.min(w, h, d); this.add(o.round ? new RoundedBoxGeometry(w, h, d, 3, o.round) : mn > .11 && !o.sharp && !o.uv && mn < 5 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(.05, mn * .14)) : new THREE.BoxGeometry(w, h, d), m, x, y, z, r, o); return o.c === 0 ? this : this.col('b', [w / 2, h / 2, d / 2], x, y, z, r); }
   cyl(a, b, h, m, x = 0, y = -h / 2, z = 0, r, o = {}) { this.add(new THREE.CylinderGeometry(a, b, h, o.n || 32, 1, !!o.open), m, x, y, z, r, o); return o.c === 0 ? this : this.col('c', [Math.max(a, b), h / 2], x, y, z, r); }
   ball(R, m, x = 0, y = -R, z = 0, o = {}) { this.add(new THREE.SphereGeometry(R, o.n || 28, o.m || 18), m, x, y, z, o.r, o); return o.c === 0 ? this : this.col('s', [R], x, y, z); }
   cap(rad, h, m, o = {}) { const R = (rad * rad + h * h) / 2 / h; this.add(new THREE.SphereGeometry(R, 32, 8, 0, PI * 2, 0, Math.asin(rad / R)), m, 0, -R, 0, 0, o); return this.col('k', [R, R - h], 0, -R, 0); }
