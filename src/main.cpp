@@ -141,7 +141,18 @@ bool drawLogo(int top,int maxH) {
   if(!sdOK) return false;
   const char* paths[]={"/zev-logo.png","/PHANTOM/zev-logo.png","/PHANTOM/ZEV-LOGO.PNG"};
   for(const char* p: paths) {
-    if(SD.exists(p)) { lcd.drawPngFile(SD,p,0,top,W,maxH); return true; }
+    File f=SD.open(p,FILE_READ);
+    if(!f || f.isDirectory()) { if(f) f.close(); continue; }
+    const size_t n=f.size();
+    if(n==0 || n>60000) { f.close(); continue; }
+    uint8_t* buf=(uint8_t*)malloc(n);
+    if(!buf) { f.close(); return false; }
+    const size_t rd=f.read(buf,n);
+    f.close();
+    bool ok=false;
+    if(rd==n) { lcd.drawPng(buf,n,0,top,W,maxH); ok=true; }
+    free(buf);
+    if(ok) return true;
   }
   return false;
 }
