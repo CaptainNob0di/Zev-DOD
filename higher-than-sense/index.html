@@ -55,6 +55,10 @@ button.q{background:rgb(16 32 44/.62);color:#fff}button.q:hover{background:var(-
 @media(max-height:820px) and (min-width:761px){#menu{padding-top:24px;padding-bottom:24px}#menu .keys{display:none}}
 @media(max-height:560px){#menu,#pause{gap:12px}#ttl{font-size:44px}#ttl span{display:inline}#ttl span:nth-child(2){margin-left:0}.keys{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#live{position:fixed;inset:0;pointer-events:none;color:#fff;z-index:5;text-shadow:0 1px 3px rgb(0 0 0/.6)}#lvtop{position:absolute;right:88px;top:22px;text-align:right;font-size:20px;line-height:1.25}#lvtop b{display:block;font-size:24px}#lvwho{border-right:5px solid var(--c);padding-right:10px}
+#lvsay{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:80%;margin:0;padding:10px 20px;background:rgb(16 32 44/.82);font-size:26px;font-weight:600;line-height:1.25;opacity:0;transition:opacity .35s}#lvsay.on{opacity:1}
+#lvbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:4px 34px;align-items:center;padding:14px 28px;background:rgb(16 32 44/.86);font-size:21px;text-shadow:none}#lvbar b{font-variant-numeric:tabular-nums}#lvurl{margin-left:auto;font-size:23px}#lvsnd{position:absolute;left:28px;bottom:84px;pointer-events:auto}#lvsnd[hidden]{display:none}
+[data-stream] #touch,[data-stream] #bag,[data-stream] #fm,[data-stream] #calls,[data-stream] #win .row,[data-stream] #menu{display:none!important}[data-stream] #say{bottom:auto;top:24%}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body data-s="load">
@@ -77,5 +81,5 @@ button.q{background:rgb(16 32 44/.62);color:#fff}button.q:hover{background:var(-
 <section id="pause" class="scr"><h2>Hanging on</h2><div class="row"><button id="resume">Resume</button><button id="back" class="q" hidden>Back to rest stop</button><button id="pshop" class="q">Store</button><button id="quit" class="q">Save and quit to title</button></div>
 <div class="set"><label for="sens">Look speed</label><input id="sens" type="range" min=".2" max="3" step=".05"><label for="vol">Sound effects</label><input id="vol" type="range" min="0" max="1" step=".02"><label for="mus">Music</label><input id="mus" type="range" min="0" max="1" step=".02"><label for="q">Graphics</label><select id="q"><option value="0">Low</option><option value="1">High</option><option value="2">Ultra</option></select><label for="inv">Invert look</label><input id="inv" type="checkbox"></div></section>
 <section id="win" class="scr"><h2>Home.</h2><p id="res"></p><p>You climb in through the window of Room 9. The clock says 9:59. The professor has not looked up yet.</p><div class="row"><button id="wranks">See the leaderboard</button><button id="again" class="q">Back to title</button></div></section>
-<script type="module" src="main.js?v=8"></script>
+<script type="module" src="main.js?v=9"></script>
 </body></html>
