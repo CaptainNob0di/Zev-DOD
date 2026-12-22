@@ -1,0 +1,31 @@
+// Voice for roped-up friends: one mic button. Sound goes straight from player to player, nothing is recorded.
+// Each open mic sends a one-way connection to every friend in the room, so people can listen with their own mic off.
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+export function makeVoice(api) { // api: peers() -> Map, send(msg), inRoom(), say(text)
+  const btn = document.createElement('button'); btn.id = 'mic'; btn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="cut" d="M4 3l16 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'; btn.hidden = true; document.body.append(btn);
+  const out = new Map(), inn = new Map(); let mic = null, asking = false, ac = null, me = null;
+  const ctx = () => { try { ac = ac || new (self.AudioContext || self.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => { }); } catch { } return ac; };
+  const meter = s => { try { const a = ctx().createAnalyser(), src = ac.createMediaStreamSource(s), b = new Uint8Array(256); a.fftSize = 256; src.connect(a); return { get() { a.getByteTimeDomainData(b); let m = 0; for (const x of b) m = Math.max(m, Math.abs(x - 128)); return m; }, end() { src.disconnect(); } }; } catch { return null; } };
+  const paint = () => { const l = mic ? 'Mic on. Tap to turn off' : 'Mic off. Tap to talk'; btn.classList.toggle('on', !!mic); btn.setAttribute('aria-pressed', !!mic); btn.setAttribute('aria-label', l); btn.title = l + ' (M)'; };
+  const endOut = id => { const c = out.get(id); if (c) { out.delete(id); c.pc.close(); } }, endIn = id => { const c = inn.get(id); if (!c) return; inn.delete(id); c.pc.close(); c.meter?.end(); c.audio?.remove(); const p = api.peers().get(id); if (p) p.talk = 0; };
+  const link = (id, dir) => { const pc = new RTCPeerConnection({ iceServers: ICE }), c = { pc, wait: [], at: Date.now(), n: Math.random().toString(36).slice(2, 8) }; pc.onicecandidate = e => { if (e.candidate) api.send({ to: id, t: 'c', d: dir, n: c.n, x: e.candidate.toJSON() }); }; pc.onconnectionstatechange = () => { c.ok = pc.connectionState === 'connected' || c.ok; if (pc.connectionState === 'failed') (dir === 'o' ? endOut : endIn)(id); }; return c; };
+  async function offer(id) { const c = link(id, 'o'); out.set(id, c); try { for (const t of mic.getTracks()) c.pc.addTrack(t, mic); await c.pc.setLocalDescription(await c.pc.createOffer()); api.send({ to: id, t: 'o', n: c.n, x: c.pc.localDescription.sdp }); } catch { endOut(id); } }
+  const flush = async c => { c.set = true; for (const x of c.wait.splice(0)) await c.pc.addIceCandidate(x).catch(() => { }); };
+  async function onMsg(id, m) { // only ever called for people already in this room
+    try {
+      if (m.t === 'o' && typeof m.x === 'string' && m.x.length < 2e4) { endIn(id); const c = link(id, 'i'); c.n = String(m.n); inn.set(id, c); c.pc.ontrack = e => { const s = e.streams[0] || new MediaStream([e.track]); c.audio = c.audio || Object.assign(document.createElement('audio'), { autoplay: true }); c.audio.setAttribute('playsinline', ''); c.audio.hidden = true; document.body.append(c.audio); c.audio.srcObject = s; c.audio.play().catch(() => addEventListener('pointerdown', () => c.audio.play().catch(() => { }), { once: true })); c.meter = c.meter || meter(s); }; await c.pc.setRemoteDescription({ type: 'offer', sdp: m.x }); await c.pc.setLocalDescription(await c.pc.createAnswer()); api.send({ to: id, t: 'a', n: c.n, x: c.pc.localDescription.sdp }); await flush(c); }
+      else if (m.t === 'a') { const c = out.get(id); if (c && c.n === m.n && !c.set) { await c.pc.setRemoteDescription({ type: 'answer', sdp: String(m.x) }); await flush(c); } }
+      else if (m.t === 'c' && m.x) { const c = (m.d === 'o' ? inn : out).get(id); if (c && c.n === m.n) { if (c.set) await c.pc.addIceCandidate(m.x).catch(() => { }); else if (c.wait.length < 60) c.wait.push(m.x); } }
+      else if (m.t === 'x') endIn(id);
+    } catch (e) { console.warn('voice', e); }
+  }
+  function off() { for (const id of [...out.keys()]) { api.send({ to: id, t: 'x' }); endOut(id); } mic?.getTracks().forEach(t => t.stop()); me?.end(); me = mic = null; btn.style.removeProperty('--lv'); paint(); }
+  async function toggle() {
+    if (!api.inRoom() || asking) return; if (mic) return off(); if (!navigator.mediaDevices?.getUserMedia || !self.RTCPeerConnection) return api.say('This browser cannot do voice. Try Chrome or Safari.');
+    asking = true; ctx(); try { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); if (!api.inRoom()) s.getTracks().forEach(t => t.stop()); else { mic = s; s.getAudioTracks()[0].onended = off; me = meter(s); tick(); } } catch { api.say('Your microphone is blocked. Allow it for this site in your browser settings.'); } asking = false; paint();
+  }
+  function tick() { const room = api.inRoom(); btn.hidden = !room; if (!room) { if (mic) off(); for (const id of [...inn.keys()]) endIn(id); return; } const P = api.peers(); for (const id of [...out.keys()]) if (!P.has(id)) endOut(id); for (const id of [...inn.keys()]) if (!P.has(id)) endIn(id); if (mic) for (const id of P.keys()) { const c = out.get(id); if (c && !c.ok && Date.now() - c.at > 12000) endOut(id); if (!out.has(id)) offer(id); } }
+  setInterval(tick, 1000); setInterval(() => { if (me) btn.style.setProperty('--lv', Math.min(1, me.get() / 40).toFixed(2)); for (const [id, c] of inn) { const p = api.peers().get(id); if (p) p.talk = c.meter && c.meter.get() > 9 ? 1 : 0; } }, 120);
+  btn.onclick = e => { e.stopPropagation(); btn.blur(); toggle(); }; btn.onpointerdown = e => e.stopPropagation(); paint();
+  return { toggle, tick, onMsg, get on() { return !!mic; }, state: () => ({ on: !!mic, out: [...out.values()].map(c => c.pc.connectionState), in: [...inn.values()].map(c => [c.pc.connectionState, c.audio?.paused === false, c.meter?.get()]) }) };
+}
