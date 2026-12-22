@@ -6,11 +6,14 @@
 #include <driver/rmt.h>
 #include <Preferences.h>
 #include "nec_profile.hpp"
+#include "phantom_theme.h"
 
 namespace {
-// --- Constants ---
+// --- Constants (ZEV DOD PHANTOM theme palette) ---
 constexpr int W=240, H=135, kSD=12;
-constexpr uint16_t Bg=0x0863, Ink=0xffff, Muted=0x8493, Accent=0x2fd9;
+constexpr uint16_t Bg=PhantomTheme::BACKGROUND, Ink=PhantomTheme::TEXT,
+  Muted=PhantomTheme::MUTED, Accent=PhantomTheme::PURPLE, Gold=PhantomTheme::GOLD,
+  Panel=PhantomTheme::PANEL, Crimson=PhantomTheme::CRIMSON, Success=PhantomTheme::SUCCESS;
 
 // --- Enums ---
 enum class Screen { Home, Device, Motion, Storage, Remote, Game };
@@ -132,16 +135,48 @@ void input() {
   else if(screen==Screen::Device && (c=='t'||c=='T')) M5Cardputer.Speaker.tone(880,130);
 }
 
+// Draw the ZEV DOD logo from the SD card if present; return true on success.
+// Looked-for paths (first match wins): /zev-logo.png, /PHANTOM/zev-logo.png
+bool drawLogo(int top,int maxH) {
+  if(!sdOK) return false;
+  const char* paths[]={"/zev-logo.png","/PHANTOM/zev-logo.png","/PHANTOM/ZEV-LOGO.PNG"};
+  for(const char* p: paths) {
+    if(SD.exists(p)) { lcd.drawPngFile(SD,p,0,top,W,maxH); return true; }
+  }
+  return false;
+}
+
+void splash() {
+  lcd.fillScreen(Bg);
+  lcd.drawRect(6,6,W-12,H-12,Accent);
+  lcd.drawRect(8,8,W-16,H-16,Panel);
+  if(drawLogo(16,56)) {
+    lcd.setTextSize(1);
+    { const char* t="LOOK BIG, STAY LOCAL"; lcd.setTextColor(Muted,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,96); lcd.print(t); }
+    { const char* t="DEV 0.1.0"; lcd.setTextColor(Muted,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,110); lcd.print(t); }
+    return;
+  }
+  lcd.setTextSize(3);
+  { const char* t="ZEV DOD"; lcd.setTextColor(Gold,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,28); lcd.print(t); }
+  lcd.setTextSize(2);
+  { const char* t="PHANTOM OS ADV"; lcd.setTextColor(Accent,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,64); lcd.print(t); }
+  lcd.setTextSize(1);
+  { const char* t="LOOK BIG, STAY LOCAL"; lcd.setTextColor(Muted,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,92); lcd.print(t); }
+  { const char* t="DEV 0.1.0"; lcd.setTextColor(Muted,Bg); lcd.setCursor((W-lcd.textWidth(t))/2,106); lcd.print(t); }
+}
+
 void draw() {
-  lcd.fillScreen(Bg); lcd.fillRect(0,0,W,3,Accent);
-  lcd.setTextSize(2); line(10,11,"PHANTOM OS ADV",Accent);
-  lcd.setTextSize(1); line(11,32,"ZEV DOD   |   DEV 0.1.0",Muted);
-  lcd.drawFastHLine(10,46,W-20,Muted);
+  lcd.fillScreen(Bg);
+  lcd.fillRect(0,0,W,20,Panel);
+  lcd.fillRect(0,20,W,2,Accent);
+  lcd.setTextSize(2); line(8,3,"PHANTOM OS ADV",Gold);
+  lcd.setTextSize(1); line(11,26,"ZEV DOD  |  LOOK BIG, STAY LOCAL",Muted);
+  lcd.drawFastHLine(10,40,W-20,Panel);
   char buf[48];
 
   switch(screen) {
     case Screen::Home:
-      line(11,55,toolsMode?"DEVICE MODE":"PLAY MODE",Accent);
+      line(11,55,toolsMode?"DEVICE MODE":"PLAY MODE",Gold);
       if(toolsMode) {
         line(11,72,"1  Device & speaker");
         line(11,85,"2  Motion monitor");
@@ -213,6 +248,9 @@ void setup() {
   rot = prefs.getUChar("rot", 1);
   lcd.setRotation(rot);
   lcd.setTextWrap(false);
+  storage();      // best-effort microSD mount so the boot logo/splash can load
+  splash();
+  delay(1800);    // theme bootMs
 }
 
 void loop() {
