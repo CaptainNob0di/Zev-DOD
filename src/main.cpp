@@ -4,6 +4,7 @@
 #include <SD.h>
 #include <esp_system.h>
 #include <driver/rmt.h>
+#include <Preferences.h>
 #include "nec_profile.hpp"
 
 namespace {
@@ -22,6 +23,8 @@ const char* irStatus="ENTER: Send saved code";
 bool irInitialized=false, enterHeld=false;
 uint32_t lastIR=0;
 char sdStatus[28]="Press R to mount";
+Preferences prefs;
+uint8_t rot=1;  // display rotation, persisted; adjust on-device with the 0 key
 
 auto& lcd=M5Cardputer.Display;
 
@@ -97,6 +100,11 @@ void input() {
 
   if(k.backspace || k.del) { goHome(); return; }
 
+  // Cycle display rotation (works on any screen); persists across reboots.
+  if(k.word.size()==1 && k.word[0]=='0') {
+    rot=(rot+1)&3; lcd.setRotation(rot); prefs.putUChar("rot",rot); dirty=true; return;
+  }
+
   if(enterPressed && screen==Screen::Remote) { remote(); return; }
   if(enterPressed && screen==Screen::Game) {
     if(roundState==Round::Waiting) roundState=Round::Early;
@@ -140,6 +148,7 @@ void draw() {
         line(11,96,"3  microSD status");
         line(11,108,"4  IR remote (NEC)");
       } else line(11,72,"1  Reaction Grid");
+      line(125,106,"0  Rotate screen",Muted);
       line(125,119,"M  Switch mode",Muted);
       break;
 
@@ -200,7 +209,9 @@ void setup() {
   cfg.internal_spk=true;
   M5Cardputer.begin(cfg,true);
   M5Cardputer.Speaker.setVolume(48);
-  lcd.setRotation(1);
+  prefs.begin("phantom", false);
+  rot = prefs.getUChar("rot", 1);
+  lcd.setRotation(rot);
   lcd.setTextWrap(false);
 }
 
