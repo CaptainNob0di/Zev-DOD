@@ -4,7 +4,7 @@ import { B, P, rnd, h } from './props.js';
 import './props2.js';
 import { ZONES } from './world.js';
 import { mat, sign } from './tex.js';
-import { SEEDS } from './seeds.js';
+import { SEEDS, DSEEDS } from './seeds.js';
 const { sin, cos, PI, min, max } = Math, L = (a, b, k) => a + (b - a) * k;
 ZONES.push(
   { name: 'The Overgrown Temple', sub: 'The jungle won the argument', sign: 'RUIN', top: 0x3a8fc0, hor: 0xe8f0b0, bot: 0x4a7a4a, sun: [.4, .7, .4], sc: 0xfff2c0, si: 4.4, hs: 0xb0e0c0, hg: 0x5a7a3a, hi: .9, fog: .0042, cl: .4, star: 0, aur: 0, cc: 0xffffff, ex: 1.02, part: [0xe8ffb0, .07, .25, .6, .45], chord: [130.8, 196, 233, 311.1], isl: [0x7a7a5a, '#c8ff9a'], set: ['stonehead', 'leaf', 'totem', 'planks', 'trunk', 'mushroom', 'leaf', 'turtle'] },
@@ -29,6 +29,13 @@ const D = [
   ['Everything Must Go', [11, 9], 'crumble', 'gold'], ['Bed Bugs', [15, 14], 'move', 'night'], ['Cold Forge', [10, 5], 'ice', 'storm'], ['Lost Property', [12, 2], 'wind', 'storm'], ['Boss Level', [13, 10], 'crumble', 'night'], ['The Unfinished Book', [4, 7], 'moon', 'night'], ['Weeds', [15, 8], 'steep', 'storm'], ['Ship in a Kettle', [0, 1], 'long', 'gold'], ['Closing Time', [6, 3], 'crumble', 'night'], ['Highest Than Sense', [7, 13], 'long', 'night'],
 ];
 export const LEVELS = D.map(([name, t, rule = '', sky = ''], i) => { const T = [].concat(t), ch = i / 10 | 0; return { n: i + 1, name, t: T[0], t2: T[1], rule, sky, ch, len: rule === 'long' ? 30 : [9, 12, 14, 15, 17, 18][ch] + i % 3, d: min(1, .15 + ch * .17), seed: SEEDS[i] || 1000 + i * 37 }; });
+// the daily climb: 91 tested layouts, easiest on Monday and hardest on Sunday
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], EPOCH = Date.UTC(2026, 11, 21);
+export function dailyDef(i) { i = (i % 91 + 91) % 91; const w = i % 7, k = i / 7 | 0, a = (i * 11 + 9) % 16, mash = w === 4 || w === 6, b = (a + 5 + k % 7) % 16, rule = [['', 'bounce'], ['', 'move'], ['moon', 'ice'], ['wind', 'move'], ['', 'bounce'], ['crumble', 'steep'], ['steep', 'wind']][w][k % 2]; return { n: DAYS[w].slice(0, 3).toUpperCase(), name: `${DAYS[w]}'s Climb`, t: a, t2: mash ? b : undefined, rule: rule === 'moon' && (a === 2 || a === 7) ? '' : rule, sky: ['', 'gold', 'dusk', 'night', 'storm'][(i * 3 + k) % 5], ch: w, len: [10, 11, 12, 13, 14, 16, 18][w], d: [.15, .25, .35, .45, .55, .7, .8][w], seed: DSEEDS[i] || 20000 + i * 41, daily: i + 1 }; }
+export const dailyFor = day => dailyDef(Math.round((Date.parse(day + 'T00:00:00Z') - EPOCH) / 864e5));
+// the first lesson: one skill per ledge. [prop, gap, rise]
+export const LESSON = { n: 'ABC', name: 'Learn to Climb', t: 15, rule: '', sky: '', len: 7, d: 0, seed: 4242, lesson: 1 };
+const STEPS = [['flowerpot', .7, .5], ['trowel', 1.1, .7], ['flowerpot', .9, 2.05], ['island', 1.2, .8], ['mushroom', 1.2, .8], ['strawberry', 1.5, 3.1], ['island', 1.2, .8], ['island', 4.4, .2], ['goal', 7, -11]];
 export const NEW_Y = 420; // the newer themes float far above the main tower, so nothing overlaps
 export const baseY = (l, mainZones) => l.t < 8 ? mainZones[l.t].y : NEW_Y;
 export const parTime = l => Math.round(12 + l.len * (l.rule === 'moon' || l.t === 7 ? 3.4 : 2.7));
@@ -39,7 +46,7 @@ export function buildLevel(l, y0, seed = l.seed) {
   rnd.s = seed * 7919 % 2147483647; const props = [], Z = ZONES[l.t], Z2 = l.t2 != null ? ZONES[l.t2] : null, g = (l.rule === 'moon' ? .62 : 1) * (Z.g && l.rule !== 'moon' ? Z.g : 1), lg = g < .9 ? 1.35 : 1; let x = 16, z = 0, y = y0, prev = null; const turn = rnd.f() < .5 ? 1 : -1, R0 = rnd.r(15, 21);
   const put = (p, gap, rise, kind) => { const r = Math.hypot(x, z) || 1, Rt = R0 + 5 * sin(props.length * .23 + seed), k = (Rt - r) * .11; let dx = -z / r * turn + x / r * k, dz = x / r * turn + z / r * k; const w = Math.atan2(dz, dx) + rnd.r(-.3, .3); dx = cos(w); dz = sin(w); const base = y + rise; p.kind = kind; p.zone = l.t; p.i = props.length; p.dir = [dx, dz]; p.entry = [x + dx * gap, base, z + dz * gap]; p.base = new THREE.Vector3(x + dx * (gap + p.half), base, z + dz * (gap + p.half)); p.yaw = -w; x += dx * (gap + p.half * 2); z += dz * (gap + p.half * 2); y = base + p.dy; p.exit = [x, y, z]; prev = p; p.bake(); props.push(p); };
   const isl = s => B.island(s, Z.isl ? Z.isl[0] : [0x9a8a7a, 0xb08a5a, 0x4f8f94, 0x4a3f66, 0x8a5a40, 0xa9c4d6, 0x6a4a7a, 0x77757c][l.t], Z.isl ? Z.isl[1] : '#fff0c0');
-  put(isl('' + l.n), 0, l.t ? 0 : .5, 'island'); let bag = []; const BN = ['jelly', 'jellyfish', 'mushroom', 'cushion', 'bigbutton', 'tyres', 'bellows', 'drum', 'spookbed'];
+  put(isl('' + l.n), 0, l.t ? 0 : .5, 'island'); if (l.lesson) { for (const [k, gap, rise] of STEPS) put(k === 'island' ? isl('') : B[k](), gap, rise, k); return { props, topY: y0 + 10, y0, g }; } let bag = []; const BN = ['jelly', 'jellyfish', 'mushroom', 'cushion', 'bigbutton', 'tyres', 'bellows', 'drum', 'spookbed'];
   for (let i = 0; i < l.len; i++) {
     if (l.len > 13 && i && i % (l.len > 24 ? 10 : Math.ceil(l.len / 2)) === 0 && l.len - i > 3) put(isl(''), 1.6, prev.bounce ? 3.4 : 1.6, 'island');
     if (!bag.length) { bag = Z2 ? [...Z.set, ...Z2.set] : [...Z.set]; for (let j = bag.length - 1; j > 0; j--) { const k = rnd.f() * (j + 1) | 0;[bag[j], bag[k]] = [bag[k], bag[j]]; } }
