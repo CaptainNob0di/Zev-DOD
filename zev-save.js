@@ -38,7 +38,7 @@
   function merge(a, b) {
     Object.keys(b).forEach(function (k) {
       if (k === 'hts_save_v1' && a[k]) { try {   // keep the best climb, the fastest escape and the lower count of free samples
-        var p = JSON.parse(a[k]), q = JSON.parse(b[k]); p.best = Math.max(p.best || 0, q.best || 0); if (q.fin) p.fin = p.fin ? Math.min(p.fin, q.fin) : q.fin; p.name = p.name || q.name;
+        var p = JSON.parse(a[k]), q = JSON.parse(b[k]); p.best = Math.max(p.best || 0, q.best || 0); if (q.fin) p.fin = p.fin ? Math.min(p.fin, q.fin) : q.fin; p.name = p.name || q.name; if (q.lv) { p.lv = p.lv || {}; Object.keys(q.lv).forEach(function (i) { var u = p.lv[i], v = q.lv[i]; p.lv[i] = u ? [Math.max(u[0], v[0]), Math.min(u[1], v[1])] : v; }); }
         Object.keys(p.gift || {}).forEach(function (i) { if (q.gift && i in q.gift) p.gift[i] = Math.min(p.gift[i], q.gift[i]); }); a[k] = JSON.stringify(p); } catch (e) {} return; }
       if (!/^zev_store_/.test(k)) return; var x, y; try { x = JSON.parse(a[k] || '{}'); y = JSON.parse(b[k]); } catch (e) { return; }
       var o = Object.assign({}, y, x); o.owned = Object.assign({}, y.owned, x.owned); o.stock = Object.assign({}, y.stock); Object.keys(x.stock || {}).forEach(function (i) { o.stock[i] = Math.max(x.stock[i] | 0, o.stock[i] | 0); });

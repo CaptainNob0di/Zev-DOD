@@ -24,7 +24,7 @@ export function buildRoute() {
     p.kind = kind; p.zone = zi; p.i = props.length; p.dir = [dx, dz]; p.entry = [x + dx * gap, base, z + dz * gap]; p.base = new THREE.Vector3(cx, base, cz); p.yaw = -w;
     x += dx * (gap + p.half * 2); z += dz * (gap + p.half * 2); y = base + p.dy; p.exit = [x, y, z]; prev = p; p.bake(); props.push(p);
   };
-  ZONES.forEach((Z, zi) => {
+  ZONES.slice(0, 8).forEach((Z, zi) => {
     const lg = Z.g ? 1.35 : 1, d = zi / 7;
     if (zi) put(B.island(Z.sign, [0, 0xb08a5a, 0x4f8f94, 0x4a3f66, 0x8a5a40, 0xa9c4d6, 0x6a4a7a, 0x77757c][zi], ['', '#fff0c0', '#7dfff0', '#ff5ab0', '#ffc070', '#bfe8ff', '#ffd84d', '#ffffff'][zi]), 1.6, prev.bounce ? 3.4 : 1.6, 'island', zi);
     zones.push({ y: zi ? y : 0, i: props.length - (zi ? 1 : 0), base: zi ? prev : null });
@@ -123,12 +123,12 @@ export function buildScenery(scene, route) {
     const bh = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){float r=length(u),R=.2;vec3 c=vec3(0);float a=0.;vec2 d=vec2(u.x,u.y*5.);float dr=length(d);float an=atan(d.y,d.x);float sw=n(vec2(dr*14.,an*3.-t*1.2+dr*8.))*.6+n(vec2(dr*40.,an*2.+t))*.4;float disk=smoothstep(.27,.34,dr)*smoothstep(.95,.35,dr)*(.4+sw)*(1.-u.x*.55);float ringg=exp(-pow((r-R*1.13)*38.,2.))*1.6+exp(-pow((r-R*1.35)*11.,2.))*.55;float hole=smoothstep(R*1.04,R,r);float front=step(u.y,0.);vec3 hot=mix(vec3(1.,.33,.08),vec3(1.,.9,.7),smoothstep(.8,.25,dr));c=hot*disk*3.2*(1.-hole*(1.-front))+vec3(1.,.72,.42)*ringg*(1.-hole)*2.;a=max(max(hole,clamp(disk*1.5,0.,1.)),clamp(ringg,0.,1.));c*=1.;gl_FragColor=vec4(c,a*smoothstep(1.,.8,r));}` })); bh.position.set(270, y + 120, -120); bh.lookAt(0, y + 40, 0); bh.rotateZ(.35); at(7, bh, y - 32, 1e9, (_, t) => { bh.material.uniforms.t.value = t; });
   }
-  buildLandscapes((zi, g, a, b, f) => at(zi, g, zi ? -1e9 : a, zi ? 1e9 : b, f), zy);
+  const kit = buildLandscapes((zi, g, a, b, f) => at(zi, g, zi ? -1e9 : a, zi ? 1e9 : b, f), zy);
   // stray oddities that drifted in from the wrong world
   for (let i = 0; i < 44; i++) { const zi = i * 8 / 44 | 0, other = ZONES[(zi + 2 + (rnd.f() * 5 | 0)) % 8], k = rnd.pick(other.set.filter(n => !['pallet', 'pendulum'].includes(n))), p = B[k]().bake(), a = i * 2.4, R = rnd.r(31, 44), y = 14 + zy(zi) + (i % 5.5) * 7, s = rnd.r(1.2, 3), v = rnd.r(-.2, .2), g = new THREE.Group(); g.add(p.g); p.g.scale.setScalar(s); g.position.set(cos(a) * R, y, sin(a) * R); p.g.rotation.set(rnd.f() * 6, 0, rnd.f() * 6); at(-1, g, y - 57, y + 57, (q, t) => { q.rotation.y = t * v; q.position.y = y + sin(t * .4 + i) * 1.5; }); }
   // cloud banks, thickest where one world becomes the next
   const puff = [0, 1, 2].map(k => canvasTex(256, 256, (g, w) => { const im = g.createImageData(w, w); for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const u = i / w, v = j / w, d = Math.hypot((u - .5) * 2, (v - .5) * 2.5), n = fbm(u + k * .31, v, 4, 5, k * 5), a = Math.max(0, Math.min(1, (1 - d) * 1.5 - (1 - n) * .95)), l = 200 + n * 60 - v * 45; im.data.set([l, l, l + 5, a * 235], (j * w + i) * 4); } g.putImageData(im, 0, 0); }));
   const cm = [0, 1, 2].map(k => new THREE.SpriteMaterial({ map: puff[k], transparent: true, depthWrite: false, fog: true, opacity: .8 })), G = new THREE.Group(); scene.add(G);
   for (let i = 0; i < 190; i++) { const zi = 1 + i % 6, edge = i % 3 > 0, a = rnd.f() * 6.28, R = edge ? rnd.r(26, 120) : rnd.r(34, 130), sp = new THREE.Sprite(cm[i % 3]), s = rnd.r(18, 48); sp.scale.set(s, s * .55, 1); sp.position.set(cos(a) * R, zy(zi) + (edge ? rnd.r(-7, 1) : rnd.r(5, 30)), sin(a) * R); sp.userData = { a, R, v: rnd.r(.002, .008) }; G.add(sp); }
-  return { items: out, clouds: G, cm };
+  return { items: out, clouds: G, cm, kit: { ...kit, at: (zi, g, a, b, f) => at(zi, g, -1e9, 1e9, f) } };
 }
