@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Short Films | Zev DOD</title>
-<meta name="description" content="Short films by Zev DOD: the Perci Shorti animated series and Strangers Under the Same Roof, a visual read-along book.">
+<meta name="description" content="Short films by Zev DOD: the Perci Shorti animated series, plus the visual read-along books When Men Need Grace and Strangers Under the Same Roof.">
 <link rel="canonical" href="https://zevsocialconnect.com/films.html">
 <meta property="og:title" content="Zev DOD Short Films">
-<meta property="og:description" content="Perci Shorti, plus Strangers Under the Same Roof, a visual read-along book.">
+<meta property="og:description" content="Perci Shorti, plus the visual read-along books When Men Need Grace and Strangers Under the Same Roof.">
 <meta property="og:url" content="https://zevsocialconnect.com/films.html">
 <meta property="og:image" content="https://zevsocialconnect.com/og-films.jpg">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -53,6 +53,12 @@ section{margin-top:40px}
  <p>Adult animated comedy. New episodes premiere Thursdays at 6 PM CT. <a href="perci.html">Visit the Perci Shorti page</a></p>
  <div class="grid"><div><div class="tv" id="tv-p"></div><div class="now" id="now-p" aria-live="polite"></div></div><div class="list" id="list-p"></div></div>
 </section>
+<section aria-labelledby="h-grace">
+ <h2 id="h-grace">When Men Need Grace</h2>
+ <p>The Weight of Being Expected to Hold Everything Together. The whole story in four parts, played one after another.</p>
+ <div class="note"><b>A visual read-along book, not an animated film.</b>Still illustrations with the story written on screen and music underneath. Press play and read along, or read the PDF.</div>
+ <div class="grid"><div><div class="tv" id="tv-g"></div><div class="now" id="now-g" aria-live="polite"></div></div><div class="list" id="list-g"></div></div>
+</section>
 <section aria-labelledby="h-books">
  <h2 id="h-books">Strangers Under the Same Roof</h2>
  <p>One story in one playlist. The Last Note plays right after The Things We Choose Not to Say.</p>
@@ -66,6 +72,12 @@ section{margin-top:40px}
  const BOOKS = [
   { name: "The Things We Choose Not to Say", sub: "Visual read-along • about 11 min", about: "The Weight of a Title. A visual read-along book, not an animated film.", src: "books/book-one.mp4", poster: "books/book-one.jpg?v=2", pdf: "books/book-one.pdf" },
   { name: "The Last Note", sub: "Visual read-along • about 12 min", about: "The story carries on from the kitchen floor. A visual read-along book, not an animated film.", src: "books/book-two.mp4", poster: "books/book-two.jpg?v=2", pdf: "books/book-two.pdf" }
+ ];
+ const GRACE = [
+  { name: "Part One", sub: "Visual read-along • about 12 min", about: "Chapters One and Two. Calvin finishes the job, and says nothing about his back. A visual read-along book, not an animated film.", src: "books/grace-1.mp4", poster: "books/grace-1.jpg", pdf: "books/when-men-need-grace.pdf" },
+  { name: "Part Two", sub: "Visual read-along • about 11 min", about: "Chapters Three and Four. The year Janelle was allowed to stop, and a red envelope in the glove box. A visual read-along book, not an animated film.", src: "books/grace-2.mp4", poster: "books/grace-2.jpg", pdf: "books/when-men-need-grace.pdf" },
+  { name: "Part Three", sub: "Visual read-along • about 12 min", about: "Chapters Five and Six. Three feet of cool sheet, and what Calvin tells his mother. A visual read-along book, not an animated film.", src: "books/grace-3.mp4", poster: "books/grace-3.jpg", pdf: "books/when-men-need-grace.pdf" },
+  { name: "Part Four", sub: "Visual read-along • about 15 min", about: "Chapters Seven and Eight. The night she said it, and learning how to ask. A visual read-along book, not an animated film.", src: "books/grace-4.mp4", poster: "books/grace-4.jpg", pdf: "books/when-men-need-grace.pdf" }
  ];
  const when = d => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
  const EPS = window.PERCI_EPISODES.map(e => { const out = !!e.src && Date.now() >= new Date(e.at).getTime(), later = Date.now() < new Date(e.at).getTime();
@@ -101,6 +113,7 @@ section{margin-top:40px}
   players.push(tv); show(first, false);
  }
  playlist("p", EPS, Math.max(0, EPS.map(e => !!e.src).lastIndexOf(true)));
+ playlist("g", GRACE, 0);
  playlist("b", BOOKS, 0);
 }
 </script>
