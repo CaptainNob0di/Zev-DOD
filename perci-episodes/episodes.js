@@ -7,6 +7,6 @@ window.PERCI_EPISODES = [
     about: "ChatGPT is at the door, and he has news: Perci's dreaming. The money talk turns into a shootout through Building 8." },
   { n: 3, title: "WAKE UP", at: "2026-12-10T18:00:00-06:00", src: "perci-ep3-wake-up-full.mp4", poster: "perci-episodes/ep3.jpg", len: "6:59", about: "Perci wakes up." },
   { n: 4, title: "5150", at: "2026-12-17T18:00:00-06:00", src: "", poster: "perci-episodes/ep4-locked.jpg", len: "", about: "A party, a marquee and a number." },
-  { n: 5, title: "PICK UP", at: "2026-12-24T18:00:00-06:00", src: "", poster: "perci-episodes/ep5-locked.jpg", len: "", about: "A night drive. The phone won't stop." },
+  { n: 5, title: "PICK UP", at: "2026-12-24T18:00:00-06:00", src: "perci-ep5-pick-up-full.mp4", poster: "perci-episodes/ep5.jpg", len: "4:31", about: "A night drive. The phone won't stop." },
   { n: 6, title: "DEEPER", at: "2026-12-31T18:00:00-06:00", src: "", poster: "perci-episodes/ep6-locked.jpg", len: "", about: "Going deeper." }
  ];
