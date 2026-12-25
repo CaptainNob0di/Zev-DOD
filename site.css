@@ -25,10 +25,10 @@ p,li{max-width:70ch}
 .sh .in>a img{height:44px;width:auto;display:block}
 .sh .btn{margin-left:auto;min-height:42px;padding:0 16px;font-size:15px}
 .nav2{border-top:1px solid var(--line)}
-.nav2 ul{display:flex;gap:6px;overflow-x:auto;list-style:none;margin:0 auto;max-width:1180px;padding:8px max(5vw,16px);scrollbar-width:none}
+.nav2 ul{display:flex;gap:3px;overflow-x:auto;list-style:none;margin:0 auto;max-width:1180px;padding:8px max(5vw,16px);scrollbar-width:none}
 .nav2 ul::-webkit-scrollbar{display:none}
 .nav2 li{flex:none}
-.nav2 a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;text-decoration:none;color:var(--ink);white-space:nowrap}
+.nav2 a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 13px;border-radius:999px;font-weight:700;text-decoration:none;color:var(--ink);white-space:nowrap}
 .nav2 a[aria-current=page]{background:var(--ink2);color:var(--yel)}
 .nav2 a.perci{color:light-dark(#b8127a,#ff6cc4)}
 /* layout */

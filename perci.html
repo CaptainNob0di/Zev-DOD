@@ -41,7 +41,7 @@ a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto}
 header{display:flex;align-items:center;gap:14px;padding:10px max(5vw,16px);position:sticky;top:0;z-index:10;background:rgba(14,8,22,.88);backdrop-filter:blur(8px)}
 header img{height:42px;width:auto}
-header a.back{margin-left:auto;font-weight:600;text-decoration:none;padding:10px 0;color:var(--soft)}
+header a.back .sm{display:none}@media(max-width:700px){header a.back .lg{display:none}header a.back .sm{display:inline}}header a.back{margin-left:auto;font-weight:600;text-decoration:none;padding:10px 0;color:var(--soft)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:999px;border:3px solid #000;font:800 17px Poppins,sans-serif;text-decoration:none;cursor:pointer;background:var(--yel);color:#120a1c;box-shadow:4px 4px 0 var(--mag);transition:transform .15s,box-shadow .15s}
 .btn:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--mag)}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink);box-shadow:4px 4px 0 var(--pur)}
@@ -155,7 +155,7 @@ footer img{height:54px}
 <a class="skip" href="#main">Skip to content</a>
 <header>
  <a href="index.html" aria-label="ZEV DOD home"><img src="logo.png" alt="ZEV Development Operations & Graphic Design"></a>
- <a class="back" href="index.html">ZEV social media services &rarr;</a>
+ <a class="back" href="index.html"><span class="lg">ZEV social media services</span><span class="sm">Home</span> &rarr;</a>
  <a class="zacct" href="perci-game/account.html" style="color:#ffd60a">Sign in</a>
 </header>
 
@@ -347,5 +347,7 @@ footer img{height:54px}
 </script>
 <script src="account-chip.js?v=1"></script>
 <script src="/zev-welcome.js?v=3" defer></script>
+<script src="/perci-fx.js?v=1" defer></script>
+<script src="/zev-ui.js?v=1" data-mode="loud" data-bar="header" defer></script>
 </body>
 </html>

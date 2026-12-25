@@ -23,25 +23,34 @@ p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
 .btn.alt{background:#fff}
 .games{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.games a{background:var(--panel);border:2px solid #3a3150;border-radius:12px;padding:12px 8px;color:var(--text);text-decoration:none;font:400 17px Anton,Impact,sans-serif;letter-spacing:.4px}.games a small{display:block;font:600 11px Poppins,sans-serif;color:var(--muted);letter-spacing:0}
 .fine{font-size:12px;opacity:.8}.fine a{color:var(--gold)}
+#rain{position:fixed;inset:0;z-index:0;pointer-events:none}main{position:relative;z-index:1}
+.top{gap:12px}.top a:first-of-type{margin-right:auto}
+button.coin{display:block;font-family:Anton,Impact,sans-serif;border:0;cursor:pointer;padding:0}button.coin:focus-visible{outline:3px solid #fff;outline-offset:8px}button.coin.flip{animation:flip .9s cubic-bezier(.3,.9,.4,1)}@keyframes flip{0%{transform:none}45%{transform:translateY(-70px) rotateX(900deg) scale(1.15)}100%{transform:rotateX(1800deg)}}
+.bal{position:relative;overflow:hidden}.bal::after,#buy::after{content:'';position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(90deg,transparent,#fff6,transparent);transform:skewX(-20deg);animation:sh 3.4s infinite}@keyframes sh{0%,60%{left:-40%}100%{left:130%}}
+.btn{position:relative;overflow:hidden;transition:transform .15s,filter .15s}.btn:hover{transform:translateY(-3px) scale(1.02);filter:brightness(1.07)}.btn:active{transform:scale(.97)}
+.games a{position:relative;overflow:hidden;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(0deg,#0c0814f2 12%,#0c081455 75%),var(--g) center/cover;transition:transform .2s cubic-bezier(.2,1.4,.4,1),border-color .2s,box-shadow .2s;text-shadow:0 2px 6px #000}.games a:hover,.games a:focus-visible{transform:translateY(-5px) scale(1.03);border-color:var(--gold);box-shadow:0 10px 30px #ffd60a44}.games a:first-child{grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
   <div class="top"><a href="../">&larr; Home</a><a href="../games/">Games</a><a href="../perci-game/account.html">Account</a></div>
-  <div class="coin" aria-hidden="true">Z</div>
+  <button class="coin" type="button" aria-label="Flip the coin" data-quiet>Z</button>
   <h1>ZEV COIN STORE</h1>
-  <p>One balance for every Perci Shorti game. Buy chips, power-ups and upgrades with your Zev Coins.</p>
+  <p>One balance for every game that takes them. Buy chips, power-ups and upgrades with your Zev Coins.</p>
   <div class="bal"><small id="who">Checking your account...</small><b id="bal">...</b><small>ZEV COINS</small></div>
   <button class="btn" id="buy" type="button">BUY ZEV COINS</button>
   <button class="btn alt" id="acct" type="button">SIGN IN</button>
   <div class="games">
-    <a href="../perci-blackjack/">BLACKJACK<small>Chip packs</small></a>
-    <a href="../perci-bubble/">BUBBLE BLAST<small>Power-ups</small></a>
-    <a href="../perci-solitaire/">SOLITAIRE<small>Power-ups</small></a>
-    <a href="../perci-game/">LASER TAG<small>Store opens Jan 7</small></a>
+    <a href="../higher-than-sense/" style="--g:url(../games/t/higher-s.webp)" data-sfx="pick">HIGHER THAN SENSE<small>One-time boosts</small></a>
+    <a href="../perci-blackjack/" style="--g:url(../games/t/blackjack-s.webp)" data-sfx="pick">BLACKJACK<small>Chip packs</small></a>
+    <a href="../perci-bubble/" style="--g:url(../games/t/bubble-s.webp)" data-sfx="pick">BUBBLE BLAST<small>Power-ups</small></a>
+    <a href="../perci-solitaire/" style="--g:url(../games/t/solitaire-s.webp)" data-sfx="pick">SOLITAIRE<small>Power-ups</small></a>
+    <a href="../perci-game/" style="--g:url(../games/t/lasertag-s.webp)" data-sfx="pick">LASER TAG<small>Store opens Jan 7</small></a>
   </div>
   <p class="fine">Pay with card, Apple Pay, Google Pay, Cash App or PayPal, by Stripe. Zev Coins are play money with no cash value. Sign in so your coins follow you to every device. <a href="../terms/">Terms &amp; refunds</a></p>
 </main>
+<script src="coin-fx.js?v=1"></script>
 <script src="../zev-store/zev-store.js?v=8"></script>
 <script>
 (function () {
@@ -49,7 +58,7 @@ p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
   function show() {
     var em = ZevStore.email, c = ZevStore.coins;
     $('who').textContent = em ? 'Signed in as ' + em : 'Playing as guest';
-    $('bal').textContent = c === null || c === undefined ? '...' : c.toLocaleString();
+    zevCount($('bal'), c);
     $('acct').textContent = em ? 'MY ACCOUNT' : 'SIGN IN';
   }
   ZevStore.init({ game: 'coins', title: 'ZEV COIN STORE', items: [], onChange: show, onClose: show });
@@ -60,5 +69,6 @@ p{color:var(--muted);line-height:1.5;margin:6px 0 14px}
 })();
 </script>
 <script src="/zev-welcome.js?v=3" defer></script>
+<script src="/zev-ui.js?v=1" data-mode="loud" defer></script>
 </body>
 </html>

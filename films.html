@@ -42,31 +42,34 @@ section{margin-top:40px}
 .it[aria-current=true]{border-color:var(--yel)}
 .it.locked img{filter:brightness(.55)}
 </style>
+<link rel="stylesheet" href="/theater.css?v=1">
 </head>
 <body>
 <header><a href="index.html" aria-label="Zev DOD home"><img src="logo.png" alt="Zev DOD logo" width="800" height="462"></a><a class="back" href="index.html">&larr; Home</a></header>
 <main>
+<div id="show" aria-live="polite"></div>
 <h1>Short Films</h1>
 <p>Original stories from ZEV Development Operations &amp; Graphic Design.</p>
 <section aria-labelledby="h-perci">
  <h2 id="h-perci">Perci Shorti</h2>
  <p>Adult animated comedy. New episodes premiere Thursdays at 6 PM CT. <a href="perci.html">Visit the Perci Shorti page</a></p>
- <div class="grid"><div><div class="tv" id="tv-p"></div><div class="now" id="now-p" aria-live="polite"></div></div><div class="list" id="list-p"></div></div>
+ <div id="list-p"></div>
 </section>
 <section aria-labelledby="h-grace">
  <h2 id="h-grace">When Men Need Grace</h2>
  <p>The Weight of Being Expected to Hold Everything Together. The whole story in four parts, played one after another.</p>
  <div class="note"><b>A visual read-along book, not an animated film.</b>Still illustrations with the story written on screen and music underneath. Press play and read along, or read the PDF.</div>
- <div class="grid"><div><div class="tv" id="tv-g"></div><div class="now" id="now-g" aria-live="polite"></div></div><div class="list" id="list-g"></div></div>
+ <div id="list-g"></div>
 </section>
 <section aria-labelledby="h-books">
  <h2 id="h-books">Strangers Under the Same Roof</h2>
  <p>One story in one playlist. The Last Note plays right after The Things We Choose Not to Say.</p>
  <div class="note"><b>Visual read-along books, not animated films.</b>Still illustrations with the story written on screen and music underneath. Press play and read along, or read the PDF.</div>
- <div class="grid"><div><div class="tv" id="tv-b"></div><div class="now" id="now-b" aria-live="polite"></div></div><div class="list" id="list-b"></div></div>
+ <div id="list-b"></div>
 </section>
 </main>
 <script src="perci-episodes/episodes.js"></script>
+<script src="/theater.js?v=1"></script>
 <script>
 {
  const BOOKS = [
@@ -82,41 +85,14 @@ section{margin-top:40px}
  const when = d => new Date(d).toLocaleDateString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric" });
  const EPS = window.PERCI_EPISODES.map(e => { const out = !!e.src && Date.now() >= new Date(e.at).getTime(), later = Date.now() < new Date(e.at).getTime();
   return { name: "Episode " + e.n + ": " + e.title, sub: out ? (e.len ? e.len + " • " : "") + "Out now" : later ? "Premieres " + when(e.at) : "Coming soon", about: e.about, src: out ? e.src : "", poster: e.poster, mature: true }; });
- let ok = false; try { ok = localStorage.getItem("ps_ep_ok") === "1"; } catch (e) {}
- const players = [];
- function playlist(key, items, first) {
-  const tv = document.getElementById("tv-" + key), now = document.getElementById("now-" + key), list = document.getElementById("list-" + key);
-  const show = (i, play) => {
-   const it = items[i]; tv.innerHTML = "";
-   if (it.src) {
-    const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "none"; v.poster = it.poster; v.src = it.src; v.setAttribute("aria-label", it.name);
-    v.addEventListener("play", () => players.forEach(o => { const x = o.querySelector("video"); if (x && x !== v) x.pause(); }));
-    v.addEventListener("ended", () => { if (items[i + 1] && items[i + 1].src) show(i + 1, true); });
-    tv.appendChild(v);
-    if (it.mature && !ok) {
-     const g = document.createElement("div"); g.className = "gate"; g.innerHTML = "<div>Mature content: language, smoking and cartoon violence.</div><button type='button'>I UNDERSTAND, PLAY</button>";
-     g.querySelector("button").addEventListener("click", () => { ok = true; try { localStorage.setItem("ps_ep_ok", "1"); } catch (e) {} g.remove(); v.play().catch(() => {}); });
-     tv.appendChild(g);
-    } else if (play) v.play().catch(() => {});
-   } else tv.innerHTML = "<div class='gate' style='background:linear-gradient(rgba(10,5,18,.75),rgba(10,5,18,.75)),url(" + it.poster + ") center/cover'><b>" + it.sub + "</b></div>";
-   now.innerHTML = "<b></b><p></p>"; now.querySelector("b").textContent = it.name; now.querySelector("p").textContent = it.about;
-   if (it.pdf) now.insertAdjacentHTML("beforeend", "<a href='" + it.pdf + "' target='_blank' rel='noopener'>Read this book (PDF) &rarr;</a>");
-   [...list.children].forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
-  };
-  items.forEach((it, i) => {
-   const b = document.createElement("button"); b.type = "button"; b.className = "it" + (it.src ? "" : " locked");
-   b.innerHTML = "<img alt='' loading='lazy'><span><b></b><span></span></span>";
-   b.querySelector("img").src = it.poster; b.querySelector("b").textContent = it.name; b.querySelector("span span").textContent = it.sub;
-   b.addEventListener("click", () => { show(i, true); if (matchMedia("(max-width:860px)").matches) tv.scrollIntoView({ behavior: "smooth", block: "center" }); });
-   list.appendChild(b);
-  });
-  players.push(tv); show(first, false);
- }
- playlist("p", EPS, Math.max(0, EPS.map(e => !!e.src).lastIndexOf(true)));
- playlist("g", GRACE, 0);
- playlist("b", BOOKS, 0);
+ ZevTheater([   // one entry per shelf; a and b are its colors, note is its select sound
+  { key: "p", title: "Perci Shorti", a: "#ffd21f", b: "#e4232b", note: 98, items: EPS },
+  { key: "g", title: "When Men Need Grace", a: "#ffd58a", b: "#2f6fb8", note: 131, items: GRACE },
+  { key: "b", title: "Strangers Under the Same Roof", a: "#f3c6ff", b: "#7a3dd8", note: 147, items: BOOKS }
+ ]);
 }
 </script>
 <script src="/site.js" defer></script>
+<script src="/zev-ui.js?v=1" data-mode="loud" data-bar="header" defer></script>
 </body>
 </html>

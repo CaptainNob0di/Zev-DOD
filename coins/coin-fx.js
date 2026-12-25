@@ -1,0 +1,12 @@
+/* Coin store: falling coins, a coin you can flip, and a balance that counts up. Looks only: it never touches the balance itself. */
+(function () {
+  var calm = matchMedia('(prefers-reduced-motion:reduce)').matches, S = function (n) { var U = window.ZevUI; if (U && U.sound[n]) { U.wake(); U.sound[n](); } }, shown = 0, raf = 0;
+  window.zevCount = function (el, to) { if (to === null || to === undefined) { el.textContent = '...'; return; } if (calm || to === shown) { shown = to; el.textContent = to.toLocaleString(); return; } var a = shown, t0 = performance.now(); shown = to; cancelAnimationFrame(raf); (function f() { var k = Math.min(1, (performance.now() - t0) / 900), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(a + (to - a) * e).toLocaleString(); if (k < 1) raf = requestAnimationFrame(f); })(); };
+  var coin = document.querySelector('.coin'), P = [], R = Math.random, cv = document.createElement('canvas'); cv.id = 'rain'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv); var c = cv.getContext('2d'), W, H;
+  function size() { W = cv.width = innerWidth; H = cv.height = innerHeight; } size(); addEventListener('resize', size);
+  function drop(b) { return b ? { x: b.x, y: b.y, vx: (R() - 0.5) * 520, vy: -260 - R() * 420, r: 7 + R() * 9, a: R() * 6, s: 5 + R() * 7, b: 1 } : { x: R() * W, y: -30 - R() * H, vx: 0, vy: 40 + R() * 70, r: 4 + R() * 8, a: R() * 6, s: 1.5 + R() * 3 }; }
+  if (!calm) for (var i = 0; i < 26; i++) P.push(drop());
+  coin.addEventListener('click', function () { S('coin'); coin.classList.remove('flip'); void coin.offsetWidth; coin.classList.add('flip'); if (calm) return; var q = coin.getBoundingClientRect(); for (var i = 0; i < 26; i++) P.push(drop({ x: q.left + q.width / 2, y: q.top + q.height / 2 })); });
+  if (calm) return; var pv = 0; (function f(t) { requestAnimationFrame(f); var dt = Math.min(0.05, (t - pv) / 1000) || 0; pv = t; if (document.hidden) return; c.clearRect(0, 0, W, H); P = P.filter(function (p) { return !(p.b && p.y > H + 40); });
+    P.forEach(function (p) { if (p.b) p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.s * dt; if (!p.b && p.y > H + 30) { p.y = -30; p.x = R() * W; } c.save(); c.translate(p.x, p.y); c.scale(Math.abs(Math.cos(p.a)) * 0.92 + 0.08, 1); c.globalAlpha = p.b ? 1 : 0.32; c.fillStyle = '#ffd60a'; c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.fill(); c.strokeStyle = '#a87800'; c.lineWidth = p.r * 0.2; c.stroke(); c.restore(); }); })(0);
+})();
