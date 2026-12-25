@@ -6,6 +6,15 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
 (WASD + mouse). No build step and no frameworks: just upload the folder.
 
 ## What's in it (current version)
+- **V16 "Fresh Start" (Dec 25, 2026):** all of it lives between `MODERN-BEGIN` and `MODERN-END` at the end of `game.js`.
+  Dash (SHIFT / DASH button, brief dodge), assists, double/triple tags, streak calls, payback on whoever tagged you, tagged-by card,
+  hit markers and damage numbers, hiding spots (tall corn / dream fog, same on every device online), callouts the AI crew obeys
+  (Z push, X fall back, C group up, T nice), KNOCKOUT mode (no leaderboard yet: the `perci_scores.mode` check needs `'ko'` first),
+  TRAINING, perk picks after every wave and boss, overtime on ties, results table with MVP and REMATCH, daily quests and visit streak
+  (`ps_quests`; rewards wait in `ps_owed` because the server takes one payout every 20 seconds), FIND A MATCH (public rooms over the
+  `perci-room-PUBLIC` channel), music (tracks shared with `/higher-than-sense/music/`), volume sliders, team colors, screen shake and
+  damage number switches, controllers, full screen, and automatic lower resolution on slow phones.
+  Fixed: quick matches fielded 6 vs 5 with the sixth fighter at a broken position, which could freeze the game.
 - **Quick-match modes (V15, web edition):** pick a MODE on the fighter screen. **Team Tag** (the classic: push the line, 2:00),
   **Survival Waves** (endless waves from 5 gates, a boss every 5 waves, 3 lives, power-ups and a heal between waves),
   **Capture the Remote** (grab BROKE-pilot's remote from his base and bring it to your couch while yours is home; first to 3, 4:00;
@@ -129,7 +138,7 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
 
 ## 0. Launch lock (private until Episode 6)
 The public sees a "Coming soon" countdown until **Thu Dec 31, 2026, 6:00 PM CT**. The game then unlocks by itself.
-- Your private link: `zevsocialconnect.com/perci-game/?preview=YOUR-KEY` (the key is in `index.html`, the `PREVIEW_KEY` line).
+- Your private link: `zevsocialconnect.com/perci-game/?preview=YOUR-KEY` (only a fingerprint of the key is in `index.html`, the `PREVIEW_HASH` line).
   Open it once on each of your devices and that device stays unlocked.
 - To change the date, edit `LAUNCH_AT` in `index.html`. To open it to everyone now, set `LAUNCH_AT` to `''`.
 - Don't share the preview link, and hold off on adding the PLAY button to your pages until launch day.
