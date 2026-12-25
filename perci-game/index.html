@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '15d';
+  var BUILD = '15e';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -24,11 +24,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Perci Shorti vs BROKE-pilot: Dream Laser Tag</title>
+<title>Perci Shorti vs BROKE-pilot: Dream Laser Tag</title><link rel="canonical" href="https://zevsocialconnect.com/perci-game/"><meta property="og:url" content="https://zevsocialconnect.com/perci-game/"><link rel="icon" type="image/png" href="/favicon.png">
 <meta name="description" content="5v5 dream laser tag. Pick Perci, Miracle, ChatGPT, Jessica or Mixi and take down BROKE-pilot. Post your score to the public leaderboard.">
 <meta property="og:title" content="Perci Shorti vs BROKE-pilot: Dream Laser Tag">
 <meta property="og:description" content="Pick your fighter. Beat BROKE-pilot. Top the leaderboard.">
-<meta property="og:image" content="assets/title.png">
+<meta property="og:image" content="https://zevsocialconnect.com/games/lasertag-art.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -339,7 +339,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
   <p style="font-family:Anton;font-size:clamp(26px,6vw,40px);color:#fff;margin:18px 0 4px">UNLOCKS AFTER EPISODE 6</p>
   <p class="muted" id="lockWhen"></p>
   <p style="font-family:Anton;font-size:clamp(30px,8vw,54px);color:var(--gold);margin:6px 0" id="lockCount"></p>
-  <p class="muted">Watch Perci Shorti every Thursday: <a href="../perci.html" style="color:var(--gold)">perci.html</a> &bull; @perci.shorti</p>
+  <p class="muted">Watch Perci Shorti every Thursday: <a href="../perci.html" style="color:var(--gold)">full episodes</a> &bull; @perci.shorti</p>
 </section>
 
 <!-- TITLE -->
@@ -424,7 +424,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
     <div class="row"><button class="btn" id="bMatOk">CONTINUE</button><button class="btn alt" id="bMatBack">BACK</button></div>
   </div>
   <div id="chWrap">
-    <p class="muted" style="text-align:center;margin:0 0 8px">Play through Episodes 1-6. Clear a chapter to unlock the next. <b id="chStars" style="color:var(--gold)"></b></p>
+    <p class="muted" style="text-align:center;margin:0 0 8px">Play through Episodes 1-6. Clear a chapter to unlock the next. Each chapter opens once its episode is out. <b id="chStars" style="color:var(--gold)"></b></p>
     <div id="chList"></div>
   </div>
   <button class="btn alt small" id="bStoryBack">BACK</button>
@@ -568,11 +568,12 @@ const LEADERBOARD = { url: 'https://gfxtobocpqagikouxqmp.supabase.co', anonKey: 
 <script>
 /* ===================== LAUNCH LOCK =====================
    The game stays locked for the public until LAUNCH_AT.
-   Your private preview link (keep it secret): perci-game/?preview=zev-c313ea06
+   A private preview link exists. Only its fingerprint is kept here, so the key cannot be read from this page.
    After opening it once, that device stays unlocked.
    Change LAUNCH_AT to move the date. Set it to '' to unlock for everyone now. */
 const LAUNCH_AT = '2026-12-31T18:00:00-06:00';
-const PREVIEW_KEY = 'zev-c313ea06';
+const PREVIEW_HASH = '1c23701b940a23cc';
+const isPreviewKey = (t) => { if (!t) return false; let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0') === PREVIEW_HASH; };
 </script>
 <script>
 /* animated menu background */
@@ -629,8 +630,9 @@ const PREVIEW_KEY = 'zev-c313ea06';
   }
 })();
 </script>
+<script src="/perci-episodes/episodes.js"></script>
 <script src="arenas.js?v=14j"></script>
-<script src="game.js?v=16b"></script>
+<script src="game.js?v=16c"></script>
 <script src="/zev-welcome.js?v=3" data-mode="game" defer></script>
 </body>
 </html>

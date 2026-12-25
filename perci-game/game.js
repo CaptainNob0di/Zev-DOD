@@ -2408,7 +2408,7 @@ let PROG = loadProg();
 function saveProg() { localStorage.setItem('ps_prog_v1', JSON.stringify(PROG)); syncCoinChips(); }
 const topLevel = () => Math.max(...ORDER.map((k) => PROG.chars[k].lvl));
 const weaponOpen = (w) => WEAPONS[w].store ? !!PROG.owned[w] : topLevel() >= WEAPONS[w].lvl;
-function storeOpen() { const owner = localStorage.getItem('ps_preview') === PREVIEW_KEY; return owner || Date.now() >= new Date(STORE_OPEN_AT).getTime(); }
+function storeOpen() { const owner = isPreviewKey(localStorage.getItem('ps_preview')); return owner || Date.now() >= new Date(STORE_OPEN_AT).getTime(); }
 
 /* ----- loadout: weapon + level perks + store upgrades, applied to a human player's fighter ----- */
 function myLoadout(kind) {
@@ -2716,15 +2716,21 @@ function showStoryEnd() {
   $('seTip').textContent = r.won ? (r.stars < 3 ? 'Stars: clear it • get tagged 2 times or less • ' + (ch.goal.type === 'survive' ? 'never get tagged' : 'finish with 30+ seconds left') : 'Perfect run. Three stars.') : 'Tip: save your item slots for when it gets hot.';
   renderReportCard($('seCard'), lastCard);
   $('seRewards').innerHTML = rewardsHTML(storyLast.rewards);
-  const next = CHAPTERS[ch.id];
+  const next = epWait(CHAPTERS[ch.id]) ? null : CHAPTERS[ch.id];
   $('bSeNext').style.display = r.won && next ? '' : 'none';
   $('bSeNext').textContent = next ? `NEXT: CHAPTER ${next.id}` : '';
   $('bSeRetry').textContent = r.won ? 'REPLAY' : 'TRY AGAIN';
   if (r.ms) { $('seKV').innerHTML = `<span>Objectives</span><b>${r.ms.n} / ${r.ms.n}</b><span>Time</span><b>${fmtT(r.ms.el)} (par ${fmtT(r.ms.par)})</b><span>Retries</span><b>${r.ms.retries}</b><span>Times tagged</span><b>${r.tagged}</b><span>Your tags</span><b>${r.tags}</b>`; $('seTip').textContent = r.stars < 3 ? 'Stars: clear it • no retries • beat the par time and get tagged no more than once per objective' : 'Perfect run. Three stars.'; }
   showScreen('sStoryEnd'); state = 'storyend';
 }
+// Episode chapters wait until their episode is out on perci.html, so the game never spoils the show (list: /perci-episodes/episodes.js).
+function epWait(ch) {
+  if (!ch || ch.night || !window.PERCI_EPISODES || isPreviewKey(localStorage.getItem('ps_preview'))) return false;
+  const e = window.PERCI_EPISODES.find((x) => x.n === ch.id);
+  return !!e && !(e.src && Date.now() >= new Date(e.at).getTime());
+}
 function playChapter(id) {
-  const ch = CHAPTERS[id - 1]; if (!ch) return;
+  const ch = CHAPTERS[id - 1]; if (!ch || epWait(ch)) return;
   storyCh = ch; ac();
   wipe(() => playCut(ch.intro, () => wipe(() => startStoryLevel(ch))));
 }
@@ -2998,9 +3004,9 @@ setMature(MATURE);
 function renderChapters() {
   const list = $('chList'); if (!list) return;
   list.innerHTML = CHAPTERS.map((ch) => {
-    const locked = ch.id > storyProg.unlocked, st = storyProg.stars[ch.id] || 0;
+    const wait = epWait(ch), locked = wait || ch.id > storyProg.unlocked, st = storyProg.stars[ch.id] || 0;
     return `<button class="ch ${locked ? 'locked' : ''}" data-id="${ch.id}" ${locked ? 'disabled' : ''}>
-      <span class="num">${ch.id}</span><span class="body"><b>"${ch.title}"</b><small>${ch.place}</small><em>${locked ? '🔒 Clear chapter ' + (ch.id - 1) + ' to unlock' : ch.goal.text}</em></span>
+      <span class="num">${ch.id}</span><span class="body"><b>"${ch.title}"</b><small>${ch.place}</small><em>${wait ? '🔒 Opens when Episode ' + ch.id + ' is out' : locked ? '🔒 Clear chapter ' + (ch.id - 1) + ' to unlock' : ch.goal.text}</em></span>
       <span class="stars">${[1, 2, 3].map((i) => `<i class="${i <= st ? 'on' : ''}">★</i>`).join('')}</span></button>`;
   }).join('');
   list.querySelectorAll('.ch:not(.locked)').forEach((b) => (b.onclick = () => playChapter(+b.dataset.id)));
@@ -3042,8 +3048,8 @@ requestAnimationFrame(loop);
 /* ---------------- launch lock ---------------- */
 (function launchLock() {
   const qs = new URLSearchParams(location.search);
-  if (qs.get('preview') && qs.get('preview') === PREVIEW_KEY) { localStorage.setItem('ps_preview', PREVIEW_KEY); history.replaceState(null, '', location.pathname); }
-  const owner = localStorage.getItem('ps_preview') === PREVIEW_KEY;
+  if (isPreviewKey(qs.get('preview'))) { localStorage.setItem('ps_preview', qs.get('preview')); history.replaceState(null, '', location.pathname); }
+  const owner = isPreviewKey(localStorage.getItem('ps_preview'));
   const t = LAUNCH_AT ? new Date(LAUNCH_AT).getTime() : 0;
   if (owner || !t || Date.now() >= t) { showScreen('sTitle'); if (ROOM_Q) $('bOnline').onclick(); if (owner && t && Date.now() < t) { const p = document.createElement('div'); p.textContent = 'PRIVATE PREVIEW • public unlock ' + new Date(t).toLocaleString(); p.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#8232dc;color:#fff;font:700 12px Poppins;padding:4px 12px;border-radius:10px;z-index:9;pointer-events:none'; p.className = 'previewTag'; document.body.appendChild(p); } return; }
   showScreen('sLocked');
@@ -3370,7 +3376,7 @@ const NIGHT = (() => {
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.m === mode));
     sc.querySelector('h2').textContent = mode === 'night' ? 'NIGHT TRIAL' : 'STORY MODE';
     const p = $('chWrap').querySelector('p');
-    if (p) { p.firstChild.textContent = mode === 'night' ? 'One night, 7 PM to 7 AM. Somnus Civic wants you asleep. Your choices change what comes next. ' : 'Play through Episodes 1-6. Clear a chapter to unlock the next. '; }
+    if (p) { p.firstChild.textContent = mode === 'night' ? 'One night, 7 PM to 7 AM. Somnus Civic wants you asleep. Your choices change what comes next. ' : 'Play through Episodes 1-6. Clear a chapter to unlock the next. Each chapter opens once its episode is out. '; }
     if (mode === 'night') { const e = Object.keys(endings).length; $('chStars').textContent += `   ENDINGS ${e}/${ND.order.length}`; }
   }
   const _renderChapters = renderChapters; renderChapters = function () { _renderChapters(); decorate(); };
