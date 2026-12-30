@@ -1664,7 +1664,7 @@ if (ZS()) ZS().init({ game: 'crutch', title: 'CRUTCH DASH STORE', onChange: () =
 headBtn();
 $('bBoard').onclick = () => openBoard();
 $('bHow').onclick = () => showOv('sHow');
-$('bBack').onclick = () => { location.href = '../games/'; };
+$('bBack').onclick = () => { if (window.ZevApp) ZevApp.exit(); else location.href = '../games/'; };
 $('bSnd').onclick = $('bSnd2').onclick = () => { audio(); setSnd(!SAVE.snd); };
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { showOv(backTo === 'sOver' ? 'sOver' : 'sTitle'); backTo = 'sTitle'; menuStats(); });
 $('pauseB').onclick = e => { e.stopPropagation(); pause(); };
