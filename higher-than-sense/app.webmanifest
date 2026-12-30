@@ -1,0 +1,27 @@
+{
+ "name": "Higher Than Sense",
+ "short_name": "Higher",
+ "description": "Climb giant random objects through surreal 3D worlds.",
+ "id": "/higher-than-sense/",
+ "start_url": "/higher-than-sense/",
+ "scope": "/",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "background_color": "#10202c",
+ "theme_color": "#10202c",
+ "icons": [
+  {
+   "src": "ui/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "ui/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
