@@ -81,8 +81,11 @@
   var ua = navigator.userAgent, device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows computer' : /Mac/.test(ua) ? 'Mac' : 'computer';
 
   /* ---------- 2. compare this device with the account ---------- */
-  var ready = false, stuck = {}, busy = {}, reloading = false;
+  var ready = false, stuck = {}, busy = {}, reloading = false, owed = false;
+  // a game can set window.ZevBusy = function returning true mid-match. Nothing here reloads the page or asks questions until it is over.
+  function midGame() { try { return !!(window.ZevBusy && window.ZevBusy()); } catch (e) { return false; } }
   function bring(g, user, c) {   // use the account's copy
+    if (g === here && midGame()) { owed = true; return; }
     var d = clean(g, c.data);
     if (g !== here) { if (lay(g, d)) agree(g, user, c.rev, hash(d)); return; }
     var w = rd('zs_wait', {}); w[g] = { data: d, rev: c.rev, user: user };   // this game is already running: swap on reload
@@ -100,6 +103,7 @@
     });
   }
   function settle(g, user, c) {   // the account has a different version than this device expects
+    if (g === here && midGame()) { owed = true; return; }
     var d = take(g), m = meta(g), cd = clean(g, c.data), same = hash(d) === hash(cd);
     if (m && m.user !== user) m = null;
     if (same) return agree(g, user, c.rev, hash(d));
@@ -121,8 +125,10 @@
   }
   function sync() {
     var user = member(auth()); if (!user || reloading) return Promise.resolve(false);
+    if (midGame()) { owed = true; return Promise.resolve(true); }
     return rpc('zev_save_list').then(function (list) {
       if (!Array.isArray(list) || member(auth()) !== user) return false;
+      if (midGame()) { owed = true; return true; }
       if (other(user)) { reloading = true; location.reload(); return true; }
       var by = {}; list.forEach(function (x) { by[x.game] = x; });
       Object.keys(GAMES).forEach(function (g) {
@@ -155,6 +161,7 @@
     (here ? [here] : Object.keys(GAMES)).forEach(function (g) { if (stuck[g]) return; var m = meta(g), d = take(g); if (has(d) && (!m || (m.user === user && m.hash !== hash(d)))) put(g, user, false, bye); });
   }
   setInterval(function () { if (document.visibilityState === 'visible') tick(); }, 15000);
+  setInterval(function () { if (owed && !midGame()) { owed = false; sync(); } }, 3000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') setTimeout(function () { tick(true); }, 0); else if (ready) sync(); });
   addEventListener('pagehide', function () { tick(true); });
 
