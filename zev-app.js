@@ -8,8 +8,10 @@
   function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return null; }
   var app = navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: minimal-ui)') || (mm('(display-mode: fullscreen)') && mm('(pointer: coarse)'));
   var dir = location.pathname.split('/')[1] || '', helper = HELPERS.test(location.pathname), game = !helper && GAMES[dir] ? dir : '';
-  if (game) { store('zev_app', app ? game : null); if (app) try { localStorage.setItem('zev_app_last', game); } catch (e) {} }
-  else { game = store('zev_app') || ''; if (!game && app) try { game = localStorage.getItem('zev_app_last') || ''; } catch (e) {} if (!GAMES[game]) return; app = true; }
+  var from = ''; try { var ref = new URL(document.referrer); if (ref.host === location.host) from = ref.pathname; } catch (e) {}
+  // only a game that was opened by its own icon is locked: someone who saved the whole website and walked into a game from it is not
+  if (game) { if (app && store('zev_app') !== game && from && from.split('/')[1] !== game) app = false; store('zev_app', app ? game : null); }
+  else { game = store('zev_app') || (app && helper && from.split('/')[1]) || ''; if (!GAMES[game]) return; app = true; }
   if (!app) return;
   var home = '/' + game + '/', name = GAMES[game], box = null, last = null;
 
@@ -42,7 +44,7 @@
   function ready() {
     if (onSite) { message(); return; }
     if (!helper) return;
-    var b = document.createElement('a'); b.href = home; b.textContent = '\u2190 Back to ' + name; b.style.cssText = 'display:block;position:sticky;top:0;z-index:99999;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:#ffd60a;color:#141217;font:700 17px/1.3 Poppins,system-ui,sans-serif;text-align:center;text-decoration:none'; document.body.insertBefore(b, document.body.firstChild);
+    var b = document.createElement('a'); b.href = home; b.textContent = '\u2190 Back to ' + name; b.style.cssText = 'display:block;position:fixed;left:0;right:0;top:0;box-sizing:border-box;z-index:99999;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:#ffd60a;color:#141217;font:700 17px/1.3 Poppins,system-ui,sans-serif;text-align:center;text-decoration:none'; document.body.insertBefore(b, document.body.firstChild); var pad = parseFloat(getComputedStyle(document.body).paddingTop) || 0; document.body.style.paddingTop = pad + b.offsetHeight + 'px'; var st = document.createElement('style'); st.textContent = '.zmb{display:none!important}'; document.head.appendChild(st);   // no website menu in here
   }
   if (document.body) ready(); else addEventListener('DOMContentLoaded', ready);
 })();
