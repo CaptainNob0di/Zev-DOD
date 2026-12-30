@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { warm, surfaces, mat } from './tex.js';
 import { ZONES, buildRoute, makeSky, buildScenery } from './world.js';
 import { Physics, Player, Hero } from './player.js';
-import * as snd from './audio.js';
+import * as snd from './audio.js?v=2';
 import { makeCoop, TEAM, CALLS } from './coop.js';
 import { CAST } from './cast.js';
 import { makeDaily } from './daily.js';
@@ -58,7 +58,7 @@ async function boot() {
   const zoneOf = y => { if (LV) return LV.l.t; let z = 0; route.zones.forEach((q, i) => { if (y > q.y - 2) z = i; }); return z; }; const fmt = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = t % 60 | 0; return (h ? h + ':' : '') + String(m).padStart(h ? 2 : 1, '0') + ':' + String(s).padStart(2, '0'); };
   let tt; const card = i => { $('zn').textContent = LV ? LV.l.name : ZONES[i].name; $('zs').textContent = LV ? [LV.l.t2 != null ? `${ZONES[LV.l.t].name} meets ${ZONES[LV.l.t2].name}` : ZONES[LV.l.t].name, LV.l.rule && RULES[LV.l.rule][1]].filter(Boolean).join('. ') : ZONES[i].sub; $('zst').textContent = LV || !stars ? '' : `★ Stars ${stars.world(i).join(' / ')}`; $('card').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('card').classList.remove('on'), 4200); }, say = (m, ms = 3600) => { $('say').textContent = m; $('say').classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => $('say').classList.remove('on'), ms); };
   const tower = { props: route.props.slice(), topY: route.topY }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const stars = LIVE ? null : makeStars({ scene, route: tower.props, worlds: sides.worlds, S, store, say, fx: all => snd.fx.star(all), zoneName: i => ZONES[i].name, low: touch, ui: hit => starUI(hit) });
+  const stars = LIVE ? null : makeStars({ scene, route: tower.props, worlds: sides.worlds, S, store, say, fx: all => snd.fx.star?.(all), zoneName: i => ZONES[i].name, low: touch, ui: hit => starUI(hit) });
   function starUI(hit) { if (!stars) return; $('starn').textContent = `${stars.total} / ${TOTAL}`; $('mstars').textContent = stars.total === TOTAL ? `All ${TOTAL} stars found.` : stars.total ? `${TOTAL} stars to find in the climb. You have ${stars.total}.` : `${TOTAL} stars to find in the climb. You have 0 so far.`; if (hit && !still) { const e = $('starc'); e.classList.remove('hit'); e.offsetWidth; e.classList.add('hit'); } }
   function starList() { const on = stars && !LV; $('pstars').hidden = !on; if (!on) return; $('ptot').textContent = `${stars.total} / ${TOTAL}`; $('plist').innerHTML = stars.list().map(q => `<li class="${q.got === q.of ? 'all' : ''}"><span>${ZONES[q.w].name}</span><b>${q.got} / ${q.of}</b></li>`).join(''); $('sreset').hidden = !stars.total; $('ssure').hidden = true; }
   const LINES = ['The ground says hello. It missed you.', 'A pigeon saw that.', 'Technically, you were flying.', 'The windows down here are very clean now.', 'You have discovered down.', 'Gravity: undefeated.', 'That was the scenic route.', 'Your bucket hat is fine. Everyone is relieved.', 'Nobody has to know. (The whale knows.)'];
