@@ -14,6 +14,7 @@
          { id, name, desc, icon, coins, usd, qty: 5 }                 consumable: adds qty to the stock
          members: true   (init) buying needs a signed-in Zev account; browsing doesn't
          remote: async () => ({ id: count })   (init) the server keeps the stock; this device only caches it
+         hidden: true   (item) sold with ZevStore.buy(id) from the game's own screen, not listed here
          { id, ..., qty: 500000, chips: true }                        consumable handed to onGrant (e.g. table chips)
 */
 (function () {
@@ -71,6 +72,7 @@
     const w = await rpc('zev_wallet');
     if (!w || w.error) return false;
     coins = w.coins | 0;
+    if (opt.members) state.owned = {};      // items belong to the signed-in account, not to the device
     for (const o of w.owned || []) if (item(o.item) && item(o.item).once) state.owned[o.item] = true;
     const mine = (w.pending || []).filter((p) => p.game === opt.game && item(p.item) && !state.seen.includes(p.id));
     for (const p of mine) { grant(p.item); state.seen.push(p.id); }
@@ -142,7 +144,7 @@
     $('zsAcb').innerHTML = em ? 'Signed in as <b></b> <button type="button" class="zs-link">ACCOUNT</button>' : 'Playing as guest <button type="button" class="zs-link">SIGN IN</button>';
     if (em) $('zsAcb').querySelector('b').textContent = em;
     $('zsAcb').querySelector('button').onclick = account;
-    $('zsItems').innerHTML = opt.items.map((it) => {
+    $('zsItems').innerHTML = opt.items.filter((it) => !it.hidden).map((it) => {
       const own = it.once && state.owned[it.id], n = state.stock[it.id] | 0;
       const tag = own ? 'OWNED' : !it.once && !it.chips && n ? n + ' LEFT' : '';
       return `<div class="zs-it"><div class="zs-ic">${it.icon}</div><div class="zs-tx"><b>${it.name}</b><small>${it.desc}</small>${tag ? `<em>${tag}</em>` : ''}</div>
@@ -154,8 +156,8 @@
   }
   const msg = (t) => { $('zsMsg').textContent = t || ''; };
   const pmsg = (t) => { $('zsPayMsg').textContent = t || ''; };
-  function shop() { ELEMENTS = null; opt.acctOnly = false; $('zsPay').style.display = 'none'; $('zsAcct').style.display = 'none'; $('zsShop').style.display = ''; paint(); }
-  function close() { ELEMENTS = null; $('zsM').classList.remove('on'); if (opt.onClose) opt.onClose(); }
+  function shop() { if (opt.one) return close(); ELEMENTS = null; opt.acctOnly = false; $('zsPay').style.display = 'none'; $('zsAcct').style.display = 'none'; $('zsShop').style.display = ''; paint(); }
+  function close() { ELEMENTS = null; opt.one = ''; $('zsM').classList.remove('on'); if (opt.onClose) opt.onClose(); }
 
   /* ---------- checkout: pick how to pay ---------- */
   function checkout(w) {
@@ -248,13 +250,14 @@
     if (em) { $('zsAWho').textContent = em; $('zsACoins').innerHTML = 'ZEV COINS: <b>' + (coins === null ? '...' : fmt(coins)) + '</b>'; }
   }
   function account() { build(); $('zsM').classList.add('on'); $('zsShop').style.display = 'none'; $('zsPay').style.display = 'none'; $('zsAcct').style.display = ''; amode(aMode); apaint(); if (who()) sync().then(apaint); }
+  function resume() { const id = opt.one; if (!id) return; if (item(id).once && state.owned[id]) return close(); $('zsAcct').style.display = 'none'; checkout({ type: 'item', id }); }   // signed in halfway through buying: carry on
   async function asubmit(e) {
     e.preventDefault(); const email = $('zsEm').value.trim(), pw = $('zsPw').value; if (busy) return; busy = true; $('zsAGo').disabled = true; amsg('');
     try {
       if (aMode === 'log') {
         const r = await aapi('token?grant_type=password', { email, password: pw });
         if (!r.ok) return amsg(/confirm/i.test(r.j.msg || r.j.error_description || '') ? 'Tap the confirmation link in your email first.' : 'Email or password is not right.');
-        keep(r.j); state.seen = []; coins = null; await sync(); amsg('Signed in. Welcome back!', true); apaint(); paint();
+        keep(r.j); state.seen = []; coins = null; await sync(); amsg('Signed in. Welcome back!', true); apaint(); paint(); resume();
       } else {
         // a guest on this device gets upgraded, so coins bought as a guest stay theirs
         const s = await auth(); const guest = s && !who();
@@ -262,7 +265,7 @@
                         : await aapi('signup?redirect_to=' + encodeURIComponent(BACK), { email, password: pw });
         if (!r.ok) return amsg((r.j && (r.j.msg || r.j.message || r.j.error_description)) || 'Something went wrong. Try again.');
         if (r.j && Array.isArray(r.j.identities) && r.j.identities.length === 0) { amode('log'); return amsg("This email already has an account. Tap LOG IN and use your password (or Forgot password)."); }
-        if (r.j.access_token) { keep(r.j); await sync(); apaint(); paint(); return amsg('Account created!', true); }
+        if (r.j.access_token) { keep(r.j); await sync(); apaint(); paint(); amsg('Account created!', true); return resume(); }
         amsg("Almost done: tap the confirmation link in your email, then come back here and LOG IN. If the link opens an error page, that's OK: your account is already confirmed.", true); amode('log'); $('zsAMsg').style.color = '#7dff6a';
       }
     } finally { busy = false; $('zsAGo').disabled = false; }
@@ -271,7 +274,7 @@
     const email = $('zsEm').value.trim(); if (!email) return amsg('Type your email first.');
     await aapi('recover?redirect_to=' + encodeURIComponent(BACK), { email }); amsg('If that email has an account, a reset link is on its way.', true);
   }
-  function logout() { localStorage.removeItem('ps_auth'); session = null; coins = null; state.seen = []; if (opt.remote) state.stock = {}; save(); amsg('Signed out.', true); apaint(); paint(); }
+  function logout() { localStorage.removeItem('ps_auth'); session = null; coins = null; state.seen = []; if (opt.remote) state.stock = {}; if (opt.members) state.owned = {}; save(); amsg('Signed out.', true); apaint(); paint(); }
 
   /* ---------- public ---------- */
   window.ZevStore = {
@@ -282,6 +285,11 @@
       if (/[?&]paid=1/.test(location.search)) setTimeout(() => { sync(); history.replaceState(null, '', location.pathname); }, 1500);
     },
     open() { build(); $('zsM').classList.add('on'); shop(); msg(''); sync().then((ok) => { if (!ok && coins === null) msg("Couldn't reach the store right now. You can still look around."); }); },
+    buy(id) {                             // straight to the checkout for one item; closes again afterwards
+      const it = item(id); if (!it || busy) return; build(); $('zsM').classList.add('on'); opt.one = id; opt.acctOnly = false; msg(''); $('zsShop').style.display = 'none'; $('zsAcct').style.display = 'none';
+      if (it.once && state.owned[id]) return close(); checkout({ type: 'item', id }); const w = what;
+      if (who()) sync().then(() => { if (opt.one !== id || busy || what !== w) return; if (it.once && state.owned[id]) close(); else if (way === 'money' && !ELEMENTS && coins >= it.coins) checkout({ type: 'item', id }); });
+    },
     account() { account(); opt.acctOnly = true; },
     get email() { return who(); },
     has: (id) => !!state.owned[id],

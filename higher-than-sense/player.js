@@ -1,7 +1,8 @@
 // Collision (signed distance fields), movement and the procedural character.
 import * as THREE from 'three';
 import { mat } from './tex.js';
-import { CAST, buildBody } from './cast.js';
+import { buildBody } from './cast.js';
+import { castOf, dressUp } from './closet.js';
 const { sin, cos, PI, max, min, hypot, abs } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const R = .34, SPH = [R, .85, 1.36];
 export class Physics {
@@ -69,7 +70,7 @@ export class Player {
 // ------------------------------------------------------------------ the window cleaner
 export class Hero {
   constructor(who = 0, team) { // team tints the scarf and safety line in co-op
-    const cfg = this.cfg = CAST[who] || CAST[0]; buildBody(this, cfg); const { M, J } = this.kit, tint = team ?? cfg.scarf ?? cfg.color, org = mat('drape', tint, { ds: 1, rough: .9, sheen: .5 }), boot = mat('plain', 0x3a2a22, { rough: .55 });
+    const cfg = this.cfg = castOf(who); buildBody(this, cfg); dressUp(this, cfg); const { M, J } = this.kit, tint = team ?? cfg.scarf ?? cfg.color, org = mat('drape', tint, { ds: 1, rough: .9, sheen: .5 }), boot = mat('plain', 0x3a2a22, { rough: .55 });
     for (let i = 0; i < 3; i++) M(new THREE.TorusGeometry(.072 + i * .006, .017, 8, 26), org, this.chest, 0, .45 - i * .017, .003).rotation.set(Math.PI / 2 + (i - 1) * .12, 0, 0);
     M(new THREE.TorusGeometry(.168, .011, 8, 30), org, this.hips, 0, .075, 0, [1.12 * (cfg.build || 1), .92 * (cfg.build || 1), 1]).rotation.x = Math.PI / 2;
     const N = this.N = 11, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 4).map((_, i) => i % 2 ? (i >> 2) * .06 : (i >> 1) % 2 * .06), 2)); const ix = []; for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix); this.scarf = new THREE.Mesh(g, org); this.scarf.frustumCulled = false; this.scarf.castShadow = true; this.sp = Array.from({ length: N }, () => ({ p: V(0, -99, 0), o: V(0, -99, 0) }));
