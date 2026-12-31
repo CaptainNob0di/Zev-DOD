@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script src="/zev-save.js?v=2"></script>
+<head><script src="/zev-save.js?v=8"></script>
 <meta charset="utf-8"><script src="/zev-app.js?v=2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141217">
@@ -133,7 +133,7 @@ a{color:var(--gold)}
     if (mode === 'log') {
       api('/auth/v1/token?grant_type=password', 'POST', { email: email, password: pw }).then(function (r) {
         done(); if (!r.ok) return msg('Email or password is not right.');
-        save(r.j); render(); bonus();
+        save(r.j); if (goBack()) return; render(); bonus();
       }); return;
     }
     // sign up: if this device already has a quiet game account, upgrade it so its coins stay yours
@@ -167,6 +167,10 @@ a{color:var(--gold)}
   function shoutBtn() { var s = load(); if (window.ZevWelcome && s && s.email) ZevWelcome.rpc('zev_shoutout').then(function (r) { $('shout').classList.toggle('hide', !(r.ok && r.j.eligible)); }); $('news').classList.toggle('hide', !(s && s.email)); }
   function bonus() { shoutBtn(); if (window.ZevWelcome) ZevWelcome.check(); }   // pays the 500 coin welcome bonus if it's due
   addEventListener('zev-coins', function () { render(); });
+  // sent here by a game's "log in" card: open on LOG IN, and go back to that game afterwards
+  var qs = new URLSearchParams(location.search), backTo = /^[a-z-]+$/.test(qs.get('back') || '') && ['higher-than-sense', 'perci-moto', 'perci-crutch', 'dream-city', 'glitch-beam', 'perci-game', 'perci-bubble', 'perci-solitaire', 'perci-blackjack'].indexOf(qs.get('back')) >= 0 ? '/' + qs.get('back') + '/' : '';
+  if (qs.get('login')) setMode('log');
+  function goBack() { if (!backTo) return false; msg('You are in. Loading your game...', true); setTimeout(function () { location.replace(backTo); }, 500); return true; }
   function showPw(on) { $('vPw').className = on ? 'card' : 'card hide'; if (on) { $('vIn').className = 'card hide'; $('vOut').className = 'card hide'; $('pw2').focus(); } }
   $('chg').onclick = function () { showPw(true); };
   $('fPw').onsubmit = function (e) {
