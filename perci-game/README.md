@@ -137,7 +137,7 @@ and tag out BROKE-pilot's 5 bots in a 2-minute match. Works on phones (two thumb
 - **Phones first:** twin sticks, item slots above the left thumb, COVER buttons by the POWER button, safe-area aware layout.
 
 ## 0. Launch lock (private until Episode 6)
-The public sees a "Coming soon" countdown until **Thu Dec 31, 2026, 6:00 PM CT**. The game then unlocks by itself.
+The public sees a "Coming soon" countdown until **Thu Dec 31, 2026, 6:30 PM CT**. The game then unlocks by itself.
 - Your private link: `zevsocialconnect.com/perci-game/?preview=YOUR-KEY` (only a fingerprint of the key is in `index.html`, the `PREVIEW_HASH` line).
   Open it once on each of your devices and that device stays unlocked.
 - To change the date, edit `LAUNCH_AT` in `index.html`. To open it to everyone now, set `LAUNCH_AT` to `''`.

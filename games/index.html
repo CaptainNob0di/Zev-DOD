@@ -218,7 +218,7 @@ footer{text-align:center;color:#6f6788;font-size:12px;padding:0 20px 36px}
  function row(id){var el=document.getElementById(id);CREW.forEach(function(c){var i=new Image();i.src='../perci-game/assets/'+c[0]+'.png';i.alt='';i.style.setProperty('--c',c[1]);el.appendChild(i);});}
 
  // Same launch moment as the game itself (perci-game/index.html LAUNCH_AT)
- var LAUNCH=new Date('2026-12-31T18:00:00-06:00').getTime();
+ var LAUNCH=new Date('2026-12-31T18:30:00-06:00').getTime();
  function pad(n){return String(n).padStart(2,'0');}
  function tick(){
   var ms=LAUNCH-Date.now();

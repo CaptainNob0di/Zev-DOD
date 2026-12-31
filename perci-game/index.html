@@ -8,7 +8,7 @@
    build number (never cached); if this page is older, reload it once with the new number so the new code loads.
    When you ship an update, bump BUILD here AND in version.json (and the ?v= on game.js / arenas.js). */
 (function () {
-  var BUILD = '16a';
+  var BUILD = '16b';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
       if (!v || !v.build || v.build === BUILD) return;
@@ -347,7 +347,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
   <img class="title-img" src="assets/title.png" alt="Perci Shorti">
   <div class="vs">VS <b>BROKE-PILOT</b></div>
   <div class="tag">DREAM LASER TAG &bull; 5v5</div>
-  <div class="muted" id="buildTag" style="font-size:11px;opacity:.7;margin-top:2px">BUILD 16a</div>
+  <div class="muted" id="buildTag" style="font-size:11px;opacity:.7;margin-top:2px">BUILD 16b</div>
   <p class="muted" style="max-width:520px;text-align:center">BROKE-pilot took over the dream. Pick your fighter, team up with the crew, and tag out the A+ bots before the clock runs out.</p>
   <button class="btn story" id="bStory">STORY MODE</button>
   <button class="btn" id="bPlay">QUICK MATCH <small style="font-size:.6em;opacity:.85">&bull; 6 MODES</small></button>
@@ -572,7 +572,7 @@ const LEADERBOARD = { url: 'https://gfxtobocpqagikouxqmp.supabase.co', anonKey: 
    A private preview link exists. Only its fingerprint is kept here, so the key cannot be read from this page.
    After opening it once, that device stays unlocked.
    Change LAUNCH_AT to move the date. Set it to '' to unlock for everyone now. */
-const LAUNCH_AT = '2026-12-31T18:00:00-06:00';
+const LAUNCH_AT = '2026-12-31T18:30:00-06:00';
 const PREVIEW_HASH = '1c23701b940a23cc';
 const isPreviewKey = (t) => { if (!t) return false; let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0') === PREVIEW_HASH; };
 </script>
