@@ -5,6 +5,7 @@
    stumble again before you shake him and he grabs you. Grab cash, ChatGPT shields, Algorithm magnets and Fresh Kicks boosts.
    Shares cash, runner and jacket with the 2D game through window.CD3 (set up in game.js). */
 import * as THREE from '../perci-moto/vendor/three.module.js';
+import { makeLook } from './look3d.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -49,7 +50,7 @@ function build() {
   /* ---------- three ---------- */
   const TOUCH = matchMedia('(pointer:coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !TOUCH, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(TOUCH ? 1.5 : 2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setPixelRatio(Math.min(TOUCH ? 1.5 : 2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .98;
   renderer.shadowMap.enabled = !TOUCH; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.1, 400);
   const hemi = new THREE.HemisphereLight('#cfe8ff', '#5a4a2a', 1.1), sun = new THREE.DirectionalLight('#fff1d6', 2.2); sun.position.set(20, 40, 10); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 120 });
@@ -57,36 +58,18 @@ function build() {
   function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 78 : 66; camera.updateProjectionMatrix(); }
   addEventListener('resize', resize);
   const tex = (url) => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const canvasTex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
-  function boxUV(w, h, d, ru, rv) { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv); g.userData.own = true; return g; }
-  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .85 }, o));
+  const L = makeLook(renderer, scene, TOUCH, LW, WIDTH);   // surfaces, props, sky and runner: look3d.js
 
   /* ---------- themes ---------- */
-  const T_ROAD_FARM = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8a6a44'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${60 + Math.random() * 60},${40 + Math.random() * 40},20,.25)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } g.fillStyle = 'rgba(255,240,200,.25)'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 0, 4, h); }, [1, 1]);
-  const T_ROAD_DREAM = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2a2633'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.fillStyle = (x + y) % 64 ? '#332e3e' : '#2c2836'; g.fillRect(x + 1, y + 1, 30, 30); } g.fillStyle = 'rgba(255,58,240,.55)'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 0, 4, h); }, [1, 1]);
-  const T_CORN = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#3f6a22'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { const x = Math.random() * w; g.strokeStyle = Math.random() < .5 ? '#5a8a2a' : '#7aa83a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, h); g.lineTo(x + rnd(-8, 8), rnd(0, h * .4)); g.stroke(); if (Math.random() < .2) { g.fillStyle = '#e8c048'; g.fillRect(x - 2, rnd(h * .3, h * .6), 4, 10); } } }, [1, 1]);
-  const T_BRICK = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3a1e1a'; g.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = -1; c < 5; c++) { const s = 90 + Math.random() * 50; g.fillStyle = `rgb(${s},${s * .45 | 0},${s * .38 | 0})`; g.fillRect(c * 64 + (r % 2 ? 32 : 0) + 2, r * 16 + 2, 60, 12); } for (let k = 0; k < 6; k++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,214,10,.9)' : 'rgba(255,58,240,.8)'; g.fillRect(rnd(10, w - 40), rnd(20, h - 40), 26, 30); } }, [1, 1]);
   const THEMES = {
-    farm: { sky: '#8fc7f0', fog: '#cfe3ef', fogN: 40, fogF: 170, hemi: 1.15, sun: 2.3, road: M('#ffffff', { map: T_ROAD_FARM }), wall: M('#ffffff', { map: T_CORN, roughness: 1 }), edge: M('#7a5a36'), wallH: 3.2, name: 'NEBRASKA' },
-    dream: { sky: '#170c2e', fog: '#2a1450', fogN: 25, fogF: 140, hemi: .55, sun: .6, road: M('#ffffff', { map: T_ROAD_DREAM, roughness: .5 }), wall: M('#ffffff', { map: T_BRICK }), edge: M('#ff3af0', { emissive: '#ff3af0', emissiveIntensity: .8 }), wallH: 9, name: '1987 CHICAGO DREAM' },
+    farm: { fog: '#cfdfe2', fogN: 45, fogF: 210, hemi: .8, hemiC: ['#d8ecff', '#7a6238'], sun: 2.35, sunC: '#ffe7bd', name: 'NEBRASKA' },
+    dream: { fog: '#33165c', fogN: 28, fogF: 165, hemi: 1.9, hemiC: ['#a48cff', '#5a2a68'], sun: 1.7, sunC: '#b9a4ff', name: '1987 CHICAGO DREAM' },
   };
-  let theme = THEMES.farm, themeName = 'farm';
-  function applyTheme(n) { themeName = n; theme = THEMES[n]; }
+  let themeName = 'farm';
+  function applyTheme(n) { themeName = n; }
+  scene.fog = new THREE.Fog('#fff', 1, 100); L.warm(camera);
   let skyName = '';
-  function applySky(n) { if (skyName === n) return; const first = !skyName; skyName = n; const t = THEMES[n]; scene.background = new THREE.Color(t.sky); scene.fog = new THREE.Fog(t.fog, t.fogN, t.fogF); hemi.intensity = t.hemi; sun.intensity = t.sun; if (!first) msg(t.name, 1400); }
-
-  /* ---------- obstacle meshes (shared geometry) ---------- */
-  const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 14), coin: new THREE.CylinderGeometry(.32, .32, .08, 18), pow: new THREE.IcosahedronGeometry(.42, 0) };
-  const OM = { hay: M('#d9b45a', { roughness: 1 }), barrier: M('#f2f2f2'), stripe: M('#e63946'), wood: M('#6b4a2a'), banner: M('#ffd60a'), tractor: M('#2f8a3a'), car: M('#d62a35', { roughness: .4, metalness: .4 }), crate: M('#9a7a4a'), neon: M('#22e6ff', { emissive: '#22e6ff', emissiveIntensity: 1.2 }), coin: M('#ffd60a', { metalness: .8, roughness: .25, emissive: '#7a5a00', emissiveIntensity: .4 }), shield: M('#00e6ff', { emissive: '#00e6ff', emissiveIntensity: 1 }), magnet: M('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: .8 }), boots: M('#7dff6a', { emissive: '#7dff6a', emissiveIntensity: .9 }), tire: M('#222222'), glass: M('#1a1a22', { roughness: .2 }) };
-  const mk = (geo, m, sx, sy, sz, x, y, z, parent) => { const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
-  function obstacleMesh(type, lanes) {
-    const g = new THREE.Group(), w = lanes.length * LW - .3, cx = -((lanes[0] + lanes[lanes.length - 1]) / 2) * LW, dream = themeName === 'dream', LX = (l) => -l * LW;
-    if (type === 'low') { if (dream) { mk(G.box, OM.barrier, w, .9, .35, cx, .45, 0, g); for (let k = 0; k < lanes.length * 2; k++) mk(G.box, OM.stripe, .4, .92, .37, cx - w / 2 + .5 + k * (w - 1) / Math.max(1, lanes.length * 2 - 1), .45, 0, g); } else for (const l of lanes) mk(G.box, OM.hay, LW - .4, .85, 1.1, LX(l), .43, 0, g); }
-    else if (type === 'high') { for (const s of [-1, 1]) mk(G.box, OM.wood, .3, 3.2, .3, s * (WIDTH / 2 - .3), 1.6, 0, g); mk(G.box, dream ? OM.neon : OM.banner, WIDTH - .4, .7, .25, 0, 1.75, 0, g); if (!dream) mk(G.cyl, OM.wood, .6, WIDTH - .4, .6, 0, 1.25, 0, g).rotation.z = Math.PI / 2; }
-    else if (type === 'block') { for (const l of lanes) { if (dream) { mk(G.box, OM.car, LW - .3, 1.3, 3.6, LX(l), .75, 0, g); mk(G.box, OM.glass, LW - .5, .6, 1.8, LX(l), 1.65, -.2, g); } else { mk(G.box, OM.tractor, LW - .4, 1.6, 2.8, LX(l), 1, 0, g); mk(G.cyl, OM.tire, 1.5, .5, 1.5, LX(l) + (LW / 2 - .3), .75, -.7, g).rotation.z = Math.PI / 2; mk(G.cyl, OM.tire, 1.5, .5, 1.5, LX(l) - (LW / 2 - .3), .75, -.7, g).rotation.z = Math.PI / 2; } } }
-    else if (type === 'gap') { /* the hole itself is cut into the road; add warning posts */ for (const s of [-1, 1]) mk(G.box, OM.stripe, .25, 1, .25, s * (WIDTH / 2 - .2), .5, -1.8, g); }
-    return g;
-  }
+  function applySky(n) { if (skyName === n) return; const first = !skyName; skyName = n; const t = THEMES[n]; L.setSky(n); scene.fog = new THREE.Fog(t.fog, t.fogN, t.fogF); hemi.intensity = t.hemi; hemi.color.set(t.hemiC[0]); hemi.groundColor.set(t.hemiC[1]); sun.intensity = t.sun; sun.color.set(t.sunC); if (!first) msg(t.name, 1400); }
 
   /* ---------- the path ---------- */
   const SEGS = []; let segId = 0, distAll = 0, nextTheme = 900;
@@ -113,26 +96,13 @@ function build() {
     }
     // jumping a low barrier: an arc of coins above it
     for (const o of s.obs) if (o.type === 'low' && o.lanes.length === 1) for (let k = -2; k <= 2; k++) s.coins.push({ s: o.s + k * 1.1, lane: o.lanes[0], y: 1.9 - Math.abs(k) * .35, got: false });
-    // build the road in pieces between gaps
-    const cuts = [-WIDTH / 2, ...gaps.flatMap((g) => [g - 1.3, g + 1.3]), len + WIDTH / 2];
-    for (let i = 0; i < cuts.length; i += 2) { const a = cuts[i], b = cuts[i + 1], L = b - a; const road = new THREE.Mesh(boxUV(WIDTH, .6, L, 1, L / 8), theme.road); road.position.set(0, -.3, a + L / 2); road.receiveShadow = true; s.group.add(road); }
-    // walls / edges along both sides, broken only where corners open up
-    for (const side of [-1, 1]) { const x = side * (WIDTH / 2 + .35); const e = new THREE.Mesh(G.box, theme.edge); e.scale.set(.4, .35, len + WIDTH); e.position.set(side * (WIDTH / 2 + .05), .1, len / 2); s.group.add(e);
-      const wl = theme.wallH, w = new THREE.Mesh(boxUV(.6, wl, len - WIDTH, (len - WIDTH) / 8, 1), theme.wall); w.position.set(x + side * .3, wl / 2 - .2, (len - WIDTH) / 2); s.group.add(w);
-      if (themeName === 'dream') for (let k = 10; k < len - 10; k += 22) { const sign = new THREE.Mesh(G.box, OM.neon); sign.scale.set(.15, .5, 2.5); sign.position.set(x - side * .05, 4 + Math.random() * 3, k); s.group.add(sign); }
-      else for (let k = 6; k < len - 6; k += 12) { const p = new THREE.Mesh(G.box, OM.wood); p.scale.set(.18, 1.3, .18); p.position.set(side * (WIDTH / 2 + .1), .55, k); s.group.add(p); }
-    }
-    // the corner: a pad and a wall straight ahead (you HAVE to turn); open on the turning side
-    { const pad = new THREE.Mesh(G.box, theme.road); pad.scale.set(WIDTH, .6, WIDTH); pad.position.set(0, -.3, len); s.group.add(pad);
-      const wl = theme.wallH, ahead = new THREE.Mesh(boxUV(WIDTH + 1.8, wl, .6, WIDTH / 8, 1), theme.wall); ahead.position.set(0, wl / 2 - .2, len + WIDTH / 2 + .3); s.group.add(ahead);
-      const cw = new THREE.Mesh(boxUV(.6, wl, WIDTH, WIDTH / 8, 1), theme.wall); cw.position.set((s.turn > 0 ? 1 : -1) * (WIDTH / 2 + .65), wl / 2 - .2, len); s.group.add(cw);
-      const arrow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#ffd60a'; g.beginPath(); g.moveTo(20, 64); g.lineTo(70, 20); g.lineTo(70, 46); g.lineTo(112, 46); g.lineTo(112, 82); g.lineTo(70, 82); g.lineTo(70, 108); g.closePath(); g.fill(); }), transparent: true, side: THREE.DoubleSide }));
-      arrow.position.set(0, 3, len + WIDTH / 2); arrow.rotation.y = Math.PI; if (s.turn > 0) arrow.scale.x = -1; s.group.add(arrow); }
-    for (const o of s.obs) { const m = obstacleMesh(o.type, o.lanes); m.position.z = o.s; s.group.add(m); o.mesh = m; }
-    for (const c of s.coins) { const m = new THREE.Mesh(c.pow ? G.pow : G.coin, c.pow ? OM[c.pow] : OM.coin); m.rotation.x = c.pow ? 0 : Math.PI / 2; m.position.set(-c.lane * LW, c.y, c.s); s.group.add(m); c.mesh = m; }
+    // the road in pieces between gaps, then everything beside it. The corner square belongs to the stretch that leads into it
+    const cuts = [prev ? WIDTH / 2 : -14, ...gaps.flatMap((g) => [g - 1.3, g + 1.3]), len - WIDTH / 2];
+    s.group.add(L.stretch(s, cuts, dream(), !prev));
+    for (const o of s.obs) { const m = L.obstacle(o.type, o.lanes, dream()); m.position.z = o.s; s.group.add(m); o.mesh = m; }
+    for (const c of s.coins) { const m = L.pickup(c.pow); m.rotation.x = c.pow ? 0 : Math.PI / 2; m.position.set(-c.lane * LW, c.y, c.s); s.group.add(m); c.mesh = m; }
     // place the segment in the world
     s.group.position.set(start.x, 0, start.z); s.group.rotation.y = yaw; scene.add(s.group);
-    // the side wall on the closed side of the corner is placed by local x; fix it explicitly (turn +1 = right = local -x side open)
     return s;
   }
   const dream = () => themeName === 'dream';
@@ -141,25 +111,16 @@ function build() {
 
   /* ---------- the runner ---------- */
   const P = { group: new THREE.Group() };
-  const skin = M('#6b4a32'), hair = M('#141414');
   function buildRunner() {
-    P.group.clear(); const id = B.char(), rn = B.runner(), jk = B.jacket(), perci = id === 'perci', top = perci ? jk.c : rn.top || rn.col, small = rn.small ? .82 : 1;
-    const body = new THREE.Group(); P.body = body; P.group.add(body);
-    const torso = mk(G.box, M(top, { roughness: .7 }), .62, .72, .36, 0, 1.3, 0, body); P.torso = torso;
-    if (perci) mk(G.box, M(jk.s), .64, .08, .38, 0, 1.18, 0, body);
-    const head = mk(new THREE.SphereGeometry(.24, 18, 14), skin, 1, 1, 1, 0, 1.92, 0, body); mk(new THREE.SphereGeometry(.255, 18, 14, 0, Math.PI * 2, 0, 1.6), id === 'chatgpt' ? M('#00e6ff', { emissive: '#00e6ff', emissiveIntensity: .5 }) : hair, 1, 1, 1, 0, 1.97, -.02, body);
-    if (perci) for (let k = 0; k < 7; k++) mk(G.cyl, hair, .05, .35, .05, Math.cos(k) * .18, 1.78, -.12 - Math.sin(k) * .05, body);
-    P.legs = [-1, 1].map((sd) => { const g = new THREE.Group(); g.position.set(sd * .17, .95, 0); body.add(g); mk(G.box, perci && sd < 0 ? M('#f4f1ea') : M(rn.legs || '#1d2233'), .2, .9, .22, 0, -.45, 0, g); mk(G.box, M(perci && sd < 0 ? '#f4f1ea' : rn.shoe || '#f2f2f2'), .24, .14, .34, 0, -.92, .06, g); return g; });
-    if (perci) { P.legs[0].rotation.x = -.5;   // the cast leg stays bent up
-      P.crutches = [-1, 1].map((sd) => { const g = new THREE.Group(); g.position.set(sd * .42, 1.55, 0); body.add(g); mk(G.cyl, M('#b9c2c8', { metalness: .7, roughness: .3 }), .07, 1.55, .07, 0, -.75, 0, g); mk(G.box, M('#333'), .1, .1, .32, 0, 0, 0, g); return g; }); }
-    P.arms = [-1, 1].map((sd) => { const g = new THREE.Group(); g.position.set(sd * .38, 1.6, 0); body.add(g); mk(G.box, M(top), .16, .62, .18, 0, -.3, 0, g); mk(G.box, skin, .14, .14, .14, 0, -.66, 0, g); return g; });
+    L.dropRunner(P.group); P.group.clear(); const id = B.char(), rn = B.runner(), perci = id === 'perci', small = rn.small ? .82 : 1;
+    const w = L.runner(id, rn, B.jacket()), body = w.body; Object.assign(P, { body, legs: w.legs, arms: w.arms, crutches: w.crutches }); P.group.add(body);
     body.scale.setScalar(small);
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(.55, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .02; P.group.add(sh); P.shadow = sh;
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), L.blobMat); sh.rotation.x = -Math.PI / 2; sh.position.y = .03; sh.renderOrder = 2; P.group.add(sh); P.shadow = sh;
     P.perci = perci;
   }
   scene.add(P.group);
   // BROKE-pilot, chasing
-  const chaser = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('../perci-game/assets/brokepilot.png') })); chaser.scale.set(2.4, 2.4, 1); scene.add(chaser);
+  const chaser = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('../perci-game/assets/brokepilot.png') })); chaser.scale.set(1.9, 1.9, 1); chaser.material.toneMapped = false; scene.add(chaser);
   const shieldFx = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 14), new THREE.MeshBasicMaterial({ color: '#00e6ff', transparent: true, opacity: .25, depthWrite: false })); scene.add(shieldFx);
 
   /* ---------- state ---------- */
@@ -264,17 +225,17 @@ function build() {
     P.arms[0].rotation.x = -Math.sin(ph) * .8; P.arms[1].rotation.x = Math.sin(ph) * .8;
     P.shadow.scale.setScalar(Math.max(.4, 1 - S.y * .25));
     // chaser right behind you when you stumble (and at the start)
-    const cd = S.chase, cyaw = sg.yaw, cf = fwd(cyaw); chaser.position.set(px - cf.x * cd, 1.2 + Math.abs(Math.sin(ph * 1.1)) * .25, pz - cf.z * cd); chaser.visible = cd < 12; chaser.material.opacity = Math.min(1, (12 - cd) / 4); chaser.material.transparent = true;
+    const cd = S.chase, cyaw = sg.yaw, cf = fwd(cyaw); const cr = right(cyaw), co = Math.max(0, 1 - cd / 9) * (S.lane > 0 ? -1.5 : 1.5); chaser.position.set(px - cf.x * cd + cr.x * co, 1.35 + Math.abs(Math.sin(ph * 1.1)) * .25, pz - cf.z * cd + cr.z * co); chaser.visible = cd < 12; chaser.material.opacity = Math.min(1, (12 - cd) / 4); chaser.material.transparent = true;
     shieldFx.visible = S.pow.shield > 0 || S.pow.boots > 0; shieldFx.position.set(px, S.y + 1.1, pz); shieldFx.material.color.set(S.pow.boots > 0 ? '#7dff6a' : '#00e6ff'); shieldFx.material.opacity = .18 + .08 * Math.sin(performance.now() / 120);
     // camera behind and above
     const cyw = S.camYaw, cfw = fwd(cyw); camPos.set(px - cfw.x * 6.2, 3.6 + S.y * .5, pz - cfw.z * 6.2); camera.position.lerp(camPos, Math.min(1, dt * 10)); camLook.set(px + cfw.x * 7, 1.1 + S.y * .3, pz + cfw.z * 7); camera.lookAt(camLook);
-    sun.position.set(px + 20, 40, pz + 10); sun.target.position.set(px, 0, pz);
-    for (const s of SEGS) for (const c of s.coins) if (!c.got) c.mesh.rotation.z += dt * 4;
+    L.follow(px, pz); sun.position.set(px + 20, 40, pz + 10); sun.target.position.set(px, 0, pz);
+    for (const s of SEGS) for (const c of s.coins) if (!c.got) { if (c.pow) { c.mesh.rotation.y += dt * 2.2; c.mesh.position.y = c.y + Math.sin(S.t * 3 + c.s) * .12; } else c.mesh.rotation.z += dt * 4; }
     // HUD
     $('r3dist').textContent = Math.round(S.dist) + 'm'; $('r3cash').textContent = '$' + Math.round(S.cash);
     $('r3pw').innerHTML = Object.entries(S.pow).filter(([, t]) => t > 0).map(([k, t]) => `<span>${k === 'shield' ? '🛡️ ' : k === 'magnet' ? '🧲 ' : '👟 '}${Math.ceil(t)}s</span>`).join('');
     if (S.on && sg.len - S.s < TURN_WIN && sg.len - S.s > 0 && !S.turnQ && S.dist < 600) msg(sg.turn > 0 ? 'SWIPE ➡️ TO TURN' : '⬅️ SWIPE TO TURN', 300);
   }
-  window.__r3 = { S, act, SEGS, get sky() { return skyName; } };
+  window.__r3 = { S, look: buildRunner, act, SEGS, get sky() { return skyName; }, info: () => renderer.info, jump(n) { for (const q of SEGS) dropSeg(q); SEGS.length = 0; applyTheme(n); ensure(); applySky(n); } };
   return { start };
 }
