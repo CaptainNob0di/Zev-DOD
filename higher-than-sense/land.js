@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { P, B, h, rnd } from './props.js';
 import { mat, fbm, canvasTex, windowsTex, sign } from './tex.js';
+import { pool } from './liquid.js';
 const { sin, cos, PI, max, min, hypot, abs } = Math, LOW = self.matchMedia?.('(pointer:coarse)').matches, no = { c: 0, sharp: 1 };
 const N = (x, z, p, o = 0, n = 5) => fbm(x / 1400 + .5, z / 1400 + .5, p, n, o), ss = (a, b, x) => { x = max(0, min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, C = c => new THREE.Color(c);
 const RIM = 54, FAR = 640;
@@ -39,7 +40,7 @@ export function buildLandscapes(at, zy) {
     const base = mat('cloth', 0xffffff), cm = new THREE.MeshStandardMaterial({ map: ck, roughness: .95 }); cm.onBeforeCompile = base.onBeforeCompile; terrain(1, y, H, cm, (c, v) => c.set(0xd8c8b8).lerp(C(0xffffff), ss(-25, 40, v)), 26);
     const cake = (a, b, c) => { const p = new P(); [[15, 9, 0], [10.5, 8, 9], [6.5, 7, 17]].forEach(([r, hh, v], i) => { p.cyl(r, r, hh, mat('toast', i % 2 ? a : b), 0, v + hh / 2, 0, 0, { c: 0, n: 28 }); p.cyl(r + .5, r + .7, 1.6, mat('sugar', c), 0, v + hh, 0, 0, { c: 0, n: 28 }); for (let k = 0; k < 14; k++) { const t = k * .449; p.add(new THREE.SphereGeometry(1, 7, 5), mat('sugar', c), cos(t) * (r + .2), v + hh - 1.4, sin(t) * (r + .2), 0, { s: [.9, 1.2 + (k % 3), .9] }); } }); p.ball(1.8, h.china(0xd02440), 0, 26, 0, { c: 0, n: 12, m: 8 }); return p; };
     scatter(1, y, H, cake(0x8a4a2a, 0x6b3520, 0xffd2dc), 20, 115, 470, 1, 3.2); scatter(1, y, H, cake(0xf3cf86, 0xe9b765, 0xfffbef), 20, 115, 500, 1, 3.4);
-    const cup = new P(), m = h.china(0xf5f0e4); for (let i = 0; i < 4; i++) cup.lathe([[2.2, 0], [4.2, 2.6], [5, 5.4], [4.8, 5.4], [4, 2.8]], i % 2 ? h.china(0x7fb6bd) : m, i * 3.4, { n: 18, x: sin(i * 2) * .7 }); cup.lathe([[0, 0], [5, .2], [8, 1.1], [7.8, 1.3], [0, .6]], m, 0, { n: 22 }); scatter(1, y, H, cup, 34, 85, 330, .9, 2.3, { tilt: .07 });
+    const cup = new P(), m = h.china(0xf5f0e4); for (let i = 0; i < 4; i++) cup.lathe([[2.2, 0], [4.2, 2.6], [5, 5.4], [4.8, 5.4], [4, 2.8]], i % 2 ? h.china(0x7fb6bd) : m, i * 3.4, { n: 18, x: sin(i * 2) * .7 }); cup.lathe([[0, 0], [5, .2], [8, 1.1], [7.8, 1.3], [0, .6]], m, 0, { n: 22 }); cup.liq('tea', [pool(4.6, 4.6, 14.85, { x: sin(6) * .7, rings: 4, seg: 20 })], null, { amp: .05, freq: 1 }); scatter(1, y, H, cup, 34, 85, 330, .9, 2.3, { tilt: .07 });
     const bis = new P(); for (let i = 0; i < 6; i++) bis.cyl(5 - (i % 2) * .3, 5 - (i % 2) * .3, 1.5, mat('toast', i % 2 ? 0xfff0d2 : 0xc98a48), sin(i * 3) * .7, i * 1.5 + .7, cos(i * 2) * .6, 0, { c: 0, n: 20 }); scatter(1, y, H, bis, 60, 75, 380, .7, 2.6, { tilt: .1 });
     const cube = new P(); cube.box(5, 5, 5, mat('sugar', 0xffffff), 0, 2, 0, 0, no); scatter(1, y, H, cube, 170, 62, 330, .4, 1.8, { tilt: .4 });
     const cn = new P(); cn.cyl(.35, .35, 24, mat('sugar', 0xfff3f0), 0, 12, 0, 0, { c: 0, n: 8 }); for (let i = 0; i < 8; i++) cn.tor(.38, .14, h.china(0xd8283c), 0, 2 + i * 2.8, 0, [PI / 2 + .5, 0, 0], { n: 12, m: 5 }); cn.add(new THREE.TorusGeometry(2.4, .36, 7, 14, PI), mat('sugar', 0xfff3f0), 2.4, 24, 0); scatter(1, y, H, cn, 50, 90, 360, .6, 1.5, { tilt: .12 });

@@ -1,6 +1,7 @@
 // Landscapes for the eight newer themes. Each is built the first time one of its levels loads.
 import * as THREE from 'three';
 import { P, B, h, rnd } from './props.js';
+import { clockIn } from './liquid.js';
 import { mat, fbm, canvasTex, sign } from './tex.js';
 const { sin, cos, PI, max, min, abs, hypot } = Math, no = { c: 0, sharp: 1 }, C = c => new THREE.Color(c), N = (x, z, p, o = 0, n = 5) => fbm(x / 1400 + .5, z / 1400 + .5, p, n, o), ss = (a, b, x) => { x = max(0, min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, pl = (c, o) => mat('plain', c, o);
 const ico = (p, r, m, x, y, z, s) => p.add(new THREE.IcosahedronGeometry(r, 1), m, x, y, z, 0, { s: s || [1, 1, 1] });
@@ -25,7 +26,7 @@ export const LANDS = {
     ringed(at, 9, Y, 7, 40, 1.8, i => B[['duck', 'letterblock', 'spintop', 'train'][i % 4]]());
   },
   10({ terrain, scatter, at, Y }) { // forge: basalt cracked with lava, chimneys, chains, erupting cones
-    const y = Y - 40, H = (x, z, r) => abs(N(x, z, 12) - .5) * 120 + ss(200, 460, r) * N(x, z, 7, 5) ** 2 * 260 - 18, m = mat('stone', 0xffffff).clone(); m.emissive = C(0xff4a08); m.emissiveIntensity = 1; { const o = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { o?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=smoothstep(.55,.9,vColor.r-vColor.b*1.6)*3.2;'); }; m.customProgramCacheKey = () => 'lava'; }
+    const y = Y - 40, H = (x, z, r) => abs(N(x, z, 12) - .5) * 120 + ss(200, 460, r) * N(x, z, 7, 5) ** 2 * 260 - 18, m = mat('stone', 0xffffff).clone(); m.emissive = C(0xff4a08); m.emissiveIntensity = 1; { const o = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { o?.call(m, s, r); clockIn(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float a=wn(vec3(vO.x*.11+wT*.05,wT*.09,vO.z*.11)),b=wn(vec3(vO.x*.45-wT*.12,wT*.2,vO.z*.45+wT*.07));totalEmissiveRadiance*=smoothstep(.55,.9,vColor.r-vColor.b*1.6)*(.8+4.6*a*b+1.6*smoothstep(.45,.5,b)*smoothstep(.56,.5,b));}'); }; m.customProgramCacheKey = () => 'lava'; }
     terrain(10, y, H, m, (c, v) => c.set(0x2c2524).lerp(C(0xff5a10), 1 - ss(-17, -12, v)).lerp(C(0x4a3c38), ss(20, 90, v)), 18);
     const st = new P(), k = mat('brick', 0x6a4038); st.cyl(2.6, 4, 38, k, 0, 19, 0, 0, no); st.cyl(3.2, 3.2, 2, mat('rust', 0x4a3a34), 0, 38, 0, 0, no); st.cyl(2.4, 2.4, .4, h.glow(0xff7a20, 5), 0, 39, 0, 0, no); st.box(14, 9, 10, k, 7, 4.5, 0, 0, no); for (let i = 0; i < 4; i++) st.box(1.6, 3, .2, h.glow(0xff8a30, 3), 2.5 + i * 3, 4.6, 5.05, 0, no); scatter(10, y, H, st, 90, 70, 360, .7, 1.9);
     const sp = new P(); sp.add(new THREE.ConeGeometry(3, 22, 6, 3), h.rock(0x3a302e), 0, 9, 0); sp.add(new THREE.ConeGeometry(2, 13, 5, 2), h.rock(0x4a3c38), 2.4, 5, 1, [0, 0, -.25]); scatter(10, y, H, sp, 260, 56, 400, .5, 2.2, { tilt: .15 });

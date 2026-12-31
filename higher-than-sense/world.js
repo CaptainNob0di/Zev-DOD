@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { B, P, rnd, h } from './props.js';
 import { buildLandscapes } from './land.js';
+import { stream } from './liquid.js';
 import { mat, windowsTex, canvasTex, fbm } from './tex.js';
 const { sin, cos, PI } = Math;
 export const ZONES = [
@@ -80,7 +81,7 @@ export function buildScenery(scene, route) {
   { // 2: colossal teapot pouring, tower of plates, pendant lamp
     const y = zy(1), c = h.china(0xf5efe2), b = h.china(0x2f66a8), g = h.brass(), p = new P(); p.lathe([[0, -11], [7, -11], [8, -10], [13, -5], [14.5, 1], [12, 7], [7, 10], [6.5, 10.5]], c, 0, { n: 64 }); for (const yy of [-3, 4]) p.tor(yy < 0 ? 14 : 13.6, .3, b, 0, yy, 0, [PI / 2, 0, 0], { n: 64 }); p.lathe([[0, 13.5], [3, 13], [6.4, 11.2], [6.8, 10.3], [6, 10]], b, 0, { n: 48 }); p.ball(1.6, g, 0, 14.6, 0, no); p.tor(7, 1.3, c, -15, 0, 0, 0, { arc: PI * 2, s: [.85, 1, 1] }); p.tube([[11, -5, 0], [17, -3, 0], [20, 4, 0], [25, 8, 0]], 1.9, c, 30); for (let i = 0; i < 16; i++) { const a = i * .3927; p.ball(1.1, b, cos(a) * 14.2, 1, sin(a) * 14.2, { c: 0, s: [1, 1.5, 1], n: 14, m: 10 }); }
     at(1, place(p, -56, y + 26, 34, .75, 1, 0, -.42), y - 90, y + 130);
-    const t = new P(); t.tube([[0, 0, 0], [2.5, -3, 0], [3.4, -12, 0], [3.6, -40, 0], [3.6, -120, 0]], 1.05, mat('plain', 0xa8480f, { rough: .03, op: .86, clear: 1, glow: .12 }), 40); const e = new THREE.Vector3(25, 8, 0).applyEuler(new THREE.Euler(0, .75, -.42)); at(1, place(t, -56 + e.x, y + 26 + e.y, 34 + e.z, .75), y - 120, y + 130);
+    const t = new P(); t.liq('pour', [stream([[0, 0, 0], [2.5, -3, 0], [3.4, -12, 0], [3.6, -40, 0], [3.6, -120, 0]], 1.05)]); const e = new THREE.Vector3(25, 8, 0).applyEuler(new THREE.Euler(0, .75, -.42)); at(1, place(t, -56 + e.x, y + 26 + e.y, 34 + e.z, .75), y - 120, y + 130);
     const q = new P(); for (let i = 0; i < 9; i++) { q.lathe([[0, 0], [8, 0], [13 - i * .5, 1.9], [12.6 - i * .5, 2], [7.6, .5]], i % 2 ? c : h.china(0xe58d76), i * 2.3, { n: 48, x: sin(i * 2) * .8 }); } q.add(new THREE.ConeGeometry(7, 11, 40), mat('toast', 0xc98a4a), 0, 26, 0); q.lathe([[7.4, 20.5], [6, 25], [3.4, 29.5], [0, 32.5]], mat('plain', 0xff9fb8, { rough: .25, clear: .6 }), .3, { n: 24 }); q.ball(1.5, h.china(0xffffff), 0, 33.6, 0, no); at(1, place(q, 62, y + 2, -30, 0, 1, .06, .08), y - 90, y + 130);
     const s = new P(); s.add(new THREE.SphereGeometry(1, 48, 16, 0, PI * 2, PI / 2, PI / 2), mat('plain', 0xe4e8ec, { metal: 1, rough: .12, ds: 1 }), 14, 0, 0, 0, { s: [9, 3, 6] }); s.box(34, .8, 2.4, mat('plain', 0xe4e8ec, { metal: 1, rough: .12 }), -11, 0, 0, 0, { c: 0, round: .3 }); at(1, place(s, 20, y + 34, 64, .4, 1, .3, .5), y - 90, y + 130, (g, t) => { g.rotation.y = .4 + sin(t * .1) * .3; });
   }

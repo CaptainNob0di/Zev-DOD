@@ -124,5 +124,5 @@
 /* grip meter while hanging on to a wall */
 #grip{position:absolute;left:50%;top:62%;width:150px;transform:translate(-50%,8px);opacity:0;transition:opacity .15s,transform .15s;text-align:center;font-size:16px;font-weight:600}#grip.on{opacity:1;transform:translate(-50%,0)}#grip div{height:10px;margin-top:3px;border-radius:5px;background:rgb(5 9 15/.6);box-shadow:0 0 0 2px rgb(255 255 255/.75);overflow:hidden}#grip i{display:block;height:100%;background:#6dff9a;transform-origin:0 50%}#grip.low i{background:#ff5a4d}#grip.low span{color:#ffb3ab}
 @media(min-width:761px){#grip{top:74%}}
-/* iPhone icon: reach the real bottom of the screen (see --drop in index.html). Touch buttons stay where they are, well inside it */
-html{height:calc(100% + var(--drop,0px))}canvas#c{height:calc(100% + var(--drop,0px));bottom:auto}.scr,.scr::before,#load,#slash,#fshelp{bottom:calc(0px - var(--drop,0px))}
+/* iPhone icon: iOS can report a page shorter than the screen, and changes its mind while you play, so everything is sized from the screen itself (see index.html). Touch buttons stay where they are */
+html.full,html.full body{height:var(--full)}html.full canvas#c{height:var(--full);bottom:auto}html.full .scr,html.full .scr::before,html.full #load,html.full #slash,html.full #fshelp{bottom:auto;height:var(--full);box-sizing:border-box}
