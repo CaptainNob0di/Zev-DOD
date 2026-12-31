@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=2"></script>
-<meta charset="utf-8"><script src="/zev-app.js?v=3"></script><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=1"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1"><link rel="apple-touch-icon" href="icon-180.png?v=1"><link rel="manifest" href="manifest.json?v=1"><meta name="apple-mobile-web-app-title" content="Laser Tag">
+<meta charset="utf-8"><script src="/zev-app.js?v=4"></script><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=1"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1"><link rel="apple-touch-icon" href="icon-180.png?v=1"><link rel="manifest" href="manifest.json?v=1"><meta name="apple-mobile-web-app-title" content="Laser Tag">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <script>
 /* auto-update: phones love to keep an old saved copy of the game. On every open, ask the server for the newest
@@ -338,6 +338,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
   <p style="font-family:Anton;font-size:clamp(26px,6vw,40px);color:#fff;margin:18px 0 4px">UNLOCKS AFTER EPISODE 6</p>
   <p class="muted" id="lockWhen"></p>
   <p style="font-family:Anton;font-size:clamp(30px,8vw,54px);color:var(--gold);margin:6px 0" id="lockCount"></p>
+  <button class="btn alt small" id="bBackL" onclick="if(window.ZevApp)ZevApp.exit();else location.href='../games/'">BACK TO GAMES</button>
   <p class="muted">Watch Perci Shorti every Thursday: <a href="../perci.html" style="color:var(--gold)">full episodes</a> &bull; @perci.shorti</p>
 </section>
 
@@ -355,6 +356,7 @@ body:not([data-screen="sTitle"]) .previewTag{display:none!important}
   <button class="btn alt" id="bBoard">LEADERBOARD</button>
   <button class="btn alt small" id="bHow">HOW TO PLAY</button>
   <button class="btn alt small" id="bSettings">SETTINGS</button>
+  <button class="btn alt small" id="bBack" onclick="if(window.ZevApp)ZevApp.exit();else location.href='../games/'">BACK TO GAMES</button>
   <p class="rating"><b>MATURE CONTENT</b> Strong language &bull; crude humor &bull; cartoon weed use &bull; cartoon laser action. You can turn it down in SETTINGS.</p>
   <p class="muted">Watch the show: <a href="../perci.html" style="color:var(--gold)">Perci Shorti</a> &bull; @perci.shorti &bull; @ZevDOD</p>
 </section>

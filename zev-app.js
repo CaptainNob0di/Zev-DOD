@@ -12,18 +12,7 @@
   // only a game that was opened by its own icon is locked: someone who saved the whole website and walked into a game from it is not
   if (game) { if (app && store('zev_app') !== game && from && from.split('/')[1] !== game) app = false; store('zev_app', app ? game : null); }
   else { game = store('zev_app') || (app && helper && from.split('/')[1]) || ''; if (!GAMES[game]) return; app = true; }
-  if (!app) {   // normal web browser: every game gets a small button back to the Games page
-    if (game && !document.getElementById('zevBack')) {
-      var mk = function () {
-        if (document.getElementById('zevBack') || !document.body) return;
-        var a = document.createElement('a'); a.id = 'zevBack'; a.href = '/games/'; a.textContent = '\u2190 Games'; a.setAttribute('aria-label', 'Back to all games');
-        a.style.cssText = 'position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:2147483000;padding:6px 12px;border-radius:99px;background:rgba(20,18,23,.78);color:#fff;border:1px solid rgba(255,255,255,.35);font:700 13px/1.2 Poppins,system-ui,sans-serif;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
-        document.body.appendChild(a);
-      };
-      if (document.body) mk(); else addEventListener('DOMContentLoaded', mk);
-    }
-    return;
-  }
+  if (!app) return;   // normal web browser: nothing to do. Every game has its own single button back to the Games page on its menu
   var home = '/' + game + '/', name = GAMES[game], box = null, last = null;
 
   function outside(href) {   // true when an address is part of the website but not part of this saved game

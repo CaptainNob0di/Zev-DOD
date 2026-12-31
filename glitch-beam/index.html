@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><script>try{if(location.protocol==='http:'&&/zevsocialconnect\.com$/.test(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)}catch(e){}</script><script src="/zev-save.js?v=2"></script>
-<meta charset="utf-8"><script src="/zev-app.js?v=3"></script><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=1"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1"><link rel="apple-touch-icon" href="icon-180.png?v=1"><link rel="manifest" href="manifest.json?v=1"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Glitch Beam">
+<meta charset="utf-8"><script src="/zev-app.js?v=4"></script><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=1"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1"><link rel="apple-touch-icon" href="icon-180.png?v=1"><link rel="manifest" href="manifest.json?v=1"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Glitch Beam">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Perci Shorti: Glitch Beam | Zev DOD Games</title><link rel="canonical" href="https://zevsocialconnect.com/glitch-beam/">
 <meta name="description" content="Perci Shorti: Glitch Beam, a mirror puzzle game in your browser. Tap mirrors to bounce ChatGPT's beam into every one of Perci's phones and keep it away from BROKE-pilot. 120 levels with splitters and glitch portals, a daily puzzle, Time Attack, Survival, Glitch Storm, Zen and online races.">
@@ -50,14 +50,14 @@ body.racing #race{display:block}
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="top"><a href="../games/">&larr;</a><button id="bLv">LEVELS</button><div id="lvl">LEVEL 1</div><button id="bUndo">↶</button><button id="bReset">↻</button></div>
+<div id="top"><button id="bHome" aria-label="Menu" onclick="document.getElementById('title').classList.add('on')">&larr;</button><button id="bLv">LEVELS</button><div id="lvl">LEVEL 1</div><button id="bUndo">↶</button><button id="bReset">↻</button></div>
 <div id="info">Tap a mirror to flip it. Light up <b>every phone</b>. Don't feed the beam to <b>BROKE-pilot</b>.</div>
 <div id="race"></div><div id="rtoast"></div>
 <img class="wm" src="../perci-game/assets/zev_wm.png" alt="">
 <div class="scr on" id="title"><div class="box">
  <h1><small>PERCI SHORTI</small>GLITCH BEAM</h1>
  <p class="sub">ChatGPT's blaster beam can charge Perci's phones, if you bounce it right. Flip the mirrors, light every phone, and keep the beam away from BROKE-pilot or he grades you an F.</p>
- <button class="btn" id="bPlay">PLAY</button><button class="btn alt" id="bRace" style="background:#22e6ff">ONLINE RACE</button><button class="btn alt" id="bModes" style="background:#ff3af0;color:#fff">GAME MODES</button><button class="btn alt" id="bDaily">DAILY PUZZLE</button><button class="btn dim" id="bLv2">LEVELS</button>
+ <button class="btn" id="bPlay">PLAY</button><button class="btn alt" id="bRace" style="background:#22e6ff">ONLINE RACE</button><button class="btn alt" id="bModes" style="background:#ff3af0;color:#fff">GAME MODES</button><button class="btn alt" id="bDaily">DAILY PUZZLE</button><button class="btn dim" id="bLv2">LEVELS</button><button class="btn dim" id="bBack" onclick="if(window.ZevApp)ZevApp.exit();else location.href='../games/'">BACK TO GAMES</button>
 </div></div>
 <div class="scr" id="win"><div class="box"><p class="sub" style="margin:0" id="winHead">BROKE-pilot's grade:</p><div id="grade">A+</div><p class="sub" id="winTxt"></p><button class="btn" id="bNext">NEXT LEVEL</button><button class="btn dim" id="bRetry">REPLAY</button></div></div>
 <div class="scr" id="modes"><div class="box"><h1 style="font-size:46px">GAME MODES</h1><div id="modeList"></div><button class="btn dim" id="bModesX">CLOSE</button></div></div>
