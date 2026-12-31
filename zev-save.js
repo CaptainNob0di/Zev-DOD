@@ -51,6 +51,11 @@
     Object.keys(b).forEach(function (k) {
       if (k === 'hts_save_v1' && a[k]) { try {   // keep the best climb, the fastest escape and the lower count of free samples
         var p = JSON.parse(a[k]), q = JSON.parse(b[k]); p.best = Math.max(p.best || 0, q.best || 0); if (q.fin) p.fin = p.fin ? Math.min(p.fin, q.fin) : q.fin; p.name = p.name || q.name; p.skin = Object.assign({}, q.skin, p.skin); p.custom = p.custom || q.custom; if (Array.isArray(q.stars)) p.stars = (p.stars || []).concat(q.stars.filter(function (i) { return (p.stars || []).indexOf(i) < 0; })); if (q.lv) { p.lv = p.lv || {}; Object.keys(q.lv).forEach(function (i) { var u = p.lv[i], v = q.lv[i]; p.lv[i] = u ? [Math.max(u[0], v[0]), Math.min(u[1], v[1])] : v; }); }
+        p.seen = !!(p.seen || q.seen); if (q.tut) p.tut = q.tut; if (q.last && !p.last) p.last = q.last;
+        if (q.save && (!p.save || (q.save.p || [])[1] > (p.save.p || [])[1])) p.save = q.save;   // two climbs in progress: carry on with the higher one
+        if (q.run && (!p.run || (q.run.secs || 1e9) < (p.run.secs || 1e9) || (!p.run.secs && !q.run.secs && q.run.h > p.run.h))) p.run = q.run;
+        if (q.daily) { var u1 = p.daily, v1 = q.daily; if (!u1 || v1.day > u1.day || (v1.day === u1.day && v1.secs < u1.secs)) p.daily = Object.assign({}, v1); if (u1 && u1.day === v1.day) p.daily.streak = Math.max(u1.streak || 1, v1.streak || 1); }
+        if (q.gift && !p.gift) p.gift = q.gift;
         Object.keys(p.gift || {}).forEach(function (i) { if (q.gift && i in q.gift) p.gift[i] = Math.min(p.gift[i], q.gift[i]); }); a[k] = JSON.stringify(p); } catch (e) {} return; }
       if (!/^zev_store_/.test(k)) return; var x, y; try { x = JSON.parse(a[k] || '{}'); y = JSON.parse(b[k]); } catch (e) { return; }
       var o = Object.assign({}, y, x); o.owned = Object.assign({}, y.owned, x.owned); o.stock = Object.assign({}, y.stock); Object.keys(x.stock || {}).forEach(function (i) { o.stock[i] = Math.max(x.stock[i] | 0, o.stock[i] | 0); });
@@ -127,7 +132,31 @@
   var openedAt = Date.now();
   function loading() { return here === 'higher' && !!document.getElementById('load') && Date.now() - openedAt < 90000; }
   function midGame() { try { return !!(window.ZevBusy && window.ZevBusy()); } catch (e) { return false; } }
+  // Higher Than Sense can combine two saves without losing anything, so it never asks: best climb, stars, levels and outfits from both, and the higher climb in progress.
+  var JOIN = { higher: 1 }, pend = {}, waiting = false;
+  function join(g, user, c, tries) {
+    if (busy[g] || reloading) return; busy[g] = true;
+    var d = take(g), cd = clean(g, c.data), md = merge(Object.assign({}, d), cd), stash = function (x) { return rpc('zev_save_stash', { p_game: g, p_data: x, p_device: device }); };
+    stash(cd).then(function (r) { return r && stash(d); }).then(function (r) { return r && rpc('zev_save_put', { p_game: g, p_data: md, p_rev: c.rev, p_device: device, p_force: false }); }).then(function (r) {   // both originals are kept as earlier saves first
+      busy[g] = false; if (!r || member(auth()) !== user) return;   // offline: the next sync tries again
+      if (r.conflict) { if ((tries || 0) < 3) join(g, user, r, (tries || 0) + 1); return; }
+      delete stuck[g]; adopt(g, user, md, r.rev, hash(d));
+    });
+  }
+  function adopt(g, user, data, rev, base) { pend[g] = { user: user, data: data, rev: rev, base: base }; settleIn(); }
+  function settleIn() {   // hand the save to the game when it is on its menu; anything earned while waiting is added in
+    waiting = false;
+    Object.keys(pend).forEach(function (g) {
+      var p = pend[g], now = take(g), data = p.data; if (member(auth()) !== p.user) { delete pend[g]; return; }
+      if (hash(now) !== p.base) data = merge(Object.assign({}, now), data);
+      if (g === here && (midGame() || loading() || !(window.ZevAdopt && window.ZevAdopt(data)))) { waiting = true; return; }
+      if (g !== here && !lay(g, data)) { delete pend[g]; return; }
+      delete pend[g]; agree(g, p.user, p.rev, hash(p.data)); paint();
+    });
+    if (waiting) setTimeout(settleIn, 1200);
+  }
   function bring(g, user, c) {   // use the account's copy
+    if (JOIN[g] && g === here && has(take(g))) return adopt(g, user, clean(g, c.data), c.rev, hash(take(g)));
     if (g === here && midGame()) { owed = true; return; }
     var d = clean(g, c.data);
     if (g !== here) { if (lay(g, d)) agree(g, user, c.rev, hash(d)); return; }
@@ -153,7 +182,8 @@
     if (blank(g, d) || (!ready && !has(start[g]))) return bring(g, user, c);          // nothing was here, or only starter values: just load it
     if (blank(g, cd)) { agree(g, user, c.rev, ''); return void put(g, user); }        // the account only had starter values: this device's progress goes up
     if (m && m.hash === hash(d)) return bring(g, user, c);                            // this copy is already backed up: load the newer one
-    stuck[g] = { user: user, c: c }; paint();                                         // both moved on: ask
+    if (JOIN[g]) return join(g, user, c);                                             // both moved on: combine them
+    stuck[g] = { user: user, c: c }; paint();                                         // or ask
   }
   function other(user) {   // someone else's progress is on this device: set it aside, and bring back this person's if it was set aside before
     var m = rd(META, {}), aside = rd('zs_aside', {}), reload = false;
