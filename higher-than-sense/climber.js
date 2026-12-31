@@ -1,6 +1,7 @@
 // The self-playing climber: drives any Player along the route. Used by the livestream bot and by the bots in Don't Fall.
 const { hypot, random, min, max } = Math, pick = a => a[random() * a.length | 0];
 export function makeClimber(pl, ph, P, o = {}) { // o: slip (chance of a mistake per ledge), slow (how long it dawdles), tool(drop), window()
+  pl.noCling = true; // it already knows where every ledge is
   // ---- the climber. b holds what it is doing on the current ledge.
   let b = {}, fell = false; const gait = () => random() < (o.walk || 0) ? { run: false, la: .1 } : pick([{ run: true, la: .1 }, { run: true, la: .1 }, { run: false, la: .1 }, { run: true, la: .3 }]);
   const plan = i => { const a = P[i], calm = a && !a.crumble && !a.bounce; b = { i, t: 0, off: false, stuck: 0, tries: 0, ...gait(), slip: random() < o.slip && i > (o.safe ?? 1) ? .45 : 0, wait: !calm ? 0 : (a.rest ? 2.2 + random() * 2 : random() < .12 ? .8 + random() : random() * .25) * (o.slow ?? 1) + (calm && !a.rest ? (o.dawdle || 0) * (.5 + random()) : 0) }; };
