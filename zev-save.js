@@ -123,6 +123,9 @@
   /* ---------- 2. compare this device with the account ---------- */
   var ready = false, stuck = {}, busy = {}, reloading = false, owed = false;
   // a game can set window.ZevBusy = function returning true mid-match. Nothing here reloads the page or asks questions until it is over.
+  // while Higher Than Sense builds its worlds the phone is too busy to answer taps, so cards and bars wait until its loading screen is gone
+  var openedAt = Date.now();
+  function loading() { return here === 'higher' && !!document.getElementById('load') && Date.now() - openedAt < 90000; }
   function midGame() { try { return !!(window.ZevBusy && window.ZevBusy()); } catch (e) { return false; } }
   function bring(g, user, c) {   // use the account's copy
     if (g === here && midGame()) { owed = true; return; }
@@ -211,6 +214,7 @@
   function when(t) { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
   function paint(note) {
     if (!document.body) return;
+    if (loading()) { setTimeout(function () { paint(note); }, 700); return; }
     var list = Object.keys(stuck), g = stuck[here] ? here : list[0];
     if (here && g !== here) g = null;   // inside a game, only ask about that game
     if (!g) { if (host) host.remove(); host = null; return; }
@@ -228,6 +232,7 @@
     if (!here || document.getElementById('zev-login')) return;
     var who = member(auth()), inApp = window.ZevApp && window.ZevApp.game;
     if (who ? !expired : !inApp) return;
+    if (loading()) { setTimeout(askLogin, 700); return; }
     if (midGame()) { setTimeout(askLogin, 5000); return; }
     if (Date.now() - (rd('zs_ask', 0) || 0) < (who ? 1 : 3) * 864e5 || document.querySelector('dialog[open]')) return;
     if (!document.body || !window.HTMLDialogElement) return;
