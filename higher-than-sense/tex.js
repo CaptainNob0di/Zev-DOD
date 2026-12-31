@@ -1,4 +1,4 @@
-// Procedural PBR surfaces: every texture in the game is generated here at load.
+// Surfaces. The textures are modelled and rendered in Blender (blender/textures.py); the recipes below are the stand-ins if one cannot be fetched.
 import * as THREE from 'three';
 const PI2 = Math.PI, N = self.__opts?.n || (self.matchMedia?.('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 8 ? 512 : 1024), perm = new Uint8Array(65536);
 let s = 1337;
@@ -48,13 +48,17 @@ function surf(k) {
   const mk = (d, srgb) => { const t = new THREE.DataTexture(new Uint8Array(d.buffer), N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   const rt = mk(r); return texs[k] = { map: mk(a, true), roughnessMap: rt, aoMap: rt, normalMap: mk(n) };
 }
-export const surfaces = Object.keys(R), warm = surf;
+const FINE = { denim: 'cloth', knit: 'cloth', leather: 'stone', pores: 'conc', hair: 'brush', coils: 'coral' }; // close-up surfaces for climbers, and what stands in for them
+export const surfaces = [...Object.keys(R), ...Object.keys(FINE)], warm = async k => { // fetch one set: colour, relief, and occlusion with roughness
+  if (texs[k]) return; const dir = N > 512 && !FINE[k] ? '1k' : '512', get = (t, srgb) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const q = new THREE.Texture(i); q.flipY = false; q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 8; if (k === 'denim') q.repeat.set(2, 2); if (srgb) q.colorSpace = THREE.SRGBColorSpace; q.needsUpdate = true; ok(q); }; i.onerror = no; i.src = new URL(`tex/${dir}/${k}_${t}.webp?v=1`, import.meta.url); });
+  try { const [a, n, r] = await Promise.all([get('a', true), get('n'), get('r')]); texs[k] = { map: a, normalMap: n, roughnessMap: r, aoMap: r }; } catch { texs[k] = surf(FINE[k] || k); }
+};
 // Large-scale weathering so no two spots match: uneven colour, grime underneath, smudged shine
 function weather(sh) {
-  sh.vertexShader = 'varying vec3 vO,vN0;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvO=(instanceMatrix*vec4(position,1.)).xyz;\n#else\nvO=position;\n#endif\nvN0=normal;');
-  sh.fragmentShader = `varying vec3 vO,vN0;float wh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  sh.vertexShader = 'attribute float occ;varying float vOc;varying vec3 vO,vN0;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOc=occ;\n#ifdef USE_INSTANCING\nvO=(instanceMatrix*vec4(position,1.)).xyz;\n#else\nvO=position;\n#endif\nvN0=normal;');
+  sh.fragmentShader = `varying float vOc;varying vec3 vO,vN0;float wh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float wn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(wh(i),wh(i+vec3(1,0,0)),f.x),mix(wh(i+vec3(0,1,0)),wh(i+vec3(1,1,0)),f.x),f.y),mix(mix(wh(i+vec3(0,0,1)),wh(i+vec3(1,0,1)),f.x),mix(wh(i+vec3(0,1,1)),wh(i+vec3(1,1,1)),f.x),f.y),f.z);}\n` + sh.fragmentShader
-    .replace('#include <map_fragment>', '#include <map_fragment>\nfloat w1=wn(vO*.7+3.),w2=wn(vO*2.9+9.),w3=wn(vO*vec3(9.,1.6,9.));float gr=w1*.5+w2*.3+w3*.2;diffuseColor.rgb*=mix(.74,1.14,gr);diffuseColor.rgb*=mix(vec3(.7,.66,.62),vec3(1.),smoothstep(-1.,.25,vN0.y+(gr-.5)*.7));')
+    .replace('#include <map_fragment>', '#include <map_fragment>\nfloat w1=wn(vO*.7+3.),w2=wn(vO*2.9+9.),w3=wn(vO*vec3(9.,1.6,9.));float gr=w1*.5+w2*.3+w3*.2;diffuseColor.rgb*=mix(.74,1.14,gr);diffuseColor.rgb*=mix(vec3(.7,.66,.62),vec3(1.),smoothstep(-1.,.25,vN0.y+(gr-.5)*.7));diffuseColor.rgb*=1.-.72*vOc;')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*mix(.8,1.25,w2)+smoothstep(.55,.85,wn(vO*5.+vec3(2.,7.,1.)))*.09,.04,1.);');
 }
 const mats = {};
