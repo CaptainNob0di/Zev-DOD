@@ -8,5 +8,5 @@ window.PERCI_EPISODES = [
   { n: 3, title: "WAKE UP", at: "2026-12-10T18:00:00-06:00", src: "perci-ep3-wake-up-full.mp4", poster: "perci-episodes/ep3.jpg", len: "6:59", about: "Perci wakes up." },
   { n: 4, title: "5150", at: "2026-12-17T18:00:00-06:00", src: "perci-ep4-5150-full.mp4", poster: "perci-episodes/ep4.jpg", len: "9:21", about: "A party, a marquee and a number." },
   { n: 5, title: "PICK UP", at: "2026-12-24T18:00:00-06:00", src: "perci-ep5-pick-up-full.mp4", poster: "perci-episodes/ep5.jpg", len: "4:31", about: "A night drive. The phone won't stop." },
-  { n: 6, title: "DEEPER", at: "2026-12-31T18:00:00-06:00", src: "", poster: "perci-episodes/ep6-locked.jpg", len: "", about: "Going deeper." }
+  { n: 6, title: "DEEPER", at: "2026-12-31T18:00:00-06:00", src: "perci-ep6-deeper-full.mp4", poster: "perci-episodes/ep6.jpg", len: "3:53", about: "Going deeper." }
  ];
